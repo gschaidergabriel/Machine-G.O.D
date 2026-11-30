@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MGD GUI server (runs inside the EntityOS guest as user mg): xterm.js page, stdlib WebSocket pty bridge, health/selftest/config.
 Env overrides (for local tests): MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD."""
-import shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
+import sys, shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -79,11 +79,62 @@ def gwt_selftest():
         if "{" not in p.stdout:
             return {"ok": False, "error": "rc=%s stderr=%s" % (p.returncode, p.stderr[-400:])}
         res = json.loads(p.stdout[p.stdout.index("{"):])
-        return {"ok": p.returncode == 0, "checks": {k: v[0] for k, v in res.items()}}
+        checks, ok = {k: v[0] for k, v in res.items()}, p.returncode == 0
+        q = subprocess.run(["python3", os.path.join(OPT, "test_mgd_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True,
+                           timeout=120, cwd=OPT, env=child_env())   # the OMEGA GWT port (competition, attribution, credit, gap prior, lane registry)
+        if "{" not in q.stdout:
+            return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
+        checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
+        return {"ok": ok and q.returncode == 0, "checks": checks}
     except (subprocess.TimeoutExpired, ValueError, OSError) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+_gwt = None
+
+
+def gwt_store():
+    """the one GWT store of this server: boosts, broadcast window and aggregates live in the guest's own unified.db (shadow mode by default)"""
+    global _gwt
+    if _gwt is None:
+        if OPT not in sys.path:
+            sys.path.insert(0, OPT)
+        import mgd_gwt
+        _gwt = mgd_gwt.Store(os.environ.get("MGD_GWT_DB") or os.path.join(HOME, ".local", "share", "agentzero", "unified.db"))
+    return _gwt
+
+
+def gwt_status():
+    try:
+        return dict(gwt_store().status(), ok=True)
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
+def gwt_post(path, q, raw):
+    """POST /api/gwt/cycle {prompt,cands,[budget_tokens],[dry]} one competition; /learn {prompt,cands,answer} teaching signal; /mode?set=off|shadow|active.
+    dry=true runs on a throw-away store (nothing recorded)."""
+    try:
+        s = gwt_store()
+        if path == "/api/gwt/mode":
+            return 200, {"mode": s.set_mode(q.get("set", [""])[0])}
+        b = json.loads(raw or b"{}")
+        cands = [c for c in b.get("cands", []) if isinstance(c, dict) and isinstance(c.get("id"), str)]
+        with tempfile.TemporaryDirectory(prefix="gwtd-") as d:
+            if b.get("dry"):
+                s = type(s)(os.path.join(d, "d.db"))
+            if path == "/api/gwt/cycle":
+                r = s.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"))
+                keep = ("relevance", "value", "rank", "admitted", "reject")
+                return 200, {"mode": r["mode"], "injected": r["injected"], "line": r["line"], "selected": [c["id"] for c in r["selected"]],
+                             "excluded": r["excluded"], "scored": [dict({k: x[k] for k in keep}, id=x["cand"]["id"]) for x in r["scored"]]}
+            if path == "/api/gwt/learn":
+                return 200, s.learn_turn(str(b.get("prompt", "")), cands, str(b.get("answer", "")))
+        return 404, {"error": "not found"}
+    except (ValueError, AttributeError, ImportError, OSError, sqlite3.Error) as e:
+        return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
 def status_check():
@@ -614,6 +665,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, epq_selftest())
             elif u.path == "/api/gwt/selftest":
                 self.reply(200, gwt_selftest())
+            elif u.path == "/api/gwt/status":
+                self.reply(200, gwt_status())
             elif u.path == "/api/status-check":
                 self.reply(200, status_check())
             elif u.path in STATIC:
@@ -645,6 +698,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
+        if u.path.startswith("/api/gwt/"):
+            n = int(self.headers.get("Content-Length") or 0)
+            return self.reply(*gwt_post(u.path, q, self.rfile.read(min(n, 262144)) if n > 0 else b""))
         if u.path != "/api/immune/drill":
             return self.reply(404, {"error": "not found"})
         unit = parse_qs(u.query).get("unit", [""])[0]

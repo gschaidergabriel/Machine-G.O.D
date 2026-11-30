@@ -1,8 +1,21 @@
 #!/usr/bin/env bash
-# CHECK gwt: the Global Workspace bus (frank3_gwt port) runs inside the guest and passes its own checks (queue bound, conservation law, failure drill, registry)
+# CHECK gwt: the Global Workspace runs inside the guest: the old bus checks (frank3_gwt port) AND the OMEGA GWT port (mgd_gwt: competition, content attribution,
+# soft credit, gap prior, lane registry) pass their own checks; /api/gwt/status is healthy in shadow mode; the cycle/learn endpoints drive it
 . "$(dirname "$0")/lib.sh"; need_up
 curl -sf -m 200 "$GUI/api/gwt/selftest" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
-assert d["ok"] and len(d["checks"]) >= 4 and set(d["checks"].values()) == {"PASS"}, d' || fail "gwt selftest"
+c = d["checks"]
+assert d["ok"] and set(c.values()) == {"PASS"}, d
+assert len([k for k in c if not k.startswith("mgd_gwt.")]) >= 4 and len([k for k in c if k.startswith("mgd_gwt.")]) >= 40, sorted(c)' || fail "gwt selftest"
+curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["ok"] and d["registry_problems"] == [] and d["lanes"]["competing"] == ["content", "percept", "thought"], d
+assert d["mode"] in ("shadow", "off", "active") and d["credit_mode"] in ("soft", "hard", "off"), d' || fail "gwt status"
+body='{"dry":true,"prompt":"wo liegt das verzeichnis fuer die leihmich artikel bilder","cands":[{"id":"best","payload":"das leihmich artikel bilder verzeichnis liegt unter assets items pfad","producer":"hook"},{"id":"ctl","payload":"das leihmich artikel bilder verzeichnis liegt unter assets items pfad","lane":"control"}]}'
+curl -sf -m 20 -X POST -H 'X-MGD: 1' -d "$body" "$GUI/api/gwt/cycle" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["selected"] == ["best"] and d["excluded"] == {"control": 1} and (d["mode"] != "shadow" or (d["injected"] is False and d["line"] == "")), d' || fail "gwt cycle"
 echo GWT_OK
