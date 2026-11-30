@@ -12,7 +12,8 @@ assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_immune.")]) >= 14, sorted(c)
 assert len([k for k in c if k.startswith("mgd_vorstufe.")]) >= 11 and len([k for k in c if k.startswith("mgd_okulus.")]) >= 16, sorted(c)
-assert len([k for k in c if k.startswith("mgd_roles.")]) >= 12, sorted(c)' || fail "gwt selftest"
+assert len([k for k in c if k.startswith("mgd_roles.")]) >= 12, sorted(c)
+assert len([k for k in c if k.startswith("mgd_collectors.")]) >= 6, sorted(c)' || fail "gwt selftest"
 curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)

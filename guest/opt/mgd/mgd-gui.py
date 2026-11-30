@@ -86,7 +86,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles"):
+        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -174,16 +174,49 @@ def gwt_immune_view(path, q=None, post=False):
 _okulus = _vorstufe = None
 
 
+_eyes = False
+
+
+def gwt_eyes():
+    """the guest's OWN Retina as read() -> {'text','hash'} or None (text only); None when the module is missing. One instance for Okulus and the collectors."""
+    global _eyes
+    if _eyes is False:
+        try:
+            import mgd_okulus, mgd_retina               # own Retina only; without the module there are simply no eyes
+            _eyes = mgd_okulus.own_retina(mgd_retina.Retina(os.path.join(HOME, ".machine-god", "retina")))
+        except Exception:                               # noqa: BLE001
+            _eyes = None
+    return _eyes
+
+
+_collected = {}
+
+
+def gwt_collectors_tick():
+    """EPQ mood and Retina percept -> the router (mgd_collectors); the router drops unchanged values; cheap reads only (no EPQ probe)"""
+    import mgd_collectors
+    eyes = gwt_eyes()
+    res = mgd_collectors.collect(gwt_router(gwt_store()), epq=lambda: epq_status(False), retina=eyes or (lambda: None))
+    _collected.update(res, ts=time.time())
+    return dict(_collected)
+
+
+def gwt_collectors_loop():
+    time.sleep(90)                                      # boot first: the EPQ read spawns the gefuehl layer
+    while True:
+        try:
+            gwt_collectors_tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(60)
+
+
 def gwt_okulus():
     """Okulus (seeing/hearing pre-stage): own tables okulus_* in its OWN db file on the brain disk (gwt-immune/okulus.db; never the shared unified.db: a VM kill mid-write leaves a hot journal there that RL2's read-only index sync cannot read, and it then drops every db document from the index), own Retina only, thinks through the omnipool; flags in ~/.machine-god/okulus/ (AUS, VORSTUFE_GATE_AN)"""
     global _okulus
     if _okulus is None:
         import mgd_okulus, mgd_gwt_immune as I
-        try:
-            import mgd_retina                           # own Retina only; without the module Okulus simply has no eyes
-            eyes = mgd_okulus.own_retina(mgd_retina.Retina(os.path.join(HOME, ".machine-god", "retina")))
-        except Exception:                               # noqa: BLE001
-            eyes = None
+        eyes = gwt_eyes()
         key = os.path.join(HOME, ".secret", "omni.key")
         _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
                                     retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
@@ -872,6 +905,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(*gwt_immune_view(u.path))
             elif u.path == "/api/gwt/okulus":
                 self.reply(200, dict(gwt_okulus().status(), gate_on=os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "VORSTUFE_GATE_AN"))))
+            elif u.path == "/api/gwt/collectors":
+                self.reply(200, dict(_collected))
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
             elif u.path == "/api/gwt/vorstufe":
@@ -911,6 +946,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
         if u.path in ("/api/omni/respawn", "/api/omni/probe", "/api/omni/rescan"):
             return self.reply(200, roles_post(u.path, q))
+        if u.path == "/api/gwt/collectors/tick":
+            return self.reply(200, gwt_collectors_tick())
         if u.path == "/api/gwt/okulus/tick":
             return self.reply(200, {"result": gwt_okulus().tick()})
         if u.path == "/api/gwt/auswertung":
@@ -1023,4 +1060,6 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_immune_loop, daemon=True).start()
     if os.environ.get("MGD_OKULUS", "1") != "0":
         threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+    if os.environ.get("MGD_COLLECTORS", "1") != "0":
+        threading.Thread(target=gwt_collectors_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
