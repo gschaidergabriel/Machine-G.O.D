@@ -22,6 +22,8 @@ Older module kept as is: `frank3_gwt.py` (publish site, bounded queue, conservat
 | Lane/class registry | `omega_gwt_registry.go` | lanes content/percept/thought compete; control/state/veto/rpc/act/audit do not; class<->lane pairing; kind registry (fail closed); publisher + route registries with a lane each; `registry_validate()`; `bus_mode()` (`OMEGACV1_GWT_BUS[_CLASSES]`, "on" runs as shadow) |
 | Shadow default | registry doc | mode off/shadow/active, default **shadow**: everything is computed and recorded, nothing is injected |
 
+Router for all guest systems (signals, consumers, calibration, ledger): see `docs/GWT_ROUTER.md`.
+
 ## Skipped, with reasons
 
 - Frame-block class (`isFrameBlockCandidate`, per-class relative hurdle): Machine God has no ambient identity blocks; one class = the donor's single global best.

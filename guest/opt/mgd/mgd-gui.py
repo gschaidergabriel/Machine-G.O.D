@@ -85,11 +85,14 @@ def gwt_selftest():
         if "{" not in q.stdout:
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
-        h = subprocess.run(["python3", os.path.join(OPT, "test_mgd_gwt_hook.py")], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
-        if "{" not in h.stdout:
-            return {"ok": False, "error": "mgd_gwt_hook rc=%s stderr=%s" % (h.returncode, h.stderr[-400:])}
-        checks.update({"mgd_gwt_hook." + k: v[0] for k, v in json.loads(h.stdout[h.stdout.index("{"):]).items()})
-        return {"ok": ok and q.returncode == 0 and h.returncode == 0, "checks": checks}
+        rcs = [q.returncode]
+        for name in ("mgd_gwt_hook", "mgd_gwt_router"):
+            h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
+            if "{" not in h.stdout:
+                return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
+            checks.update({name + "." + k: v[0] for k, v in json.loads(h.stdout[h.stdout.index("{"):]).items()})
+            rcs.append(h.returncode)
+        return {"ok": ok and not any(rcs), "checks": checks}
     except (subprocess.TimeoutExpired, ValueError, OSError) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     finally:
@@ -114,9 +117,41 @@ def gwt_status():
     try:
         sett = load_json(os.path.join(HOME, ".claude", "settings.json"))
         wired = sorted(ev for ev, gs in (sett.get("hooks") or {}).items() for g in gs for h in g.get("hooks", []) if "mgd_gwt_hook" in h.get("command", ""))
-        return dict(gwt_store().status(), ok=True, hook_events=wired)
+        return dict(gwt_store().status(), ok=True, hook_events=wired, router=gwt_router(gwt_store()).status())
     except (ImportError, OSError, sqlite3.Error) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
+def gwt_router(s):
+    """the signal router of a store (who gets what, how, when, why): one per store"""
+    if getattr(s, "_router", None) is None:
+        import mgd_gwt_router
+        s._router = mgd_gwt_router.Router(s)
+    return s._router
+
+
+def gwt_collect():
+    """cheap reads of the guest's own systems (no network, no subprocess): omnipool flag, immune status.json, connector switches file"""
+    import mgd_gwt_router
+    sw = load_json(state_path("connectors.json"))
+    return mgd_gwt_router.collect(omni_ok=OMNI["ok"], immune=immune_status(), connectors={k: {"on": bool(v)} for k, v in sw.items()})
+
+
+def gwt_get(path, q):
+    """GET /api/gwt/inbox?consumer=X&since=N, /why?n=, /calibration"""
+    try:
+        r = gwt_router(gwt_store())
+        if path == "/api/gwt/inbox":
+            return 200, r.inbox(q.get("consumer", [""])[0], int(q.get("since", ["0"])[0]), int(q.get("limit", ["50"])[0]))
+        if path == "/api/gwt/why":
+            return 200, {"why": r.why(int(q.get("n", ["50"])[0]))}
+        if path == "/api/gwt/calibration":
+            return 200, {"calibration": r.calibration()}
+        return 404, {"error": "not found"}
+    except KeyError:
+        return 404, {"error": "unknown consumer"}
+    except (ValueError, ImportError, OSError, sqlite3.Error) as e:
+        return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
 def gwt_post(path, q, raw):
@@ -127,17 +162,28 @@ def gwt_post(path, q, raw):
         if path == "/api/gwt/mode":
             return 200, {"mode": s.set_mode(q.get("set", [""])[0])}
         b = json.loads(raw or b"{}")
-        cands = [c for c in b.get("cands", []) if isinstance(c, dict) and isinstance(c.get("id"), str)]
+        if isinstance(b, list):
+            b = {"signals": b} if path != "/api/gwt/signal" else b
+        cands = [c for c in (b.get("cands", []) if isinstance(b, dict) else []) if isinstance(c, dict) and isinstance(c.get("id"), str)]
         with tempfile.TemporaryDirectory(prefix="gwtd-") as d:
-            if b.get("dry"):
+            if isinstance(b, dict) and b.get("dry"):
                 s = type(s)(os.path.join(d, "d.db"))
+            rt = gwt_router(s)
+            if path == "/api/gwt/signal":
+                one = [b] if isinstance(b, dict) else [x for x in b if isinstance(x, dict)]
+                return 200, {"results": [rt.post(x.get("system", ""), x.get("kind", ""), x.get("key", ""), x.get("text", ""), x.get("severity", 0.0), x.get("value")) for x in one]}
             if path == "/api/gwt/cycle":
-                r = s.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"))
+                for x in (gwt_collect() if b.get("collect") else []) + [x for x in b.get("signals", []) if isinstance(x, dict)]:
+                    rt.post(x.get("system", ""), x.get("kind", ""), x.get("key", ""), x.get("text", ""), x.get("severity", 0.0), x.get("value"))
+                r = rt.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"), b.get("budget_chars"))
                 keep = ("relevance", "value", "rank", "admitted", "reject")
                 return 200, {"mode": r["mode"], "injected": r["injected"], "line": r["line"], "selected": [c["id"] for c in r["selected"]],
+                             "interrupts": r.get("interrupts", []), "dropped": r.get("dropped", []),
                              "excluded": r["excluded"], "scored": [dict({k: x[k] for k in keep}, id=x["cand"]["id"]) for x in r["scored"]]}
             if path == "/api/gwt/learn":
-                return 200, s.learn_turn(str(b.get("prompt", "")), cands, str(b.get("answer", "")))
+                res = s.learn_turn(str(b.get("prompt", "")), cands + rt.pending_cands(), str(b.get("answer", "")))
+                res["signals_counted"] = rt.outcome(res)   # the same attribution that trains retrieval also calibrates the router
+                return 200, res
         return 404, {"error": "not found"}
     except (ValueError, AttributeError, ImportError, OSError, sqlite3.Error) as e:
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
@@ -671,6 +717,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, epq_selftest())
             elif u.path == "/api/gwt/selftest":
                 self.reply(200, gwt_selftest())
+            elif u.path in ("/api/gwt/inbox", "/api/gwt/why", "/api/gwt/calibration"):
+                self.reply(*gwt_get(u.path, parse_qs(u.query)))
             elif u.path == "/api/gwt/status":
                 self.reply(200, gwt_status())
             elif u.path == "/api/status-check":

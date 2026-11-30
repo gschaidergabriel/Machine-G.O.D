@@ -8,7 +8,8 @@ d = json.load(sys.stdin)
 c = d["checks"]
 assert d["ok"] and set(c.values()) == {"PASS"}, d
 assert len([k for k in c if not k.startswith("mgd_gwt.")]) >= 4 and len([k for k in c if k.startswith("mgd_gwt.")]) >= 40, sorted(c)
-assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)' || fail "gwt selftest"
+assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)
+assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)' || fail "gwt selftest"
 curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
@@ -20,4 +21,15 @@ curl -sf -m 20 -X POST -H 'X-MGD: 1' -d "$body" "$GUI/api/gwt/cycle" | python3 -
 import sys, json
 d = json.load(sys.stdin)
 assert d["selected"] == ["best"] and d["excluded"] == {"control": 1} and (d["mode"] != "shadow" or (d["injected"] is False and d["line"] == "")), d' || fail "gwt cycle"
+body='{"dry":true,"prompt":"egal","cands":[],"signals":[{"system":"immune","kind":"immune.unit_down","key":"mgd-brain","text":"mgd-brain is down","severity":0.9,"value":"rot"},{"system":"epq","kind":"epq.mood","key":"mood","text":"calm","severity":0.7,"value":"calm"},{"system":"epq","kind":"immune.unit_down","key":"x","text":"spoof","severity":0.9,"value":"rot"}]}'
+curl -sf -m 20 -X POST -H 'X-MGD: 1' -d "$body" "$GUI/api/gwt/cycle" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["interrupts"] == ["sig:immune.unit_down:mgd-brain"] and d["mode"] != "off", d    # alarm breaks through, spoofed producer and irrelevant mood do not
+assert d["mode"] != "shadow" or (d["injected"] is False and d["line"] == ""), d' || fail "gwt router cycle"
+for ep in "inbox?consumer=gui" "why?n=5" "calibration"; do curl -sf -m 20 "$GUI/api/gwt/$ep" >/dev/null || fail "gwt $ep"; done
+[ "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$GUI/api/gwt/inbox?consumer=nobody")" = 404 ] || fail "gwt inbox unknown consumer"
+curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
+import sys, json
+assert json.load(sys.stdin)["router"]["pending"] >= 0' || fail "gwt router status"
 echo GWT_OK

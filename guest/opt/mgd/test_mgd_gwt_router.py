@@ -34,9 +34,9 @@ def test_unchanged_and_flapping_signals_are_gated():
         s, r = mk(d)
         T[0] = 1000
         assert r.post(**sig())["accepted"]
-        T[0] += 100
+        T[0] += 5
         assert r.post(**sig())["reason"] == "unchanged"
-        T[0] += 1
+        T[0] += 5
         assert r.post(**sig(value="orange", sev=0.6, text="x restarting"))["reason"] == "rate"   # min_interval 20 s
         T[0] += 30
         assert r.post(**sig(value="orange", sev=0.6, text="x restarting"))["accepted"]

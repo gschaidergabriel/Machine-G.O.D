@@ -33,3 +33,9 @@ Goal (Immortal, 2026-11-30): all systems converge in the GWT and exchange, but n
 ## Limits (stated, not hidden)
 
 Trust is measured against word overlap between payload and answer (the port's attribution), not against whether the answer was better. Interrupt text is advice, not an order. EPQ and Retina collectors are not built.
+
+## Measured (2026-11-30, in the VM, dry cycle with `collect:true`)
+
+The guest collectors read real state: right after boot the immune daemon had restarted `mgd-gui.service` (orange, severity .6). The router posted it, did NOT interrupt Claude (`not_interrupt`: below the .8 alarm level) and kept it for the pull consumers; a few seconds later all four units were `gruen`.
+Side finding (not fixed here, other area): `mgd-immune` restarts `mgd-gui.service` several times during boot (incident log shows 4 restarts), probably probing the unit before it is up.
+Test status: `test_mgd_gwt_router.py` 16 checks, `tests/t_gwt.sh` covers the endpoints (spoofed producer rejected, alarm interrupts, unknown consumer 404), `tests/run_all.sh` = 13 of 13 `t_*.sh` OK.

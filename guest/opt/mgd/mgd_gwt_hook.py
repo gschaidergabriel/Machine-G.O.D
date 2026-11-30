@@ -103,7 +103,7 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
             if not cands:
                 return ""
             save_pending(state_dir, sid, prompt, cands)
-            body = {"prompt": prompt, "cands": cands}
+            body = {"prompt": prompt, "cands": cands, "collect": True}
             resp = _post(f"{base_url}/api/gwt/cycle", body)
             if resp.get("mode") == "active" and resp.get("injected") and resp.get("line"):
                 return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": resp["line"]}})
