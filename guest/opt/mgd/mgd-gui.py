@@ -86,7 +86,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_cdaemon"):
+        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_cdaemon", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -259,12 +259,27 @@ def gwt_cdaemon():
     return _cd
 
 
+_eea = None
+
+
+def gwt_eea():
+    """EEA layer next to the ticks: shadow by default, ~/.machine-god/cdaemon/EEA_HYBRID adds one extra reflection per ignition, EEA_AUS turns it off"""
+    global _eea
+    if _eea is None:
+        import mgd_eea
+        _eea = mgd_eea.EEA(gwt_cdaemon(), os.path.join(HOME, ".local", "share", "gwt-immune", "eea.db"))
+    _eea.mode = "hybrid" if os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "EEA_HYBRID")) else "shadow"
+    return _eea
+
+
 def gwt_cdaemon_loop():
     time.sleep(120)                                     # boot first
     while True:
         try:
             if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "AUS")):
                 gwt_cdaemon().tick()
+                if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "EEA_AUS")):
+                    gwt_eea().step()                    # event layer IN ADDITION to the ticks (user order 2026-12-01)
         except Exception:                               # noqa: BLE001
             pass
         time.sleep(5)
@@ -967,6 +982,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, dict(gwt_okulus().status(), gate_on=os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "VORSTUFE_GATE_AN"))))
             elif u.path == "/api/gwt/collectors":
                 self.reply(200, dict(_collected))
+            elif u.path == "/api/cdaemon/eea":
+                self.reply(200, gwt_eea().metrics())
             elif u.path == "/api/cdaemon":
                 self.reply(200, gwt_cdaemon().status())
             elif u.path == "/api/omni/roles":
@@ -1010,6 +1027,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, roles_post(u.path, q))
         if u.path == "/api/gwt/collectors/tick":
             return self.reply(200, gwt_collectors_tick())
+        if u.path == "/api/cdaemon/eea/step":
+            return self.reply(200, {"decision": gwt_eea().step(), "metrics": gwt_eea().metrics()})
         if u.path == "/api/cdaemon/tick":
             return self.reply(200, {"fired": gwt_cdaemon().tick_all(), "status": gwt_cdaemon().status()})
         if u.path == "/api/gwt/okulus/tick":
