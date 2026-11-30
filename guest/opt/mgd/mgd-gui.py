@@ -25,6 +25,44 @@ def read_key():
         return ""
 
 
+def epq_status(probe=False):
+    """EPQ (gefuehl layer: personality set-points + drift, topic feelings, functional emotions) as it runs in the guest; state lives on the persistent brain disk"""
+    gd = os.path.join(HOME, ".claude", "hooks", "gefuehl", "claude_gefuehl.py")
+    if not os.path.exists(gd):
+        return {"ok": False, "error": "gefuehl layer not present in the guest"}
+    env = child_env()
+
+    def run(*a, inp=None, e=None):
+        p = subprocess.run(["python3", "-I", gd] + list(a), capture_output=True, text=True, timeout=60, env=e or env, input=inp)
+        return p.stdout.strip()
+    try:
+        ctx = ""
+        if probe:   # the hook records a turn in the EPQ state: only on request, never from the UI poll
+            tmp = tempfile.mkdtemp(prefix="epq-")   # throw-away state: the probe must not change the real personality, and a fresh state always answers
+            try:
+                hook = run("hook", inp=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "mgd-epq-probe", "prompt": "status"}), e=dict(env, GEFUEHL_STATE_DIR=tmp))
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+            ctx = json.loads(hook)["hookSpecificOutput"]["additionalContext"] if hook else ""
+        feel = run("gefuehle")
+        sett = load_json(os.path.join(HOME, ".claude", "settings.json"))
+        wired = sorted(ev for ev, gs in (sett.get("hooks") or {}).items() for g in gs for h in g.get("hooks", []) if "gefuehl" in h.get("command", ""))
+        line = [l for l in feel.splitlines() if l.startswith("Gefuehl:")]
+        return {"ok": bool(feel) and (bool(ctx) or not probe), "hook_output": ctx, "state_dir": env["GEFUEHL_STATE_DIR"], "on_brain_disk": "/.brain/" in env["GEFUEHL_STATE_DIR"], "hook_events": wired,
+                "stimmung": line[0].split("(")[0].replace("Gefuehl:", "").strip() if line else "ausgeglichen", "charakter": run("charakter"), "gefuehle": feel}
+    except (subprocess.TimeoutExpired, ValueError, KeyError, OSError) as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
+def epq_selftest():
+    gd = os.path.join(HOME, ".claude", "hooks", "gefuehl", "claude_gefuehl.py")
+    try:
+        p = subprocess.run(["python3", "-I", gd, "selftest"], capture_output=True, text=True, timeout=150, env=child_env())
+        return {"ok": p.returncode == 0 and "SELFTEST OK" in p.stdout, "result": (p.stdout.strip().splitlines() or [""])[-1], "stderr": p.stderr[-300:]}
+    except (subprocess.TimeoutExpired, OSError) as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
 def gwt_selftest():
     """run the Global Workspace bus checks (frank3_gwt) inside the guest on a throw-away DB: bounded queue, conservation law, failure drill, registry"""
     star = os.path.join(HOME, ".claude", "star")
@@ -132,7 +170,7 @@ def auth_set(m):
 def child_env():
     e = dict(os.environ)
     e.update(HOME=HOME, TERM="xterm-256color", PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-             MACHINE_GOD_OMNIPOOL="0", MG_GRID="1", MG_DATA_DIR=os.path.join(HOME, ".machine-god"),
+             MACHINE_GOD_OMNIPOOL="0", MG_GRID="1", GEFUEHL_STATE_DIR=os.path.join(HOME, ".brain", "gefuehl"), MG_DATA_DIR=os.path.join(HOME, ".machine-god"),
              MG_CONFIG_DIR=os.path.join(HOME, ".config", "machine-god"), ANTHROPIC_BASE_URL=BASE,
              SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt", DISABLE_TELEMETRY="1", DISABLE_AUTOUPDATER="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     k = read_key()
@@ -147,7 +185,7 @@ def child_env():
     else:   # subscription route: the CLI uses its own login, so nothing of ours may override it
         for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL"):
             e.pop(v, None)
-    for d in (e["MG_DATA_DIR"], e["MG_CONFIG_DIR"], os.path.join(HOME, "workspace")):
+    for d in (e["MG_DATA_DIR"], e["MG_CONFIG_DIR"], e["GEFUEHL_STATE_DIR"], os.path.join(HOME, "workspace")):
         os.makedirs(d, exist_ok=True)
     return e
 
@@ -401,7 +439,7 @@ button{background:#3a0c0c;color:#fff;border:1px solid #611;border-radius:4px;cur
 #mp .m{display:block;width:100%;text-align:left;margin:1px 0;padding:3px 8px}#mp .m.cur{background:#7a1414}#mp .m.dis{opacity:.4;cursor:not-allowed}
 #msg{color:#a66;font-size:12px;align-self:center;margin-left:8px}
 </style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="omni">Omni Brain</div>
-<button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="msg"></span>
+<button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="epq" class="pill none" title="EPQ" style="margin-left:6px;cursor:default">EPQ: …</span><span id="msg"></span>
 <button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
@@ -427,7 +465,9 @@ document.getElementById("au").onclick=async()=>{const d=await loadAuth();const n
  const r=await J("/api/auth?set="+nx,{method:"POST",headers:{"X-MGD":"1"}});msg(r.error?r.error:"auth mode "+r.mode+" -> "+r.effective+" ("+r.applies+")");loadAuth()};
 loadAuth();setInterval(loadAuth,20000);
 document.getElementById("mb").onclick=()=>{const mp=document.getElementById("mp");mp.style.display=mp.style.display=="block"?"none":"block"};
-loadModels();loadConn();setInterval(loadConn,20000);
+async function loadEpq(){const d=await J("/api/epq");const e=document.getElementById("epq");
+ e.textContent="EPQ: "+(d.ok?(d.stimmung||"on"):"off");e.title=d.ok?d.charakter+"\\n\\n"+d.gefuehle+"\\n\\nstate: "+d.state_dir:(d.error||"unavailable")}
+loadModels();loadConn();loadEpq();setInterval(loadConn,20000);setInterval(loadEpq,60000);
 const BAR=[["/mode ",[["Default","default"],["Auto","auto"],["Accept Edits","acceptEdits"],["Plan","plan"],["Don't Ask","dontAsk"]]],
  ["/model ",[["Default","default"],["Opus 5.5","opus"],["Fable 5.2","fable"],["Sonnet 5.5","sonnet"],["Haiku 5.5","haiku"]]],
  ["/effort ",[["Low","low"],["Medium","medium"],["High","high"],["XHigh","xhigh"],["Max","max"]]],["/fast",null]];
@@ -568,6 +608,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, auth_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
+            elif u.path == "/api/epq":
+                self.reply(200, epq_status("probe=1" in (u.query or "")))
+            elif u.path == "/api/epq/selftest":
+                self.reply(200, epq_selftest())
             elif u.path == "/api/gwt/selftest":
                 self.reply(200, gwt_selftest())
             elif u.path == "/api/status-check":
