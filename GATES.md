@@ -64,25 +64,25 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: ROLES_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=6e3cad4c419918c386e1e3a0f2f1823a469b6e9ebdc396ac1961846123916f6a; exit=0; EXPECT=matched; output-sha256=28a116725c7318b76c3138ebea54a794cc0cb0113fb67c4bdc3a50e8d31a882d; output-bytes=9; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G13: roles are live in the VM: GET /api/omni/roles lists the three roles with a current model, and a respawn of a role proves a new model with a real call
+- [x] G13: roles are live in the VM: GET /api/omni/roles lists the three roles with a current model, and a respawn of a role proves a new model with a real call
   CHECK: env MGD_GUI_PORT=8861 bash tests/t_roles_live.sh
   EXPECT: ROLES_LIVE_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=0a47eddb7f433e94733a06badb5bec533ca70071efd21b5d28e8b2686cfdd86a; exit=0; EXPECT=matched; output-sha256=a1c01373d95449d3a905ac40e66e55af22150f5bf336591619648c1187c30227; output-bytes=14; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G14: open point a: the cause of the GUI restart by mgd-immune at boot is found with a failing test first, fixed, and the test passes
+- [x] G14: open point a: the cause of the GUI restart by mgd-immune at boot is found with a failing test first, fixed, and the test passes
   CHECK: env MGD_GUI_PORT=8861 bash tests/t_immune_boot.sh
   EXPECT: IMMUNE_BOOT_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=5ff10105417b6db5536115ebae5a7e492bbebab0de9799002d2fa7d941bf260e; exit=0; EXPECT=matched; output-sha256=948c49e0de0dbe83c0853bee5ac1d3f42bc758c821e1c69b683d30beb66c30cf; output-bytes=15; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G15: open point b: the immune system armed in the VM acts end to end (observes, settles or rolls back) and leaves its history in its own db
+- [x] G15: open point b: the immune system armed in the VM acts end to end (observes, settles or rolls back) and leaves its history in its own db
   CHECK: env MGD_GUI_PORT=8861 bash tests/t_immune_armed.sh
   EXPECT: IMMUNE_ARMED_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=f557c4a6e5bf468f9e40c2aec8dbbbbebc1239c126599e4cba1a746ffdf7bf9a; exit=0; EXPECT=matched; output-sha256=d50f7d851e347ec940dda177eb2d8efcc1d8715fac06fea6e98af2b0205afdf3; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G16: open point c: EPQ and Retina collectors post into the router (own kinds, no duplicate of session 1e62c224's EPQ work)
+- [x] G16: open point c: EPQ and Retina collectors post into the router (own kinds, no duplicate of session 1e62c224's EPQ work)
   CHECK: env MGD_GUI_PORT=8861 bash tests/t_collectors.sh
   EXPECT: COLLECTORS_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=347b2cd19341c671d39d06ea2678c9da4acd8db4752dd65bb982f0d7a884e6c4; exit=0; EXPECT=matched; output-sha256=c02a27868801288a2bf05064e7e5d8741f276b64b04b041351850cd22bbd44e0; output-bytes=14; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
 - [x] G17: the stop problem is explained from measurement and fixed without touching global hooks: a session-bound ledger holds only the bound session, and the doc says why
   CHECK: bash -c 'D=/home/immortal369/repos/github_all/agentzero-2026-08-22-prototype; test -f $D/.unlazy/mgd-keepgoing/session && test -f $D/.unlazy/idle/GATES.md && grep -q MAX_BLOCKS docs/KEEP_GOING.md && r1=$(echo "{\"cwd\":\"$D\",\"session_id\":\"nobody\"}" | node $HOME/.claude/skills/unlazy/scripts/stop-hook.mjs) && echo "$r1" | grep -q "not blocking" && echo KEEPGOING_OK'
