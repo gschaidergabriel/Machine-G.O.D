@@ -1,0 +1,17 @@
+[Unit]
+Description=MGD GUI server (xterm + pty bridge)
+After=mgd-net.service mgd-data.service mgd-relay.service
+Requires=mgd-data.service
+
+[Service]
+Type=simple
+User=mg
+Group=mg
+WorkingDirectory=/home/mg
+EnvironmentFile=/etc/mgd-env
+ExecStart=/usr/bin/python3 /opt/mgd/mgd-gui.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

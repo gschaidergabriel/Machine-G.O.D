@@ -1,0 +1,12 @@
+[Unit]
+Description=MGD relay 127.0.0.1:8799 to the omnipool forward
+After=mgd-net.service
+Before=mgd-gui.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/mgd/mgd-relay.py
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=MGD local status.claude.com answer (reports the omnipool state)
+After=mgd-relay.service
+Before=mgd-gui.service
+
+[Service]
+ExecStartPre=/bin/sh -c 'grep -q status.claude.com /etc/hosts || echo "127.0.0.1 status.claude.com" >> /etc/hosts'
+ExecStartPre=/bin/sh -c 'mkdir -p /etc/ssl/certs; grep -qs "$(sed -n 2p /opt/mgd/status/ca.pem)" /etc/ssl/certs/ca-certificates.crt || cat /opt/mgd/status/ca.pem >> /etc/ssl/certs/ca-certificates.crt'
+ExecStart=/usr/bin/python3 /opt/mgd/mgd-status.py
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

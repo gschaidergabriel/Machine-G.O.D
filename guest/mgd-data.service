@@ -1,0 +1,11 @@
+[Unit]
+Description=MGD data disk on /home/mg
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mkdir -p /home/mg; grep -q " /home/mg " /proc/mounts || mount -t ext4 /dev/vdb /home/mg'
+
+[Install]
+WantedBy=multi-user.target

@@ -4,3 +4,4 @@ __pycache__/
 *.qcow2
 secret/
 stage/
+guest/generated/

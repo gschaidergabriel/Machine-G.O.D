@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""mgd-sync: port the host Claude Code configuration into the guest data disk (layer 1), without local-model hooks and without secrets.
+  mgd_sync.py          build $MGD_HOME/stage/home-mg + LOCAL_MODEL_EXCLUDED.md + $MGD_HOME/data.img, print SYNC_DONE
+  mgd_sync.py --audit  re-detect local-model use on the staged config, print 'violations: N', rc 0 only if N == 0"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import localmodel as lm  # noqa: E402
+
+MGD_HOME = os.environ.get("MGD_HOME") or os.path.expanduser("~/mgd")
+SRC = os.environ.get("MGD_SRC_HOME") or os.path.expanduser("~")
+STAGE = os.path.join(MGD_HOME, "stage")
+GUEST = os.path.join(STAGE, "home-mg")
+HOST_HOME, GUEST_HOME = "/home/immortal369", "/home/mg"
+MEMORY_SRC = os.path.join(SRC, ".claude/projects/-home-immortal369-repos-github-all-agentzero-2026-08-22-prototype/memory")
+SKIP_DIRS = {"rl2", "emb", "run", "__pycache__", ".git", "node_modules", "backups"}
+SKIP_FILE = re.compile(r"(?i)\.(db|sqlite3?|npz|npy|gguf|log|pyc)$|\.db-|\.bak|\.backup")
+SECRET_NAME = re.compile(r"(?i)keys?\.env|\.key$|\.pem$|cookie|token|secret|credential|id_rsa|id_ed25519|vault|last-resort|\.ssh|\.netrc|\.gnupg|auth\.json")
+SECRET_TEXT = {"github-oauth": r"gho_[A-Za-z0-9]{20}", "github-pat": r"ghp_[A-Za-z0-9]{20}", "sk-key": r"sk-[A-Za-z0-9]{30}",
+               "nvapi": r"nvapi-[A-Za-z0-9_-]{20}", "google-api": r"AIza[0-9A-Za-z_-]{30}", "slack": r"xox[bap]-[A-Za-z0-9-]{20}",
+               "private-key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----"}
+SECRET_RE = {k: re.compile(v) for k, v in SECRET_TEXT.items()}
+DROP_SETTINGS = ("statusLine", "enabledPlugins", "extraKnownMarketplaces", "voice", "voiceEnabled", "sandbox", "model")
+DROP_ENV = ("CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_CODE_SUBAGENT_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
+            "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL")
+stats = {"files": 0, "bytes": 0, "secrets_dropped": 0}
+dropped = []
+
+
+def say(msg):
+    print(msg, flush=True)
+
+
+def is_text(raw):
+    return b"\0" not in raw[:8192]
+
+
+def copy_file(src, dst):
+    """copy with path rewrite; drop files that contain secret-like text. returns True if copied"""
+    if os.path.islink(src) or not os.path.isfile(src) or SECRET_NAME.search(os.path.basename(src)):
+        return False
+    if os.path.getsize(src) > 3 << 20 or SKIP_FILE.search(os.path.basename(src)):
+        return False
+    raw = open(src, "rb").read()
+    if is_text(raw):
+        text = raw.decode("utf-8", "replace")
+        for name, rx in SECRET_RE.items():
+            if rx.search(text):
+                dropped.append("- %s: pattern %s" % (src.replace(SRC, "~"), name))
+                stats["secrets_dropped"] += 1
+                return False
+        raw = text.replace(HOST_HOME, GUEST_HOME).encode("utf-8")
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "wb") as f:
+        f.write(raw)
+    os.chmod(dst, os.stat(src).st_mode & 0o777)
+    stats["files"] += 1
+    stats["bytes"] += len(raw)
+    return True
+
+
+def copy_tree(src, dst, skip_dirs=SKIP_DIRS):
+    if not os.path.isdir(src):
+        return
+    for dp, dns, fns in os.walk(src):
+        dns[:] = [d for d in dns if d not in skip_dirs and not d.startswith("backup") and ".bak" not in d
+                  and not os.path.islink(os.path.join(dp, d)) and not SECRET_NAME.search(d)]
+        for fn in fns:
+            copy_file(os.path.join(dp, fn), os.path.join(dst, os.path.relpath(os.path.join(dp, fn), src)))
+
+
+def filter_settings():
+    s = json.load(open(os.path.join(SRC, ".claude/settings.json")))
+    s = json.loads(json.dumps(s).replace(HOST_HOME, GUEST_HOME))
+    for k in DROP_SETTINGS:
+        s.pop(k, None)
+    for k in DROP_ENV:
+        (s.get("env") or {}).pop(k, None)
+    local_lines, not_ported, kept = [], [], 0
+    hooks = s.get("hooks") or {}
+    for ev in list(hooks):
+        groups = []
+        for g in hooks[ev]:
+            keep = []
+            for h in g.get("hooks", []):
+                cmd = h.get("command", "")
+                short = cmd.replace("\n", " ")[:120]
+                _, missing = lm.resolve_tokens(cmd, GUEST)
+                hits = lm.closure_hits(cmd, GUEST, roots=(os.path.join(GUEST, ".claude/star"),))
+                if missing:
+                    not_ported.append("- %s: %s :: script not in ported tree (%s)" % (ev, short, missing[0].replace(GUEST, "~")))
+                elif hits:
+                    local_lines.append("- %s: %s :: %s in %s" % (ev, short, hits[0][1], hits[0][0].replace(GUEST, "~")))
+                else:
+                    keep.append(h)
+                    kept += 1
+            if keep:
+                groups.append(dict(g, hooks=keep))
+        if groups:
+            hooks[ev] = groups
+        else:
+            del hooks[ev]
+    return s, kept, local_lines, not_ported
+
+
+def write_reports(local_lines, not_ported, skill_flags):
+    head = ["# Local-model items excluded from the guest (static detector, approximate)", "# patterns: " + lm.PATTERN.pattern[:200], ""]
+    body = local_lines + skill_flags or ["- (none detected)"]
+    open(os.path.join(STAGE, "LOCAL_MODEL_EXCLUDED.md"), "w").write("\n".join(head + body) + "\n")
+    open(os.path.join(STAGE, "NOT_PORTED.md"), "w").write("# Hooks not ported (script outside the ported tree; later layers or host-only)\n\n" + "\n".join(not_ported or ["- (none)"]) + "\n")
+    open(os.path.join(STAGE, "SECRETS_DROPPED.md"), "w").write("# Files dropped by the secret filter (names only)\n\n" + "\n".join(dropped or ["- (none)"]) + "\n")
+    os.makedirs(os.path.join(GUEST, ".mgd"), exist_ok=True)
+    for n in ("LOCAL_MODEL_EXCLUDED.md", "NOT_PORTED.md"):
+        shutil.copy(os.path.join(STAGE, n), os.path.join(GUEST, ".mgd", n))
+
+
+def build_data_image():
+    build = os.path.join(STAGE, "build")
+    shutil.rmtree(build, ignore_errors=True)
+    shutil.copytree(GUEST, build, symlinks=True)
+    # brain disk (vdc) is mounted on .brain; the RL2/unified.db paths the hooks expect point into it
+    os.makedirs(os.path.join(build, ".brain"))
+    for link, target in ((".local/share/agentzero", "/home/mg/.brain/agentzero"), (".local/share/rl2-embed", "/home/mg/.brain/rl2-embed"),
+                         (".claude/star/rl2", "/home/mg/.brain/rl2")):
+        os.makedirs(os.path.dirname(os.path.join(build, link)), exist_ok=True)
+        os.symlink(target, os.path.join(build, link))
+    os.makedirs(os.path.join(build, "home"))  # shim: /home/mg inside the image resolves to the disk root, so path checks on the raw image work
+    os.symlink("..", os.path.join(build, "home", "mg"))
+    key = os.path.join(MGD_HOME, "secret", "omni.key")
+    if os.path.isfile(key):
+        sd = os.path.join(build, ".secret")
+        os.makedirs(sd, mode=0o700, exist_ok=True)
+        shutil.copy(key, os.path.join(sd, "omni.key"))
+        os.chmod(os.path.join(sd, "omni.key"), 0o600)
+    else:
+        say("WARN omni.key missing")
+    img = os.path.join(MGD_HOME, "data.img")
+    if os.path.exists(img):
+        os.remove(img)
+    with open(img, "wb") as f:
+        f.truncate(8 << 30)
+    env = dict(os.environ, B=build, I=img)
+    p = subprocess.run(["fakeroot", "sh", "-c", 'chown -R 1000:1000 "$B" && mke2fs -q -t ext4 -L mgdata -d "$B" "$I"'],
+                       env=env, capture_output=True, text=True)
+    shutil.rmtree(build, ignore_errors=True)
+    if p.returncode != 0:
+        say("\n".join((p.stderr or p.stdout).splitlines()[-10:]))
+        sys.exit(1)
+    if subprocess.run(["e2fsck", "-fn", img], capture_output=True).returncode != 0:
+        say("e2fsck failed on data.img")
+        sys.exit(1)
+
+
+def sync():
+    shutil.rmtree(STAGE, ignore_errors=True)
+    os.makedirs(GUEST)
+    for rel in (".claude/CLAUDE.md", "CLAUDE.md"):
+        copy_file(os.path.join(SRC, rel), os.path.join(GUEST, rel))
+    for sub in ("hooks", "skills", "star"):
+        copy_tree(os.path.join(SRC, ".claude", sub), os.path.join(GUEST, ".claude", sub))
+    # RL2 code (the generic skip of directories named rl2 is meant for the huge state dir star/rl2, not for the code)
+    copy_tree(os.path.join(SRC, ".claude/star/modules/rl2"), os.path.join(GUEST, ".claude/star/modules/rl2"), skip_dirs={"__pycache__", ".git"})
+    copy_tree(MEMORY_SRC, os.path.join(GUEST, ".claude/projects/-home-mg-workspace/memory"), skip_dirs=set())
+    settings, kept, local_lines, not_ported = filter_settings()
+    os.makedirs(os.path.join(GUEST, ".claude"), exist_ok=True)
+    json.dump(settings, open(os.path.join(GUEST, ".claude/settings.json"), "w"), indent=2)
+    skill_flags = []
+    sk = os.path.join(GUEST, ".claude/skills")
+    for name in sorted(os.listdir(sk)) if os.path.isdir(sk) else []:
+        hits = [h for dp, _, fns in os.walk(os.path.join(sk, name)) for fn in fns for h in lm.scan_file(os.path.join(dp, fn))]
+        if hits:
+            skill_flags.append("- skill %s: %s (kept, flagged)" % (name, hits[0]))
+    write_reports(local_lines, not_ported, skill_flags)
+    try:   # pre-answer the CLI's "use this API key?" prompt (its default answer is No, which would bypass the omnipool): store the key's last 20 chars, never the key
+        okey = open(os.path.join(os.environ.get("MGD_HOME", os.path.expanduser("~/mgd")), "secret", "omni.key")).read().strip()
+    except OSError:
+        okey = ""
+    json.dump({"hasCompletedOnboarding": True, "theme": "dark", "customApiKeyResponses": {"approved": [okey[-20:]] if okey else [], "rejected": []}, "projects": {
+        "/home/mg": {"hasTrustDialogAccepted": True, "allowedTools": []},
+        "/home/mg/workspace": {"hasTrustDialogAccepted": True, "allowedTools": []}}}, open(os.path.join(GUEST, ".claude.json"), "w"), indent=2)
+    for d in ("workspace", ".machine-god", ".config/machine-god", ".local/share"):
+        os.makedirs(os.path.join(GUEST, d), exist_ok=True)
+    nskills = len([d for d in os.listdir(sk)]) if os.path.isdir(sk) else 0
+    say("hooks kept=%d excluded=%d not_ported=%d skills=%d files=%d bytes=%d secret_files_dropped=%d" % (
+        kept, len(local_lines), len(not_ported), nskills, stats["files"], stats["bytes"], stats["secrets_dropped"]))
+    build_data_image()
+    say("SYNC_DONE")
+
+
+def audit():
+    sj = os.path.join(GUEST, ".claude/settings.json")
+    if not os.path.isfile(sj):
+        say("violation: no staged config")
+        say("violations: 1")
+        return 1
+    n = 0
+    s = json.load(open(sj))
+    for ev, groups in (s.get("hooks") or {}).items():
+        for g in groups:
+            for h in g.get("hooks", []):
+                for f, snip in lm.closure_hits(h.get("command", ""), GUEST, roots=(os.path.join(GUEST, ".claude/star"),)):
+                    say("violation: %s: %s: %s" % (ev, f.replace(GUEST, "~"), snip))
+                    n += 1
+    for snip in lm.scan_text(open(sj).read()):
+        say("violation: settings.json: %s" % snip)
+        n += 1
+    say("violations: %d" % n)
+    return 0 if n == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(audit() if "--audit" in sys.argv else sync())
