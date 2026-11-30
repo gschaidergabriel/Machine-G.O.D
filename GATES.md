@@ -14,10 +14,10 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: HOOK_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=8fcc94e4b4c14ac6982beb05cf2ee0ca1e2e910387b286d250f23cab039a3ddf; exit=0; EXPECT=matched; output-sha256=e0cb60ae550fb9d99357a957b223bae8f6ec8fae497755449b87ceaaa5c9a382; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G3: every VM acceptance script ends with its OK marker (13 of 13), router endpoints included
+- [x] G3: every VM acceptance script ends with its OK marker (13 of 13), router endpoints included
   CHECK: env MGD_GUI_PORT=8861 bash tests/run_all.sh
   EXPECT: ALL_T_OK 13
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=78d36d5150fee5f18670fdadcd00891e3878559386db8c7eff811d50f56ec937; exit=0; EXPECT=matched; output-sha256=7113af120bd23ae0e07d6577e202c99f6616ebb1eceb9fb67174704ed54fc880; output-bytes=12; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
 - [x] G4: no key-like strings in the GWT files
   CHECK: bash -c '! grep -rEn "sk-[A-Za-z0-9_-]{16,}|Bearer [A-Za-z0-9]{20,}" guest/opt/mgd/mgd_gwt*.py docs/GWT_*.md && echo NOSECRET_OK'
