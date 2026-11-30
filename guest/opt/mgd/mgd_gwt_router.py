@@ -13,12 +13,15 @@ KINDS = {  # kind -> policy: producing system, class/lane, base significance, tt
     "connector.changed": dict(system="connectors", cls="state", lane="state", base=0.4, ttl=600, min_interval=5),
     "epq.mood": dict(system="epq", cls="candidate", lane="percept", base=0.5, ttl=900, min_interval=60),
     "retina.percept": dict(system="retina", cls="candidate", lane="percept", base=0.6, ttl=120, min_interval=5),
+    "vorstufe.package": dict(system="vorstufe", cls="candidate", lane="thought", base=0.6, ttl=600, min_interval=10),   # the thinking pre-stage's pre-filtered package (router carries the short summary; the dense block travels via the Auswertung)
+    "okulus.urteil": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),         # Okulus: seeing/hearing, already judged (same: summary here, dense line in the Auswertung)
 }
 CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from a bounded inbox
     "claude": dict(mode="inject", kinds=None, min_sig=0.35, interrupt_sev=0.8),
     "gui": dict(mode="pull", kinds=None, min_sig=0.0),
     "immune": dict(mode="pull", kinds=("omni.backend",), min_sig=0.4),
     "epq": dict(mode="pull", kinds=("immune.unit_down", "omni.backend"), min_sig=0.6),
+    "okulus": dict(mode="pull", kinds=None, min_sig=0.0),   # Okulus reads what the GWT carries (its "GRID" ears), never its own posts
 }
 _SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?i:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Za-z0-9+/_-]{32,}")
 

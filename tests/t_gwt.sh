@@ -10,7 +10,8 @@ assert d["ok"] and set(c.values()) == {"PASS"}, d
 assert len([k for k in c if not k.startswith("mgd_gwt.")]) >= 4 and len([k for k in c if k.startswith("mgd_gwt.")]) >= 40, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)
-assert len([k for k in c if k.startswith("mgd_gwt_immune.")]) >= 14, sorted(c)' || fail "gwt selftest"
+assert len([k for k in c if k.startswith("mgd_gwt_immune.")]) >= 14, sorted(c)
+assert len([k for k in c if k.startswith("mgd_vorstufe.")]) >= 11 and len([k for k in c if k.startswith("mgd_okulus.")]) >= 16, sorted(c)' || fail "gwt selftest"
 curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
@@ -46,4 +47,20 @@ curl -sf -m 60 -X POST -H 'X-MGD: 1' "$GUI/api/gwt/immune/daily" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
 assert d["status"] in ("insufficient_data", "no_llm", "too_soon", "planned", "rejected", "error", "halted"), d' || fail "gwt immune daily"
+curl -sf -m 20 "$GUI/api/gwt/okulus" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert "bilanz" in d and "entlastung" in d and d["gate_on"] in (True, False), d' || fail "gwt okulus status"
+curl -sf -m 20 "$GUI/api/gwt/vorstufe" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert "lessons" in d and "off" in d and "llm" in d, d' || fail "gwt vorstufe status"
+curl -sf -m 20 -X POST -H 'X-MGD: 1' "$GUI/api/gwt/okulus/tick" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["result"] in ("aus", "druck", "keine_sicht", "unveraendert", "zu_frueh", "gewoehnt", "fehler", "unbrauchbar", "gedacht"), d' || fail "gwt okulus tick"
+curl -sf -m 60 -X POST -H 'X-MGD: 1' -d '{"prompt":"egal","cands":[]}' "$GUI/api/gwt/auswertung" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert "line" in d and "vorstufe" in d and d["mode"] in ("off", "shadow", "active"), d' || fail "gwt auswertung"
 echo GWT_OK

@@ -84,9 +84,9 @@ def run_rl2(prompt: str, cmd: list = None, timeout: int = 6) -> str:
         return ""
 
 
-def _post(url: str, body: dict) -> dict:
+def _post(url: str, body: dict, timeout: int = 3) -> dict:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "X-MGD": "1"})
-    with urllib.request.urlopen(req, timeout=3) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode())
 
 
@@ -104,7 +104,13 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
                 return ""
             save_pending(state_dir, sid, prompt, cands)
             body = {"prompt": prompt, "cands": cands, "collect": True}
-            resp = _post(f"{base_url}/api/gwt/cycle", body)
+            if (Path.home() / ".machine-god" / "gwt-vorstufe" / "ON").exists():   # armed: the GWT answers with its ONE evaluation text (Okulus + pre-stage + signals); a model call, so it takes seconds
+                try:
+                    resp = _post(f"{base_url}/api/gwt/auswertung", body, timeout=40)
+                except Exception:
+                    resp = _post(f"{base_url}/api/gwt/cycle", body)
+            else:
+                resp = _post(f"{base_url}/api/gwt/cycle", body)
             if resp.get("mode") == "active" and resp.get("injected") and resp.get("line"):
                 return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": resp["line"]}})
             return ""

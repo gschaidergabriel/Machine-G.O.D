@@ -86,7 +86,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune"):
+        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -169,6 +169,61 @@ def gwt_immune_view(path, q=None, post=False):
                          models_recent=im.history("models", 5), lessons_recent=im.lessons(5))
     except (ImportError, OSError, sqlite3.Error) as e:
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
+_okulus = _vorstufe = None
+
+
+def gwt_okulus():
+    """Okulus (seeing/hearing pre-stage): own tables okulus_* in its OWN db file on the brain disk (gwt-immune/okulus.db; never the shared unified.db: a VM kill mid-write leaves a hot journal there that RL2's read-only index sync cannot read, and it then drops every db document from the index), own Retina only, thinks through the omnipool; flags in ~/.machine-god/okulus/ (AUS, VORSTUFE_GATE_AN)"""
+    global _okulus
+    if _okulus is None:
+        import mgd_okulus, mgd_gwt_immune as I
+        try:
+            import mgd_retina                           # own Retina only; without the module Okulus simply has no eyes
+            eyes = mgd_okulus.own_retina(mgd_retina.Retina(os.path.join(HOME, ".machine-god", "retina")))
+        except Exception:                               # noqa: BLE001
+            eyes = None
+        key = os.path.join(HOME, ".secret", "omni.key")
+        _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
+                                    retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
+                                    picker=I.omni_picker(BASE, klasse="reason"), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+    return _okulus
+
+
+def gwt_okulus_loop():
+    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none)"""
+    while True:
+        try:
+            if OMNI["ok"]:
+                gwt_okulus().tick()
+        except Exception:
+            pass
+        time.sleep(30)
+
+
+def gwt_vorstufe():
+    """the unnamed pre-stage for the thinking: omnipool only; self-queries go to the guest's RL2; lessons persist in the GWT store (KV 'vorstufe_lessons')"""
+    global _vorstufe
+    if _vorstufe is None:
+        import mgd_vorstufe, mgd_gwt_immune as I, mgd_gwt_hook as H
+        key, s = os.path.join(HOME, ".secret", "omni.key"), gwt_store()
+        search = lambda q: [{"id": c["id"], "text": c["payload"]} for c in H.parse_rl2(H.run_rl2(q))[:4]]
+        _vorstufe = mgd_vorstufe.Vorstufe(I.omni_llm(BASE, key) if os.path.isfile(key) else None, I.omni_picker(BASE, klasse="json"), search=search,
+                                          lessons=list(s._get("vorstufe_lessons") or []), on_lessons=lambda ls: s._put("vorstufe_lessons", ls))
+    return _vorstufe
+
+
+def gwt_auswertung(b):
+    """POST /api/gwt/auswertung {prompt,cands}: the GWT's ONE evaluation text for the main entity = LAGE (Okulus) + DENKEN (pre-stage incl. world model) + SIGNALE (router line)"""
+    import mgd_vorstufe
+    s, vs = gwt_store(), gwt_vorstufe()
+    rt, cands = gwt_router(s), [c for c in b.get("cands", []) if isinstance(c, dict) and isinstance(c.get("id"), str)]
+    res = vs.run(str(b.get("prompt", "")), [{"id": c["id"], "text": c.get("payload") or c.get("text", "")} for c in cands]) if vs.llm and not os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")) else {"ok": False, "block": "", "error": "off"}
+    vs.post(rt, res)
+    r = rt.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"), b.get("budget_chars"))
+    text = mgd_vorstufe.auswertung(gwt_okulus().latest_line(), res.get("block", ""), r["line"] if r["injected"] else "")
+    return {"mode": r["mode"], "injected": bool(text) and r["mode"] == "active", "line": text, "vorstufe": {k: res.get(k) for k in ("ok", "error", "model", "rounds", "entlastung")}}
 
 
 def gwt_collect():
@@ -764,6 +819,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, gwt_status())
             elif u.path == "/api/gwt/immune":
                 self.reply(*gwt_immune_view(u.path))
+            elif u.path == "/api/gwt/okulus":
+                self.reply(200, dict(gwt_okulus().status(), gate_on=os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "VORSTUFE_GATE_AN"))))
+            elif u.path == "/api/gwt/vorstufe":
+                self.reply(200, {"lessons": len(gwt_vorstufe().lessons), "off": os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")), "llm": bool(gwt_vorstufe().llm)})
             elif u.path == "/api/status-check":
                 self.reply(200, status_check())
             elif u.path in STATIC:
@@ -797,6 +856,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
         if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily"):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
+        if u.path == "/api/gwt/okulus/tick":
+            return self.reply(200, {"result": gwt_okulus().tick()})
+        if u.path == "/api/gwt/auswertung":
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                return self.reply(200, gwt_auswertung(json.loads(self.rfile.read(min(n, 262144)) or b"{}") if n > 0 else {}))
+            except (ValueError, ImportError, OSError, sqlite3.Error) as e:
+                return self.reply(500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])})
         if u.path.startswith("/api/gwt/"):
             n = int(self.headers.get("Content-Length") or 0)
             return self.reply(*gwt_post(u.path, q, self.rfile.read(min(n, 262144)) if n > 0 else b""))
@@ -899,4 +966,6 @@ if __name__ == "__main__":
     threading.Thread(target=omni_refresh, daemon=True).start()
     if os.environ.get("MGD_GWT_IMMUNE", "1") != "0":
         threading.Thread(target=gwt_immune_loop, daemon=True).start()
+    if os.environ.get("MGD_OKULUS", "1") != "0":
+        threading.Thread(target=gwt_okulus_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

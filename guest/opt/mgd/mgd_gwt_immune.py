@@ -450,10 +450,10 @@ def omni_models(base, key_file):
     return ids
 
 
-def omni_picker(base, key_file=None):
-    """ranked coding models from the omnipool (POST /api/waehle {"klasse":"code"}): healthy ones in the pool's own order"""
+def omni_picker(base, key_file=None, klasse="code"):
+    """ranked models of a class from the omnipool (POST /api/waehle {"klasse":...}): healthy ones in the pool's own order"""
     def pick():
-        rq = urllib.request.Request(base + "/api/waehle", json.dumps({"klasse": "code"}).encode(), {"content-type": "application/json", "X-Omnipool": "1"})
+        rq = urllib.request.Request(base + "/api/waehle", json.dumps({"klasse": klasse}).encode(), {"content-type": "application/json", "X-Omnipool": "1"})
         rang = json.load(urllib.request.urlopen(rq, timeout=15)).get("rang", [])
         return [r["model"] for r in rang if r.get("status") == "ok" and r.get("provider") != "t" and r.get("model")]
     return pick
