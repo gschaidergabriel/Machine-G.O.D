@@ -23,7 +23,7 @@ def mk(d, armed=False, armed_code=False, llm=None, picker=None, halted=False, ru
     code = os.path.join(d, "code")
     if not os.path.isdir(code):
         os.makedirs(code)
-        for f in ("mgd_gwt.py", "mgd_gwt_router.py", "test_mgd_gwt.py", "test_mgd_gwt_router.py"):
+        for f in ("mgd_gwt.py", "mgd_gwt_router.py", "mgd_gwt_hook.py", "test_mgd_gwt.py", "test_mgd_gwt_router.py", "test_mgd_gwt_hook.py"):
             shutil.copy(os.path.join(HERE, f), code)
     im = I.Immune(s, r, os.path.join(d, "gwt-immune", "immune.db"), clock=lambda: T[0], llm=llm, picker=picker, flags_dir=fl,
                   persona_path=os.path.join(HERE, "gwt_immune_persona.txt"), code_dir=code, test_runner=runner or (lambda d_: (True, "stub")))
@@ -275,6 +275,38 @@ def test_stored_proposals_never_keep_secrets_and_status_is_complete():
         st = im.status()
         for k in ("mode", "armed", "armed_code", "halted", "persona_sha", "persona_changed", "last_daily", "obs", "actions", "builds", "equilibrium"):
             assert k in st, k
+
+
+def test_head_of_gwt_may_edit_the_port_and_the_hook_but_never_itself_its_tests_or_secrets():
+    old = "PAYLOAD_MAX"
+    with tempfile.TemporaryDirectory() as d:
+        s, r, im = mk(d, armed=True, armed_code=True, picker=lambda: ["m"], llm=lambda m, sy, p: "")
+        port = open(os.path.join(im.code_dir, "mgd_gwt.py")).read()
+        i = port.index("\n", port.index("PAYLOAD_MAX"))
+        line = port[port.rindex("\n", 0, port.index("PAYLOAD_MAX")) + 1:i]
+        im.llm = lambda m, sy, p: prop(knobs={}, code_edits=[{"file": "mgd_gwt.py", "old": line, "new": line + "  # tuned by the GWT immune system"}])
+        seed(r, outcomes=outs(40, 0.3))
+        res = im.daily(force=True)
+        assert res["status"] == "applied" and "tuned by the GWT immune" in open(os.path.join(im.code_dir, "mgd_gwt.py")).read(), res
+        assert any(f.startswith("mgd_gwt.py.bak-") for f in os.listdir(im.code_dir))
+
+
+def test_world_is_read_only_and_chatgpt_is_consulted_when_the_omnipool_has_it_and_said_when_not():
+    with tempfile.TemporaryDirectory() as d:
+        seen = []
+        s, r, im = mk(d, picker=lambda: ["m"], llm=lambda m, sy, p: seen.append((m, p)) or ("a second opinion" if m.startswith("chatgpt/") else prop(knobs={})))
+        assert "mgd_gwt_kv" in im.world()["tables"] and im.consult("q") is None and im.status()["chatgpt_available"] is False
+        im.chatgpt = lambda: ["chatgpt/gpt-x"]
+        assert im.consult("q") == "a second opinion" and im.status()["chatgpt_available"] is True
+        seed(r, outcomes=outs(40, 0.3))
+        im.daily(force=True)
+        assert "a second opinion" in seen[-1][1] and "mgd_gwt_kv" in seen[-1][1], seen[-1][1][:300]
+        assert any(m["model"] == "chatgpt/gpt-x" and m["fate"] == "ok" for m in row(im, "models"))
+        try:
+            im.world(sql="delete from mgd_gwt_kv")
+            raise AssertionError("write allowed")
+        except (ValueError, sqlite3.Error):
+            pass
 
 
 def main():

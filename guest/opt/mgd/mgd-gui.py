@@ -142,7 +142,8 @@ def gwt_immune():
         key = os.path.join(HOME, ".secret", "omni.key")
         _immune = mgd_gwt_immune.Immune(gwt_store(), gwt_router(gwt_store()), os.path.join(base, "immune.db"), flags_dir=os.path.join(HOME, ".machine-god", "gwt-immune"),
                                         persona_path=os.path.join(OPT, "gwt_immune_persona.txt"), code_dir=OPT, picker=mgd_gwt_immune.omni_picker(BASE),
-                                        llm=mgd_gwt_immune.omni_llm(BASE, key) if os.path.isfile(key) else None)
+                                        llm=mgd_gwt_immune.omni_llm(BASE, key) if os.path.isfile(key) else None,
+                                        chatgpt=mgd_gwt_immune.omni_models(BASE, key) if os.path.isfile(key) else None)
     return _immune
 
 

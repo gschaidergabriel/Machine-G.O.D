@@ -37,7 +37,7 @@ curl -sf -m 20 "$GUI/api/gwt/immune" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
 assert len(d["persona_sha"]) == 64 and d["persona_changed"] is False and d["halted"] is False and d["obs"] >= 0, d
-assert d["armed"] is False and d["armed_code"] is False, d      # shadow by default: it plans, it does not touch the GWT' || fail "gwt immune status"
+assert d["armed"] is False and d["armed_code"] is False and "chatgpt_available" in d, d      # shadow by default: it plans, it does not touch the GWT' || fail "gwt immune status"
 curl -sf -m 30 -X POST -H 'X-MGD: 1' "$GUI/api/gwt/immune/tick" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
