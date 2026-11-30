@@ -5,7 +5,7 @@ import hashlib, re, time
 import mgd_gwt as G
 
 MIN_OBS, FLOOR, CEIL, GAIN = 8, 0.05, 0.95, 0.4
-LEDGER_MAX, QUEUE_MAX, INBOX_MAX, LAST_MAX, TEXT_MAX, LINE_CHARS = 200, 200, 100, 600, 160, 260
+LEDGER_MAX, QUEUE_MAX, INBOX_MAX, LAST_MAX, TEXT_MAX, LINE_CHARS, OUTCOME_MAX = 200, 200, 100, 600, 160, 260, 500
 
 KINDS = {  # kind -> policy: producing system, class/lane, base significance, ttl s, min interval s
     "immune.unit_down": dict(system="immune", cls="event", lane="veto", base=0.9, ttl=600, min_interval=20),
@@ -27,7 +27,9 @@ def _clean(text):
     return _SECRET.sub("[redacted]", str(text or "")).replace("\n", " ")[:TEXT_MAX]
 
 
-def _render(it):
+def _render(it, style="full"):
+    if style == "terse":
+        return "[%s %s] %s" % (it["kind"].split(".", 1)[-1], it["key"], it["text"])
     return "[%s:%s %s] %s" % (it["system"], it["kind"].split(".", 1)[-1], it["key"], it["text"])
 
 
@@ -48,9 +50,13 @@ class Router:
     # ---- state
     def _load(self):
         st = self.store._get("router") or {}
-        for k, v in (("seq", 0), ("last", {}), ("queue", []), ("inbox", {}), ("stats", {}), ("ledger", []), ("turn", [])):
+        for k, v in (("seq", 0), ("last", {}), ("queue", []), ("inbox", {}), ("stats", {}), ("ledger", []), ("turn", []), ("outcomes", [])):
             st.setdefault(k, v)
         return st
+
+    def tuning(self):
+        """knobs the GWT immune system may move (store KV 'tuning'): claude_min_sig, claude_interrupt_sev, budget_chars, text_max, render, base{kind}, vocab{kind}"""
+        return self.store._get("tuning") or {}
 
     def _save(self, st):
         self.store._put("router", st)
@@ -68,7 +74,7 @@ class Router:
         return None if not s or s["u"] + s["x"] < MIN_OBS else (1 + s["u"]) / (2 + s["u"] + s["x"])
 
     def eff_min(self, consumer, kind, st=None):
-        base = CONSUMERS[consumer]["min_sig"]
+        base = self.tuning().get("claude_min_sig", CONSUMERS[consumer]["min_sig"]) if consumer == "claude" else CONSUMERS[consumer]["min_sig"]
         t = self._trust(st or self._load(), consumer, kind)
         return base if t is None or base == 0 else min(CEIL, max(FLOOR, base + GAIN * (0.5 - t)))
 
@@ -101,7 +107,8 @@ class Router:
             sev = min(1.0, max(0.0, float(severity)))
         except (TypeError, ValueError):
             sev = 0.0
-        text, now, lk = _clean(text), self.clock(), "%s|%s" % (kind, key)
+        tune = self.tuning()
+        text, now, lk = _clean(text)[:min(TEXT_MAX, int(tune.get("text_max", TEXT_MAX)))], self.clock(), "%s|%s" % (kind, key)
         h = hashlib.sha1(str(value if value is not None else text).encode()).hexdigest()[:12]
         last = st["last"].get(lk)
         if last and last["h"] == h:
@@ -117,7 +124,7 @@ class Router:
             st["last"] = dict(sorted(st["last"].items(), key=lambda kv: kv[1]["t"])[-LAST_MAX:])
         st["seq"] += 1
         it = {"seq": st["seq"], "id": "sig:%s:%s" % (kind, key), "system": system, "kind": kind, "key": key, "text": text, "sev": sev,
-              "sig": round(k["base"] * (0.4 + 0.6 * sev), 4), "lane": k["lane"], "t": now, "ttl": k["ttl"], "claude": None, "rej": ""}
+              "sig": round(tune.get("base", {}).get(kind, k["base"]) * (0.4 + 0.6 * sev), 4), "lane": k["lane"], "t": now, "ttl": k["ttl"], "claude": None, "rej": ""}
         for old in st["queue"]:
             if old["id"] == it["id"] and old["claude"] is None:
                 old["claude"] = "dropped"
@@ -158,7 +165,9 @@ class Router:
         out = {"mode": mode, "injected": False, "line": "", "selected": [], "excluded": {}, "scored": [], "interrupts": [], "dropped": []}
         if mode == "off":
             return out
-        budget, claude = budget_chars or LINE_CHARS, CONSUMERS["claude"]
+        tune = self.tuning()
+        budget, claude = budget_chars or int(tune.get("budget_chars", LINE_CHARS)), dict(CONSUMERS["claude"], interrupt_sev=tune.get("claude_interrupt_sev", CONSUMERS["claude"]["interrupt_sev"]))
+        style, vocab = tune.get("render", "full"), tune.get("vocab", {})
         with self.store._lock:
             st, now = self._load(), self.clock()
             comp, alarms = [], []
@@ -173,15 +182,15 @@ class Router:
                     alarms.append(it)
                 else:
                     self._resolve(st, it, "dropped", "not_interrupt", out)
-            pool = list(cands) + [{"id": i["id"], "source": i["system"], "producer": i["system"], "payload": i["text"], "lane": i["lane"]} for i in comp]
+            pool = list(cands) + [{"id": i["id"], "source": i["system"], "producer": i["system"], "payload": " ".join([i["text"]] + list(vocab.get(i["kind"], []))), "lane": i["lane"]} for i in comp]
             res = self.store.cycle(prompt, pool, budget_tokens)
             out["excluded"], out["scored"] = res["excluded"], res["scored"]
             rej = {s["cand"]["id"]: s.get("reject", "") for s in res["scored"]}
             byid = {i["id"]: i for i in comp}
             for it in comp:
                 it["rej"] = rej.get(it["id"], "") if it["id"] not in {c["id"] for c in res["selected"]} else ""
-            ordered = [(a, _render(a)) for a in sorted(alarms, key=lambda i: -i["sig"])]
-            ordered += [(byid.get(c["id"]), _render(byid[c["id"]]) if c["id"] in byid else "[%s] %s" % (c["id"], c.get("payload", "")[:G.PAYLOAD_MAX].replace("\n", " "))) for c in res["selected"]]
+            ordered = [(a, _render(a, style)) for a in sorted(alarms, key=lambda i: -i["sig"])]
+            ordered += [(byid.get(c["id"]), _render(byid[c["id"]], style) if c["id"] in byid else "[%s] %s" % (c["id"], c.get("payload", "")[:G.PAYLOAD_MAX].replace("\n", " "))) for c in res["selected"]]
             parts, used, turn, kept = [], len("GWT: "), [], []
             for it, txt in ordered:
                 if used + len(txt) + (3 if parts else 0) > budget:
@@ -192,7 +201,7 @@ class Router:
                 used += len(txt) + (3 if len(parts) > 1 else 0)
                 if it:
                     self._resolve(st, it, "delivered" if mode == "active" else "shadow", "turn", out)
-                    turn.append({"id": it["id"], "kind": it["kind"], "payload": it["text"], "source": it["system"]})
+                    turn.append({"id": it["id"], "kind": it["kind"], "payload": it["text"], "source": it["system"], "sig": it["sig"]})
                     kept.append({"id": it["id"], "source": it["system"], "producer": it["system"], "payload": it["text"]})
                     if it in alarms:
                         out["interrupts"].append(it["id"])
@@ -214,18 +223,24 @@ class Router:
         """teaching signal of the turn (cited/uncited ids from Store.learn_turn) -> used/unused per (claude, kind); only signals delivered this turn count"""
         with self.store._lock:
             st = self._load()
-            turn, n = {t["id"]: t["kind"] for t in st["turn"]}, 0
+            turn, n, sigs, now = {t["id"]: t["kind"] for t in st["turn"]}, 0, {t["id"]: t.get("sig") for t in st["turn"]}, self.clock()
             for ids, used in ((res.get("cited", []), "u"), (res.get("uncited", []), "x")):
                 for i in ids:
                     kind = turn.get(i) or (i.split(":")[1] if not turn and i.startswith("sig:") and i.count(":") >= 2 else None)
                     if not kind or (only_kinds and kind not in only_kinds):
                         continue
                     st["stats"].setdefault("claude|" + kind, {"u": 0, "x": 0})[used] += 1
+                    if i in sigs:   # the replay of the GWT immune system needs (kind, sig, used) of what was really delivered
+                        st["outcomes"] = (st["outcomes"] + [{"t": now, "kind": kind, "sig": sigs[i], "used": 1 if used == "u" else 0}])[-OUTCOME_MAX:]
                     n += 1
             if n or turn:
                 st["turn"] = []
                 self._save(st)
         return n
+
+    def outcomes(self, n=OUTCOME_MAX):
+        with self.store._lock:
+            return self._load()["outcomes"][-n:]
 
     def status(self):
         st = self._load()

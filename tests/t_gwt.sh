@@ -9,7 +9,8 @@ c = d["checks"]
 assert d["ok"] and set(c.values()) == {"PASS"}, d
 assert len([k for k in c if not k.startswith("mgd_gwt.")]) >= 4 and len([k for k in c if k.startswith("mgd_gwt.")]) >= 40, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)
-assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)' || fail "gwt selftest"
+assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)
+assert len([k for k in c if k.startswith("mgd_gwt_immune.")]) >= 14, sorted(c)' || fail "gwt selftest"
 curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
@@ -32,4 +33,17 @@ for ep in "inbox?consumer=gui" "why?n=5" "calibration"; do curl -sf -m 20 "$GUI/
 curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
 import sys, json
 assert json.load(sys.stdin)["router"]["pending"] >= 0' || fail "gwt router status"
+curl -sf -m 20 "$GUI/api/gwt/immune" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert len(d["persona_sha"]) == 64 and d["persona_changed"] is False and d["halted"] is False and d["obs"] >= 0, d
+assert d["armed"] is False and d["armed_code"] is False, d      # shadow by default: it plans, it does not touch the GWT' || fail "gwt immune status"
+curl -sf -m 30 -X POST -H 'X-MGD: 1' "$GUI/api/gwt/immune/tick" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["halted"] is False and "used_rate" in d["observed"] and d["actions"] is not None, d' || fail "gwt immune tick"
+curl -sf -m 60 -X POST -H 'X-MGD: 1' "$GUI/api/gwt/immune/daily" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["status"] in ("insufficient_data", "no_llm", "too_soon", "planned", "rejected", "error", "halted"), d' || fail "gwt immune daily"
 echo GWT_OK

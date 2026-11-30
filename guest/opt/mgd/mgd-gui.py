@@ -86,7 +86,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router"):
+        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -128,6 +128,46 @@ def gwt_router(s):
         import mgd_gwt_router
         s._router = mgd_gwt_router.Router(s)
     return s._router
+
+
+_immune = None
+
+
+def gwt_immune():
+    """the GWT's own immune system: own db on the brain disk, shadow unless ~/.machine-god/gwt-immune/ARMED exists; runs inside this process so it shares the router lock"""
+    global _immune
+    if _immune is None:
+        import mgd_gwt_immune
+        base = os.environ.get("MGD_GWT_IMMUNE_DIR") or os.path.join(HOME, ".local", "share", "gwt-immune")
+        key = os.path.join(HOME, ".secret", "omni.key")
+        _immune = mgd_gwt_immune.Immune(gwt_store(), gwt_router(gwt_store()), os.path.join(base, "immune.db"), flags_dir=os.path.join(HOME, ".machine-god", "gwt-immune"),
+                                        persona_path=os.path.join(OPT, "gwt_immune_persona.txt"), code_dir=OPT, picker=mgd_gwt_immune.omni_picker(BASE),
+                                        llm=mgd_gwt_immune.omni_llm(BASE, key) if os.path.isfile(key) else None)
+    return _immune
+
+
+def gwt_immune_loop():
+    """tick every 60 s; the daily improver gates itself (24 h, enough outcomes, a model) so asking each minute is cheap"""
+    while True:
+        try:
+            im = gwt_immune()
+            im.tick()
+            if OMNI["ok"]:
+                im.daily()
+        except Exception:
+            pass
+        time.sleep(60)
+
+
+def gwt_immune_view(path, q=None, post=False):
+    try:
+        im = gwt_immune()
+        if post:
+            return 200, im.tick() if path.endswith("/tick") else im.daily(force=bool(q and q.get("force")))
+        return 200, dict(im.status(), actions_recent=im.history("actions", 10), builds_recent=[{k: v for k, v in b.items() if k != "proposal"} for b in im.history("builds", 5)],
+                         models_recent=im.history("models", 5), lessons_recent=im.lessons(5))
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
 def gwt_collect():
@@ -721,6 +761,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(*gwt_get(u.path, parse_qs(u.query)))
             elif u.path == "/api/gwt/status":
                 self.reply(200, gwt_status())
+            elif u.path == "/api/gwt/immune":
+                self.reply(*gwt_immune_view(u.path))
             elif u.path == "/api/status-check":
                 self.reply(200, status_check())
             elif u.path in STATIC:
@@ -752,6 +794,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
+        if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily"):
+            return self.reply(*gwt_immune_view(u.path, q, post=True))
         if u.path.startswith("/api/gwt/"):
             n = int(self.headers.get("Content-Length") or 0)
             return self.reply(*gwt_post(u.path, q, self.rfile.read(min(n, 262144)) if n > 0 else b""))
@@ -852,4 +896,6 @@ if __name__ == "__main__":
     ThreadingHTTPServer.daemon_threads = True
     OMNI["ok"] = omnibrain_probe()  # prime once so the first /health is right; /health itself must stay instant
     threading.Thread(target=omni_refresh, daemon=True).start()
+    if os.environ.get("MGD_GWT_IMMUNE", "1") != "0":
+        threading.Thread(target=gwt_immune_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

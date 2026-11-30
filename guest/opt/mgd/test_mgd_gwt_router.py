@@ -201,6 +201,47 @@ def test_collectors_turn_system_state_into_typed_signals():
     assert by[("connector.changed", "grok")]["value"] == "on" and R.collect() == []
 
 
+def test_tuning_overrides_thresholds_budget_render_and_base():
+    with tempfile.TemporaryDirectory() as d:
+        s, r = mk(d)
+        T[0] = 12000
+        s._put("tuning", {"claude_min_sig": 0.6})
+        assert r.eff_min("claude", "epq.mood") == 0.6
+        s._put("tuning", {"claude_interrupt_sev": 0.95, "render": "terse", "base": {"omni.backend": 0.2}})
+        assert r.post(**sig())["sig"] == round(0.9 * (0.4 + 0.54), 4)
+        out = r.cycle("egal", [])
+        assert not out["injected"] and any(x["reason"] == "not_interrupt" for x in out["dropped"]), out   # alarm level raised above 0.9
+        assert r.post(system="omnipool", kind="omni.backend", key="backend", text="x", severity=0.9, value="down")["sig"] == round(0.2 * (0.4 + 0.54), 4)
+        s._put("tuning", {"render": "terse"})
+        T[0] += 60
+        r.post(**sig(key="b", text="b is down"))
+        assert r.cycle("egal", [])["line"] == "GWT: [unit_down b] b is down"
+
+
+def test_vocab_widens_matching_without_showing_the_words():
+    with tempfile.TemporaryDirectory() as d:
+        s, r = mk(d)
+        T[0] = 13000
+        r.post(system="epq", kind="epq.mood", key="mood", text="Stimmung angespannt heute", severity=0.7, value="tense")
+        assert not r.cycle("fehler bei leihmich artikel bilder", [])["injected"]   # no shared words
+        T[0] += 100
+        r.post(system="epq", kind="epq.mood", key="mood", text="Stimmung angespannt heute", severity=0.7, value="tense2")
+        s._put("tuning", {"vocab": {"epq.mood": ["leihmich", "artikel", "bilder", "fehler"]}})
+        out = r.cycle("fehler bei leihmich artikel bilder", [])
+        assert out["injected"] and "leihmich" not in out["line"] and "Stimmung" in out["line"], out
+
+
+def test_outcome_ring_keeps_what_the_replay_needs():
+    with tempfile.TemporaryDirectory() as d:
+        s, r = mk(d)
+        T[0] = 14000
+        r.post(**sig())
+        r.cycle("irgendwas", [])
+        assert r.outcome({"cited": ["sig:immune.unit_down:mgd-gui"], "uncited": []}) == 1
+        row = r.outcomes()[-1]
+        assert row["kind"] == "immune.unit_down" and row["used"] == 1 and row["sig"] == round(0.9 * 0.94, 4) and R.OUTCOME_MAX == 500, row
+
+
 def test_off_mode_does_nothing():
     with tempfile.TemporaryDirectory() as d:
         s, r = mk(d, "off")

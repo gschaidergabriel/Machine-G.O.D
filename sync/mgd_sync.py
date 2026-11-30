@@ -129,7 +129,7 @@ def build_data_image():
     # brain disk (vdc) is mounted on .brain; the RL2/unified.db paths the hooks expect point into it
     os.makedirs(os.path.join(build, ".brain"))
     for link, target in ((".local/share/agentzero", "/home/mg/.brain/agentzero"), (".local/share/rl2-embed", "/home/mg/.brain/rl2-embed"),
-                         (".claude/star/rl2", "/home/mg/.brain/rl2")):
+                         (".claude/star/rl2", "/home/mg/.brain/rl2"), (".local/share/gwt-immune", "/home/mg/.brain/gwt-immune")):
         os.makedirs(os.path.dirname(os.path.join(build, link)), exist_ok=True)
         os.symlink(target, os.path.join(build, link))
     os.makedirs(os.path.join(build, "home"))  # shim: /home/mg inside the image resolves to the disk root, so path checks on the raw image work
