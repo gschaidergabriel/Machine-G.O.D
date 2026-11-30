@@ -86,7 +86,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors"):
+        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_cdaemon"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -222,6 +222,53 @@ def gwt_collectors_loop():
         except Exception:                               # noqa: BLE001
             pass
         time.sleep(60)
+
+_cd = None
+
+
+def _cd_sense():
+    """cheap body readings for the consciousness daemon: load, memory, omnibrain reachability (all 0..1)"""
+    n = os.cpu_count() or 1
+    load = min(1.0, os.getloadavg()[0] / n)
+    try:
+        mi = {l.split(":")[0]: int(l.split(":")[1].split()[0]) for l in open("/proc/meminfo") if ":" in l}
+        mem = 1.0 - mi["MemAvailable"] / mi["MemTotal"]
+    except Exception:                                   # noqa: BLE001
+        mem = 0.0
+    return {"cpu": load, "mem": mem, "load": load, "latency": 0.0 if OMNI.get("ok") else 1.0}
+
+
+def gwt_cdaemon():
+    """the consciousness daemon (FUNCTIONAL design, mgd_cdaemon): own db gwt-immune/cdaemon.db; its one model call goes through the omnipool only, on the role-respawn-aware picker"""
+    global _cd
+    if _cd is None:
+        import mgd_cdaemon
+        import mgd_gwt_immune as I
+        key = os.path.join(HOME, ".secret", "omni.key")
+        llm = I.omni_llm(BASE, key) if os.path.isfile(key) else None
+        pick = I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models())
+
+        def call(system, prompt):
+            ms = pick()
+            if not ms or not llm:
+                raise RuntimeError("no model")
+            return llm(ms[0], system, prompt)
+        d = os.path.join(HOME, ".local", "share", "gwt-immune")
+        os.makedirs(d, exist_ok=True)
+        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"))
+    return _cd
+
+
+def gwt_cdaemon_loop():
+    time.sleep(120)                                     # boot first
+    while True:
+        try:
+            if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "AUS")):
+                gwt_cdaemon().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(5)
+
 
 
 def gwt_okulus():
@@ -920,6 +967,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, dict(gwt_okulus().status(), gate_on=os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "VORSTUFE_GATE_AN"))))
             elif u.path == "/api/gwt/collectors":
                 self.reply(200, dict(_collected))
+            elif u.path == "/api/cdaemon":
+                self.reply(200, gwt_cdaemon().status())
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
             elif u.path == "/api/gwt/vorstufe":
@@ -961,6 +1010,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, roles_post(u.path, q))
         if u.path == "/api/gwt/collectors/tick":
             return self.reply(200, gwt_collectors_tick())
+        if u.path == "/api/cdaemon/tick":
+            return self.reply(200, {"fired": gwt_cdaemon().tick_all(), "status": gwt_cdaemon().status()})
         if u.path == "/api/gwt/okulus/tick":
             return self.reply(200, {"result": gwt_okulus().tick()})
         if u.path == "/api/gwt/auswertung":
@@ -1073,6 +1124,8 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_immune_loop, daemon=True).start()
     if os.environ.get("MGD_OKULUS", "1") != "0":
         threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+    if os.environ.get("MGD_CDAEMON", "1") != "0":
+        threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

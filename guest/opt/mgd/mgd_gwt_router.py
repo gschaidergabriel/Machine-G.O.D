@@ -14,6 +14,8 @@ KINDS = {  # kind -> policy: producing system, class/lane, base significance, tt
     "epq.mood": dict(system="epq", cls="candidate", lane="percept", base=0.5, ttl=900, min_interval=60),
     "retina.percept": dict(system="retina", cls="candidate", lane="percept", base=0.6, ttl=120, min_interval=5),
     "vorstufe.package": dict(system="vorstufe", cls="candidate", lane="thought", base=0.6, ttl=600, min_interval=10),   # the thinking pre-stage's pre-filtered package (router carries the short summary; the dense block travels via the Auswertung)
+    "cdaemon.workspace": dict(system="cdaemon", cls="candidate", lane="percept", base=0.5, ttl=600, min_interval=30),   # consciousness daemon (functional): where attention sits now
+    "cdaemon.reflection": dict(system="cdaemon", cls="candidate", lane="thought", base=0.6, ttl=900, min_interval=60),  # its idle reflection (one model call through the omnipool)
     "okulus.urteil": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),         # Okulus: seeing/hearing, already judged (same: summary here, dense line in the Auswertung)
 }
 CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from a bounded inbox
