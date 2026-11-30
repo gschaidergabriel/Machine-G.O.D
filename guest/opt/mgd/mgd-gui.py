@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MGD GUI server (runs inside the EntityOS guest as user mg): xterm.js page, stdlib WebSocket pty bridge, health/selftest/config.
 Env overrides (for local tests): MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD, MGD_TERM_CLAUDE_CMD."""
-import tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
+import shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -24,6 +24,29 @@ def read_key():
         return open(os.path.join(HOME, ".secret", "omni.key")).read().strip()
     except OSError:
         return ""
+
+
+def gwt_selftest():
+    """run the Global Workspace bus checks (frank3_gwt) inside the guest on a throw-away DB: bounded queue, conservation law, failure drill, registry"""
+    star = os.path.join(HOME, ".claude", "star")
+    if not os.path.exists(os.path.join(star, "frank3_gwt.py")):
+        return {"ok": False, "error": "frank3_gwt.py not present in the guest"}
+    tmp = tempfile.mkdtemp(prefix="gwt-")
+    try:
+        src = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
+        sc, dc = sqlite3.connect("file:%s?mode=ro" % src, uri=True), sqlite3.connect(os.path.join(tmp, "t.db"))
+        sc.backup(dc)   # the checks write to the DB they get: give them a throw-away copy of the guest schema, never the live brain
+        sc.close(), dc.close()
+        p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
+                           cwd=star, env=dict(child_env(), FRANK3_DB=os.path.join(tmp, "t.db")))
+        if "{" not in p.stdout:
+            return {"ok": False, "error": "rc=%s stderr=%s" % (p.returncode, p.stderr[-400:])}
+        res = json.loads(p.stdout[p.stdout.index("{"):])
+        return {"ok": p.returncode == 0, "checks": {k: v[0] for k, v in res.items()}}
+    except (subprocess.TimeoutExpired, ValueError, OSError) as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def status_check():
@@ -449,6 +472,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, connectors_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
+            elif u.path == "/api/gwt/selftest":
+                self.reply(200, gwt_selftest())
             elif u.path == "/api/status-check":
                 self.reply(200, status_check())
             elif u.path in STATIC:
