@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# SYNC: port host configuration to guest, detect local-model deps, build data disk
+set -euo pipefail
+MGD_HOME="${MGD_HOME:-$HOME/mgd}"
+MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
+STAGE="$MGD_HOME/stage"
+HOME_MG="$STAGE/home-mg"
+EXCLUDED="$STAGE/LOCAL_MODEL_EXCLUDED.md"
+DATA_IMG="$MGD_HOME/data.img"
+
+# Detect local-model hooks/scripts
+detect_local_model_exclusions() {
+  local exclusions=()
+  local source_dir
+
+  for source_dir in "$HOME/.claude/hooks" "$HOME/.claude/skills" "$HOME/.claude/projects"/*/"memory"; do
+    [ -d "$source_dir" ] || continue
+    for f in "$source_dir"/*.py "$source_dir"/*.sh; do
+      [ -f "$f" ] || continue
+      if grep -q -E "llama|gguf|ollama|llama-server|whisper|vosk|sentence-transformers|127\.0\.0\.1:8199|127\.0\.0\.1:8210|127\.0\.0\.1:8000|127\.0\.0\.1:8081|Titan|Qwen|0\.8B" "$f" 2>/dev/null; then
+        exclusions+=("- $f: contains local-model patterns")
+      fi
+    done
+  done
+
+  # Also check settings.json
+  if [ -f "$HOME/.claude/settings.json" ]; then
+    if grep -q -E "llama|gguf|ollama|whisper|127\.0\.0\.1:8199|127\.0\.0\.1:8210|127\.0\.0\.1:8000|127\.0\.0\.1:8081" "$HOME/.claude/settings.json" 2>/dev/null; then
+      exclusions+=("- $HOME/.claude/settings.json: contains local-model patterns")
+    fi
+  fi
+
+  echo "$EXCLUDED"
+  {
+    echo "# Excluded local model items (detected patterns)"
+    echo "# - llama, gguf, ollama, llama-server, whisper, vosk, sentence-transformers/embedding server calls"
+    echo "# - 127.0.0.1:8199, 127.0.0.1:8210, 127.0.0.1:8000, 127.0.0.1:8081"
+    echo "# - Titan, Qwen, 0.8B model loading"
+    echo ""
+    if [ ${#exclusions[@]} -eq 0 ]; then
+      echo "# No exclusions detected - all hooks/skills use omnipool/free pool only"
+    else
+      printf '%s\n' "${exclusions[@]}"
+    fi
+  } > "$EXCLUDED"
+}
+
+sync_claude_config() {
+  rm -rf "$HOME_MG"
+  mkdir -p "$HOME_MG/.claude/{hooks,skills,star,projects}"
+
+  # Copy settings.json with host path rewrite
+  if [ -f "$HOME/.claude/settings.json" ]; then
+    sed 's|/home/immortal369|/home/mg|g' "$HOME/.claude/settings.json" > "$HOME_MG/.claude/settings.json"
+  fi
+
+  # Copy CLAUDE.md
+  if [ -f "$HOME/.claude/CLAUDE.md" ]; then
+    sed 's|/home/immortal369|/home/mg|g' "$HOME/.claude/CLAUDE.md" > "$HOME_MG/.claude/CLAUDE.md"
+  fi
+  if [ -f "$HOME/CLAUDE.md" ]; then
+    sed 's|/home/immortal369|/home/mg|g' "$HOME/CLAUDE.md" > "$HOME_MG/CLAUDE.md"
+  fi
+
+  # Copy hooks that don't require local models (or are flagged but kept)
+  if [ -d "$HOME/.claude/hooks" ]; then
+    for f in "$HOME/.claude/hooks"/*; do
+      [ -f "$f" ] || continue
+      base=$(basename "$f")
+      # Copy all hooks, exclusions are flagged in LOCAL_MODEL_EXCLUDED.md
+      cp "$f" "$HOME_MG/.claude/hooks/$base"
+      # Rewrite path in hook scripts
+      sed -i 's|/home/immortal369|/home/mg|g' "$HOME_MG/.claude/hooks/$base" 2>/dev/null || true
+    done
+  fi
+
+  # Copy skills
+  if [ -d "$HOME/.claude/skills" ]; then
+    for skill in "$HOME/.claude/skills"/*; do
+      [ -d "$skill" ] || continue
+      base=$(basename "$skill")
+      cp -r "$skill" "$HOME_MG/.claude/skills/$base"
+      # Rewrite paths in skill files
+      find "$HOME_MG/.claude/skills/$base" -type f -exec sed -i 's|/home/immortal369|/home/mg|g' {} \; 2>/dev/null || true
+    done
+  fi
+
+  # Copy project memories
+  if [ -d "$HOME/.claude/projects" ]; then
+    for proj in "$HOME/.claude/projects"/*; do
+      [ -d "$proj" ] || continue
+      base=$(basename "$proj")
+      mkdir -p "$HOME_MG/.claude/projects/$base"
+      for f in "$proj"/*.jsonl "$proj"/merke.py; do
+        [ -f "$f" ] || continue
+        cp "$f" "$HOME_MG/.claude/projects/$base/"
+        sed -i 's|/home/immortal369|/home/mg|g' "$HOME_MG/.claude/projects/$base/$(basename "$f")" 2>/dev/null || true
+      done
+    done
+  fi
+
+  # Copy star (state, memory)
+  if [ -d "$HOME/.claude/star" ]; then
+    cp -r "$HOME/.claude/star" "$HOME_MG/.claude/"
+    find "$HOME_MG/.claude/star" -type f -exec sed -i 's|/home/immortal369|/home/mg|g' {} \; 2>/dev/null || true
+  fi
+}
+
+build_data_image() {
+  # Create 8 GiB sparse ext4 data image
+  rm -f "$DATA_IMG"
+  truncate -s 8G "$DATA_IMG"
+  mke2fs -q -t ext4 -L mgdata -d "$HOME_MG" -E root_owner=1000:1000 "$DATA_IMG" 2>/dev/null || {
+    # Fallback if mke2fs fails (e.g., fakeroot needed)
+    fakeroot mke2fs -q -t ext4 -L mgdata -d "$HOME_MG" "$DATA_IMG"
+  }
+}
+
+# Main execution
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+
+detect_local_model_exclusions
+sync_claude_config
+build_data_image
+
+echo "SYNC_DONE"

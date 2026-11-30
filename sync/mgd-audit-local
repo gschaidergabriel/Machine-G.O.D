@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ensure MGD_HOME is set, fallback to $HOME/mgd
+MGD_HOME="${MGD_HOME:-$HOME/mgd}"
+STAGE="$MGD_HOME/stage"
+HOME_MG="$STAGE/home-mg"
+
+# Function to count local model patterns in a file
+count_violations() {
+  local file="$1"
+  # Count occurrences of any local model pattern
+  grep -o -E "llama|gguf|ollama|llama-server|whisper|vosk|sentence-transformers|127\.0\.0\.1:8199|127\.0\.0\.1:8210|127\.0\.0\.1:8000|127\.0\.0\.1:8081|Titan|Qwen|0\.8B" "$file" 2>/dev/null | wc -l
+}
+
+total=0
+
+# Check settings.json
+if [ -f "$HOME_MG/.claude/settings.json" ]; then
+  total=$((total + $(count_violations "$HOME_MG/.claude/settings.json")))
+fi
+
+# Check CLAUDE.md
+if [ -f "$HOME_MG/CLAUDE.md" ]; then
+  total=$((total + $(count_violations "$HOME_MG/CLAUDE.md")))
+fi
+
+# Check hooks
+if [ -d "$HOME_MG/.claude/hooks" ]; then
+  while IFS= read -r -d '' file; do
+    total=$((total + $(count_violations "$file")))
+  done < <(find "$HOME_MG/.claude/hooks" -type f \( -name "*.py" -o -name "*.sh" \) -print0)
+fi
+
+# Check skills
+if [ -d "$HOME_MG/.claude/skills" ]; then
+  while IFS= read -r -d '' file; do
+    total=$((total + $(count_violations "$file")))
+  done < <(find "$HOME_MG/.claude/skills" -type f \( -name "*.py" -o -name "*.sh" \) -print0)
+fi
+
+# Check projects
+if [ -d "$HOME_MG/.claude/projects" ]; then
+  while IFS= read -r -d '' file; do
+    total=$((total + $(count_violations "$file")))
+  done < <(find "$HOME_MG/.claude/projects" -type f \( -name "*.jsonl" -o -name "merke.py" \) -print0)
+fi
+
+# Output result
+if [ "$total" -eq 0 ]; then
+  echo "violations: 0"
+  exit 0
+else
+  echo "violations: $total"
+  exit 1
+fi
