@@ -85,6 +85,55 @@ def test_metrics_expose_the_spec_measurements():
     assert 0.0 <= m["H"] <= 1.0
 
 
+def _infos(e):
+    return [r["body"] for r in e.store.rows("emergence_measurements") if "info" in r["body"]]
+
+
+def test_instrumentation_reports_te_pid_ei_with_null_models_and_sample_counts_as_diagnostics_only():
+    e, d, posts, calls, clock = mk()
+    drive(e, d, clock, 100, pe=lambda i: 0.0 if (i // 7) % 2 == 0 else 0.4)
+    ms = _infos(e)
+    assert len(ms) >= 3, len(ms)
+    i = ms[-1]["info"]
+    assert i["diagnostic_only"] is True
+    for k in ("te_mood_to_pe_given_load", "pid_synergy_mood_load_to_pe"):
+        for f in ("estimate", "null_p95", "p_value", "n", "n_perm", "estimator"):
+            assert f in i[k], (k, f)
+    assert i["ei"]["n"] >= 29 and "delta_ei" in i["ei"] and i["ei"]["estimator"] == "plug-in"
+    assert calls == [] and d.llm_calls == 0                               # measuring never calls a model nor changes the daemon
+
+
+def test_no_measurement_before_enough_samples():
+    e, d, posts, calls, clock = mk()
+    drive(e, d, clock, 19, pe=0.2)
+    assert _infos(e) == []
+
+
+def test_hyperposition_view_keeps_items_and_names_the_top_ones():
+    e, d, posts, calls, clock = mk()
+    for t in ("disk is nearly full", "disk cleanup done", "mood improved after the cleanup", "network was down"):
+        d.memory.append({"text": t, "act": 1.0})
+    drive(e, d, clock, 60, pe=lambda i: 0.0 if i < 20 else 0.4)
+    h = [r["body"]["hyper"] for r in e.store.rows("emergence_measurements") if "hyper" in r["body"]][-1]
+    assert h["items"] == 4 and len(h["top"]) == 3 and h["pair"]["score"] >= 0 and len(h["pair"]["refs"]) == 2
+
+
+def test_hybrid_ignition_runs_through_the_six_grid_phases_and_logs_them():
+    e, d, posts, calls, clock = mk(mode="hybrid")
+    dec = drive(e, d, clock, 60, pe=lambda i: 0.0 if i < 20 else 0.8)
+    n = sum(1 for x in dec if x["ignite"])
+    s = e.store
+    assert n >= 1 and len(s.rows("workspace_broadcasts")) == n and len(s.rows("organ_uptake")) == n and len(s.rows("reentry_edges")) == n, n
+    assert e.last_grid["phases"] == ["proposal", "competition", "selection", "broadcast", "uptake", "reentry"] and e.last_grid["selected"].startswith("idle-")
+    assert all(r["body"]["ok"] for r in s.rows("organ_uptake")) and e.metrics()["extra_reflections"] == n
+
+
+def test_shadow_mode_broadcasts_nothing():
+    e, d, posts, calls, clock = mk()
+    drive(e, d, clock, 60, pe=lambda i: 0.0 if i < 20 else 0.8)
+    assert e.store.rows("workspace_broadcasts") == [] and e.store.rows("organ_uptake") == [] and e.store.rows("reentry_edges") == []
+
+
 def main():
     import json, traceback
     res, rc = {}, 0

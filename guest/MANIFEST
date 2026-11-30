@@ -32,6 +32,14 @@ opt/mgd/mgd_eea_store.py	/opt/mgd/mgd_eea_store.py	0755
 opt/mgd/test_mgd_eea_store.py	/opt/mgd/test_mgd_eea_store.py	0755
 opt/mgd/mgd_eea_bench.py	/opt/mgd/mgd_eea_bench.py	0755
 opt/mgd/test_mgd_eea_bench.py	/opt/mgd/test_mgd_eea_bench.py	0755
+opt/mgd/mgd_eea_info.py	/opt/mgd/mgd_eea_info.py	0755
+opt/mgd/test_mgd_eea_info.py	/opt/mgd/test_mgd_eea_info.py	0755
+opt/mgd/mgd_eea_hyper.py	/opt/mgd/mgd_eea_hyper.py	0755
+opt/mgd/test_mgd_eea_hyper.py	/opt/mgd/test_mgd_eea_hyper.py	0755
+opt/mgd/mgd_eea_spsa.py	/opt/mgd/mgd_eea_spsa.py	0755
+opt/mgd/test_mgd_eea_spsa.py	/opt/mgd/test_mgd_eea_spsa.py	0755
+opt/mgd/mgd_eea_grid.py	/opt/mgd/mgd_eea_grid.py	0755
+opt/mgd/test_mgd_eea_grid.py	/opt/mgd/test_mgd_eea_grid.py	0755
 mg-env	/etc/mgd-env	0644
 ../app/vendor/xterm/xterm.js	/opt/mgd/vendor/xterm/xterm.js	0644
 ../app/vendor/xterm/css/xterm.css	/opt/mgd/vendor/xterm/css/xterm.css	0644
