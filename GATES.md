@@ -89,3 +89,18 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: KEEPGOING_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=c05793fad6feb326b5ff8853d46f36035e95a2a4c57840f57fd18bc9dacef2c8; exit=0; EXPECT=matched; output-sha256=3610ef6240ac8847723dc9268dad3eef8e9ff8b91a77e66ee80b31534a02cbeb; output-bytes=13; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
+
+- [x] G18: EEA layer (event-driven, next to the ticks): all host acceptance tests pass, including the measurement channels (TE, PID, EI/CE), hyperposition, offline SPSA and the GRID pipeline
+  CHECK: bash -c 'cd guest/opt/mgd && python3 -m pytest -q test_mgd_eea.py test_mgd_eea_math.py test_mgd_eea_gate.py test_mgd_eea_store.py test_mgd_eea_bench.py test_mgd_eea_info.py test_mgd_eea_hyper.py test_mgd_eea_spsa.py test_mgd_eea_grid.py test_mgd_cdaemon.py 2>&1 | tail -1 | grep -q "82 passed" && for m in info hyper spsa grid; do grep -q "mgd_eea_$m.py" ../../MANIFEST || exit 1; done && grep -q "SPSA" ../../../docs/EEA.md && echo EEA_HOST_OK'
+  EXPECT: EEA_HOST_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a7b1662cea560d65869372bab8da6c160c975b613ddbae17a04d27afd3f2cefe; exit=0; EXPECT=matched; output-sha256=f3b128e029dceeaeb5fd6d90a1634d8a8d3a9c50fa0a8980a6a818cb3c5ef468; output-bytes=12; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+
+- [x] G19: the EEA layer runs in the VM in shadow mode: replay ok, no watchdog thoughts, no extra reflections, ticks alive
+  CHECK: env MGD_GUI_PORT=8861 bash tests/t_eea.sh
+  EXPECT: EEA_VM_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7ca6ebd6ad4f019e32a85d6ba09ad99b982464e1c143a7a0fab5388ed5d819f8; exit=0; EXPECT=matched; output-sha256=d429cae657c671a754893f8c442388a7fbadbddb5eb213e071aba855654fa5d5; output-bytes=33; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+
+- [x] G20: the EEA limits are stated honestly in the docs (diagnostics only, SPSA never run on the real daemon, negative bench result kept)
+  CHECK: bash -c 'grep -q "diagnostics on coarse" docs/EEA.md && grep -q "never been run against the real daemon" docs/EEA.md && grep -q "D>C refuted" docs/EEA.md && echo EEA_DOC_OK'
+  EXPECT: EEA_DOC_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a90d23967e9975a7cf3f9413ce50e596d495f3ff84f9901fe2264dc62237d92f; exit=0; EXPECT=matched; output-sha256=387984b8e7da6c0dae025699269560c755c5be04691ca1072b6815eee9a6abcc; output-bytes=11; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
