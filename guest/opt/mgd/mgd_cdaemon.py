@@ -58,6 +58,27 @@ def channel_weights(body, mood, goals, memory_n):
             "environment": cl(body.get("latency", 0)), "attention": cl(max(goals.values(), default=0.0)), "perception": 0.2}
 
 
+def cvar(losses, alpha):
+    """rho_alpha: mean of the worst `alpha` tail of the loss samples (CVaR); empty -> 0.0"""
+    xs = sorted((float(x) for x in losses), reverse=True)
+    if not xs:
+        return 0.0
+    k = max(1, int(math.ceil(alpha * len(xs))))
+    return sum(xs[:k]) / k
+
+
+def select_policy(options, alpha=0.95, tau=1.0):
+    """ECEHM rule from the lab spec: pi* = argmin rho_alpha(L|P_pi) subject to rho_alpha <= tau; none admissible -> None (abstain)"""
+    risks = {k: cvar(v, alpha) for k, v in options.items()}
+    ok = {k: r for k, r in risks.items() if r <= tau}
+    return min(ok, key=lambda k: (ok[k], str(k))) if ok else None
+
+
+def nl_residual(f, b, w, delta=0.01):
+    """finite-difference nonlinearity residual R_NL(B,w,delta) = |F(B+dw)+F(B-dw)-2F(B)| / (2 d^2); 0 for affine maps"""
+    return abs(f(b + delta * w) + f(b - delta * w) - 2 * f(b)) / (2 * delta * delta)
+
+
 def focus_entropy(w):
     s = sum(w.values())
     if s <= 0:

@@ -6,3 +6,6 @@ Loops (period s): sensor 5, attention 10 (7 channels: body, mood, memory, identi
 Every tick that fires a loop commits an immutable Frame (parent, state_version, state_hash = sha256(parent_hash + payload), budget, policy_version) in its own db `~/.local/share/gwt-immune/cdaemon.db` (WAL), validated first (schema, token budget); `verify_chain()` detects tampering.
 Switches: `MGD_CDAEMON=0` (no thread), `~/.machine-god/cdaemon/AUS`. Endpoints: `GET /api/cdaemon`, `POST /api/cdaemon/tick` (runs every loop once). Tests: `test_mgd_cdaemon.py` (15), `tests/t_cdaemon.sh`.
 Not ported (honest): hardware sensors beyond load/memory/omnibrain reachability, the PPO subconscious, AURA, the dream phases, GoalEngine conflict resolution, the 19-module split into separate processes (one in-process class here).
+
+## Spec-driven additions (enter-the-void run, 2026-12-01)
+The 3 h expert run (DAEMON_SPEC.clay, hypotheses citing room ids 215/222/225) disputed that the daemon only selects heuristically. Added as pure, tested functions: `cvar` (rho_alpha), `select_policy` (pi* = argmin rho_alpha s.t. rho_alpha <= tau, abstains when nothing is admissible) and `nl_residual` (R_NL). Limit: they are available and unit-tested, but no loop calls them yet (no decision point in the daemon has loss samples per option).

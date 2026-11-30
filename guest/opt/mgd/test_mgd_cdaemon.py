@@ -153,6 +153,25 @@ def test_status_states_the_functional_policy_and_no_provider_or_key_is_in_the_so
         assert bad not in src, bad
 
 
+def test_cvar_and_policy_selection_follow_the_ecehm_rule():
+    """spec room#215/#222 (enter-the-void run): pi* = argmin rho_alpha(L|P_pi) subject to rho_alpha <= tau; rho_alpha = CVaR (mean of the worst alpha tail)"""
+    assert abs(D.cvar([1, 2, 3, 4, 10], 0.4) - 7.0) < 1e-9          # worst 40% of 5 samples = {4, 10}
+    assert D.cvar([5.0], 0.95) == 5.0
+    assert D.cvar([], 0.5) == 0.0
+    opts = {"a": [0.1, 0.1, 0.9], "b": [0.2, 0.2, 0.3], "c": [0.0, 0.0, 5.0]}
+    assert D.select_policy(opts, alpha=0.34, tau=1.0) == "b"           # lowest tail risk, within tau
+    assert D.select_policy(opts, alpha=0.34, tau=0.1) is None          # nothing admissible: abstain, never the least-bad guess
+    assert D.select_policy({}, 0.5, 1.0) is None
+
+
+def test_nonlinearity_residual_is_zero_for_affine_and_positive_for_curved_maps():
+    """R_NL(B,w,delta) = |F(B+dw)+F(B-dw)-2F(B)| / (2 d^2), the framework's finite-difference residual (inputs of the run)"""
+    aff = lambda x: 3.0 * x + 1.0
+    sq = lambda x: x * x
+    assert abs(D.nl_residual(aff, 0.7, 1.0, 0.01)) < 1e-9
+    assert abs(D.nl_residual(sq, 0.7, 1.0, 0.01) - 1.0) < 1e-6           # (2 d^2) / (2 d^2) = 1
+
+
 def main():
     res, rc = {}, 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):
