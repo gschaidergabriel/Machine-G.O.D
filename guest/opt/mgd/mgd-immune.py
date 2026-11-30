@@ -29,6 +29,7 @@ FAILURE_THRESHOLD = 5
 PROBE_WINDOW_SECONDS = 1 if FAST else 30
 BASE_COOLDOWN = 0.2 if FAST else 3.0
 MAX_COOLDOWN = 1.0 if FAST else 120.0
+START_GRACE_S = 1 if FAST else 120   # a unit that systemd started less than this ago may still be booting: its probe failing is not a failure (measured: first tick restarted the GUI 72 ms after start)
 ESKALATIONS_SCHWELLE = 3
 ESKALATIONS_COOLDOWN_S = 3600
 KORRELATIONS_SCHWELLE = 3
@@ -188,6 +189,25 @@ def is_active(unit):
     return probe_ok(spec) if spec else True
 
 
+def unit_age_s(unit):
+    """seconds since systemd started the unit (InactiveExitTimestampMonotonic, same clock as time.monotonic), None when unknown"""
+    r = sysctl("show", "-p", "InactiveExitTimestampMonotonic", "--value", unit)
+    try:
+        us = int(r.stdout.strip())
+        return time.monotonic() - us / 1e6 if us > 0 else None
+    except (AttributeError, ValueError):
+        return None
+
+
+def starting(unit):
+    """True while the unit is activating or active but younger than START_GRACE_S; a stopped or failed unit never counts as starting"""
+    r = sysctl("is-active", unit)
+    if not r or r.stdout.strip() not in ("active", "activating"):
+        return False
+    age = unit_age_s(unit)
+    return age is not None and age < START_GRACE_S
+
+
 def restart(unit):
     if paused(unit):  # the marker holds for every caller, not only tick()
         return False
@@ -290,6 +310,9 @@ class Supervisor:
             br = self.breakers[name]
             if is_active(name):
                 br.record_success()
+                zustaende[name] = "gruen"
+                continue
+            if starting(name):                      # booting: not a failure, no restart, no breaker count
                 zustaende[name] = "gruen"
                 continue
             if paused(name) or not info.get("critical", True):
