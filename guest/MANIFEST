@@ -16,6 +16,8 @@ opt/mgd/test_mgd_vorstufe.py	/opt/mgd/test_mgd_vorstufe.py	0755
 opt/mgd/mgd_okulus.py	/opt/mgd/mgd_okulus.py	0755
 opt/mgd/mgd_retina.py	/opt/mgd/mgd_retina.py	0755
 opt/mgd/test_mgd_okulus.py	/opt/mgd/test_mgd_okulus.py	0755
+opt/mgd/mgd_roles.py	/opt/mgd/mgd_roles.py	0755
+opt/mgd/test_mgd_roles.py	/opt/mgd/test_mgd_roles.py	0755
 mg-env	/etc/mgd-env	0644
 ../app/vendor/xterm/xterm.js	/opt/mgd/vendor/xterm/xterm.js	0644
 ../app/vendor/xterm/css/xterm.css	/opt/mgd/vendor/xterm/css/xterm.css	0644

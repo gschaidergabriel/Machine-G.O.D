@@ -86,7 +86,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus"):
+        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -141,7 +141,7 @@ def gwt_immune():
         base = os.environ.get("MGD_GWT_IMMUNE_DIR") or os.path.join(HOME, ".local", "share", "gwt-immune")
         key = os.path.join(HOME, ".secret", "omni.key")
         _immune = mgd_gwt_immune.Immune(gwt_store(), gwt_router(gwt_store()), os.path.join(base, "immune.db"), flags_dir=os.path.join(HOME, ".machine-god", "gwt-immune"),
-                                        persona_path=os.path.join(OPT, "gwt_immune_persona.txt"), code_dir=OPT, picker=mgd_gwt_immune.omni_picker(BASE),
+                                        persona_path=os.path.join(OPT, "gwt_immune_persona.txt"), code_dir=OPT, picker=mgd_gwt_immune.omni_picker(BASE, skip=lambda: gwt_roles().banned_models()),
                                         llm=mgd_gwt_immune.omni_llm(BASE, key) if os.path.isfile(key) else None,
                                         chatgpt=mgd_gwt_immune.omni_models(BASE, key) if os.path.isfile(key) else None)
     return _immune
@@ -187,7 +187,7 @@ def gwt_okulus():
         key = os.path.join(HOME, ".secret", "omni.key")
         _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
                                     retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
-                                    picker=I.omni_picker(BASE, klasse="reason"), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+                                    picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
     return _okulus
 
 
@@ -209,7 +209,7 @@ def gwt_vorstufe():
         import mgd_vorstufe, mgd_gwt_immune as I, mgd_gwt_hook as H
         key, s = os.path.join(HOME, ".secret", "omni.key"), gwt_store()
         search = lambda q: [{"id": c["id"], "text": c["payload"]} for c in H.parse_rl2(H.run_rl2(q))[:4]]
-        _vorstufe = mgd_vorstufe.Vorstufe(I.omni_llm(BASE, key) if os.path.isfile(key) else None, I.omni_picker(BASE, klasse="json"), search=search,
+        _vorstufe = mgd_vorstufe.Vorstufe(I.omni_llm(BASE, key) if os.path.isfile(key) else None, I.omni_picker(BASE, klasse="json", skip=lambda: gwt_roles().banned_models()), search=search,
                                           lessons=list(s._get("vorstufe_lessons") or []), on_lessons=lambda ls: s._put("vorstufe_lessons", ls))
     return _vorstufe
 
@@ -224,6 +224,35 @@ def gwt_auswertung(b):
     r = rt.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"), b.get("budget_chars"))
     text = mgd_vorstufe.auswertung(gwt_okulus().latest_line(), res.get("block", ""), r["line"] if r["injected"] else "")
     return {"mode": r["mode"], "injected": bool(text) and r["mode"] == "active", "line": text, "vorstufe": {k: res.get(k) for k in ("ok", "error", "model", "rounds", "entlastung")}}
+
+
+_roles = None
+
+
+def gwt_roles():
+    """free API models by role (head of the GWT, thinking pre-stage, Okulus): omnipool only (BASE = the guest's own omnipool link), the guest key file, probes are one tiny call"""
+    global _roles
+    if _roles is None:
+        import mgd_roles, mgd_gwt_immune as I
+        key = os.path.join(HOME, ".secret", "omni.key")
+
+        def fetch(path, body=None):
+            rq = urllib.request.Request(BASE + path, json.dumps(body).encode() if body is not None else None, {"content-type": "application/json", "X-Omnipool": "1"})
+            return json.load(urllib.request.urlopen(rq, timeout=20))
+
+        def no_key(model, system, prompt):
+            raise RuntimeError("no_key")
+        _roles = mgd_roles.Roles(fetch, I.omni_llm(BASE, key) if os.path.isfile(key) else no_key)
+    return _roles
+
+
+def roles_post(path, q):
+    r, rid = gwt_roles(), q.get("role", [""])[0]
+    if path == "/api/omni/respawn":
+        return r.respawn(rid)
+    if path == "/api/omni/probe":
+        return r.probe(rid)
+    return r.rescan()
 
 
 def gwt_collect():
@@ -637,9 +666,12 @@ button{background:#3a0c0c;color:#fff;border:1px solid #611;border-radius:4px;cur
 #mp h4{margin:8px 0 3px;color:#f66}#mp .n{color:#a66;font-size:12px;margin-bottom:3px}
 #mp .m{display:block;width:100%;text-align:left;margin:1px 0;padding:3px 8px}#mp .m.cur{background:#7a1414}#mp .m.dis{opacity:.4;cursor:not-allowed}
 #msg{color:#a66;font-size:12px;align-self:center;margin-left:8px}
-</style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="omni">Omni Brain</div>
+#p-roles .rt{margin-bottom:10px;color:#d99}#p-roles .rc{border:1px solid #511;border-radius:6px;padding:8px 12px;margin:8px 0;background:#100608;max-width:760px}
+#p-roles h3{margin:0 0 2px;color:#f66}#p-roles .rn{color:#a66;font-size:12px;margin:2px 0}#p-roles .rm{color:#fff;font-family:monospace;margin:4px 0}
+#p-roles .rok{color:#7d7;font-size:13px}#p-roles .rbad{color:#f77;font-size:13px}#p-roles .rrow{margin:6px 0}#p-roles .rb{padding:3px 12px;margin-right:6px}
+</style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API roles</div>
 <button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="epq" class="pill none" title="EPQ" style="margin-left:6px;cursor:default">EPQ: …</span><span id="msg"></span>
-<button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div>
+<button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px;box-sizing:border-box"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
 const msg=t=>{document.getElementById("msg").textContent=t;setTimeout(()=>{document.getElementById("msg").textContent=""},9000)};
@@ -684,6 +716,24 @@ function barLinks(t,term){term.registerLinkProvider({provideLinks(y,cb){const ln
  const L=[];let p=0;for(let i=0;i<4;i++){const a=s.indexOf("[",p);if(a<0)break;const e=s.indexOf("]",a);if(e<0)break;p=e+1;
   L.push({range:{start:{x:a+1,y:y},end:{x:e+1,y:y}},text:s.slice(a,e+1),activate:ev=>barMenu(t,i,ev)})}
  cb(L)}})}
+const RC=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const RB=(l,f)=>{const b=RC("button","rb",l);b.onclick=f;return b};
+async function rolesAct(path,label){msg(label+" …");const r=await J(path,{method:"POST",headers:{"X-MGD":"1"}});
+ msg(r.ok?label+": "+(r.to?r.from+" -> "+r.to+" ("+r.probe.ms+" ms)":r.model?r.model+" "+r.ms+" ms":"ok"):label+": "+(r.error||"failed")+(r.tried?" ("+r.tried.join(", ")+")":""));loadRoles()}
+async function loadRoles(){const box=document.getElementById("p-roles");if(!box.classList.contains("on"))return;
+ let d;try{d=await J("/api/omni/roles")}catch(e){box.textContent="roles unavailable: "+e;return}
+ const top=RC("div","rt");const p=d.pool||{};
+ top.appendChild(RC("b",null,"Free API pool: "));top.appendChild(RC("span",null,p.ok?p.keys_ok+"/"+p.keys+" keys ok, "+p.models+" models known, "+p.probed+" probed"+(p.off?", PAUSED":"")+(p.scanning?", scanning":""):"omnipool unreachable "+(p.error||"")));
+ top.appendChild(RB("Rescan pool",()=>rolesAct("/api/omni/rescan","rescan")));box.replaceChildren(top);
+ (d.roles||[]).forEach(r=>{const c=RC("div","rc");c.appendChild(RC("h3",null,r.label+"  ["+r.klasse+"]"));c.appendChild(RC("div","rn",r.note));
+  const cur=r.current;c.appendChild(RC("div","rm",cur?cur.provider+" / "+cur.model+"   p="+(cur.p!=null?(+cur.p).toFixed(2):"?")+"  ~"+(cur.lat!=null?(+cur.lat).toFixed(1):"?")+" s":"no model available right now"));
+  const pr=r.probe;if(pr){c.appendChild(RC("div",pr.ok?"rok":"rbad",(pr.ok?"works: ":"FAILED: ")+pr.model+"  "+pr.ms+" ms  "+(pr.ok?"reply "+pr.reply:pr.error)+"  ("+new Date(pr.ts*1000).toLocaleTimeString()+")"))}
+  else c.appendChild(RC("div","rn","not probed yet"));
+  const row=RC("div","rrow");row.appendChild(RB("Respawn",()=>rolesAct("/api/omni/respawn?role="+r.id,"respawn "+r.id)));row.appendChild(RB("Probe now",()=>rolesAct("/api/omni/probe?role="+r.id,"probe "+r.id)));c.appendChild(row);
+  if(r.alternatives.length)c.appendChild(RC("div","rn","next in line: "+r.alternatives.map(a=>a.model).join(", ")));
+  if(r.banned.length)c.appendChild(RC("div","rn","resting: "+r.banned.map(b=>b.model+" ("+Math.round(b.left_s/60)+" min)").join(", ")));
+  box.appendChild(c)})}
+setInterval(loadRoles,15000);
 const S={};let cur="mg";
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
@@ -693,7 +743,8 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  ws.onopen=send;ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>term.write("\\r\\n[disconnected]\\r\\n");
  S[t]={term,fit,ws,send};}
-function show(t){cur=t;if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
+function show(t){cur=t;if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
+ if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));return}
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));
  document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));open(t);setTimeout(()=>S[t].send(),50);}
@@ -821,6 +872,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(*gwt_immune_view(u.path))
             elif u.path == "/api/gwt/okulus":
                 self.reply(200, dict(gwt_okulus().status(), gate_on=os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "VORSTUFE_GATE_AN"))))
+            elif u.path == "/api/omni/roles":
+                self.reply(200, gwt_roles().view())
             elif u.path == "/api/gwt/vorstufe":
                 self.reply(200, {"lessons": len(gwt_vorstufe().lessons), "off": os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")), "llm": bool(gwt_vorstufe().llm)})
             elif u.path == "/api/status-check":
@@ -856,6 +909,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
         if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily"):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
+        if u.path in ("/api/omni/respawn", "/api/omni/probe", "/api/omni/rescan"):
+            return self.reply(200, roles_post(u.path, q))
         if u.path == "/api/gwt/okulus/tick":
             return self.reply(200, {"result": gwt_okulus().tick()})
         if u.path == "/api/gwt/auswertung":

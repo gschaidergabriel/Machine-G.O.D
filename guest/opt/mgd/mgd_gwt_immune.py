@@ -450,12 +450,16 @@ def omni_models(base, key_file):
     return ids
 
 
-def omni_picker(base, key_file=None, klasse="code"):
-    """ranked models of a class from the omnipool (POST /api/waehle {"klasse":...}): healthy ones in the pool's own order"""
+def omni_picker(base, key_file=None, klasse="code", skip=None):
+    """ranked models of a class from the omnipool (POST /api/waehle {"klasse":...}): healthy ones, best p first (the pool's own order is exploratory, so it is not trusted);
+    `skip()` -> models resting after a respawn (mgd_roles) are left out"""
     def pick():
         rq = urllib.request.Request(base + "/api/waehle", json.dumps({"klasse": klasse}).encode(), {"content-type": "application/json", "X-Omnipool": "1"})
         rang = json.load(urllib.request.urlopen(rq, timeout=15)).get("rang", [])
-        return [r["model"] for r in rang if r.get("status") == "ok" and r.get("provider") != "t" and r.get("model")]
+        rest = skip() if skip else ()
+        good = [r for r in rang if r.get("status") == "ok" and r.get("provider") != "t" and r.get("model") and r["model"] not in rest]
+        good.sort(key=lambda r: (-(r.get("p") or 0.0), r["lat"] if r.get("lat") is not None else 99.0, r["model"]))   # stable: the pool's own order is exploratory
+        return [r["model"] for r in good]
     return pick
 
 

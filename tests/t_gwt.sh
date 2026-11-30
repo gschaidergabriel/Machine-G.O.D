@@ -11,7 +11,8 @@ assert len([k for k in c if not k.startswith("mgd_gwt.")]) >= 4 and len([k for k
 assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_immune.")]) >= 14, sorted(c)
-assert len([k for k in c if k.startswith("mgd_vorstufe.")]) >= 11 and len([k for k in c if k.startswith("mgd_okulus.")]) >= 16, sorted(c)' || fail "gwt selftest"
+assert len([k for k in c if k.startswith("mgd_vorstufe.")]) >= 11 and len([k for k in c if k.startswith("mgd_okulus.")]) >= 16, sorted(c)
+assert len([k for k in c if k.startswith("mgd_roles.")]) >= 12, sorted(c)' || fail "gwt selftest"
 curl -sf -m 20 "$GUI/api/gwt/status" | python3 -c '
 import sys, json
 d = json.load(sys.stdin)
@@ -63,4 +64,13 @@ curl -sf -m 60 -X POST -H 'X-MGD: 1' -d '{"prompt":"egal","cands":[]}' "$GUI/api
 import sys, json
 d = json.load(sys.stdin)
 assert "line" in d and "vorstufe" in d and d["mode"] in ("off", "shadow", "active"), d' || fail "gwt auswertung"
+curl -sf -m 40 "$GUI/api/omni/roles" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert {"head", "vorstufe", "okulus"} <= {r["id"] for r in d["roles"]} and "pool" in d and d["ban_s"] > 0, d' || fail "omni roles view"
+curl -sf -m 20 -X POST -H 'X-MGD: 1' "$GUI/api/omni/respawn?role=nope" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["ok"] is False and d["error"] == "unknown_role", d' || fail "omni respawn route"
+curl -s -m 20 -X POST "$GUI/api/omni/respawn?role=head" | grep -q "not found" || fail "omni respawn needs X-MGD"
 echo GWT_OK

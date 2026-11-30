@@ -14,10 +14,10 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: HOOK_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=8fcc94e4b4c14ac6982beb05cf2ee0ca1e2e910387b286d250f23cab039a3ddf; exit=0; EXPECT=matched; output-sha256=e0cb60ae550fb9d99357a957b223bae8f6ec8fae497755449b87ceaaa5c9a382; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [x] G3: every VM acceptance script ends with its OK marker (13 of 13), router endpoints included
+- [ ] G3: every VM acceptance script ends with its OK marker (13 of 13), router endpoints included
   CHECK: env MGD_GUI_PORT=8861 bash tests/run_all.sh
   EXPECT: ALL_T_OK 13
-  EVIDENCE: automatic-evidence=v1; definition-sha256=78d36d5150fee5f18670fdadcd00891e3878559386db8c7eff811d50f56ec937; exit=0; EXPECT=matched; output-sha256=7113af120bd23ae0e07d6577e202c99f6616ebb1eceb9fb67174704ed54fc880; output-bytes=12; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+  EVIDENCE: pending
 
 - [x] G4: no key-like strings in the GWT files
   CHECK: bash -c '! grep -rEn "sk-[A-Za-z0-9_-]{16,}|Bearer [A-Za-z0-9]{20,}" guest/opt/mgd/mgd_gwt*.py docs/GWT_*.md && echo NOSECRET_OK'
@@ -54,7 +54,33 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: PRESTAGE_WIRED_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=de8cce7d12bdc27e3f208c8305142a13c50ebded750726edc1f39fc82c3209a7; exit=0; EXPECT=matched; output-sha256=567a94e28d6f2b52ad2c3421217e8b6372e7221290ee64b7193f78f7870f76de; output-bytes=18; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [x] G11: the whole VM suite still passes with the pre-stages inside the guest (13 of 13)
+- [ ] G11: the whole VM suite still passes with the pre-stages inside the guest (13 of 13)
   CHECK: env MGD_GUI_PORT=8861 bash tests/run_all.sh
   EXPECT: ALL_T_OK 13
-  EVIDENCE: automatic-evidence=v1; definition-sha256=78d36d5150fee5f18670fdadcd00891e3878559386db8c7eff811d50f56ec937; exit=0; EXPECT=matched; output-sha256=7113af120bd23ae0e07d6577e202c99f6616ebb1eceb9fb67174704ed54fc880; output-bytes=12; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+  EVIDENCE: pending
+
+- [ ] G12: the free-API roles view works: acceptance tests pass (view, respawn with live proof, ban expiry, failure paths, no provider URL) and it is wired and documented
+  CHECK: bash -c 'python3 guest/opt/mgd/test_mgd_roles.py | python3 -c "import sys,json;d=json.load(sys.stdin);bad=[k for k,v in d.items() if v[0]!=\"PASS\"];sys.exit(0 if not bad and len(d)>=12 else 1)" && grep -q mgd_roles guest/MANIFEST && grep -q "/api/omni/respawn" guest/opt/mgd/mgd-gui.py && grep -q "p-roles" guest/opt/mgd/mgd-gui.py && grep -q "Respawn" docs/ROLES.md && echo ROLES_OK'
+  EXPECT: ROLES_OK
+  EVIDENCE: pending
+
+- [ ] G13: roles are live in the VM: GET /api/omni/roles lists the three roles with a current model, and a respawn of a role proves a new model with a real call
+  CHECK: bash tests/t_roles_live.sh
+  EXPECT: ROLES_LIVE_OK
+  EVIDENCE: pending
+
+- [ ] G14: open point a: the cause of the GUI restart by mgd-immune at boot is found with a failing test first, fixed, and the test passes
+  CHECK: bash tests/t_immune_boot.sh
+  EXPECT: IMMUNE_BOOT_OK
+  EVIDENCE: pending
+
+- [ ] G15: open point b: the immune system armed in the VM acts end to end (observes, settles or rolls back) and leaves its history in its own db
+  CHECK: bash tests/t_immune_armed.sh
+  EXPECT: IMMUNE_ARMED_OK
+  EVIDENCE: pending
+
+- [ ] G16: open point c: EPQ and Retina collectors post into the router (own kinds, no duplicate of session 1e62c224's EPQ work)
+  CHECK: bash tests/t_collectors.sh
+  EXPECT: COLLECTORS_OK
+  EVIDENCE: pending
+

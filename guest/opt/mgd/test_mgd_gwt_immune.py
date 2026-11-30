@@ -172,6 +172,20 @@ def test_best_coding_model_is_picked_from_the_omnipool_and_failed_ones_rotate_ou
         assert im.pick_model() is None
 
 
+def test_picker_order_is_stable_best_p_first_whatever_order_the_pool_returns():
+    """measured live: the omnipool's own /api/waehle order is exploratory; the picker must sort (p desc, latency asc), drop stub 't', failed and resting models"""
+    import io
+    rang = [{"provider": "nvidia", "model": "b", "p": 0.90, "lat": 1.0, "status": "ok"}, {"provider": "t", "model": "good", "p": 0.99, "lat": 1.0, "status": "ok"},
+            {"provider": "nvidia", "model": "a", "p": 0.99, "lat": 2.0, "status": "ok"}, {"provider": "nvidia", "model": "c", "p": 0.99, "lat": 1.0, "status": "ok"},
+            {"provider": "nvidia", "model": "x", "p": 0.99, "lat": 1.0, "status": "fehler"}, {"provider": "nvidia", "model": "rest", "p": 0.995, "lat": 1.0, "status": "ok"}]
+    real = I.urllib.request.urlopen
+    I.urllib.request.urlopen = lambda rq, timeout=0: io.BytesIO(json.dumps({"rang": rang[::-1]}).encode())
+    try:
+        assert I.omni_picker("http://x", skip=lambda: {"rest"})() == ["c", "a", "b"]
+    finally:
+        I.urllib.request.urlopen = real
+
+
 def test_daily_is_gated_by_data_by_time_and_by_having_a_model():
     with tempfile.TemporaryDirectory() as d:
         calls = []
