@@ -105,6 +105,9 @@ def filter_settings():
             hooks[ev] = groups
         else:
             del hooks[ev]
+    hooks = s.setdefault("hooks", hooks)
+    for ev, arg in (("UserPromptSubmit", "prompt"), ("Stop", "stop")):  # Machine God GWT: one competition per turn (shadow by default), fails open
+        hooks.setdefault(ev, []).append({"hooks": [{"type": "command", "command": "python3 /opt/mgd/mgd_gwt_hook.py " + arg, "timeout": 10}]})
     return s, kept, local_lines, not_ported
 
 

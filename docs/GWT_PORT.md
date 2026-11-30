@@ -44,7 +44,11 @@ Guest `unified.db` (never the host DB): one table `mgd_gwt_kv(k, v)`; `state` = 
 
 `GET /api/gwt/status` (mode, registry problems, lanes, flags, state counts, params), `GET /api/gwt/selftest` (old bus checks + `mgd_gwt.*` checks on a throw-away DB copy),
 `POST /api/gwt/cycle` (`{prompt,cands,[budget_tokens],[dry]}`), `POST /api/gwt/learn` (`{prompt,cands,answer}`), `POST /api/gwt/mode?set=off|shadow|active` (POST needs `X-MGD: 1`).
-`dry:true` runs on a throw-away store, nothing recorded (used by `t_gwt.sh`). Nothing in the guest calls cycle/learn on its own yet: shadow mode is the default and the seam is the endpoint.
+`dry:true` runs on a throw-away store, nothing recorded (used by `t_gwt.sh`). A live turn now drives it through a hook pair (`guest/opt/mgd/mgd_gwt_hook.py`, injected into the guest `settings.json` by `sync/mgd_sync.py:filter_settings()`):
+`UserPromptSubmit` runs RL2 (`~/.claude/star/modules/rl2/rl2.py q <prompt>`, 6 s cap), turns the `PASS #id ... | title | [tags]` lines into candidates `{id: rl2:<id>, source: rl2, producer: retrieval}`, POSTs `/api/gwt/cycle` and saves them under `~/.mgd/gwt/<sid>.json`;
+`Stop` pops them, takes the last assistant text from the transcript and POSTs `/api/gwt/learn` (once per turn). Shadow (default) injects nothing; active injects the one `additionalContext` line.
+Fails open (server down, RL2 down, garbage input = empty output, rc 0). Env: `MGD_GUI_URL` (default `http://127.0.0.1:8851`), `MGD_GWT_STATE`. `GET /api/gwt/status` lists `hook_events`; `t_gwt.sh` asserts both events are wired.
+Tests: `test_mgd_gwt_hook.py` (10 checks, part of `/api/gwt/selftest`). RL2 emits kinds like `paket`/`thema` (not only `inv`/`law`), so the parser keys on `PASS #id ... | text` only (regression test added).
 
 ## Test corrections made while running (each contradicted the Go formula, not the port)
 

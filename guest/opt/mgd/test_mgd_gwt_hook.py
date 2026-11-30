@@ -65,6 +65,13 @@ def test_parse_rl2_keeps_only_pass_lines_as_retrieval_candidates():
     assert H.parse_rl2("") == [] and H.parse_rl2("nothing useful") == []
 
 
+def test_parse_rl2_real_output_kinds_and_pipes_in_titles():
+    real = "PASS #2290 p=0.74 fin=0.54 cov=0.41 n=2 paket | LeihMich: alle Bilder (leere Kacheln f | ['bilder', 'leihmich']\\ngate #349 p=0.55 fin=0.00 cov=0.00 n=0 projekt | x | []\\nPASS #10 p=0.8 fin=1 cov=1 n=1 thema | a | b inside | ['a']"
+    c = H.parse_rl2(real.replace("\\n", "\n"))
+    assert [x["id"] for x in c] == ["rl2:2290", "rl2:10"], c
+    assert c[0]["payload"] == "LeihMich: alle Bilder (leere Kacheln f" and c[1]["payload"] == "a | b inside", c
+
+
 def test_last_answer_is_the_text_of_the_last_assistant_message():
     with tempfile.TemporaryDirectory() as d:
         assert H.last_answer(transcript(d, ["first answer", "second answer about leihmich"])) == "second answer about leihmich"

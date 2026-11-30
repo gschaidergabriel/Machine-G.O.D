@@ -4,6 +4,8 @@ mgd-gui.service	/etc/systemd/system/mgd-gui.service	0644
 opt/mgd/mgd-gui.py	/opt/mgd/mgd-gui.py	0755
 opt/mgd/mgd_gwt.py	/opt/mgd/mgd_gwt.py	0755
 opt/mgd/test_mgd_gwt.py	/opt/mgd/test_mgd_gwt.py	0755
+opt/mgd/mgd_gwt_hook.py	/opt/mgd/mgd_gwt_hook.py	0755
+opt/mgd/test_mgd_gwt_hook.py	/opt/mgd/test_mgd_gwt_hook.py	0755
 mg-env	/etc/mgd-env	0644
 ../app/vendor/xterm/xterm.js	/opt/mgd/vendor/xterm/xterm.js	0644
 ../app/vendor/xterm/css/xterm.css	/opt/mgd/vendor/xterm/css/xterm.css	0644

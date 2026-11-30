@@ -85,7 +85,11 @@ def gwt_selftest():
         if "{" not in q.stdout:
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
-        return {"ok": ok and q.returncode == 0, "checks": checks}
+        h = subprocess.run(["python3", os.path.join(OPT, "test_mgd_gwt_hook.py")], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
+        if "{" not in h.stdout:
+            return {"ok": False, "error": "mgd_gwt_hook rc=%s stderr=%s" % (h.returncode, h.stderr[-400:])}
+        checks.update({"mgd_gwt_hook." + k: v[0] for k, v in json.loads(h.stdout[h.stdout.index("{"):]).items()})
+        return {"ok": ok and q.returncode == 0 and h.returncode == 0, "checks": checks}
     except (subprocess.TimeoutExpired, ValueError, OSError) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     finally:
@@ -108,7 +112,9 @@ def gwt_store():
 
 def gwt_status():
     try:
-        return dict(gwt_store().status(), ok=True)
+        sett = load_json(os.path.join(HOME, ".claude", "settings.json"))
+        wired = sorted(ev for ev, gs in (sett.get("hooks") or {}).items() for g in gs for h in g.get("hooks", []) if "mgd_gwt_hook" in h.get("command", ""))
+        return dict(gwt_store().status(), ok=True, hook_events=wired)
     except (ImportError, OSError, sqlite3.Error) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
