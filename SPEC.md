@@ -70,3 +70,21 @@ State dir `$MGD_HOME` (default `~/mgd`). Ports: GUI `$MGD_GUI_PORT` (default 885
 - `guest/` (systemd units, `mgd-gui.py`, `mg-env`, harness launcher script placed into the image): unit GUEST
 - `sync/` (`mgd-sync`, local-model detector, data disk builder): unit SYNC
 - `tests/` and this file belong to the owner (Claude). Never edit them.
+
+## Official CLI inside the VM (Immortal 2026-11-30: "build yourself in via the official CLI too")
+- The official Claude Code CLI is the bundled `node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude` (2.1.323; the host has 2.1.319). In the guest it is
+  linked as `/usr/local/bin/claude` and runs as user `mg` with `HOME=/home/mg`, so it reads the synced `/home/mg/.claude` (settings, hooks, skills, CLAUDE.md, memory).
+- Env for every guest process that talks to a model: `ANTHROPIC_BASE_URL=http://10.0.2.100:8799`, `ANTHROPIC_API_KEY` from `/home/mg/.secret/omni.key` (read at start, never on a command line),
+  `DISABLE_TELEMETRY=1 DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
+- The GUI offers two terminals: tab "Machine God" (`machine-god-core`) and tab "Claude" (the official `claude` CLI). `/api/config` and `/api/selftest` use the official CLI.
+
+## Later layers (NOT part of the first run; do not build them now, but do not block them)
+Layer 2 cognition inside the VM: Titan-MX, regelkreis/thalamus, GRID10, RL2/emergent retrieval, all organs with their LLM backend pointed at the omnipool, the unified.db snapshot.
+Layer 3 speech: the local speech mode (Qwen3-ASR + Piper, local models are an explicit exception for speech I/O only) wired to the GRID, LLM = omnipool, mic only when a human sets the flag.
+The first run therefore must keep `guest/` extensible: units are listed in `guest/MANIFEST`, new files are added by listing them there.
+
+## Interface contracts between units (parallel work depends on these exact names)
+- GUEST owns `guest/**`. It provides `guest/MANIFEST`: one line per file, tab separated: `<path relative to guest/>\t<absolute path inside the guest>\t<octal mode>`. Includes the three systemd units, `mgd-gui.py`, `mg-env`, `claude` link target info, and the xterm assets copied from `app/vendor/` (listed with a path starting `../app/vendor/`).
+- IMAGE owns `image/**`. `image/build_image.sh` (env MGD_HOME, MGD_ASSETS) builds `$MGD_HOME/eos/rootfs-mgd.img` from `$MGD_ASSETS/eos/rootfs.raw`, injects `$MGD_ASSETS/machine-god/0.1.2` to `/opt/machine-god` (without `node_modules` other than `@anthropic-ai`), every file listed in `guest/MANIFEST`, enables the units by symlink, injects unpacked packages from `$MGD_HOME/debs-root/` (produced by `image/fetch_debs.sh`), and prints `IMAGE_BUILT`.
+- SYNC owns `sync/**`. `sync/mgd-sync` (env MGD_HOME) writes `$MGD_HOME/stage/home-mg/`, `$MGD_HOME/stage/LOCAL_MODEL_EXCLUDED.md`, builds `$MGD_HOME/data.img` and prints `SYNC_DONE`. `sync/mgd-audit-local` prints `violations: N` and exits 0 only when N is 0.
+- APP owns `bin/**` and `app/**`. `bin/mgd build` = `image/fetch_debs.sh && sync/mgd-sync && image/build_image.sh`; `audit-local` = `sync/mgd-audit-local`; `up/down/status/open/selftest` implemented in `bin/mgd`; `app/vendor/` holds xterm.js assets; desktop entry installed as in this spec using the icon at `$MGD_HOME/icon/mgd.png` (do not create or change the icon).
