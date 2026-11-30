@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """MGD GUI server (runs inside the EntityOS guest as user mg): xterm.js page, stdlib WebSocket pty bridge, health/selftest/config.
-Env overrides (for local tests): MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD, MGD_TERM_CLAUDE_CMD."""
+Env overrides (for local tests): MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD."""
 import shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -10,8 +10,7 @@ HOME = os.environ.get("MGD_HOME_DIR", "/home/mg")
 OPT = os.environ.get("MGD_OPT_DIR", "/opt/mgd")
 BASE = os.environ.get("ANTHROPIC_BASE_URL", "http://127.0.0.1:8799").rstrip("/")
 CLAUDE = "/usr/local/bin/claude"
-TERMS = {"mg": shlex.split(os.environ.get("MGD_TERM_MG_CMD", "/opt/machine-god/machine-god-core")),
-         "claude": shlex.split(os.environ.get("MGD_TERM_CLAUDE_CMD", CLAUDE))}
+TERMS = {"mg": shlex.split(os.environ.get("MGD_TERM_MG_CMD", "/opt/machine-god/machine-god-core"))}   # no separate Claude terminal: the Omni Brain tab replaced it
 STATIC = {"/static/xterm.js": ("vendor/xterm/xterm.js", "application/javascript"),
           "/static/xterm.css": ("vendor/xterm/css/xterm.css", "text/css"),
           "/static/addon-fit.js": ("vendor/xterm-addon-fit/xterm-addon-fit.js", "application/javascript")}
@@ -345,9 +344,9 @@ button{background:#3a0c0c;color:#fff;border:1px solid #611;border-radius:4px;cur
 #mp h4{margin:8px 0 3px;color:#f66}#mp .n{color:#a66;font-size:12px;margin-bottom:3px}
 #mp .m{display:block;width:100%;text-align:left;margin:1px 0;padding:3px 8px}#mp .m.cur{background:#7a1414}#mp .m.dis{opacity:.4;cursor:not-allowed}
 #msg{color:#a66;font-size:12px;align-self:center;margin-left:8px}
-</style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="claude">Claude</div>
+</style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="omni">Omni Brain</div>
 <button id="mb" title="choose model">model: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="msg"></span>
-<button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-claude"></div>
+<button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
 const msg=t=>{document.getElementById("msg").textContent=t;setTimeout(()=>{document.getElementById("msg").textContent=""},9000)};
@@ -394,11 +393,13 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  ws.onopen=send;ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>term.write("\\r\\n[disconnected]\\r\\n");
  S[t]={term,fit,ws,send};}
-function show(t){cur=t;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));
+function show(t){cur=t;if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));return}
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));
  document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));open(t);setTimeout(()=>S[t].send(),50);}
 document.querySelectorAll(".tab").forEach(x=>x.onclick=()=>show(x.dataset.t));
-document.getElementById("re").onclick=()=>{const s=S[cur];if(s&&s.ws)s.ws.close();setTimeout(()=>open(cur),100)};
-window.addEventListener("resize",()=>S[cur]&&S[cur].send());show("mg");
+document.getElementById("re").onclick=()=>{if(cur=="omni"){document.getElementById("omf").contentWindow.location.reload();return}const s=S[cur];if(s&&s.ws)s.ws.close();setTimeout(()=>open(cur),100)};
+window.addEventListener("resize",()=>S[cur]&&S[cur].send&&S[cur].send());show("mg");
 
 </script></body></html>"""
 
@@ -435,6 +436,38 @@ def send_frame(sock, lock, op, data=b""):
     head = bytes([0x80 | op]) + (bytes([n]) if n < 126 else b"\x7e" + struct.pack(">H", n) if n < 65536 else b"\x7f" + struct.pack(">Q", n))
     with lock:
         sock.sendall(head + data)
+
+
+OMNI_ABS = re.compile(r"""(["'`(])/(api/|texte\.json|manual\.json|icon\.png|ui[A-Za-z_]*\.(?:js|css))""")
+
+
+def omni_proxy(h, method):
+    """/omni/<path> -> the API-OMNI-BRAIN UI on BASE, same origin so the iframe works through the single forwarded GUI port. GET and POST only; POST needs the UI's own
+    X-Omnipool: 1 header (a cross-site form cannot set it). Text bodies get their absolute URLs moved under /omni/."""
+    u = urlparse(h.path)
+    path = u.path[len("/omni"):] or "/"
+    if method == "POST" and (h.headers.get("X-Omnipool") != "1" or not path.startswith("/api/")):
+        return h.reply(403, {"error": "forbidden"})
+    body = None
+    if method == "POST":
+        n = int(h.headers.get("Content-Length") or 0)
+        if n > (1 << 20):
+            return h.reply(413, {"error": "too large"})
+        body = h.rfile.read(n)
+    hdr = {"X-Omnipool": "1"}
+    if h.headers.get("Content-Type"):
+        hdr["Content-Type"] = h.headers["Content-Type"]
+    req = urllib.request.Request(BASE + path + ("?" + u.query if u.query else ""), data=body, headers=hdr, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            code, data, ct = r.status, r.read(), r.headers.get("Content-Type", "application/octet-stream")
+    except urllib.error.HTTPError as e:
+        code, data, ct = e.code, e.read(), e.headers.get("Content-Type", "application/json")
+    except Exception as e:
+        return h.reply(502, {"error": "omnibrain unreachable: %s" % type(e).__name__})
+    if re.match(r"(text/html|application/javascript|text/javascript)", ct):
+        data = OMNI_ABS.sub(lambda m: m.group(1) + "/omni/" + m.group(2), data.decode("utf-8", "replace")).encode()
+    h.reply(code, data, ct)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -482,6 +515,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(200, open(os.path.join(OPT, rel), "rb").read(), ctype)
                 except OSError:
                     self.reply(404, {"error": "missing asset"})
+            elif u.path == "/omni" or u.path.startswith("/omni/"):
+                omni_proxy(self, "GET")
             elif u.path == "/ws":
                 self.websocket(parse_qs(u.query).get("term", [""])[0])
             else:
@@ -492,6 +527,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         """/api/immune/drill?unit=<unit>: ask the immune daemon (root) to stop one registered unit once, to prove it brings it back."""
         u = urlparse(self.path)
+        if u.path.startswith("/omni/"):
+            return omni_proxy(self, "POST")
         if self.headers.get("X-MGD") != "1":
             return self.reply(404, {"error": "not found"})
         q = parse_qs(u.query)

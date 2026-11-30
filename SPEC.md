@@ -76,7 +76,7 @@ State dir `$MGD_HOME` (default `~/mgd`). Ports: GUI `$MGD_GUI_PORT` (default 885
   linked as `/usr/local/bin/claude` and runs as user `mg` with `HOME=/home/mg`, so it reads the synced `/home/mg/.claude` (settings, hooks, skills, CLAUDE.md, memory).
 - Env for every guest process that talks to a model: `ANTHROPIC_BASE_URL=http://10.0.2.100:8799`, `ANTHROPIC_API_KEY` from `/home/mg/.secret/omni.key` (read at start, never on a command line),
   `DISABLE_TELEMETRY=1 DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
-- The GUI offers two terminals: tab "Machine God" (`machine-god-core`) and tab "Claude" (the official `claude` CLI). `/api/config` and `/api/selftest` use the official CLI.
+- The GUI has the terminal tab "Machine God" (`machine-god-core`) and the tab "Omni Brain": an iframe of the API-OMNI-BRAIN UI, served same-origin under `/omni/` by the GUI proxy (GET; POST only to `/omni/api/*` with the UI's own `X-Omnipool: 1` header; absolute URLs in html/js are moved under `/omni/`). The separate "Claude" terminal tab was removed (it needed an API key); `/ws?term=claude` is refused. `/api/config` and `/api/selftest` still use the official CLI.
 
 ## Later layers (NOT part of the first run; do not build them now, but do not block them)
 Layer 2 cognition inside the VM: Titan-MX, regelkreis/thalamus, GRID10, RL2/emergent retrieval, all organs with their LLM backend pointed at the omnipool, the unified.db snapshot.
