@@ -43,3 +43,18 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   CHECK: bash -c 'grep -q mgd_gwt_immune guest/MANIFEST && grep -q "/api/gwt/immune" guest/opt/mgd/mgd-gui.py && grep -q gwt_immune_loop guest/opt/mgd/mgd-gui.py && grep -q "gwt-immune" sync/mgd_sync.py && grep -q "Daily improver" docs/GWT_IMMUNE.md && echo IMMUNE_WIRED_OK'
   EXPECT: IMMUNE_WIRED_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=5f9c5976501b48e7be3d140bde0048fb37184573086caec2ca36eb7d51450f23; exit=0; EXPECT=matched; output-sha256=7b95fc1b77355f9572b89c8508ba45be82f9fac2385ff76be68fb21d2ac71ba7; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+
+- [x] G9: the Vorstufe and Okulus acceptance tests all pass (envelope cleaning, load relief measured, secrets, one reflection round, rotation, NEEDLE, lessons; thalamus, pacing, Brier learning, hand-over gate, own-Retina only); exits non-zero if either suite fails or has fewer cases than expected
+  CHECK: bash -c 'ok=1; for pair in vorstufe:11 okulus:16; do t=${pair%%:*}; n=${pair##*:}; python3 guest/opt/mgd/test_mgd_$t.py | python3 -c "import sys,json;d=json.load(sys.stdin);bad=[k for k,v in d.items() if v[0]!=\"PASS\"];sys.exit(0 if not bad and len(d)>=$n else 1)" || ok=0; done; [ $ok = 1 ] && echo PRESTAGE_TESTS_OK'
+  EXPECT: PRESTAGE_TESTS_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=2b63fd13c35bfe5b19d15e2d291e24784361ed38f0b65271cb960bcb367bb507; exit=0; EXPECT=matched; output-sha256=3224a8fbca2fce038c668f5318ceeb195f9a6fffefc951f3319ef9254410ee4d; output-bytes=18; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+
+- [x] G10: the pre-stages are wired (manifest, GUI endpoints, thread, hook flag, router kinds) and documented
+  CHECK: bash -c 'grep -q mgd_okulus guest/MANIFEST && grep -q mgd_vorstufe guest/MANIFEST && grep -q "/api/gwt/auswertung" guest/opt/mgd/mgd-gui.py && grep -q gwt_okulus_loop guest/opt/mgd/mgd-gui.py && grep -q okulus.urteil guest/opt/mgd/mgd_gwt_router.py && grep -q "gwt-vorstufe" guest/opt/mgd/mgd_gwt_hook.py && grep -q "cognitive offloading" docs/VORSTUFE_OKULUS.md && echo PRESTAGE_WIRED_OK'
+  EXPECT: PRESTAGE_WIRED_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=de8cce7d12bdc27e3f208c8305142a13c50ebded750726edc1f39fc82c3209a7; exit=0; EXPECT=matched; output-sha256=567a94e28d6f2b52ad2c3421217e8b6372e7221290ee64b7193f78f7870f76de; output-bytes=18; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
+
+- [x] G11: the whole VM suite still passes with the pre-stages inside the guest (13 of 13)
+  CHECK: env MGD_GUI_PORT=8861 bash tests/run_all.sh
+  EXPECT: ALL_T_OK 13
+  EVIDENCE: automatic-evidence=v1; definition-sha256=78d36d5150fee5f18670fdadcd00891e3878559386db8c7eff811d50f56ec937; exit=0; EXPECT=matched; output-sha256=7113af120bd23ae0e07d6577e202c99f6616ebb1eceb9fb67174704ed54fc880; output-bytes=12; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
