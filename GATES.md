@@ -14,9 +14,9 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: HOOK_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=8fcc94e4b4c14ac6982beb05cf2ee0ca1e2e910387b286d250f23cab039a3ddf; exit=0; EXPECT=matched; output-sha256=e0cb60ae550fb9d99357a957b223bae8f6ec8fae497755449b87ceaaa5c9a382; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G3: every VM acceptance script ends with its OK marker (13 of 13), router endpoints included
-  CHECK: env MGD_GUI_PORT=8861 bash tests/run_all.sh
-  EXPECT: ALL_T_OK 13
+- [ ] G3: every VM acceptance script ends with its OK marker (all of them, at least 17), router endpoints, roles, collectors and the armed immune check included
+  CHECK: bash -c 'n=$(ls tests/t_*.sh | wc -l); out=$(env MGD_GUI_PORT=8861 bash tests/run_all.sh 2>&1 | tail -1); [ "$n" -ge 17 ] && [ "$out" = "ALL_T_OK $n" ] && echo SUITE_ALL_OK'
+  EXPECT: SUITE_ALL_OK
   EVIDENCE: pending
 
 - [x] G4: no key-like strings in the GWT files
@@ -54,9 +54,9 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: PRESTAGE_WIRED_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=de8cce7d12bdc27e3f208c8305142a13c50ebded750726edc1f39fc82c3209a7; exit=0; EXPECT=matched; output-sha256=567a94e28d6f2b52ad2c3421217e8b6372e7221290ee64b7193f78f7870f76de; output-bytes=18; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G11: the whole VM suite still passes with the pre-stages inside the guest (13 of 13)
-  CHECK: env MGD_GUI_PORT=8861 bash tests/run_all.sh
-  EXPECT: ALL_T_OK 13
+- [ ] G11: the pre-stages are live inside the guest (the VM check of the whole GWT incl. the Vorstufe, Okulus, roles and collectors self-tests; the full suite is G3)
+  CHECK: env MGD_GUI_PORT=8861 bash tests/t_gwt.sh
+  EXPECT: GWT_OK
   EVIDENCE: pending
 
 - [ ] G12: the free-API roles view works: acceptance tests pass (view, respawn with live proof, ban expiry, failure paths, no provider URL) and it is wired and documented
@@ -82,5 +82,10 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
 - [ ] G16: open point c: EPQ and Retina collectors post into the router (own kinds, no duplicate of session 1e62c224's EPQ work)
   CHECK: bash tests/t_collectors.sh
   EXPECT: COLLECTORS_OK
+  EVIDENCE: pending
+
+- [ ] G17: the stop problem is explained from measurement and fixed without touching global hooks: a session-bound ledger holds only the bound session, and the doc says why
+  CHECK: bash -c 'D=/home/immortal369/repos/github_all/agentzero-2026-08-22-prototype; test -f $D/.unlazy/mgd-keepgoing/session && test -f $D/.unlazy/idle/GATES.md && grep -q MAX_BLOCKS docs/KEEP_GOING.md && r1=$(echo "{\"cwd\":\"$D\",\"session_id\":\"nobody\"}" | node $HOME/.claude/skills/unlazy/scripts/stop-hook.mjs) && echo "$r1" | grep -q "not blocking" && echo KEEPGOING_OK'
+  EXPECT: KEEPGOING_OK
   EVIDENCE: pending
 
