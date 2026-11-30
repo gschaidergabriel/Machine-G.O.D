@@ -39,3 +39,14 @@ Guest `unified.db` (never the host DB): one table `mgd_gwt_kv(k, v)`; `state` = 
 
 `guest/opt/mgd/test_mgd_gwt.py` (pytest-compatible, also runs standalone, prints JSON) derived from `omega_gwt_{competition,attribution,registry}_test.go`;
 `tests/t_gwt.sh` runs the old bus checks and the new ones through `/api/gwt/selftest` and checks `/api/gwt/status`.
+
+## Wiring (mgd-gui.py, inside the guest)
+
+`GET /api/gwt/status` (mode, registry problems, lanes, flags, state counts, params), `GET /api/gwt/selftest` (old bus checks + `mgd_gwt.*` checks on a throw-away DB copy),
+`POST /api/gwt/cycle` (`{prompt,cands,[budget_tokens],[dry]}`), `POST /api/gwt/learn` (`{prompt,cands,answer}`), `POST /api/gwt/mode?set=off|shadow|active` (POST needs `X-MGD: 1`).
+`dry:true` runs on a throw-away store, nothing recorded (used by `t_gwt.sh`). Nothing in the guest calls cycle/learn on its own yet: shadow mode is the default and the seam is the endpoint.
+
+## Test corrections made while running (each contradicted the Go formula, not the port)
+
+Nearest-rank p95 for n=20 is index 18 (`int(.95*20+.999999)-1`), not 19; a zero boost is pruned below LEARN_MIN so the second surprise update predicts 0;
+the budget-test payload had own share .25 < .30 (echo); the surprise-bound test started from a non-empty map. AUROC test reduced to 4 seeds x 200 turns (margin 1.0 vs 0.5) to keep the selftest at ~8 s.
