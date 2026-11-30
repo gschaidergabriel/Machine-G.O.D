@@ -77,6 +77,58 @@ def approve_key(k):
         os.replace(tmp, p)
 
 
+def skip_onboarding():
+    """omni route needs no Claude login: mark the first-run wizard as done so the TUI does not ask for /login"""
+    p = os.path.join(HOME, ".claude.json")
+    try:
+        d = json.load(open(p))
+    except (OSError, ValueError):
+        d = {}
+    if not d.get("hasCompletedOnboarding"):
+        d["hasCompletedOnboarding"] = True
+        tmp = p + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(d, fh)
+        os.replace(tmp, p)
+
+
+AUTH_MODES = ("auto", "omni", "subscription")
+
+
+def auth_mode():
+    try:
+        m = open(state_path("auth")).read().strip()
+        return m if m in AUTH_MODES else "auto"
+    except OSError:
+        return "auto"
+
+
+def auth_effective():
+    """omni = every model call goes through the API-OMNI-BRAIN with the app key (no Claude subscription needed); subscription = the CLI's own login.
+    auto: omni when the key file exists and the omnibrain answered, else subscription."""
+    m = auth_mode()
+    if m == "auto":
+        return "omni" if read_key() and OMNI["ok"] else "subscription"
+    return m
+
+
+def auth_view():
+    return {"mode": auth_mode(), "effective": auth_effective(), "key_present": bool(read_key()), "omnibrain_ok": OMNI["ok"],
+            "subscription_login": os.path.exists(os.path.join(HOME, ".claude", ".credentials.json")),
+            "applies": "new or reconnected terminals"}
+
+
+def auth_set(m):
+    if m not in AUTH_MODES:
+        return 400, {"error": "mode must be one of %s" % ", ".join(AUTH_MODES)}
+    with _state_lock:
+        os.makedirs(os.path.dirname(state_path("auth")), exist_ok=True)
+        tmp = state_path("auth") + ".tmp"
+        open(tmp, "w").write(m)
+        os.replace(tmp, state_path("auth"))
+    return 200, auth_view()
+
+
 def child_env():
     e = dict(os.environ)
     e.update(HOME=HOME, TERM="xterm-256color", PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
@@ -84,13 +136,17 @@ def child_env():
              MG_CONFIG_DIR=os.path.join(HOME, ".config", "machine-god"), ANTHROPIC_BASE_URL=BASE,
              SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt", DISABLE_TELEMETRY="1", DISABLE_AUTOUPDATER="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     k = read_key()
-    if k:
+    if auth_effective() == "omni" and k:
         e["ANTHROPIC_API_KEY"] = k
         try:
             approve_key(k)
+            skip_onboarding()
         except OSError:
             pass
-    e["ANTHROPIC_MODEL"] = model_get()
+        e["ANTHROPIC_MODEL"] = model_get()
+    else:   # subscription route: the CLI uses its own login, so nothing of ours may override it
+        for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL"):
+            e.pop(v, None)
     for d in (e["MG_DATA_DIR"], e["MG_CONFIG_DIR"], os.path.join(HOME, "workspace")):
         os.makedirs(d, exist_ok=True)
     return e
@@ -345,7 +401,7 @@ button{background:#3a0c0c;color:#fff;border:1px solid #611;border-radius:4px;cur
 #mp .m{display:block;width:100%;text-align:left;margin:1px 0;padding:3px 8px}#mp .m.cur{background:#7a1414}#mp .m.dis{opacity:.4;cursor:not-allowed}
 #msg{color:#a66;font-size:12px;align-self:center;margin-left:8px}
 </style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="omni">Omni Brain</div>
-<button id="mb" title="choose model">model: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="msg"></span>
+<button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="msg"></span>
 <button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
@@ -365,6 +421,11 @@ async function loadConn(){const d=await J("/api/connectors");const box=document.
   p.textContent=c.label+": "+(c.on?"on":"off");p.title=c.note||(c.backend=="unreachable"?c.error:"click to switch");
   p.onclick=async()=>{p.textContent=c.label+": …";const r=await J("/api/connector?name="+k+"&on="+(c.on?0:1),{method:"POST",headers:{"X-MGD":"1"}});
    msg(r.error?r.error:c.label+" "+(c.on?"off":"on")+(c.note?" ("+c.note+")":""));loadConn();loadModels()};box.appendChild(p)})}
+async function loadAuth(){const d=await J("/api/auth");const b=document.getElementById("au");b.textContent="auth: "+d.effective+(d.mode=="auto"?" (auto)":"");
+ b.title="mode "+d.mode+" | omni key "+(d.key_present?"present":"missing")+" | omnibrain "+(d.omnibrain_ok?"up":"down")+" | subscription login "+(d.subscription_login?"present":"none")+" | click to change; applies to "+d.applies;return d}
+document.getElementById("au").onclick=async()=>{const d=await loadAuth();const nx={auto:"omni",omni:"subscription",subscription:"auto"}[d.mode];
+ const r=await J("/api/auth?set="+nx,{method:"POST",headers:{"X-MGD":"1"}});msg(r.error?r.error:"auth mode "+r.mode+" -> "+r.effective+" ("+r.applies+")");loadAuth()};
+loadAuth();setInterval(loadAuth,20000);
 document.getElementById("mb").onclick=()=>{const mp=document.getElementById("mp");mp.style.display=mp.style.display=="block"?"none":"block"};
 loadModels();loadConn();setInterval(loadConn,20000);
 const BAR=[["/mode ",[["Default","default"],["Auto","auto"],["Accept Edits","acceptEdits"],["Plan","plan"],["Don't Ask","dontAsk"]]],
@@ -503,6 +564,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, models_view())
             elif u.path == "/api/connectors":
                 self.reply(200, connectors_view())
+            elif u.path == "/api/auth":
+                self.reply(200, auth_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
             elif u.path == "/api/gwt/selftest":
@@ -534,6 +597,8 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path == "/api/model":
             return self.reply(*model_set(q.get("set", [""])[0]))
+        if u.path == "/api/auth":
+            return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
         if u.path != "/api/immune/drill":

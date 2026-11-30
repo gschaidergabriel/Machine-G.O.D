@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CHECK omni tab: no VM needed. GUI started locally against the host omnipool: tabs are Machine God + Omni Brain (no Claude tab), /omni/ serves the omnibrain UI with rewritten URLs, POST without X-Omnipool is refused, term=claude is refused
+# CHECK omni tab + auth mode: no VM needed. GUI started locally against the host omnipool: tabs are Machine God + Omni Brain (no Claude tab), /omni/ serves the omnibrain UI with rewritten URLs, POST without X-Omnipool is refused, term=claude is refused
 set -u; ROOT="$(cd "$(dirname "$0")/.." && pwd)"; T=$(mktemp -d); PORT=${MGD_TEST_PORT:-8899}; G=http://127.0.0.1:$PORT
 fail() { echo "FAIL: $*" >&2; kill "${PID:-0}" 2>/dev/null; exit 1; }
 mkdir -p "$T/home" "$T/opt"; ln -s "$ROOT/app/vendor" "$T/opt/vendor"
@@ -12,4 +12,9 @@ curl -sf "$G/omni/" | grep -q 'src="/omni/ui.js"' || fail "omni index not rewrit
 curl -sf "$G/omni/ui.js" | grep -q "fetch(\"/omni/api/\"" || fail "ui.js api path not rewritten"
 [ "$(curl -s -o /dev/null -w %{http_code} -X POST "$G/omni/api/settings" -d '{}')" = 403 ] || fail "POST without header accepted"
 [ "$(curl -s -o /dev/null -w %{http_code} -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$G/ws?term=claude")" = 400 ] || fail "term=claude accepted"
+curl -sf "$G/api/auth" | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["mode"]=="auto" and d["effective"] in ("omni","subscription") and "key_present" in d, d' || fail "auth view"
+[ "$(curl -s -o /dev/null -w %{http_code} -X POST "$G/api/auth?set=omni")" = 404 ] || fail "auth POST without X-MGD accepted"
+[ "$(curl -s -o /dev/null -w %{http_code} -X POST -H 'X-MGD: 1' "$G/api/auth?set=bogus")" = 400 ] || fail "bad auth mode accepted"
+curl -sf -X POST -H 'X-MGD: 1' "$G/api/auth?set=subscription" | grep -q '"effective": "subscription"' || fail "forced subscription not effective"
+curl -sf -X POST -H 'X-MGD: 1' "$G/api/auth?set=omni" | grep -q '"effective": "omni"' || fail "forced omni not effective"
 kill $PID; rm -rf "$T"; echo OMNITAB_OK
