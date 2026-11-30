@@ -14,10 +14,10 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: HOOK_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=8fcc94e4b4c14ac6982beb05cf2ee0ca1e2e910387b286d250f23cab039a3ddf; exit=0; EXPECT=matched; output-sha256=e0cb60ae550fb9d99357a957b223bae8f6ec8fae497755449b87ceaaa5c9a382; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G3: every VM acceptance script ends with its OK marker (all of them, at least 17), router endpoints, roles, collectors and the armed immune check included
+- [x] G3: every VM acceptance script ends with its OK marker (all of them, at least 17), router endpoints, roles, collectors and the armed immune check included
   CHECK: bash -c 'n=$(ls tests/t_*.sh | wc -l); out=$(env MGD_GUI_PORT=8861 bash tests/run_all.sh 2>&1 | tail -1); [ "$n" -ge 17 ] && [ "$out" = "ALL_T_OK $n" ] && echo SUITE_ALL_OK'
   EXPECT: SUITE_ALL_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ebc7e26fc4248e134cba73f7e7109256009c1beceec1fd4047d23a1507dd9d1a; exit=0; EXPECT=matched; output-sha256=c6f5d1e254e4d5963e8a7ce958285aa1127448d58bdf33bc526a0a79d5abf8b3; output-bytes=13; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
 - [x] G4: no key-like strings in the GWT files
   CHECK: bash -c '! grep -rEn "sk-[A-Za-z0-9_-]{16,}|Bearer [A-Za-z0-9]{20,}" guest/opt/mgd/mgd_gwt*.py docs/GWT_*.md && echo NOSECRET_OK'
@@ -54,38 +54,38 @@ Scope: Machine God's GWT (OMEGA port, hook pair, calibrated signal router, the G
   EXPECT: PRESTAGE_WIRED_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=de8cce7d12bdc27e3f208c8305142a13c50ebded750726edc1f39fc82c3209a7; exit=0; EXPECT=matched; output-sha256=567a94e28d6f2b52ad2c3421217e8b6372e7221290ee64b7193f78f7870f76de; output-bytes=18; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G11: the pre-stages are live inside the guest (the VM check of the whole GWT incl. the Vorstufe, Okulus, roles and collectors self-tests; the full suite is G3)
+- [x] G11: the pre-stages are live inside the guest (the VM check of the whole GWT incl. the Vorstufe, Okulus, roles and collectors self-tests; the full suite is G3)
   CHECK: env MGD_GUI_PORT=8861 bash tests/t_gwt.sh
   EXPECT: GWT_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=55510a705a10e21fc25920b907df2128732a1ca0d9b8167f3e9be0846a5167d1; exit=0; EXPECT=matched; output-sha256=3c54f190689150a8572812a672e95b4da43ef8e206516e3b9b20c70df854bff1; output-bytes=7; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
-- [ ] G12: the free-API roles view works: acceptance tests pass (view, respawn with live proof, ban expiry, failure paths, no provider URL) and it is wired and documented
+- [x] G12: the free-API roles view works: acceptance tests pass (view, respawn with live proof, ban expiry, failure paths, no provider URL) and it is wired and documented
   CHECK: bash -c 'python3 guest/opt/mgd/test_mgd_roles.py | python3 -c "import sys,json;d=json.load(sys.stdin);bad=[k for k,v in d.items() if v[0]!=\"PASS\"];sys.exit(0 if not bad and len(d)>=12 else 1)" && grep -q mgd_roles guest/MANIFEST && grep -q "/api/omni/respawn" guest/opt/mgd/mgd-gui.py && grep -q "p-roles" guest/opt/mgd/mgd-gui.py && grep -q "Respawn" docs/ROLES.md && echo ROLES_OK'
   EXPECT: ROLES_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=6e3cad4c419918c386e1e3a0f2f1823a469b6e9ebdc396ac1961846123916f6a; exit=0; EXPECT=matched; output-sha256=28a116725c7318b76c3138ebea54a794cc0cb0113fb67c4bdc3a50e8d31a882d; output-bytes=9; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
 - [ ] G13: roles are live in the VM: GET /api/omni/roles lists the three roles with a current model, and a respawn of a role proves a new model with a real call
-  CHECK: bash tests/t_roles_live.sh
+  CHECK: env MGD_GUI_PORT=8861 bash tests/t_roles_live.sh
   EXPECT: ROLES_LIVE_OK
   EVIDENCE: pending
 
 - [ ] G14: open point a: the cause of the GUI restart by mgd-immune at boot is found with a failing test first, fixed, and the test passes
-  CHECK: bash tests/t_immune_boot.sh
+  CHECK: env MGD_GUI_PORT=8861 bash tests/t_immune_boot.sh
   EXPECT: IMMUNE_BOOT_OK
   EVIDENCE: pending
 
 - [ ] G15: open point b: the immune system armed in the VM acts end to end (observes, settles or rolls back) and leaves its history in its own db
-  CHECK: bash tests/t_immune_armed.sh
+  CHECK: env MGD_GUI_PORT=8861 bash tests/t_immune_armed.sh
   EXPECT: IMMUNE_ARMED_OK
   EVIDENCE: pending
 
 - [ ] G16: open point c: EPQ and Retina collectors post into the router (own kinds, no duplicate of session 1e62c224's EPQ work)
-  CHECK: bash tests/t_collectors.sh
+  CHECK: env MGD_GUI_PORT=8861 bash tests/t_collectors.sh
   EXPECT: COLLECTORS_OK
   EVIDENCE: pending
 
-- [ ] G17: the stop problem is explained from measurement and fixed without touching global hooks: a session-bound ledger holds only the bound session, and the doc says why
+- [x] G17: the stop problem is explained from measurement and fixed without touching global hooks: a session-bound ledger holds only the bound session, and the doc says why
   CHECK: bash -c 'D=/home/immortal369/repos/github_all/agentzero-2026-08-22-prototype; test -f $D/.unlazy/mgd-keepgoing/session && test -f $D/.unlazy/idle/GATES.md && grep -q MAX_BLOCKS docs/KEEP_GOING.md && r1=$(echo "{\"cwd\":\"$D\",\"session_id\":\"nobody\"}" | node $HOME/.claude/skills/unlazy/scripts/stop-hook.mjs) && echo "$r1" | grep -q "not blocking" && echo KEEPGOING_OK'
   EXPECT: KEEPGOING_OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=c05793fad6feb326b5ff8853d46f36035e95a2a4c57840f57fd18bc9dacef2c8; exit=0; EXPECT=matched; output-sha256=3610ef6240ac8847723dc9268dad3eef8e9ff8b91a77e66ee80b31534a02cbeb; output-bytes=13; shell=/bin/sh; cwd=/home/immortal369/repos/github_all/entityos-mgd; path=4f01e9ece6cf/16 entries
 
