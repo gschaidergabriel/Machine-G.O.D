@@ -148,9 +148,21 @@ class Immune:
         self._x("insert into actions (t,knob,old,new,verdict,metric,before,source) values (?,?,?,?,?,?,?,?)", (self.clock(), knob, json.dumps(old), json.dumps(new), verdict, metric, before, source))
         return {"knob": knob, "old": old, "new": new, "verdict": verdict}
 
+    def _cooldown_s(self):
+        """seconds between two steps of one knob: the default, or the number in the flag file COOLDOWN_S (the user's switch dir); unreadable = the default"""
+        try:
+            return max(0.0, float(open(os.path.join(self.flags_dir, "COOLDOWN_S")).read().strip()))
+        except (OSError, ValueError):
+            return self.cooldown
+
     def _cooling(self, knob):
-        r = self._x("select t from actions where knob=? order by id desc limit 1", (knob,))
-        return bool(r) and self.clock() - r[0]["t"] < self.cooldown
+        """a knob rests after its last step. In shadow every row counts (it limits the plan spam); when ARMED only rows that changed something count:
+        a PLANNED row must not hold back the first real step (found live: after a day in shadow, arming did nothing for an hour)"""
+        if self.armed:
+            r = self._x("select t from actions where knob=? and verdict!='planned' order by id desc limit 1", (knob,))
+        else:
+            r = self._x("select t from actions where knob=? order by id desc limit 1", (knob,))
+        return bool(r) and self.clock() - r[0]["t"] < self._cooldown_s()
 
     def _settle(self, m):
         out = []

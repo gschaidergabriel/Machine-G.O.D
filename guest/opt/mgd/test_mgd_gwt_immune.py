@@ -112,6 +112,38 @@ def test_shadow_only_plans_and_armed_moves_one_bounded_step_with_cooldown():
         assert I.BOUNDS["claude_min_sig"][1] <= 0.8
 
 
+def test_a_shadow_plan_does_not_start_the_cooldown_of_the_first_armed_step():
+    """found by the live armed check in the VM: after a day in shadow the latest PLANNED row put every knob on cooldown, so arming did nothing for an hour"""
+    with tempfile.TemporaryDirectory() as d:
+        s, r, im = mk(d)
+        seed(r, outcomes=outs(40, 0.05))
+        im.tick()
+        assert any(x["verdict"] == "planned" for x in row(im, "actions")) and "claude_min_sig" not in r.tuning()
+        open(os.path.join(im.flags_dir, "ARMED"), "w").close()
+        T[0] += 10
+        im.tick()
+        assert r.tuning().get("claude_min_sig"), (r.tuning(), row(im, "actions"))      # applied right away
+        T[0] += 10
+        before = r.tuning()["claude_min_sig"]
+        im.tick()
+        assert r.tuning()["claude_min_sig"] == before                                    # but an APPLIED step still cools down
+
+
+def test_cooldown_flag_file_overrides_the_default_and_is_read_live():
+    with tempfile.TemporaryDirectory() as d:
+        s, r, im = mk(d, armed=True)
+        seed(r, outcomes=outs(40, 0.05))
+        open(os.path.join(im.flags_dir, "COOLDOWN_S"), "w").write("0")
+        im.tick()
+        first = r.tuning()["claude_min_sig"]
+        T[0] += 1
+        seed(r, outcomes=outs(40, 0.05))
+        im.tick()
+        assert r.tuning()["claude_min_sig"] > first, r.tuning()          # no cooldown: a second step follows at once
+        open(os.path.join(im.flags_dir, "COOLDOWN_S"), "w").write("garbage")
+        assert im._cooldown_s() == im.cooldown                           # unreadable flag = the safe default
+
+
 def test_settle_check_keeps_an_improvement_and_rolls_back_a_worsening():
     for good in (True, False):
         with tempfile.TemporaryDirectory() as d:

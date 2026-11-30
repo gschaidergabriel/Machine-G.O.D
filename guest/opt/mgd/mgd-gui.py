@@ -163,6 +163,19 @@ def gwt_immune_loop():
 def gwt_immune_view(path, q=None, post=False):
     try:
         im = gwt_immune()
+        if post and path.endswith("/arm"):              # the user's switch for knob changes (shadow <-> armed); ARMED_CODE (code edits) is never set from here
+            flag = os.path.join(im.flags_dir, "ARMED")
+            cool = os.path.join(im.flags_dir, "COOLDOWN_S")
+            if (q or {}).get("on", ["0"])[0] == "1":
+                os.makedirs(im.flags_dir, exist_ok=True)
+                open(flag, "w").close()
+                if (q or {}).get("cooldown"):           # optional: seconds between two steps of one knob (default 3600); removed again on disarm
+                    open(cool, "w").write(str(float(q["cooldown"][0])))
+            else:
+                for f in (flag, cool):
+                    if os.path.exists(f):
+                        os.remove(f)
+            return 200, {"armed": im.armed, "cooldown_s": im._cooldown_s()}
         if post:
             return 200, im.tick() if path.endswith("/tick") else im.daily(force=bool(q and q.get("force")))
         return 200, dict(im.status(), actions_recent=im.history("actions", 10), builds_recent=[{k: v for k, v in b.items() if k != "proposal"} for b in im.history("builds", 5)],
@@ -942,7 +955,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
-        if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily"):
+        if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily", "/api/gwt/immune/arm"):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
         if u.path in ("/api/omni/respawn", "/api/omni/probe", "/api/omni/rescan"):
             return self.reply(200, roles_post(u.path, q))
