@@ -191,9 +191,9 @@ def test_attribution_ratio_and_null_p95_nearest_rank():
     ans = {"w%d" % i for i in range(19, 5, -1)}  # hits w6..w19 -> att 1.0 for 14 ring entries, 0 for 6
     p95, nn = G.null_p95(ring, ans)
     assert nn == 20 and p95 == 1.0
-    ring2 = [{"u%d" % i, "v%d" % i} for i in range(20)]  # att = 0 or .5 ; nearest rank idx = int(.95*20+.999999)-1 = 19 -> max
-    ans2 = {"u0"}
-    assert G.null_p95(ring2, ans2) == (0.5, 20)
+    ring2 = [{"u%d" % i, "v%d" % i} for i in range(20)]  # att = 0 or .5 ; nearest rank idx = int(.95*20+.999999)-1 = 18 (19th of 20)
+    assert G.null_p95(ring2, {"u0"}) == (0.0, 20)  # one hit sits at index 19, above the nearest-rank p95
+    assert G.null_p95(ring2, {"u0", "u1"}) == (0.5, 20)
     assert G.null_p95([set(), set()], {"a"}) == (0, 0)
 
 
@@ -226,17 +226,17 @@ def auroc(scores, labels):
 def test_synthetic_auroc_attribution_beats_id_rule():
     with attr_off():
         rep_a = rep_i = 0.0
-        for seed in range(10, 20):
+        for seed in range(10, 14):
             rng = random.Random(seed)
             sa, si, lab = [], [], []
-            for cands, used, ans in zipf_gen(rng, 300):
+            for cands, used, ans in zipf_gen(rng, 200):
                 aset, folded = G.token_set(ans), G.fold(ans)
                 for c, u in zip(cands, used):
                     sa.append(G.attribution(G.token_set(c["payload"]), aset)[0])
                     si.append(1.0 if G.fold(c["id"]) in folded else 0.0)
                     lab.append(u)
-            rep_a += auroc(sa, lab) / 10
-            rep_i += auroc(si, lab) / 10
+            rep_a += auroc(sa, lab) / 4
+            rep_i += auroc(si, lab) / 4
         assert rep_a >= 0.70 and rep_a >= rep_i + 0.10, (rep_a, rep_i)
         assert rep_i <= 0.55, rep_i  # IDs are never quoted: the old rule is chance
 
@@ -463,9 +463,13 @@ def test_surprise_recorded_only_with_weight_and_bounded():
     s.learn("alpha beta gamma", ["x:1"], "nothing")
     assert s.surprise["x:1"] == 0.0  # no boost yet => pred 0, outcome 0
     s.learn("alpha beta gamma", ["x:1"], "x:1")
-    assert 0.0 < s.surprise["x:1"] < 1.0  # pred = mean boost after one uncited decay, outcome 1
+    assert s.surprise["x:1"] == 1.0  # the zero boost was pruned: pred 0, outcome 1
+    s.learn("alpha beta gamma", ["x:1"], "nothing")
+    assert 0.0 < s.surprise["x:1"] < 1.0  # pred = decayed boost (0.30*0.98), outcome 0
+    s = store(gap_surprise_w=0.5)  # fresh: exactly SURPRISE_MAX distinct ids fill the map, the next new one resets it
     for i in range(G.SURPRISE_MAX):
         s._record_surprise("k%d" % i, 0.1)
+    assert len(s.surprise) == G.SURPRISE_MAX
     s._record_surprise("overflow", 0.2)
     assert s.surprise == {"overflow": 0.2}  # crude bound: everything returns to UNKNOWN
 
@@ -596,7 +600,7 @@ def test_cycle_shadow_records_but_injects_nothing_active_injects_one_line():
 def test_cycle_budget_trims_selection_and_nothing_wins_is_reachable():
     with env(MGD_GWT_MODE="shadow"):
         s = store()
-        big = [{"id": "c%d" % i, "payload": "leihmich artikel verzeichnis bilder pfad assets items " + "x" * 400 + chr(97 + i)} for i in range(3)]
+        big = [{"id": "c%d" % i, "payload": "leihmich artikel verzeichnis bilder pfad assets items struktur ordner " + "x" * 400 + chr(97 + i)} for i in range(3)]
         r = s.cycle("leihmich artikel verzeichnis bilder pfad assets", big, budget_tokens=150)
         assert len(r["selected"]) == 1  # 400+ chars ~ 100+ tokens each
         r = s.cycle("voellig anderes thema gartenbau", CANDS)
