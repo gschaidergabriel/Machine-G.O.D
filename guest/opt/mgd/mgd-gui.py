@@ -681,15 +681,21 @@ def unified_db_path():
     return os.environ.get("MGD_UNIFIED_DB") or os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
 
 
-def profile_target():
-    """(file, applied). applied = the console plugin reads this file (env override or the plugin's data dir)."""
-    env_path = os.environ.get("MGD_PROFILE_FILE")
-    if env_path:
-        return env_path, True
-    for d in sorted(glob.glob("/opt/machine-god/**/scripts/star/data", recursive=True)):
-        if os.path.isdir(d):
-            return os.path.join(d, "user_profile.json"), True
-    return os.path.join(HOME, ".machine-god", "profile.json"), False
+def profile_path():
+    return os.environ.get("MGD_PROFILE_FILE") or os.path.join(HOME, ".machine-god", "profile.json")
+
+
+def term_cmd(term):
+    """command line of a terminal: the Console gets the user's profile, read fresh at every start, as appended system-prompt instructions"""
+    data = load_json(profile_path())
+    data = data if isinstance(data, dict) else {}
+    name, lang = str(data.get("name") or "").strip(), str(data.get("lang") or "").strip()
+    said = []
+    if name:
+        said.append("The user's name is %s." % json.dumps(name, ensure_ascii=False))
+    if lang:
+        said.append("The user's preferred language is %s: use it unless they write in another language." % json.dumps(lang))
+    return TERMS[term] + (["--append-system-prompt", " ".join(said)] if said else [])
 
 
 def model_get():
@@ -853,11 +859,11 @@ def load_json(path):
 
 
 def profile_get():
-    path, applied = profile_target()
+    path = profile_path()
     data = load_json(path)
     if not isinstance(data, dict):
         data = {}
-    return {"name": str(data.get("name") or ""), "lang": str(data.get("lang") or ""), "path": path, "applied": applied}
+    return {"name": str(data.get("name") or ""), "lang": str(data.get("lang") or ""), "path": path}
 
 
 def profile_post(body):
@@ -871,7 +877,7 @@ def profile_post(body):
         return 400, {"error": "name contains control characters"}
     if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?", lang):
         return 400, {"error": "lang must match ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$"}
-    path, applied = profile_target()
+    path = profile_path()
     data = load_json(path)
     if not isinstance(data, dict):
         data = {}
@@ -891,7 +897,7 @@ def profile_post(body):
         except OSError:
             pass
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
-    return 200, {"name": name, "lang": lang, "path": path, "applied": applied}
+    return 200, {"name": name, "lang": lang, "path": path}
 
 
 def export_info():
@@ -1226,8 +1232,8 @@ async function loadRoles(){const box=document.getElementById("p-roles");if(!box.
   box.appendChild(c)})}
 setInterval(loadRoles,15000);
 const S={};let cur="mg";
-async function loadProfile(){const d=await J("/api/profile");const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");const p=document.getElementById("s-applied");if(n)n.value=d.name||"";if(l)l.value=d.lang||"";if(m)m.textContent="";if(p)p.textContent=d.applied?"":"(console plugin not found: not applied to the console yet)";p.style.color=d.applied?"transparent":"var(--muted)";return d}
-async function saveProfile(){const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");const p=document.getElementById("s-applied");if(!n||!l)return;const name=n.value.trim();const lang=l.value.trim();m.textContent="saving…";m.className="term-msg";try{const r=await J("/api/profile",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify({name,lang})});if(r.error){m.textContent=r.error;m.className="term-msg err";return}m.textContent="saved: "+r.path;m.className="term-msg ok";if(p){p.textContent=r.applied?"":"saved, but the console plugin was not found: not applied to the console yet";p.style.color=r.applied?"transparent":"var(--muted)"}}catch(e){m.textContent=e.message;m.className="term-msg err"}}
+async function loadProfile(){const d=await J("/api/profile");const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");if(n)n.value=d.name||"";if(l)l.value=d.lang||"";if(m)m.textContent="";return d}
+async function saveProfile(){const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");if(!n||!l)return;const name=n.value.trim();const lang=l.value.trim();m.textContent="saving…";m.className="term-msg";try{const r=await J("/api/profile",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify({name,lang})});if(r.error){m.textContent=r.error;m.className="term-msg err";return}m.textContent="saved: "+r.path;m.className="term-msg ok"}catch(e){m.textContent=e.message;m.className="term-msg err"}}
 async function loadExportInfo(){const d=await J("/api/export/info");const p=document.getElementById("s-db-path");const s=document.getElementById("s-db-size");const e=document.getElementById("s-db-exists");if(p)p.textContent=d.path||"";if(s)s.textContent=d.exists?(d.bytes+" bytes"):"not found";if(e)e.textContent=d.exists?"":"(file does not exist)";return d}
 function renderSettings(){const box=document.getElementById("p-settings");if(!box.classList.contains("on"))return;box.innerHTML="";
 if(DEVICES_SUBPAGE)return renderDevices();
@@ -1236,7 +1242,7 @@ const prof=RC("div","term-sec");prof.appendChild(RC("h3",null,"PROFILE"));
 const fn=RC("div",null);fn.appendChild(RC("label",null,"Name "));const iname=RC("input","term-in");iname.id="s-name";iname.type="text";iname.maxLength=60;iname.placeholder="display name";fn.appendChild(iname);prof.appendChild(fn);
 const fl=RC("div",null);fl.appendChild(RC("label",null,"Language "));const ilang=RC("input","term-in");ilang.id="s-lang";ilang.type="text";ilang.maxLength=20;ilang.placeholder="e.g. de, en-US";fl.appendChild(ilang);prof.appendChild(fl);
 const fs=RC("div",null);const bsave=RC("button","term-btn","Save");bsave.onclick=saveProfile;fs.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";fs.appendChild(mprof);prof.appendChild(fs);
-const papplied=RC("div","term-msg");papplied.id="s-applied";prof.appendChild(papplied);
+prof.appendChild(RC("div","term-note","The Console gets name and language when it starts: reload this page to restart it with a changed profile."));
 box.appendChild(prof);
 const data=RC("div","term-sec");data.appendChild(RC("h3",null,"DATA"));
 const fp=RC("div",null);fp.appendChild(RC("span",null,"Database: "));const ppath=RC("span",null);ppath.id="s-db-path";fp.appendChild(ppath);data.appendChild(fp);
@@ -1574,7 +1580,7 @@ class Handler(BaseHTTPRequestHandler):
         sock, lock = self.connection, threading.Lock()
         sock.settimeout(None)
         master, slave = os.openpty()
-        proc = subprocess.Popen(TERMS[term], stdin=slave, stdout=slave, stderr=slave, cwd=os.path.join(HOME, "workspace"), env=child_env(),
+        proc = subprocess.Popen(term_cmd(term), stdin=slave, stdout=slave, stderr=slave, cwd=os.path.join(HOME, "workspace"), env=child_env(),
                                 preexec_fn=lambda: (os.setsid(), fcntl.ioctl(0, termios.TIOCSCTTY, 0)), close_fds=True)
         os.close(slave)
         alive = threading.Event()
