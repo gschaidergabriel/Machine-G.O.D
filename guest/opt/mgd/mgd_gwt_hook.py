@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guest hook pair for GWT: prompt -> /api/gwt/cycle (save candidates), stop -> /api/gwt/learn (answer + candidates).
+"""Guest hook pair for GWT: prompt -> /api/gwt/cycle (save candidates; also with none, for the router's signals), stop -> /api/gwt/learn (answer + candidates).
 Fail open: any error = empty output, exit 0. Stdlib only, <=120 lines."""
 import json, os, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -99,9 +99,7 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
             if not prompt:
                 return ""
             out = rl2fn(prompt)
-            cands = parse_rl2(out)
-            if not cands:
-                return ""
+            cands = parse_rl2(out)   # may be empty (a guest without the RL2 search): the cycle still runs, so the router's signals compete and alarms reach the model
             save_pending(state_dir, sid, prompt, cands)
             body = {"prompt": prompt, "cands": cands, "collect": True}
             if (Path.home() / ".machine-god" / "gwt-vorstufe" / "ON").exists():   # armed: the GWT answers with its ONE evaluation text (Okulus + pre-stage + signals); a model call, so it takes seconds

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Acceptance checks for mgd_gwt_hook.py (the guest hook pair that drives the GWT port from a live turn). Written BEFORE the module.
-UserPromptSubmit: prompt -> retrieval candidates -> POST /api/gwt/cycle (shadow: inject nothing; active: one additionalContext line).
+UserPromptSubmit: prompt -> retrieval candidates (none is fine: the router's signals still get their cycle) -> POST /api/gwt/cycle (shadow: inject nothing; active: one additionalContext line).
 Stop: last assistant answer + the saved candidates -> POST /api/gwt/learn. Fail open: any error = empty output, exit 0, the turn is never blocked.
 pytest: `pytest test_mgd_gwt_hook.py`; standalone (used by /api/gwt/selftest): `python3 test_mgd_gwt_hook.py` prints {check: [PASS|FAIL, detail]} JSON."""
 import http.server, json, os, sys, tempfile, threading, traceback
@@ -121,14 +121,19 @@ def test_stop_posts_learn_with_saved_candidates_and_answer_then_forgets():
         s.close()
 
 
-def test_no_candidates_or_trivial_prompt_means_no_request():
-    s = Srv()
+def test_no_candidates_still_cycles_for_the_signals_and_a_trivial_prompt_means_no_request():
+    s = Srv({"mode": "active", "injected": True, "line": "GWT: [sig:immune.unit_down:mgd-brain] mgd-brain is down", "selected": [], "excluded": {}, "scored": []})
     try:
         with tempfile.TemporaryDirectory() as d:
-            assert H.run("prompt", {"session_id": "s3", "prompt": PROMPT}, s.url, d, lambda p: "") == ""
             assert H.run("prompt", {"session_id": "s3", "prompt": "  "}, s.url, d, rl2) == ""
             assert H.run("stop", {"session_id": "s3", "transcript_path": transcript(d, ["x"])}, s.url, d, rl2) == ""  # nothing pending
             assert s.seen == []
+            out = json.loads(H.run("prompt", {"session_id": "s3", "prompt": PROMPT}, s.url, d, lambda p: ""))  # no retrieval hit, as in a guest without RL2
+            assert out["hookSpecificOutput"]["additionalContext"] == "GWT: [sig:immune.unit_down:mgd-brain] mgd-brain is down", out
+            path, hdr, body = s.seen[0]
+            assert path == "/api/gwt/cycle" and hdr == "1" and body["prompt"] == PROMPT and body["cands"] == [] and body["collect"] is True, body
+            assert H.run("stop", {"session_id": "s3", "transcript_path": transcript(d, ["answer"])}, s.url, d, rl2) == ""
+            assert s.seen[-1][0] == "/api/gwt/learn" and s.seen[-1][2]["cands"] == [] and len(s.seen) == 2, s.seen   # the turn is learned once, the router adds its own delivered signals
     finally:
         s.close()
 
