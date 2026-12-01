@@ -1,0 +1,54 @@
+Repository: Machine God Desktop (MGD). The whole GUI is guest/opt/mgd/mgd-gui.py (stdlib HTTP server + one HTML page in
+the PAGE string with inline CSS/JS). Read it first: tab bar `<div id="bar">`, panes, JS show(t), the Settings pane and
+its CSS classes (.term-sec, .term-in, .term-btn or whatever the Settings tab uses), gwt_cdaemon(), gwt_cdaemon_loop(),
+gwt_eea(), gwt_store(), the routes /api/cdaemon, /api/cdaemon/eea, /api/gwt/status, /api/gwt/mode.
+Also read guest/opt/mgd/mgd_cdaemon.py: tables frames/events in cdaemon.db, _l_idle() (the reflection text), status().
+Edit ONLY guest/opt/mgd/mgd-gui.py, guest/opt/mgd/mgd_cdaemon.py (only if a small read helper is needed) and ONE new
+test file tests/t_stream.sh. Do not commit. Python 3 stdlib only. Keep the compact style of the file.
+
+TASK: add a tab "Consciousness Stream" directly after "Free API" in the tab bar (data-t="stream", pane "p-stream").
+The user reads the daemon's thoughts there as a running log.
+
+Server:
+- GET /api/cdaemon/stream?after=<int, default 0>&limit=<int, default 200, max 500>
+  -> {"items": [{"id": int, "ts": float, "kind": str, "text": str}, ...], "last": int}
+  Items in ascending id order, only ids greater than `after`; when after is 0 return the newest `limit` items.
+  Source of truth: what the daemon really stored. First find out, by reading mgd_cdaemon.py, where reflection texts and
+  the per-frame events are persisted (events table of cdaemon.db; check whether the reflection text is stored there).
+  If reflection texts are NOT persisted today, persist them in the daemon in the same transaction style it already uses
+  (one row in events with kind "reflection" and the text as payload) and say so in your report.
+  kind "reflection" = a thought (the text). Other event kinds become short one-line texts built from their payload
+  (for example focus change, mood, goal, consolidation); keep each text under 300 characters.
+  Read through the daemon object's own connection/lock helper (db_exec) or a separate read-only sqlite connection;
+  never write from this route. If the daemon cannot be created (no module, no db) -> 200 {"items": [], "last": 0, "error": "..."}.
+- No new mode switch code: the pane uses the existing GET /api/gwt/status (field "mode") and
+  POST /api/gwt/mode?set=shadow|active (header X-MGD: 1).
+
+Page (pane p-stream):
+- A header line: "mode: <shadow|active|off>" with a button that toggles between shadow and active,
+  then frames, focus, mood, llm calls from /api/cdaemon, and the daemon's policy sentence in small dim text
+  (it says this is a functional design and makes no claim about experience; show it unchanged).
+- The log: one line per item, oldest at the top, newest at the bottom, like a terminal:
+    HH:MM:SS  kind        text
+  reflections in normal text colour with a red ">" marker, all other kinds dim (var(--muted)).
+  Use textContent, never innerHTML, for anything that comes from the server.
+- While the tab is visible poll /api/cdaemon/stream?after=<last> every 3 seconds and append; stop polling when another
+  tab is shown. Keep at most 1000 lines in the DOM. Auto-scroll to the bottom only if the user is already at the bottom.
+  A button "Pause" stops and resumes the polling. Empty state: the line "no thoughts recorded yet".
+
+STYLE: exactly the look of the Settings tab and the Console: same CSS variables, monospace, dark, thin borders,
+red accent, no white areas. Reuse the generic CSS classes that exist; add new rules only for the log lines.
+
+TEST tests/t_stream.sh (bash, pattern of tests/t_omnitab.sh / tests/t_settings.sh: start the GUI locally on a free port
+with MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR (symlink app/vendor into it), MGD_TERM_MG_CMD=bash; kill it at the end;
+print "PASS t_stream" or "FAIL: ..."). Check:
+ 1. the page has data-t="stream">Consciousness Stream, placed after the Free API tab and before the Settings tab;
+ 2. /api/cdaemon/stream answers 200 with keys items and last on a fresh home;
+ 3. seed thoughts WITHOUT a model call: write rows the same way the daemon does (import mgd_cdaemon in a small
+    python3 snippet against the same db file under $MGD_HOME_DIR/.local/share/gwt-immune/cdaemon.db, or insert rows
+    with sqlite3 in the daemon's real schema), then: the stream returns them in ascending order, `after=<id>` returns
+    only newer ones, limit is honoured, and a text with "<b>" comes back unchanged as plain JSON text;
+ 4. POST /api/gwt/mode?set=active without the X-MGD header is refused.
+Run: python3 -m py_compile guest/opt/mgd/mgd-gui.py guest/opt/mgd/mgd_cdaemon.py ; python3 guest/opt/mgd/test_mgd_cdaemon.py ;
+bash tests/t_stream.sh ; bash tests/t_settings.sh ; bash tests/t_omnitab.sh
+Fix until all pass. Report the changed files, where thoughts are stored, and the last line of each command.
