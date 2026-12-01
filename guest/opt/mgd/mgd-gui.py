@@ -760,26 +760,43 @@ def config():
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Machine God (EntityOS)</title>
 <link rel="stylesheet" href="/static/xterm.css"><style>
-html,body{margin:0;height:100%;background:#07070b;color:#d33;font-family:sans-serif}
-#bar{display:flex;gap:6px;padding:6px;background:#100608}
-.tab{padding:4px 14px;border:1px solid #511;border-radius:4px;cursor:pointer;color:#d66}
-.tab.on{background:#3a0c0c;color:#fff;box-shadow:0 0 8px #f22}
-.pane{position:absolute;top:36px;bottom:0;left:0;right:0;display:none}.pane.on{display:block}
-button{background:#3a0c0c;color:#fff;border:1px solid #611;border-radius:4px;cursor:pointer}
-#re{margin-left:auto}
-#mb{margin-left:12px;box-shadow:0 0 6px #f22}
-.pill{padding:3px 10px;border:1px solid #511;border-radius:12px;cursor:pointer;color:#d66;font-size:13px;align-self:center}
-.pill.on{background:#0c3a1a;color:#bfb;border-color:#161}.pill.off{opacity:.8}.pill.none{border-style:dashed}
-#mp{position:absolute;top:36px;left:0;width:min(560px,100%);max-height:70%;overflow:auto;background:#140709;border:1px solid #611;z-index:9;display:none;padding:6px;font-size:13px}
-#mp h4{margin:8px 0 3px;color:#f66}#mp .n{color:#a66;font-size:12px;margin-bottom:3px}
-#mp .m{display:block;width:100%;text-align:left;margin:1px 0;padding:3px 8px}#mp .m.cur{background:#7a1414}#mp .m.dis{opacity:.4;cursor:not-allowed}
-#msg{color:#a66;font-size:12px;align-self:center;margin-left:8px}
-#p-roles .rt{margin-bottom:10px;color:#d99}#p-roles .rc{border:1px solid #511;border-radius:6px;padding:8px 12px;margin:8px 0;background:#100608;max-width:760px}
-#p-roles h3{margin:0 0 2px;color:#f66}#p-roles .rn{color:#a66;font-size:12px;margin:2px 0}#p-roles .rm{color:#fff;font-family:monospace;margin:4px 0}
-#p-roles .rok{color:#7d7;font-size:13px}#p-roles .rbad{color:#f77;font-size:13px}#p-roles .rrow{margin:6px 0}#p-roles .rb{padding:3px 12px;margin-right:6px}
-</style></head><body><div id="bar"><div class="tab on" data-t="mg">Machine God</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API roles</div>
-<button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button><span id="cn" style="display:flex;gap:6px;margin-left:10px"></span><span id="epq" class="pill none" title="EPQ" style="margin-left:6px;cursor:default">EPQ: …</span><span id="msg"></span>
-<button id="re">reconnect</button></div><div id="mp"></div><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px;box-sizing:border-box"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div>
+:root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
+body{display:flex;flex-direction:column;overflow:hidden}
+#hd{display:flex;align-items:center;gap:18px;height:52px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap;overflow:hidden}
+#hd svg{width:26px;height:26px;flex:none}#hd b{font:700 17px Inter,"Segoe UI",Arial,sans-serif;letter-spacing:1.5px}#hd b i{font-style:normal;font-weight:400;color:var(--muted)}
+#hd .sub{font-size:10px;letter-spacing:2px;line-height:1.5;color:var(--muted);border-left:1px solid var(--line);padding-left:14px}
+#hl{margin-left:auto;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis}#msg{color:var(--red);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+#bar{display:flex;align-items:stretch;gap:26px;height:44px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto;white-space:nowrap}
+.tab{display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;padding-top:2px}.tab:hover{color:#fff}
+.tab.on{color:#fff;border-bottom-color:var(--red)}.tab.on::before{content:">_";color:var(--red);margin-right:9px;font-weight:700}
+button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(--line);border-radius:4px;cursor:pointer;padding:5px 10px}button:hover{border-color:var(--deep);color:#fff}
+#sb{margin-left:auto;align-self:center}#re{align-self:center;border-color:var(--deep);background:var(--wash)}
+#main{flex:1;display:flex;min-height:0}#panes{flex:1;position:relative;min-width:0;margin:10px 8px 8px 24px}
+.pane{position:absolute;inset:0;display:none}.pane.on{display:block}
+#side{width:256px;flex:none;border-left:1px solid var(--line);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:8px}body.ns #side{display:none}
+#side h5{margin:10px 0 4px;font-size:11px;font-weight:400;letter-spacing:3px;color:var(--muted)}#side .hint{color:var(--dim);font-size:11px;margin-bottom:4px}
+#cn{display:flex;flex-direction:column;gap:8px}
+.pill{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--text);padding:5px 0}.pill:hover{color:#fff}
+.pill .ps,#epq{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:2px 7px;color:var(--dim)}.pill.on .ps{color:#9be0a8;border-color:#2c5a37}
+.pill.none .ps{border-style:dashed}#epq{display:block;cursor:default;color:var(--muted)}
+#mb,#au{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side .motto{margin-top:auto;color:var(--dim);font-size:12px;line-height:1.6;border-top:1px solid var(--line);padding-top:12px}#side .motto::first-line{color:var(--red)}
+#mp{position:absolute;top:104px;right:264px;width:min(560px,90%);max-height:70%;overflow:auto;background:var(--el);border:1px solid var(--deep);border-radius:6px;z-index:9;display:none;padding:8px}
+body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#mp .n{color:var(--dim);font-size:12px;margin-bottom:3px}
+#mp .m{display:block;width:100%;text-align:left;margin:2px 0;padding:4px 8px}#mp .m.cur{background:var(--deep)}#mp .m.dis{opacity:.4;cursor:not-allowed}
+#p-roles .rt{margin-bottom:10px;color:var(--muted)}#p-roles .rc{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--surface);max-width:760px}
+#p-roles h3{margin:0 0 2px;color:var(--red);font-weight:400}#p-roles .rn{color:var(--dim);font-size:12px;margin:2px 0}#p-roles .rm{color:#fff;margin:4px 0}
+#p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
+@media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:97px;bottom:0;background:var(--surface);z-index:8}body.so #side{display:flex}#hd .sub{display:none}#panes{margin-left:10px}}
+</style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
+<b>MACHINE <i>GOD</i></b><span class="sub">FRANKENSTEIN<br>TERMINAL</span><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
+<div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div>
+<button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div></div>
+<aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
+<h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
+<div class="motto">Measure first.<br>Then believe.</div></aside></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
 const msg=t=>{document.getElementById("msg").textContent=t;setTimeout(()=>{document.getElementById("msg").textContent=""},9000)};
@@ -794,8 +811,8 @@ async function loadModels(){const d=await J("/api/models");document.getElementBy
     msg(r.error?r.error:"model "+r.current+": "+r.applies);document.getElementById("mp").style.display="none";loadModels()};
    mp.appendChild(b)})})}
 async function loadConn(){const d=await J("/api/connectors");const box=document.getElementById("cn");box.innerHTML="";
- Object.entries(d).forEach(([k,c])=>{const p=document.createElement("span");p.className="pill "+(c.on?"on":"off")+(c.backend=="none"?" none":"");
-  p.textContent=c.label+": "+(c.on?"on":"off");p.title=c.note||(c.backend=="unreachable"?c.error:"click to switch");
+ Object.entries(d).forEach(([k,c])=>{const p=document.createElement("div");p.className="pill "+(c.on?"on":"off")+(c.backend=="none"?" none":"");
+  const a=document.createElement("span");a.textContent=c.label;const z=document.createElement("span");z.className="ps";z.textContent=c.on?"on":"off";p.replaceChildren(a,z);p.title=c.note||(c.backend=="unreachable"?c.error:"click to switch");
   p.onclick=async()=>{p.textContent=c.label+": …";const r=await J("/api/connector?name="+k+"&on="+(c.on?0:1),{method:"POST",headers:{"X-MGD":"1"}});
    msg(r.error?r.error:c.label+" "+(c.on?"off":"on")+(c.note?" ("+c.note+")":""));loadConn();loadModels()};box.appendChild(p)})}
 async function loadAuth(){const d=await J("/api/auth");const b=document.getElementById("au");b.textContent="auth: "+d.effective+(d.mode=="auto"?" (auto)":"");
@@ -845,7 +862,7 @@ setInterval(loadRoles,15000);
 const S={};let cur="mg";
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
- if(!term){term=new Terminal({fontSize:14,cursorBlink:true,theme:{background:"#07070b"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById("p-"+t));
+ if(!term){term=new Terminal({fontSize:14,cursorBlink:true,theme:{background:"#0b0b0d",foreground:"#ececf0",cursor:"#ef5359"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById("p-"+t));
   term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});if(t=="mg")barLinks(t,term);}
  const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t);ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
@@ -858,6 +875,9 @@ function show(t){cur=t;if(t=="roles"){document.querySelectorAll(".tab").forEach(
  document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));open(t);setTimeout(()=>S[t].send(),50);}
 document.querySelectorAll(".tab").forEach(x=>x.onclick=()=>show(x.dataset.t));
 document.getElementById("re").onclick=()=>{if(cur=="omni"){document.getElementById("omf").contentWindow.location.reload();return}const s=S[cur];if(s&&s.ws)s.ws.close();setTimeout(()=>open(cur),100)};
+async function loadHealth(){const e=document.getElementById("hl");try{const d=await J("/health");e.textContent=d.vm+" · "+d.harness+" · omnibrain "+(d.omnibrain?"up":"down")}catch(x){e.textContent="vm unreachable"}}
+loadHealth();setInterval(loadHealth,20000);
+document.getElementById("sb").onclick=()=>{document.body.classList.toggle(innerWidth<=900?"so":"ns");setTimeout(()=>S[cur]&&S[cur].send&&S[cur].send(),50)};
 window.addEventListener("resize",()=>S[cur]&&S[cur].send&&S[cur].send());show("mg");
 
 </script></body></html>"""
