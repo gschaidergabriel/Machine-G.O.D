@@ -5,7 +5,8 @@ import json, os, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 STATE_DIR = Path.home() / ".mgd" / "gwt"
-RL2_DEFAULT = ["python3", str(Path.home() / ".claude" / "star" / "modules" / "rl2" / "rl2.py"), "q"]
+_HOST_RL2 = Path.home() / ".claude" / "star" / "modules" / "rl2" / "rl2.py"   # a guest synced from a full host home carries the real RL2
+RL2_DEFAULT = ["python3", str(_HOST_RL2 if _HOST_RL2.exists() else Path(__file__).with_name("mgd_rl2.py")), "q"]   # else the guest's own small retrieval
 SID_RE = re.compile(r"[^A-Za-z0-9_-]")
 
 

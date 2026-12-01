@@ -8,6 +8,8 @@ opt/mgd/mgd_gwt_hook.py	/opt/mgd/mgd_gwt_hook.py	0755
 opt/mgd/mgd_gwt_router.py	/opt/mgd/mgd_gwt_router.py	0755
 opt/mgd/test_mgd_gwt_router.py	/opt/mgd/test_mgd_gwt_router.py	0755
 opt/mgd/test_mgd_gwt_hook.py	/opt/mgd/test_mgd_gwt_hook.py	0755
+opt/mgd/mgd_rl2.py	/opt/mgd/mgd_rl2.py	0755
+opt/mgd/test_mgd_rl2.py	/opt/mgd/test_mgd_rl2.py	0755
 opt/mgd/mgd_gwt_immune.py	/opt/mgd/mgd_gwt_immune.py	0755
 opt/mgd/test_mgd_gwt_immune.py	/opt/mgd/test_mgd_gwt_immune.py	0755
 opt/mgd/gwt_immune_persona.txt	/opt/mgd/gwt_immune_persona.txt	0644
