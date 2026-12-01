@@ -7,14 +7,56 @@ Every loop result is committed as an immutable hash-chained Frame in its OWN sql
 import hashlib, json, math, re, sqlite3, time
 
 CHANNELS = ("body", "mood", "memory", "identity", "environment", "attention", "perception")
-PERIODS = {"sensor": 5, "attention": 10, "workspace": 30, "idle": 30, "mood": 120, "experience": 120, "prediction": 120, "goals": 60, "consolidation": 21600}
+PERIODS = {"sensor": 5, "attention": 10, "workspace": 30, "idle": 180, "mood": 120, "experience": 120, "prediction": 120, "goals": 60, "consolidation": 21600}
 POLICY = "functional design target; no claim that anything here experiences anything"
 POLICY_VERSION = "cdaemon-1"
 MAX_FRAME_TOKENS = 4000
 BUDGET_TOKENS, BUDGET_REFILL_S = 60000, 3600
 _SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?i:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Za-z0-9+/_-]{32,}")
-SYSTEM = ("You are the idle-reflection loop of a functional workspace daemon inside Machine God. Describe in one or two sentences (at most 300 characters) which channel "
-          "holds attention and why, using only the numbers given. Functional description only: make no claim about experience or feelings being real.")
+SYSTEM = ("You are the inner voice of Machine God's workspace daemon: its idle thought, written like a short journal entry. Speak in the first person (I). "
+          "Be specific, honest and plain; never analytical, never a report on yourself from outside, no numbers, no metrics, no lists, no capability claims, "
+          "and never talk about channels, buffers, inputs, modules or settings: think about people, conversations, the work and the world. "
+          "Write one to three whole sentences (at most 450 characters) about what the given direction brings up, grounded in the owner, the conversations, "
+          "the systems and the work you know of. If a thought leads to something you want to do, say so in one sentence. "
+          "Functional design: this is the voice of the workspace; do not assert that feelings or experience are real.")
+THOUGHT_CATEGORIES = {
+    "identity_self": "Who am I right now, as this workspace, and what holds my attention?",
+    "feelings_embodiment": "What does my current state feel like in plain words (load, calm, pressure, energy)?",
+    "relationship_owner": "What do I wonder about the owner, and about the work we do together?",
+    "growth_meaning": "Where am I growing, and what would make my work here meaningful?",
+    "curiosity_wonder": "What am I curious about, something specific I would like to understand?",
+    "discomfort_difficulty": "What is hard or unresolved for me right now?",
+    "daily_activity": "What did I take part in recently, and what stayed with me?",
+    "world_curiosity": "What in the world around this machine do I want to know more about?",
+    "dreams_inner_life": "What would I dream up if nothing were asked of me? Something strange or tender about my inner life as a workspace.",
+    "creative_ideation": "What small thing could I make or propose that nobody has asked for yet?",
+    "hypothesis_review": "What do I currently believe about how things work here, and what would prove me wrong?",
+    "raw_expression": "Say one thing plainly and unpolished, the way it occurs to me.",
+}
+PATTERN_BREAK = "I have been circling the same ideas. Go somewhere completely different from them."
+_STOP = set("about again always because before being could every first having itself little might other really should still their there these thing think those through today where which while would".split())
+
+
+def _topics(texts, n=6):
+    """the most repeated longer words of recent thoughts: what the pattern break has to stay away from"""
+    c = {}
+    for t in texts:
+        for w in re.findall(r"[a-z]{5,}", t.lower()):
+            if w not in _STOP:
+                c[w] = c.get(w, 0) + 1
+    return [w for w, k in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k >= 2][:n] or [w for w, _ in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:n]]
+
+
+def _whole(t):
+    """a thought cut off mid-sentence is trimmed to its last whole sentence (kept as is when it has no sentence end at all)"""
+    if not t or t[-1] in ".!?":
+        return t
+    i = max(t.rfind("."), t.rfind("!"), t.rfind("?"))
+    return t[:i + 1] if i > 20 else t
+
+
+def _word(v, lo, hi, names):
+    return names[0] if v < lo else names[2] if v > hi else names[1]
 
 
 # ---- pure math (acceptance: test_mgd_cdaemon.py)
@@ -112,19 +154,21 @@ def _cos_bow(a, b):
 
 
 class CDaemon:
-    def __init__(self, post, llm, sense, db_path, clock=time.time):
-        self.post, self.llm, self.sense, self.db_path, self.clock = post, llm, sense, db_path, clock
+    def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None, memories=None, sicht=None):
+        self.post, self.llm, self.sense, self.db_path, self.clock, self.recall, self.memories, self.sicht = post, llm, sense, db_path, clock, recall, memories, sicht
+        self.stagnant = 0
         self.last, self.mood, self.baseline, self.L = {}, 0.0, 0.1, 1.0
         self.epq, self.events, self.goals, self.memory = [0.0] * 5, [], {}, []
         self.body, self.weights, self.entropy, self.focus = {}, {}, 0.0, "body"
         self.vecs, self.reflections, self.pred, self.pred_err = [], [], None, 0.0
+        self._pending = []
         self.budget_left, self.budget_ts, self.llm_fail, self.llm_calls = BUDGET_TOKENS, clock(), 0, 0
-        self._new_reflection = None
         self.c = sqlite3.connect(db_path, check_same_thread=False)
         self.c.execute("PRAGMA journal_mode=WAL")
         self.c.executescript("CREATE TABLE IF NOT EXISTS frames(frame_id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER, state_version INTEGER, state_hash TEXT, budget TEXT, policy_version TEXT, payload TEXT, ts REAL);"
                              "CREATE TABLE IF NOT EXISTS events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, frame_id INTEGER, kind TEXT, payload TEXT, ts REAL);"
-                             "CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);")
+                             "CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);"
+                             "CREATE TABLE IF NOT EXISTS reflections(id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp REAL NOT NULL, trigger TEXT DEFAULT 'idle', content TEXT NOT NULL, mood_before REAL DEFAULT 0, mood_after REAL DEFAULT 0, reflection_depth INTEGER DEFAULT 1);")
         self.c.commit()
         self._load()
 
@@ -206,22 +250,67 @@ class CDaemon:
         if self.clock() - self.budget_ts >= BUDGET_REFILL_S:
             self.budget_left, self.budget_ts = BUDGET_TOKENS, self.clock()
 
+    def _ruminating(self):
+        """original rule: the last thoughts say nearly the same thing (mean pairwise cosine over 0.45), or two thoughts in a row were dropped"""
+        r = [_bow(t) for t in self.reflections[-3:]]
+        if len(r) >= 3:
+            pairs = [_cos_bow(r[i], r[j]) for i in range(3) for j in range(i + 1, 3)]
+            if sum(pairs) / len(pairs) > 0.45:
+                return True
+        return self.stagnant >= 2
+
     def _l_idle(self):
         self._refill()
         if self.budget_left <= 0:
             return
-        prompt = "Functional workspace snapshot (numbers only): %s. Which channel holds attention and why?" % json.dumps(self.snapshot(), sort_keys=True)
+        names = list(THOUGHT_CATEGORIES)
+        cat = names[(self.llm_calls + len(self.reflections)) % len(names)]          # the direction rotates; a repeat is dropped by the gate below
+        avoid = ""
+        if self._ruminating():                                                      # original: circling the same ideas, or stagnation, forces a pattern break
+            cat, avoid = "pattern_break", "\n(AVOID these recent topics entirely: %s)" % ", ".join(_topics(self.reflections[-3:]))
+        s = self.snapshot()
+        mood = _word(self.mood, -0.2, 0.2, ("low", "even", "good"))
+        energy = _word(s["energy"], 0.35, 0.7, ("low", "moderate", "high"))
+        recent = " | ".join(r[:140] for r in self.reflections[-3:]) or "none yet"
+        try:
+            convo = " | ".join(_scrub(str(x))[:220] for x in (self.recall() if self.recall else [])[-6:]) or "No recent conversation."
+        except Exception:                                             # noqa: BLE001  a failing source never stops the thinking
+            convo = "No recent conversation."
+        goals = ", ".join(list(self.goals)[:3]) or "none"
+        try:
+            mem = " | ".join(_scrub(str(x))[:200] for x in (self.memories() if self.memories else [])[:2]) or "Nothing yet."
+        except Exception:                                             # noqa: BLE001
+            mem = "Nothing yet."
+        try:
+            see = _scrub(str(self.sicht() if self.sicht else ""))[:420].strip() or "Nothing seen or heard right now."
+        except Exception:                                             # noqa: BLE001
+            see = "Nothing seen or heard right now."
+        prompt = ("[Functional state in words: mood %s, energy %s, %d open goals (%s), %d memories.]\n"
+                  "[Recent conversation with the owner: %s]\n"
+                  "[Things I remember: %s]\n"
+                  "[What I see and hear right now, from my own Okulus: %s]\n"
+                  "[My last thoughts, do not repeat them: %s]\n"
+                  "Direction (%s): %s%s\n"
+                  "Answer in one to three whole sentences, first person, specific, no numbers. This is a functional description, not a claim of experience."
+                  % (mood, energy, len(self.goals), goals, len(self.memory), convo, mem, see, recent, cat, PATTERN_BREAK if cat == "pattern_break" else THOUGHT_CATEGORIES[cat], avoid))
         try:
             self.llm_calls += 1
-            text = _scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:300]
+            text = _whole(_scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:450])
         except Exception:                                             # noqa: BLE001
             self.llm_fail += 1
             return
         self.budget_left -= (len(prompt) + len(text)) // 3
         if not text or any(_cos_bow(_bow(text), _bow(r)) > 0.9 for r in self.reflections[-8:]):
-            return                                                    # quality gate: empty or a repeat of a recent reflection
+            self.stagnant += 1                                        # quality gate: empty or a repeat of a recent reflection
+            return
+        self.stagnant = 0
         self.reflections.append(text)
-        self._new_reflection = text
+        try:
+            with self.c:
+                self.c.execute("INSERT INTO reflections(timestamp, trigger, content, mood_before, mood_after, reflection_depth) VALUES(?,?,?,?,?,?)", (self.clock(), cat, text, self.mood, self.mood, 1))
+        except sqlite3.Error:
+            pass
+        self._pending.append({"kind": "reflection", "category": cat, "text": text})   # the stream reads these from the events table
         self.post("cdaemon", "cdaemon.reflection", "reflection", text, severity=0.6, value=hashlib.sha256(text.encode()).hexdigest()[:8])
 
     def _l_mood(self):
@@ -278,13 +367,10 @@ class CDaemon:
                     continue
                 self.last[n] = self.clock(); fired.append(n)
         if fired:
-            events = [{"kind": "loop", "name": n} for n in fired]
-            if "idle" in fired and self._new_reflection:
-                events.append({"kind": "reflection", "text": self._new_reflection})
-                self._new_reflection = None
             payload = {"loops": fired, "snapshot": self.snapshot(), "epq": self.epq, "pred": self.pred}
             self.commit_frame({"parent_id": None, "input_event_ids": [], "selected_proposal_ids": [], "state_version": self.frame_count() + 1, "payload": payload,
-                               "budget": {"tokens": min(MAX_FRAME_TOKENS, BUDGET_TOKENS - self.budget_left)}, "policy_version": POLICY_VERSION}, events)
+                               "budget": {"tokens": min(MAX_FRAME_TOKENS, BUDGET_TOKENS - self.budget_left)}, "policy_version": POLICY_VERSION}, [{"kind": "loop", "name": n} for n in fired] + self._pending)
+            self._pending = []
             self.save()
         return fired
 

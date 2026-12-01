@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CHECK gwt: the Global Workspace runs inside the guest: the old bus checks (frank3_gwt port) AND the OMEGA GWT port (mgd_gwt: competition, content attribution,
+# CHECK gwt: the Global Workspace runs inside the guest: the old bus checks (frank3_gwt, only in a guest with the star tree) AND the OMEGA GWT port (mgd_gwt: competition, content attribution,
 # soft credit, gap prior, lane registry) pass their own checks; /api/gwt/status is healthy in shadow mode; the cycle/learn endpoints drive it
 . "$(dirname "$0")/lib.sh"; need_up
 curl -sf -m 200 "$GUI/api/gwt/selftest" | python3 -c '
@@ -7,7 +7,9 @@ import sys, json
 d = json.load(sys.stdin)
 c = d["checks"]
 assert d["ok"] and set(c.values()) == {"PASS"}, d
-assert len([k for k in c if not k.startswith("mgd_gwt.")]) >= 4 and len([k for k in c if k.startswith("mgd_gwt.")]) >= 40, sorted(c)
+bus = [k for k in c if not k.startswith("mgd_")]    # the older star bus: checked where the guest carries the star tree, reported absent in a clean guest
+assert (d["bus"] == "present" and len(bus) >= 4) or (d["bus"] == "absent" and bus == []), (d["bus"], bus)
+assert len([k for k in c if k.startswith("mgd_gwt.")]) >= 40, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_hook.")]) >= 8, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_router.")]) >= 14, sorted(c)
 assert len([k for k in c if k.startswith("mgd_gwt_immune.")]) >= 14, sorted(c)

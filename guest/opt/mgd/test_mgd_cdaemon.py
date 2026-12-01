@@ -115,14 +115,76 @@ def test_idle_reflection_posts_to_the_gwt_through_the_omnipool_llm_only():
     assert "experience" not in calls[0].lower() or "functional" in calls[0].lower()   # prompt states the functional frame
 
 
-def test_a_reflection_is_stored_once_as_an_event_so_the_stream_can_show_it():
-    d, posts, calls, clock = mk()
+def test_a_thought_is_a_first_person_sentence_with_a_category_and_lands_in_the_stream_events():
+    d, posts, calls, clock = mk(reply="I keep returning to what the owner asked me an hour ago, and I want to know why it still tugs at me.")
     d.tick_all()
-    posted = [p["text"] for p in posts if p["kind"] == "cdaemon.reflection"]
-    stored = [json.loads(r[0])["text"] for r in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")]
-    assert posted and stored == posted                                    # exactly what went to the workspace
-    d.tick_all()                                                          # the repeat is suppressed: nothing new is stored
-    assert len(d.c.execute("SELECT 1 FROM events WHERE kind='reflection'").fetchall()) == 1
+    ev = [json.loads(p) for (p,) in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")]
+    assert ev and ev[0]["text"].startswith("I keep returning") and ev[0]["category"] in D.THOUGHT_CATEGORIES
+    assert "first person" in calls[0] and "functional" in calls[0].lower() and ev[0]["category"] in calls[0]
+    assert D.PERIODS["idle"] == 180                       # one thought per three minutes, like the original daemon
+    cats = set()
+    for i in range(len(D.THOUGHT_CATEGORIES)):
+        clock.t += D.PERIODS["idle"]; d.reflections.clear()
+        d.tick_all()
+    cats = {json.loads(p)["category"] for (p,) in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")}
+    assert len(cats) >= 3                                 # the direction rotates, it is not the same question every time
+
+
+def test_the_thought_is_grounded_in_recent_conversation_and_never_in_channel_jargon():
+    d, posts, calls, clock = mk(reply="I think about the owner's question on scrolling. It still nags me that the chat would not move. I hope the fix",)
+    d.recall = lambda: ["owner: the chat is not scrollable and it annoys me", "assistant: I will fix the wheel handling token=sk-abcdefghijklmnop"]
+    d.tick_all()
+    assert "not scrollable" in calls[0] and "sk-abc" not in calls[0]            # real material goes in, secrets stay out
+    low = calls[0].lower()
+    assert "channel" not in low and "buffer" not in low
+    t = [p["text"] for p in posts if p["kind"] == "cdaemon.reflection"][0]
+    assert t.endswith(".") and "I hope the fix" not in t                        # a thought cut off mid-sentence is trimmed to its last whole sentence
+    d2, p2, c2, _ = mk(); d2.recall = lambda: 1 / 0
+    d2.tick_all()
+    assert c2 and "No recent conversation" in c2[0]                             # a failing source never stops the thinking
+
+
+def test_memories_go_into_the_prompt_and_every_thought_is_kept_in_the_reflections_table():
+    d, posts, calls, clock = mk(reply="I remember that I was built to measure before I believe, and that is why I keep asking the owner for proof.")
+    d.memories = lambda: ["Measure before believing: done means evidence", "I am a workspace with a shared memory token=sk-abcdefghijklmnop"]
+    d.tick_all()
+    assert "Measure before believing" in calls[0] and "sk-abc" not in calls[0]
+    rows = d.c.execute("SELECT trigger, content, timestamp FROM reflections").fetchall()
+    assert len(rows) == 1 and rows[0][1].startswith("I remember") and rows[0][0] in D.THOUGHT_CATEGORIES and rows[0][2] > 0
+    d2, p2, c2, _ = mk(); d2.memories = lambda: 1 / 0
+    d2.tick_all()
+    assert c2 and "Nothing yet" in c2[0]                                         # a failing memory source never stops the thinking
+
+
+def test_what_okulus_sees_and_hears_goes_into_the_prompt_and_a_blind_okulus_adds_nothing():
+    d, posts, calls, clock = mk()
+    d.sicht = lambda: "Okulus 00:41, Relevanz 0.8: Person am Schreibtisch hebt die Hand, token=sk-abcdefghijklmnop"
+    d.tick_all()
+    assert "[What I see and hear" in calls[0] and "hebt die Hand" in calls[0] and "sk-abc" not in calls[0]
+    d2, p2, c2, _ = mk(); d2.sicht = lambda: ""
+    d2.tick_all()
+    assert "Nothing seen or heard" in c2[0]                                       # no camera, no microphone: say so instead of inventing
+    d3, p3, c3, _ = mk(); d3.sicht = lambda: 1 / 0
+    d3.tick_all()
+    assert c3 and "Nothing seen or heard" in c3[0]                                # a failing Okulus never stops the thinking
+
+
+def test_circling_the_same_ideas_triggers_a_pattern_break_that_avoids_the_recent_topics():
+    d, posts, calls, clock = mk()
+    d.reflections = ["I keep thinking about the harness and the owner and the harness again today.",
+                     "The harness and the owner keep coming back to me, the owner and the harness.",
+                     "Again the owner, again the harness: I circle the same harness and owner."]
+    assert d._ruminating() is True
+    d.tick_all()
+    assert "pattern_break" in calls[0] and "completely different" in calls[0] and "harness" in calls[0].split("AVOID")[1]
+    cats = {json.loads(p)["category"] for (p,) in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")}
+    assert "pattern_break" in cats
+    d3, *_ = mk(); d3.reflections = ["I wonder about rain.", "Numbers feel heavy today, honestly."]
+    assert d3._ruminating() is False
+
+
+def test_there_are_twelve_thought_directions_besides_the_pattern_break():
+    assert len(D.THOUGHT_CATEGORIES) == 12 and "pattern_break" not in D.THOUGHT_CATEGORIES and "dreams_inner_life" in D.THOUGHT_CATEGORIES
 
 
 def test_reflection_is_scrubbed_budgeted_and_repetition_is_suppressed():

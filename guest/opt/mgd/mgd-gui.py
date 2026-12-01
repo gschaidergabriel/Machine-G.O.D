@@ -64,36 +64,38 @@ def epq_selftest():
 
 
 def gwt_selftest():
-    """run the Global Workspace bus checks (frank3_gwt) inside the guest on a throw-away DB: bounded queue, conservation law, failure drill, registry"""
+    """run the Global Workspace checks inside the guest on a throw-away DB: the OMEGA GWT port and its modules always, the older star bus
+    (frank3_gwt: bounded queue, conservation law, failure drill, registry) only in a guest that carries the star tree the bus belongs to"""
     star = os.path.join(HOME, ".claude", "star")
-    if not os.path.exists(os.path.join(star, "frank3_gwt.py")):
-        return {"ok": False, "error": "frank3_gwt.py not present in the guest"}
+    bus = os.path.exists(os.path.join(star, "frank3_gwt.py"))   # a guest built from a clean home has no star tree: its workspace is the port alone
     tmp = tempfile.mkdtemp(prefix="gwt-")
     try:
         src = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
         sc, dc = sqlite3.connect("file:%s?mode=ro" % src, uri=True), sqlite3.connect(os.path.join(tmp, "t.db"))
         sc.backup(dc)   # the checks write to the DB they get: give them a throw-away copy of the guest schema, never the live brain
         sc.close(), dc.close()
-        p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
-                           cwd=star, env=dict(child_env(), FRANK3_DB=os.path.join(tmp, "t.db")))
-        if "{" not in p.stdout:
-            return {"ok": False, "error": "rc=%s stderr=%s" % (p.returncode, p.stderr[-400:])}
-        res = json.loads(p.stdout[p.stdout.index("{"):])
-        checks, ok = {k: v[0] for k, v in res.items()}, p.returncode == 0
+        checks, ok = {}, True
+        if bus:
+            p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
+                               cwd=star, env=dict(child_env(), FRANK3_DB=os.path.join(tmp, "t.db")))
+            if "{" not in p.stdout:
+                return {"ok": False, "error": "rc=%s stderr=%s" % (p.returncode, p.stderr[-400:])}
+            res = json.loads(p.stdout[p.stdout.index("{"):])
+            checks, ok = {k: v[0] for k, v in res.items()}, p.returncode == 0
         q = subprocess.run(["python3", os.path.join(OPT, "test_mgd_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True,
                            timeout=120, cwd=OPT, env=child_env())   # the OMEGA GWT port (competition, attribution, credit, gap prior, lane registry)
         if "{" not in q.stdout:
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_cdaemon", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea_info", "mgd_eea_hyper", "mgd_eea_spsa", "mgd_eea_grid", "mgd_eea"):
+        for name in ("mgd_gwt_hook", "mgd_rl2", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_cdaemon", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea_info", "mgd_eea_hyper", "mgd_eea_spsa", "mgd_eea_grid", "mgd_eea"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
             checks.update({name + "." + k: v[0] for k, v in json.loads(h.stdout[h.stdout.index("{"):]).items()})
             rcs.append(h.returncode)
-        return {"ok": ok and not any(rcs), "checks": checks}
-    except (subprocess.TimeoutExpired, ValueError, OSError) as e:
+        return {"ok": ok and not any(rcs), "bus": "present" if bus else "absent", "checks": checks}
+    except (subprocess.TimeoutExpired, ValueError, OSError, sqlite3.Error) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -252,6 +254,64 @@ def _cd_sense():
     return {"cpu": load, "mem": mem, "load": load, "latency": 0.0 if OMNI.get("ok") else 1.0}
 
 
+def _cd_recall():
+    """what the daemon thinks about: the last turns of the newest chat transcript of the Machine God terminal (plain text only, hook/system injections skipped)"""
+    import glob
+    fs = sorted(glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl")), key=os.path.getmtime)
+    out = []
+    if not fs:
+        return out
+    with open(fs[-1], "rb") as f:
+        f.seek(0, 2)
+        start = max(0, f.tell() - 200000)
+        f.seek(start)
+        lines = f.read().decode("utf-8", "replace").splitlines()[1 if start else 0:]    # a cut-off first line only when we started mid-file
+    for ln in lines:
+        try:
+            m = json.loads(ln)
+        except ValueError:
+            continue
+        role = m.get("type")
+        if role not in ("user", "assistant") or not isinstance(m.get("message"), dict):
+            continue
+        c = m["message"].get("content")
+        t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in (c or []) if isinstance(x, dict) and x.get("type") == "text")
+        t = " ".join(t.split())
+        if t and not t.startswith("<") and "system-reminder" not in t:
+            out.append("%s: %s" % ("owner" if role == "user" else "me", t[:220]))
+    return out[-6:]
+
+
+def _cd_remember():
+    """material from the guest's own memory (read-only): one durable memory and one article, picked at random so the thoughts do not circle one note"""
+    out = []
+    db = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % db, uri=True, timeout=2)
+        for sql in ("SELECT subject || ': ' || value FROM durable_memory WHERE value IS NOT NULL ORDER BY random() LIMIT 1",
+                    "SELECT titel || ': ' || substr(text, 1, 200) FROM artikel_suchtext WHERE text IS NOT NULL ORDER BY random() LIMIT 1"):
+            try:
+                out += [" ".join(str(r[0]).split()) for r in c.execute(sql)]
+            except sqlite3.Error:
+                pass
+        c.close()
+    except sqlite3.Error:
+        pass
+    return out
+
+
+def _cd_sicht():
+    """what Okulus (seeing + hearing + memory, already combined) concluded: its latest line, but only while an eye or an ear is really open; a blind Okulus only talks about the daemon itself, and that would close a circle of self-quotes"""
+    try:
+        st = gwt_okulus().status()
+        o = st.get("organs", {})
+        if any((o.get(k) or {}).get("status") == "ok" for k in ("sehen", "gehoer")):
+            return st.get("line") or ""
+    except Exception:                                                 # noqa: BLE001
+        pass
+    return ""
+
+
 def gwt_cdaemon():
     """the consciousness daemon (FUNCTIONAL design, mgd_cdaemon): own db gwt-immune/cdaemon.db; its one model call goes through the omnipool only, on the role-respawn-aware picker"""
     global _cd
@@ -269,7 +329,7 @@ def gwt_cdaemon():
             return llm(ms[0], system, prompt)
         d = os.path.join(HOME, ".local", "share", "gwt-immune")
         os.makedirs(d, exist_ok=True)
-        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"))
+        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"), recall=_cd_recall, memories=_cd_remember, sicht=_cd_sicht)
     return _cd
 
 
@@ -286,19 +346,6 @@ def gwt_eea():
     return _eea
 
 
-def gwt_cdaemon_loop():
-    time.sleep(120)                                     # boot first
-    while True:
-        try:
-            if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "AUS")):
-                gwt_cdaemon().tick()
-                if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "EEA_AUS")):
-                    gwt_eea().step()                    # event layer IN ADDITION to the ticks (user order 2026-12-01)
-        except Exception:                               # noqa: BLE001
-            pass
-        time.sleep(5)
-
-
 def cdaemon_stream(q):
     """GET /api/cdaemon/stream?after=<int, default 0>&limit=<int, default 200, max 500>
     -> {"items": [{"id": int, "ts": float, "kind": str, "text": str}, ...], "last": int}
@@ -312,6 +359,8 @@ def cdaemon_stream(q):
     except ValueError:
         limit = 200
     limit = max(1, min(limit, 500))
+    kind = (q.get("kind", [""])[0] or "")[:30]                      # optional filter, e.g. kind=reflection (the thoughts without the loop bookkeeping)
+    kf, ka = (" AND kind = ?", (kind,)) if kind else ("", ())
     cd = None
     try:
         cd = gwt_cdaemon()
@@ -320,10 +369,10 @@ def cdaemon_stream(q):
     try:
         c = cd.c
         if after == 0:
-            rows = c.execute("SELECT event_id, ts, kind, payload FROM events ORDER BY event_id DESC LIMIT ?", (limit,)).fetchall()
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE 1=1" + kf + " ORDER BY event_id DESC LIMIT ?", ka + (limit,)).fetchall()
             rows.reverse()
         else:
-            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE event_id > ? ORDER BY event_id ASC LIMIT ?", (after, limit)).fetchall()
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE event_id > ?" + kf + " ORDER BY event_id ASC LIMIT ?", (after,) + ka + (limit,)).fetchall()
         items, last = [], after
         for eid, ts, kind, payload in rows:
             last = eid
@@ -337,10 +386,23 @@ def cdaemon_stream(q):
                 text = str(p.get("text", ""))[:2000]
             else:
                 text = ", ".join("%s=%s" % (k, v) for k, v in p.items() if k != "kind")[:300]
-            items.append({"id": eid, "ts": ts, "kind": kind, "text": text})
+            items.append({"id": eid, "ts": ts, "kind": kind, "text": text, "category": str(p.get("category", ""))[:30]})
         return {"items": items, "last": last}
     except sqlite3.Error as e:
         return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
+def gwt_cdaemon_loop():
+    time.sleep(120)                                     # boot first
+    while True:
+        try:
+            if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "AUS")):
+                gwt_cdaemon().tick()
+                if not os.path.exists(os.path.join(HOME, ".machine-god", "cdaemon", "EEA_AUS")):
+                    gwt_eea().step()                    # event layer IN ADDITION to the ticks (user order 2026-12-01)
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(5)
 
 
 
@@ -1013,7 +1075,7 @@ def okulus_log_get(q):
         return 200, {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Machine God (EntityOS)</title>
+PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>FranKenstein (EntityOS)</title>
 <link rel="stylesheet" href="/static/xterm.css"><style>
 :root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
@@ -1029,6 +1091,7 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 #sb{margin-left:auto;align-self:center}#re{align-self:center;border-color:var(--deep);background:var(--wash)}
 #main{flex:1;display:flex;min-height:0}#panes{flex:1;position:relative;min-width:0;margin:10px 8px 8px 24px}
 .pane{position:absolute;inset:0;display:none}.pane.on{display:block}
+.disc{position:absolute;top:10px;right:16px;z-index:20;padding:3px 10px;border:1px solid var(--deep);background:var(--wash);color:var(--red);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;cursor:pointer;user-select:none;white-space:nowrap}.disc:hover{border-color:var(--red)}
 #side{width:256px;flex:none;border-left:1px solid var(--line);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:8px}body.ns #side{display:none}
 .term-sec{border:1px solid var(--line);padding:10px 12px;margin:10px 0;background:var(--surface)}
 .term-sec h3::before{content:">_ ";font-weight:700}
@@ -1048,7 +1111,7 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 .stream-log{flex:1;min-height:0;overflow:auto;margin-top:8px;border:1px solid var(--line);background:var(--surface);padding:8px 10px;font-size:12px;line-height:1.5}
 .stream-line{display:flex;gap:10px;padding:1px 0}.stream-line.dim{color:var(--muted)}
 .stream-time{color:var(--dim);flex:none}
-.stream-kind{flex:none;width:11ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
+.stream-kind{flex:none;width:22ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
 .stream-text{flex:1;white-space:pre-wrap;word-break:break-word}
 .stream-empty{color:var(--muted)}
 .set-nav{display:flex;gap:10px;align-items:center}.set-nav .term-note{margin:0}
@@ -1075,12 +1138,12 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:97px;bottom:0;background:var(--surface);z-index:8}body.so #side{display:flex}#hd .sub{display:none}#panes{margin-left:10px}}
 </style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
-<b>MACHINE <i>GOD</i></b><span class="sub">FRANKENSTEIN<br>TERMINAL</span><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
+<b>FRAN<i>KENSTEIN</i></b><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div><div class="tab" data-t="stream">Consciousness Stream</div><div class="tab" data-t="settings">Settings</div>
 <button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-stream" style="padding:12px;box-sizing:border-box"></div><div class="pane" id="p-settings" style="overflow:auto;padding:12px"></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-stream" style="padding:12px;box-sizing:border-box"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-settings" style="overflow:auto;padding:12px"></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
-<h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
+<h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
 <div class="motto">Measure first.<br>Then believe.</div></aside></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
@@ -1213,37 +1276,37 @@ const dm=RC("div","term-msg");dm.id="dev-msg";rs.appendChild(dm);const tk=RC("di
 const os=RC("div","term-sec");os.appendChild(RC("h3",null,"OKULUS REFLECTIONS"));const st=RC("div","term-msg");st.id="okulus-status";os.appendChild(st);
 const log=RC("div","stream-log");log.id="okulus-log";log.appendChild(RC("div","stream-empty","no reflections yet"));os.appendChild(log);box.appendChild(os);
 loadRetinaDevices();stopOkulusPoll();OKULUS_AFTER=0;loadOkulus();OKULUS_TIMER=setInterval(loadOkulus,5000)}
-let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false;
-const fmtTime=ts=>new Date(ts*1000).toLocaleTimeString([],{hour12:false});
-function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line"+(r?"":" dim"));w.appendChild(RC("span","stream-time",fmtTime(it.ts)));w.appendChild(RC("span","stream-kind",r?">":it.kind));w.appendChild(RC("span","stream-text",it.text));return w}
-async function loadStream(){const log=document.getElementById("stream-log");if(!log||STREAM_PAUSED)return;
-try{const d=await J("/api/cdaemon/stream?after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
-const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no thoughts recorded yet ("+d.error+")"}
-d.items.forEach(it=>log.appendChild(streamLine(it)));STREAM_LAST=d.last||STREAM_LAST;
-while(log.childElementCount>1000)log.firstElementChild.remove();
-if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
-async function loadStreamHead(){try{const [g,c]=await Promise.all([J("/api/gwt/status"),J("/api/cdaemon")]);const s=id=>document.getElementById(id);if(!s("stream-mode"))return;
-const m=g.mode||"off",nx=m==="active"?"shadow":"active";s("stream-mode").textContent="mode: "+m;s("stream-toggle").textContent="Switch to "+nx;s("stream-toggle").dataset.next=nx;
-s("stream-stat").textContent="frames "+c.frames+"   focus "+c.focus+"   mood "+c.mood+"   llm calls "+c.llm_calls;s("stream-policy").textContent=c.policy||""}catch(e){}}
-async function toggleStreamMode(ev){const nx=ev.target.dataset.next;if(!nx)return;await J("/api/gwt/mode?set="+nx,{method:"POST",headers:{"X-MGD":"1"}});loadStreamHead()}
-function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";
-const head=RC("div","stream-head");const md=RC("span","mode","mode: …");md.id="stream-mode";head.appendChild(md);
-const tg=RC("button","term-btn","…");tg.id="stream-toggle";tg.onclick=toggleStreamMode;head.appendChild(tg);
-const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
-const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
-const pol=RC("div","term-note");pol.id="stream-policy";box.appendChild(pol);
-const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts recorded yet"));box.appendChild(log);
-STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
-function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
  if(term&&term.modes.mouseTrackingMode!="none")term.reset();   // the old process died on its live welcome: drop its dead cards and its mouse mode
  if(!term){term=new Terminal({fontSize:14,cursorBlink:true,theme:{background:"#0b0b0d",foreground:"#ececf0",cursor:"#ef5359"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById("p-"+t));
-  term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});if(t=="mg")barLinks(t,term);}
+  term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});term.attachCustomWheelEventHandler(e=>{if(term.buffer.active.type!=="normal")return true;term.scrollLines((e.deltaY<0?-1:1)*(e.deltaMode===0?Math.max(1,Math.round(Math.abs(e.deltaY)/20)):3));return false});   // the chat lives in the scrollback (inline TUI): the wheel always scrolls it, even while the welcome cards have mouse reporting on; fullscreen (alt screen) keeps passing wheel events to the app
+  if(t=="mg")barLinks(t,term);}
  const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t);ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
- ws.onopen=send;ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>term.write("\\r\\n[disconnected]\\r\\n");
+ // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
+ const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
+ ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
  S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
+let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false;
+const p2=n=>String(n).padStart(2,"0");
+const fmtTime=ts=>{const d=new Date(ts*1000);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())};
+function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line"+(r?"":" dim"));w.appendChild(RC("span","stream-time",fmtTime(it.ts)));w.appendChild(RC("span","stream-kind",r?(it.category||">"):it.kind));w.appendChild(RC("span","stream-text",it.text));return w}
+async function loadStream(){const log=document.getElementById("stream-log");if(!log||STREAM_PAUSED)return;
+try{const d=await J("/api/cdaemon/stream?kind=reflection&after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no thoughts recorded yet ("+d.error+")"}
+d.items.forEach(it=>log.appendChild(streamLine(it)));STREAM_LAST=d.last||STREAM_LAST;
+while(log.childElementCount>1000)log.firstElementChild.remove();
+if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
+async function loadStreamHead(){try{const c=await J("/api/cdaemon");const s=document.getElementById("stream-stat");if(!s)return;
+s.textContent="frames "+c.frames+"   focus "+c.focus+"   mood "+c.mood+"   llm calls "+c.llm_calls}catch(e){}}
+function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";
+const head=RC("div","stream-head");
+const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
+const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
+const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts yet: the daemon thinks one thought every three minutes"));box.appendChild(log);
+STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
+function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
 function act(t){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t))}
 function show(t){cur=t;act(t);stopStream();stopOkulusPoll();
 if(t=="roles")return loadRoles();
@@ -1414,10 +1477,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, dict(_collected))
             elif u.path == "/api/cdaemon/eea":
                 self.reply(200, gwt_eea().metrics())
-            elif u.path == "/api/cdaemon":
-                self.reply(200, gwt_cdaemon().status())
             elif u.path == "/api/cdaemon/stream":
                 self.reply(200, cdaemon_stream(parse_qs(u.query)))
+            elif u.path == "/api/cdaemon":
+                self.reply(200, gwt_cdaemon().status())
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
             elif u.path == "/api/gwt/vorstufe":
