@@ -274,6 +274,50 @@ def gwt_eea():
     return _eea
 
 
+def cdaemon_stream(q):
+    """GET /api/cdaemon/stream?after=<int, default 0>&limit=<int, default 200, max 500>
+    -> {"items": [{"id": int, "ts": float, "kind": str, "text": str}, ...], "last": int}
+    Items in ascending id order, only ids greater than `after`; when after is 0 return the newest `limit` items."""
+    try:
+        after = int(q.get("after", ["0"])[0])
+    except ValueError:
+        after = 0
+    try:
+        limit = int(q.get("limit", ["200"])[0])
+    except ValueError:
+        limit = 200
+    limit = max(1, min(limit, 500))
+    cd = None
+    try:
+        cd = gwt_cdaemon()
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return {"items": [], "last": 0, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    try:
+        c = cd.c
+        if after == 0:
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events ORDER BY event_id DESC LIMIT ?", (limit,)).fetchall()
+            rows.reverse()
+        else:
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE event_id > ? ORDER BY event_id ASC LIMIT ?", (after, limit)).fetchall()
+        items, last = [], after
+        for eid, ts, kind, payload in rows:
+            last = eid
+            try:
+                p = json.loads(payload)
+            except ValueError:
+                p = {}
+            if not isinstance(p, dict):
+                p = {"value": p}
+            if kind == "reflection":                    # a thought: the text itself, not cut to a log line
+                text = str(p.get("text", ""))[:2000]
+            else:
+                text = ", ".join("%s=%s" % (k, v) for k, v in p.items() if k != "kind")[:300]
+            items.append({"id": eid, "ts": ts, "kind": kind, "text": text})
+        return {"items": items, "last": last}
+    except sqlite3.Error as e:
+        return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
 def gwt_cdaemon_loop():
     time.sleep(120)                                     # boot first
     while True:
@@ -792,13 +836,25 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 #ml{max-height:56vh;overflow:auto;margin-top:4px}#mp .n.w{color:var(--text);background:var(--wash);border-left:2px solid var(--red);padding:5px 8px;margin:6px 0}#mp .ap{margin-left:6px}#mp .tg{display:block;margin:8px 0 2px;color:var(--muted)}
 #p-roles .rt{margin-bottom:10px;color:var(--muted)}#p-roles .rc{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--surface);max-width:760px}
 #p-roles h3{margin:0 0 2px;color:var(--red);font-weight:400}#p-roles .rn{color:var(--dim);font-size:12px;margin:2px 0}#p-roles .rm{color:#fff;margin:4px 0}
+.term-btn{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 12px;font:inherit;cursor:pointer}
+.term-btn:hover{border-color:var(--deep);color:#fff}
+.term-btn:focus{outline:1px solid var(--red)}
+#p-stream.on{display:flex;flex-direction:column}
+.stream-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stream-head .mode{font-size:12px;color:var(--muted);white-space:pre}
+.stream-log{flex:1;min-height:0;overflow:auto;margin-top:8px;border:1px solid var(--line);background:var(--surface);padding:8px 10px;font-size:12px;line-height:1.5}
+.stream-line{display:flex;gap:10px;padding:1px 0}.stream-line.dim{color:var(--muted)}
+.stream-time{color:var(--dim);flex:none}
+.stream-kind{flex:none;width:11ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
+.stream-text{flex:1;white-space:pre-wrap;word-break:break-word}
+.stream-empty{color:var(--muted)}
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:97px;bottom:0;background:var(--surface);z-index:8}body.so #side{display:flex}#hd .sub{display:none}#panes{margin-left:10px}}
 </style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
 <b>FRAN<i>KENSTEIN</i></b><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
-<div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div>
+<div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div><div class="tab" data-t="stream">Consciousness Stream</div>
 <button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-stream" style="padding:12px;box-sizing:border-box"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
 <h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
 <div class="motto">Measure first.<br>Then believe.</div></aside></div>
@@ -887,14 +943,34 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
  if(term&&term.modes.mouseTrackingMode!="none")term.reset();   // the old process died on its live welcome: drop its dead cards and its mouse mode
  if(!term){term=new Terminal({fontSize:14,cursorBlink:true,theme:{background:"#0b0b0d",foreground:"#ececf0",cursor:"#ef5359"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById("p-"+t));
-  term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});if(t=="mg")barLinks(t,term);}
+  term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});term.attachCustomWheelEventHandler(e=>{if(term.buffer.active.type!=="normal")return true;term.scrollLines((e.deltaY<0?-1:1)*(e.deltaMode===0?Math.max(1,Math.round(Math.abs(e.deltaY)/20)):3));return false});   // the chat lives in the scrollback (inline TUI): the wheel always scrolls it, even while the welcome cards have mouse reporting on; fullscreen (alt screen) keeps passing wheel events to the app
+  if(t=="mg")barLinks(t,term);}
  const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t);ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
  const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
  ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
  S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
-function show(t){cur=t;if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
+let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false;
+const p2=n=>String(n).padStart(2,"0");
+const fmtTime=ts=>{const d=new Date(ts*1000);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())};
+function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line"+(r?"":" dim"));w.appendChild(RC("span","stream-time",fmtTime(it.ts)));w.appendChild(RC("span","stream-kind",r?">":it.kind));w.appendChild(RC("span","stream-text",it.text));return w}
+async function loadStream(){const log=document.getElementById("stream-log");if(!log||STREAM_PAUSED)return;
+try{const d=await J("/api/cdaemon/stream?after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no thoughts recorded yet ("+d.error+")"}
+d.items.forEach(it=>log.appendChild(streamLine(it)));STREAM_LAST=d.last||STREAM_LAST;
+while(log.childElementCount>1000)log.firstElementChild.remove();
+if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
+async function loadStreamHead(){try{const c=await J("/api/cdaemon");const s=document.getElementById("stream-stat");if(!s)return;
+s.textContent="frames "+c.frames+"   focus "+c.focus+"   mood "+c.mood+"   llm calls "+c.llm_calls}catch(e){}}
+function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";
+const head=RC("div","stream-head");
+const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
+const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
+const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts recorded yet"));box.appendChild(log);
+STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
+function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
+function show(t){cur=t;stopStream();if(t=="stream"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));renderStream();return}if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
  if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));return}
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));
@@ -1030,6 +1106,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, dict(_collected))
             elif u.path == "/api/cdaemon/eea":
                 self.reply(200, gwt_eea().metrics())
+            elif u.path == "/api/cdaemon/stream":
+                self.reply(200, cdaemon_stream(parse_qs(u.query)))
             elif u.path == "/api/cdaemon":
                 self.reply(200, gwt_cdaemon().status())
             elif u.path == "/api/omni/roles":
