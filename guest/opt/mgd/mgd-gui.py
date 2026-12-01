@@ -776,6 +776,7 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 #sb{margin-left:auto;align-self:center}#re{align-self:center;border-color:var(--deep);background:var(--wash)}
 #main{flex:1;display:flex;min-height:0}#panes{flex:1;position:relative;min-width:0;margin:10px 8px 8px 24px}
 .pane{position:absolute;inset:0;display:none}.pane.on{display:block}
+.disc{position:absolute;top:10px;right:16px;z-index:20;padding:3px 10px;border:1px solid var(--deep);background:var(--wash);color:var(--red);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;cursor:pointer;user-select:none;white-space:nowrap}.disc:hover{border-color:var(--red)}
 #side{width:256px;flex:none;border-left:1px solid var(--line);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:8px}body.ns #side{display:none}
 #side h5{margin:10px 0 4px;font-size:11px;font-weight:400;letter-spacing:3px;color:var(--muted)}#side .hint{color:var(--dim);font-size:11px;margin-bottom:4px}
 #cn{display:flex;flex-direction:column;gap:8px}
@@ -889,7 +890,9 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
   term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});if(t=="mg")barLinks(t,term);}
  const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t);ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
- ws.onopen=send;ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>term.write("\\r\\n[disconnected]\\r\\n");
+ // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
+ const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
+ ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
  S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
 function show(t){cur=t;if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
  if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
