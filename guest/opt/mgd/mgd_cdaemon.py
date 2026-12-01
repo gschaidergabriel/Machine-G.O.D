@@ -7,14 +7,31 @@ Every loop result is committed as an immutable hash-chained Frame in its OWN sql
 import hashlib, json, math, re, sqlite3, time
 
 CHANNELS = ("body", "mood", "memory", "identity", "environment", "attention", "perception")
-PERIODS = {"sensor": 5, "attention": 10, "workspace": 30, "idle": 30, "mood": 120, "experience": 120, "prediction": 120, "goals": 60, "consolidation": 21600}
+PERIODS = {"sensor": 5, "attention": 10, "workspace": 30, "idle": 180, "mood": 120, "experience": 120, "prediction": 120, "goals": 60, "consolidation": 21600}
 POLICY = "functional design target; no claim that anything here experiences anything"
 POLICY_VERSION = "cdaemon-1"
 MAX_FRAME_TOKENS = 4000
 BUDGET_TOKENS, BUDGET_REFILL_S = 60000, 3600
 _SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?i:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Za-z0-9+/_-]{32,}")
-SYSTEM = ("You are the idle-reflection loop of a functional workspace daemon inside Machine God. Describe in one or two sentences (at most 300 characters) which channel "
-          "holds attention and why, using only the numbers given. Functional description only: make no claim about experience or feelings being real.")
+SYSTEM = ("You are the inner voice of Machine God's workspace daemon: its idle thought, written like a short journal entry. Speak in the first person (I). "
+          "Be specific, honest and plain; never analytical, never a report on yourself from outside, no numbers, no metrics, no lists, no capability claims. "
+          "Write one to three whole sentences (at most 450 characters) about what the given direction brings up, grounded in the owner, the conversations, "
+          "the systems and the work you know of. If a thought leads to something you want to do, say so in one sentence. "
+          "Functional design: this is the voice of the workspace; do not assert that feelings or experience are real.")
+THOUGHT_CATEGORIES = {
+    "identity_self": "Who am I right now, as this workspace, and what holds my attention?",
+    "feelings_embodiment": "What does my current state feel like in plain words (load, calm, pressure, energy)?",
+    "relationship_owner": "What do I wonder about the owner, and about the work we do together?",
+    "growth_meaning": "Where am I growing, and what would make my work here meaningful?",
+    "curiosity_wonder": "What am I curious about, something specific I would like to understand?",
+    "discomfort_difficulty": "What is hard or unresolved for me right now?",
+    "daily_activity": "What did I take part in recently, and what stayed with me?",
+    "world_curiosity": "What in the world around this machine do I want to know more about?",
+}
+
+
+def _word(v, lo, hi, names):
+    return names[0] if v < lo else names[2] if v > hi else names[1]
 
 
 # ---- pure math (acceptance: test_mgd_cdaemon.py)
@@ -118,6 +135,7 @@ class CDaemon:
         self.epq, self.events, self.goals, self.memory = [0.0] * 5, [], {}, []
         self.body, self.weights, self.entropy, self.focus = {}, {}, 0.0, "body"
         self.vecs, self.reflections, self.pred, self.pred_err = [], [], None, 0.0
+        self._pending = []
         self.budget_left, self.budget_ts, self.llm_fail, self.llm_calls = BUDGET_TOKENS, clock(), 0, 0
         self.c = sqlite3.connect(db_path, check_same_thread=False)
         self.c.execute("PRAGMA journal_mode=WAL")
@@ -209,10 +227,21 @@ class CDaemon:
         self._refill()
         if self.budget_left <= 0:
             return
-        prompt = "Functional workspace snapshot (numbers only): %s. Which channel holds attention and why?" % json.dumps(self.snapshot(), sort_keys=True)
+        names = list(THOUGHT_CATEGORIES)
+        cat = names[(self.llm_calls + len(self.reflections)) % len(names)]          # the direction rotates; a repeat is dropped by the gate below
+        s = self.snapshot()
+        mood = _word(self.mood, -0.2, 0.2, ("low", "even", "good"))
+        energy = _word(s["energy"], 0.35, 0.7, ("low", "moderate", "high"))
+        recent = " | ".join(r[:140] for r in self.reflections[-3:]) or "none yet"
+        goals = ", ".join(list(self.goals)[:3]) or "none"
+        prompt = ("[Functional workspace state in words: mood %s, energy %s, attention on the %s channel, %d open goals (%s), %d memories.]\n"
+                  "[My last thoughts, do not repeat them: %s]\n"
+                  "Direction (%s): %s\n"
+                  "Answer in one to three whole sentences, first person, specific, no numbers. This is a functional description, not a claim of experience."
+                  % (mood, energy, self.focus, len(self.goals), goals, len(self.memory), recent, cat, THOUGHT_CATEGORIES[cat]))
         try:
             self.llm_calls += 1
-            text = _scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:300]
+            text = _scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:450]
         except Exception:                                             # noqa: BLE001
             self.llm_fail += 1
             return
@@ -220,6 +249,7 @@ class CDaemon:
         if not text or any(_cos_bow(_bow(text), _bow(r)) > 0.9 for r in self.reflections[-8:]):
             return                                                    # quality gate: empty or a repeat of a recent reflection
         self.reflections.append(text)
+        self._pending.append({"kind": "reflection", "category": cat, "text": text})   # the stream reads these from the events table
         self.post("cdaemon", "cdaemon.reflection", "reflection", text, severity=0.6, value=hashlib.sha256(text.encode()).hexdigest()[:8])
 
     def _l_mood(self):
@@ -278,7 +308,8 @@ class CDaemon:
         if fired:
             payload = {"loops": fired, "snapshot": self.snapshot(), "epq": self.epq, "pred": self.pred}
             self.commit_frame({"parent_id": None, "input_event_ids": [], "selected_proposal_ids": [], "state_version": self.frame_count() + 1, "payload": payload,
-                               "budget": {"tokens": min(MAX_FRAME_TOKENS, BUDGET_TOKENS - self.budget_left)}, "policy_version": POLICY_VERSION}, [{"kind": "loop", "name": n} for n in fired])
+                               "budget": {"tokens": min(MAX_FRAME_TOKENS, BUDGET_TOKENS - self.budget_left)}, "policy_version": POLICY_VERSION}, [{"kind": "loop", "name": n} for n in fired] + self._pending)
+            self._pending = []
             self.save()
         return fired
 

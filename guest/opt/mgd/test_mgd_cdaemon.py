@@ -115,6 +115,21 @@ def test_idle_reflection_posts_to_the_gwt_through_the_omnipool_llm_only():
     assert "experience" not in calls[0].lower() or "functional" in calls[0].lower()   # prompt states the functional frame
 
 
+def test_a_thought_is_a_first_person_sentence_with_a_category_and_lands_in_the_stream_events():
+    d, posts, calls, clock = mk(reply="I keep returning to what the owner asked me an hour ago, and I want to know why it still tugs at me.")
+    d.tick_all()
+    ev = [json.loads(p) for (p,) in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")]
+    assert ev and ev[0]["text"].startswith("I keep returning") and ev[0]["category"] in D.THOUGHT_CATEGORIES
+    assert "first person" in calls[0] and "functional" in calls[0].lower() and ev[0]["category"] in calls[0]
+    assert D.PERIODS["idle"] == 180                       # one thought per three minutes, like the original daemon
+    cats = set()
+    for i in range(len(D.THOUGHT_CATEGORIES)):
+        clock.t += D.PERIODS["idle"]; d.reflections.clear()
+        d.tick_all()
+    cats = {json.loads(p)["category"] for (p,) in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")}
+    assert len(cats) >= 3                                 # the direction rotates, it is not the same question every time
+
+
 def test_reflection_is_scrubbed_budgeted_and_repetition_is_suppressed():
     d, posts, calls, clock = mk(reply="token=sk-abcdefghijklmnop leaks? no. Attention stays on the body channel because load is high.")
     d.tick_all()

@@ -287,6 +287,8 @@ def cdaemon_stream(q):
     except ValueError:
         limit = 200
     limit = max(1, min(limit, 500))
+    kind = (q.get("kind", [""])[0] or "")[:30]                      # optional filter, e.g. kind=reflection (the thoughts without the loop bookkeeping)
+    kf, ka = (" AND kind = ?", (kind,)) if kind else ("", ())
     cd = None
     try:
         cd = gwt_cdaemon()
@@ -295,10 +297,10 @@ def cdaemon_stream(q):
     try:
         c = cd.c
         if after == 0:
-            rows = c.execute("SELECT event_id, ts, kind, payload FROM events ORDER BY event_id DESC LIMIT ?", (limit,)).fetchall()
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE 1=1" + kf + " ORDER BY event_id DESC LIMIT ?", ka + (limit,)).fetchall()
             rows.reverse()
         else:
-            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE event_id > ? ORDER BY event_id ASC LIMIT ?", (after, limit)).fetchall()
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE event_id > ?" + kf + " ORDER BY event_id ASC LIMIT ?", (after,) + ka + (limit,)).fetchall()
         items, last = [], after
         for eid, ts, kind, payload in rows:
             last = eid
@@ -312,7 +314,7 @@ def cdaemon_stream(q):
                 text = str(p.get("text", ""))[:2000]
             else:
                 text = ", ".join("%s=%s" % (k, v) for k, v in p.items() if k != "kind")[:300]
-            items.append({"id": eid, "ts": ts, "kind": kind, "text": text})
+            items.append({"id": eid, "ts": ts, "kind": kind, "text": text, "category": str(p.get("category", ""))[:30]})
         return {"items": items, "last": last}
     except sqlite3.Error as e:
         return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
@@ -845,7 +847,7 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 .stream-log{flex:1;min-height:0;overflow:auto;margin-top:8px;border:1px solid var(--line);background:var(--surface);padding:8px 10px;font-size:12px;line-height:1.5}
 .stream-line{display:flex;gap:10px;padding:1px 0}.stream-line.dim{color:var(--muted)}
 .stream-time{color:var(--dim);flex:none}
-.stream-kind{flex:none;width:11ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
+.stream-kind{flex:none;width:22ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
 .stream-text{flex:1;white-space:pre-wrap;word-break:break-word}
 .stream-empty{color:var(--muted)}
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
@@ -954,9 +956,9 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
 let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false;
 const p2=n=>String(n).padStart(2,"0");
 const fmtTime=ts=>{const d=new Date(ts*1000);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())};
-function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line"+(r?"":" dim"));w.appendChild(RC("span","stream-time",fmtTime(it.ts)));w.appendChild(RC("span","stream-kind",r?">":it.kind));w.appendChild(RC("span","stream-text",it.text));return w}
+function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line"+(r?"":" dim"));w.appendChild(RC("span","stream-time",fmtTime(it.ts)));w.appendChild(RC("span","stream-kind",r?(it.category||">"):it.kind));w.appendChild(RC("span","stream-text",it.text));return w}
 async function loadStream(){const log=document.getElementById("stream-log");if(!log||STREAM_PAUSED)return;
-try{const d=await J("/api/cdaemon/stream?after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+try{const d=await J("/api/cdaemon/stream?kind=reflection&after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
 const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no thoughts recorded yet ("+d.error+")"}
 d.items.forEach(it=>log.appendChild(streamLine(it)));STREAM_LAST=d.last||STREAM_LAST;
 while(log.childElementCount>1000)log.firstElementChild.remove();
@@ -967,7 +969,7 @@ function renderStream(){const box=document.getElementById("p-stream");box.innerH
 const head=RC("div","stream-head");
 const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
 const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
-const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts recorded yet"));box.appendChild(log);
+const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts yet: the daemon thinks one thought every three minutes"));box.appendChild(log);
 STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
 function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
 function show(t){cur=t;stopStream();if(t=="stream"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));renderStream();return}if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
