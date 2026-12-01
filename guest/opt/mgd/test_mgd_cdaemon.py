@@ -144,6 +144,36 @@ def test_the_thought_is_grounded_in_recent_conversation_and_never_in_channel_jar
     assert c2 and "No recent conversation" in c2[0]                             # a failing source never stops the thinking
 
 
+def test_memories_go_into_the_prompt_and_every_thought_is_kept_in_the_reflections_table():
+    d, posts, calls, clock = mk(reply="I remember that I was built to measure before I believe, and that is why I keep asking the owner for proof.")
+    d.memories = lambda: ["Measure before believing: done means evidence", "I am a workspace with a shared memory token=sk-abcdefghijklmnop"]
+    d.tick_all()
+    assert "Measure before believing" in calls[0] and "sk-abc" not in calls[0]
+    rows = d.c.execute("SELECT trigger, content, timestamp FROM reflections").fetchall()
+    assert len(rows) == 1 and rows[0][1].startswith("I remember") and rows[0][0] in D.THOUGHT_CATEGORIES and rows[0][2] > 0
+    d2, p2, c2, _ = mk(); d2.memories = lambda: 1 / 0
+    d2.tick_all()
+    assert c2 and "Nothing yet" in c2[0]                                         # a failing memory source never stops the thinking
+
+
+def test_circling_the_same_ideas_triggers_a_pattern_break_that_avoids_the_recent_topics():
+    d, posts, calls, clock = mk()
+    d.reflections = ["I keep thinking about the harness and the owner and the harness again today.",
+                     "The harness and the owner keep coming back to me, the owner and the harness.",
+                     "Again the owner, again the harness: I circle the same harness and owner."]
+    assert d._ruminating() is True
+    d.tick_all()
+    assert "pattern_break" in calls[0] and "completely different" in calls[0] and "harness" in calls[0].split("AVOID")[1]
+    cats = {json.loads(p)["category"] for (p,) in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")}
+    assert "pattern_break" in cats
+    d3, *_ = mk(); d3.reflections = ["I wonder about rain.", "Numbers feel heavy today, honestly."]
+    assert d3._ruminating() is False
+
+
+def test_there_are_twelve_thought_directions_besides_the_pattern_break():
+    assert len(D.THOUGHT_CATEGORIES) == 12 and "pattern_break" not in D.THOUGHT_CATEGORIES and "dreams_inner_life" in D.THOUGHT_CATEGORIES
+
+
 def test_reflection_is_scrubbed_budgeted_and_repetition_is_suppressed():
     d, posts, calls, clock = mk(reply="token=sk-abcdefghijklmnop leaks? no. Attention stays on the body channel because load is high.")
     d.tick_all()

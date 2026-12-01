@@ -268,6 +268,24 @@ def _cd_recall():
     return out[-6:]
 
 
+def _cd_remember():
+    """material from the guest's own memory (read-only): one durable memory and one article, picked at random so the thoughts do not circle one note"""
+    out = []
+    db = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % db, uri=True, timeout=2)
+        for sql in ("SELECT subject || ': ' || value FROM durable_memory WHERE value IS NOT NULL ORDER BY random() LIMIT 1",
+                    "SELECT titel || ': ' || substr(text, 1, 200) FROM artikel_suchtext WHERE text IS NOT NULL ORDER BY random() LIMIT 1"):
+            try:
+                out += [" ".join(str(r[0]).split()) for r in c.execute(sql)]
+            except sqlite3.Error:
+                pass
+        c.close()
+    except sqlite3.Error:
+        pass
+    return out
+
+
 def gwt_cdaemon():
     """the consciousness daemon (FUNCTIONAL design, mgd_cdaemon): own db gwt-immune/cdaemon.db; its one model call goes through the omnipool only, on the role-respawn-aware picker"""
     global _cd
@@ -285,7 +303,7 @@ def gwt_cdaemon():
             return llm(ms[0], system, prompt)
         d = os.path.join(HOME, ".local", "share", "gwt-immune")
         os.makedirs(d, exist_ok=True)
-        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"), recall=_cd_recall)
+        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"), recall=_cd_recall, memories=_cd_remember)
     return _cd
 
 

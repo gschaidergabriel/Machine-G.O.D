@@ -28,7 +28,23 @@ THOUGHT_CATEGORIES = {
     "discomfort_difficulty": "What is hard or unresolved for me right now?",
     "daily_activity": "What did I take part in recently, and what stayed with me?",
     "world_curiosity": "What in the world around this machine do I want to know more about?",
+    "dreams_inner_life": "What would I dream up if nothing were asked of me? Something strange or tender about my inner life as a workspace.",
+    "creative_ideation": "What small thing could I make or propose that nobody has asked for yet?",
+    "hypothesis_review": "What do I currently believe about how things work here, and what would prove me wrong?",
+    "raw_expression": "Say one thing plainly and unpolished, the way it occurs to me.",
 }
+PATTERN_BREAK = "I have been circling the same ideas. Go somewhere completely different from them."
+_STOP = set("about again always because before being could every first having itself little might other really should still their there these thing think those through today where which while would".split())
+
+
+def _topics(texts, n=6):
+    """the most repeated longer words of recent thoughts: what the pattern break has to stay away from"""
+    c = {}
+    for t in texts:
+        for w in re.findall(r"[a-z]{5,}", t.lower()):
+            if w not in _STOP:
+                c[w] = c.get(w, 0) + 1
+    return [w for w, k in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k >= 2][:n] or [w for w, _ in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:n]]
 
 
 def _whole(t):
@@ -138,8 +154,9 @@ def _cos_bow(a, b):
 
 
 class CDaemon:
-    def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None):
-        self.post, self.llm, self.sense, self.db_path, self.clock, self.recall = post, llm, sense, db_path, clock, recall
+    def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None, memories=None):
+        self.post, self.llm, self.sense, self.db_path, self.clock, self.recall, self.memories = post, llm, sense, db_path, clock, recall, memories
+        self.stagnant = 0
         self.last, self.mood, self.baseline, self.L = {}, 0.0, 0.1, 1.0
         self.epq, self.events, self.goals, self.memory = [0.0] * 5, [], {}, []
         self.body, self.weights, self.entropy, self.focus = {}, {}, 0.0, "body"
@@ -150,7 +167,8 @@ class CDaemon:
         self.c.execute("PRAGMA journal_mode=WAL")
         self.c.executescript("CREATE TABLE IF NOT EXISTS frames(frame_id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER, state_version INTEGER, state_hash TEXT, budget TEXT, policy_version TEXT, payload TEXT, ts REAL);"
                              "CREATE TABLE IF NOT EXISTS events(event_id INTEGER PRIMARY KEY AUTOINCREMENT, frame_id INTEGER, kind TEXT, payload TEXT, ts REAL);"
-                             "CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);")
+                             "CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);"
+                             "CREATE TABLE IF NOT EXISTS reflections(id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp REAL NOT NULL, trigger TEXT DEFAULT 'idle', content TEXT NOT NULL, mood_before REAL DEFAULT 0, mood_after REAL DEFAULT 0, reflection_depth INTEGER DEFAULT 1);")
         self.c.commit()
         self._load()
 
@@ -232,12 +250,24 @@ class CDaemon:
         if self.clock() - self.budget_ts >= BUDGET_REFILL_S:
             self.budget_left, self.budget_ts = BUDGET_TOKENS, self.clock()
 
+    def _ruminating(self):
+        """original rule: the last thoughts say nearly the same thing (mean pairwise cosine over 0.45), or two thoughts in a row were dropped"""
+        r = [_bow(t) for t in self.reflections[-3:]]
+        if len(r) >= 3:
+            pairs = [_cos_bow(r[i], r[j]) for i in range(3) for j in range(i + 1, 3)]
+            if sum(pairs) / len(pairs) > 0.45:
+                return True
+        return self.stagnant >= 2
+
     def _l_idle(self):
         self._refill()
         if self.budget_left <= 0:
             return
         names = list(THOUGHT_CATEGORIES)
         cat = names[(self.llm_calls + len(self.reflections)) % len(names)]          # the direction rotates; a repeat is dropped by the gate below
+        avoid = ""
+        if self._ruminating():                                                      # original: circling the same ideas, or stagnation, forces a pattern break
+            cat, avoid = "pattern_break", "\n(AVOID these recent topics entirely: %s)" % ", ".join(_topics(self.reflections[-3:]))
         s = self.snapshot()
         mood = _word(self.mood, -0.2, 0.2, ("low", "even", "good"))
         energy = _word(s["energy"], 0.35, 0.7, ("low", "moderate", "high"))
@@ -247,12 +277,17 @@ class CDaemon:
         except Exception:                                             # noqa: BLE001  a failing source never stops the thinking
             convo = "No recent conversation."
         goals = ", ".join(list(self.goals)[:3]) or "none"
+        try:
+            mem = " | ".join(_scrub(str(x))[:200] for x in (self.memories() if self.memories else [])[:2]) or "Nothing yet."
+        except Exception:                                             # noqa: BLE001
+            mem = "Nothing yet."
         prompt = ("[Functional state in words: mood %s, energy %s, %d open goals (%s), %d memories.]\n"
                   "[Recent conversation with the owner: %s]\n"
+                  "[Things I remember: %s]\n"
                   "[My last thoughts, do not repeat them: %s]\n"
-                  "Direction (%s): %s\n"
+                  "Direction (%s): %s%s\n"
                   "Answer in one to three whole sentences, first person, specific, no numbers. This is a functional description, not a claim of experience."
-                  % (mood, energy, len(self.goals), goals, len(self.memory), convo, recent, cat, THOUGHT_CATEGORIES[cat]))
+                  % (mood, energy, len(self.goals), goals, len(self.memory), convo, mem, recent, cat, PATTERN_BREAK if cat == "pattern_break" else THOUGHT_CATEGORIES[cat], avoid))
         try:
             self.llm_calls += 1
             text = _whole(_scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:450])
@@ -261,8 +296,15 @@ class CDaemon:
             return
         self.budget_left -= (len(prompt) + len(text)) // 3
         if not text or any(_cos_bow(_bow(text), _bow(r)) > 0.9 for r in self.reflections[-8:]):
-            return                                                    # quality gate: empty or a repeat of a recent reflection
+            self.stagnant += 1                                        # quality gate: empty or a repeat of a recent reflection
+            return
+        self.stagnant = 0
         self.reflections.append(text)
+        try:
+            with self.c:
+                self.c.execute("INSERT INTO reflections(timestamp, trigger, content, mood_before, mood_after, reflection_depth) VALUES(?,?,?,?,?,?)", (self.clock(), cat, text, self.mood, self.mood, 1))
+        except sqlite3.Error:
+            pass
         self._pending.append({"kind": "reflection", "category": cat, "text": text})   # the stream reads these from the events table
         self.post("cdaemon", "cdaemon.reflection", "reflection", text, severity=0.6, value=hashlib.sha256(text.encode()).hexdigest()[:8])
 
