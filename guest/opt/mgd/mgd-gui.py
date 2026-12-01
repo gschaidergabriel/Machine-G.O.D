@@ -64,22 +64,24 @@ def epq_selftest():
 
 
 def gwt_selftest():
-    """run the Global Workspace bus checks (frank3_gwt) inside the guest on a throw-away DB: bounded queue, conservation law, failure drill, registry"""
+    """run the Global Workspace checks inside the guest on a throw-away DB: the OMEGA GWT port and its modules always, the older star bus
+    (frank3_gwt: bounded queue, conservation law, failure drill, registry) only in a guest that carries the star tree the bus belongs to"""
     star = os.path.join(HOME, ".claude", "star")
-    if not os.path.exists(os.path.join(star, "frank3_gwt.py")):
-        return {"ok": False, "error": "frank3_gwt.py not present in the guest"}
+    bus = os.path.exists(os.path.join(star, "frank3_gwt.py"))   # a guest built from a clean home has no star tree: its workspace is the port alone
     tmp = tempfile.mkdtemp(prefix="gwt-")
     try:
         src = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
         sc, dc = sqlite3.connect("file:%s?mode=ro" % src, uri=True), sqlite3.connect(os.path.join(tmp, "t.db"))
         sc.backup(dc)   # the checks write to the DB they get: give them a throw-away copy of the guest schema, never the live brain
         sc.close(), dc.close()
-        p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
-                           cwd=star, env=dict(child_env(), FRANK3_DB=os.path.join(tmp, "t.db")))
-        if "{" not in p.stdout:
-            return {"ok": False, "error": "rc=%s stderr=%s" % (p.returncode, p.stderr[-400:])}
-        res = json.loads(p.stdout[p.stdout.index("{"):])
-        checks, ok = {k: v[0] for k, v in res.items()}, p.returncode == 0
+        checks, ok = {}, True
+        if bus:
+            p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
+                               cwd=star, env=dict(child_env(), FRANK3_DB=os.path.join(tmp, "t.db")))
+            if "{" not in p.stdout:
+                return {"ok": False, "error": "rc=%s stderr=%s" % (p.returncode, p.stderr[-400:])}
+            res = json.loads(p.stdout[p.stdout.index("{"):])
+            checks, ok = {k: v[0] for k, v in res.items()}, p.returncode == 0
         q = subprocess.run(["python3", os.path.join(OPT, "test_mgd_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True,
                            timeout=120, cwd=OPT, env=child_env())   # the OMEGA GWT port (competition, attribution, credit, gap prior, lane registry)
         if "{" not in q.stdout:
@@ -92,8 +94,8 @@ def gwt_selftest():
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
             checks.update({name + "." + k: v[0] for k, v in json.loads(h.stdout[h.stdout.index("{"):]).items()})
             rcs.append(h.returncode)
-        return {"ok": ok and not any(rcs), "checks": checks}
-    except (subprocess.TimeoutExpired, ValueError, OSError) as e:
+        return {"ok": ok and not any(rcs), "bus": "present" if bus else "absent", "checks": checks}
+    except (subprocess.TimeoutExpired, ValueError, OSError, sqlite3.Error) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
