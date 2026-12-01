@@ -760,7 +760,7 @@ def config():
             "excluded": excl, "harness": "machine-god 0.1.2", "cli_version": ver}
 
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Machine God (EntityOS)</title>
+PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>FranKenstein (EntityOS)</title>
 <link rel="stylesheet" href="/static/xterm.css"><style>
 :root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
@@ -795,12 +795,12 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:97px;bottom:0;background:var(--surface);z-index:8}body.so #side{display:flex}#hd .sub{display:none}#panes{margin-left:10px}}
 </style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
-<b>MACHINE <i>GOD</i></b><span class="sub">FRANKENSTEIN<br>TERMINAL</span><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
+<b>FRAN<i>KENSTEIN</i></b><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div>
 <button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
 <div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
-<h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
+<h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
 <div class="motto">Measure first.<br>Then believe.</div></aside></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
