@@ -16,8 +16,22 @@ MGD_HOME = os.environ.get("MGD_HOME") or os.path.expanduser("~/mgd")
 SRC = os.environ.get("MGD_SRC_HOME") or os.path.expanduser("~")
 STAGE = os.path.join(MGD_HOME, "stage")
 GUEST = os.path.join(STAGE, "home-mg")
-HOST_HOME, GUEST_HOME = "/home/immortal369", "/home/mg"
-MEMORY_SRC = os.path.join(SRC, ".claude/projects/-home-immortal369-repos-github-all-agentzero-2026-08-22-prototype/memory")
+HOST_HOME = os.environ.get("MGD_HOST_HOME") or os.path.expanduser("~")
+GUEST_HOME = "/home/mg"
+
+def _project_dir_name(path):
+    """Claude's project-dir naming rule: cwd with / and . replaced by -"""
+    return "-" + path.lstrip("/").replace("/", "-").replace(".", "-")
+
+_default_memory_project = "-home-immortal369-repos-github-all-agentzero-2026-08-22-prototype"
+_memory_project = os.environ.get("MGD_MEMORY_SRC")
+if _memory_project:
+    pass
+elif HOST_HOME == "/home/immortal369":
+    _memory_project = _default_memory_project
+else:
+    _memory_project = _project_dir_name(HOST_HOME)
+MEMORY_SRC = os.path.join(SRC, ".claude/projects", _memory_project, "memory")
 SKIP_DIRS = {"rl2", "emb", "run", "__pycache__", ".git", "node_modules", "backups"}
 SKIP_FILE = re.compile(r"(?i)\.(db|sqlite3?|npz|npy|gguf|log|pyc)$|\.db-|\.bak|\.backup")
 SECRET_NAME = re.compile(r"(?i)keys?\.env|\.key$|\.pem$|cookie|token|secret|credential|id_rsa|id_ed25519|vault|last-resort|\.ssh|\.netrc|\.gnupg|auth\.json")
@@ -162,13 +176,20 @@ def build_data_image():
 def sync():
     shutil.rmtree(STAGE, ignore_errors=True)
     os.makedirs(GUEST)
+    # the guest gets its OWN persona (FranKenstein, model-agnostic application), never the host's CLAUDE.md (host team, host machines, host model setup)
+    persona = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guest-CLAUDE.md")
     for rel in (".claude/CLAUDE.md", "CLAUDE.md"):
-        copy_file(os.path.join(SRC, rel), os.path.join(GUEST, rel))
+        copy_file(persona, os.path.join(GUEST, rel))
     for sub in ("hooks", "skills", "star"):
         copy_tree(os.path.join(SRC, ".claude", sub), os.path.join(GUEST, ".claude", sub))
     # RL2 code (the generic skip of directories named rl2 is meant for the huge state dir star/rl2, not for the code)
     copy_tree(os.path.join(SRC, ".claude/star/modules/rl2"), os.path.join(GUEST, ".claude/star/modules/rl2"), skip_dirs={"__pycache__", ".git"})
-    copy_tree(MEMORY_SRC, os.path.join(GUEST, ".claude/projects/-home-mg-workspace/memory"), skip_dirs=set())
+    mem_dst = os.path.join(GUEST, ".claude/projects/-home-mg-workspace/memory")
+    if os.path.isdir(MEMORY_SRC):
+        copy_tree(MEMORY_SRC, mem_dst, skip_dirs=set())
+    else:
+        say("WARN memory source not found: %s" % MEMORY_SRC)
+        os.makedirs(mem_dst, exist_ok=True)
     settings, kept, local_lines, not_ported = filter_settings()
     os.makedirs(os.path.join(GUEST, ".claude"), exist_ok=True)
     json.dump(settings, open(os.path.join(GUEST, ".claude/settings.json"), "w"), indent=2)
