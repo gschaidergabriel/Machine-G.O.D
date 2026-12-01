@@ -286,6 +286,18 @@ def _cd_remember():
     return out
 
 
+def _cd_sicht():
+    """what Okulus (seeing + hearing + memory, already combined) concluded: its latest line, but only while an eye or an ear is really open; a blind Okulus only talks about the daemon itself, and that would close a circle of self-quotes"""
+    try:
+        st = gwt_okulus().status()
+        o = st.get("organs", {})
+        if any((o.get(k) or {}).get("status") == "ok" for k in ("sehen", "gehoer")):
+            return st.get("line") or ""
+    except Exception:                                                 # noqa: BLE001
+        pass
+    return ""
+
+
 def gwt_cdaemon():
     """the consciousness daemon (FUNCTIONAL design, mgd_cdaemon): own db gwt-immune/cdaemon.db; its one model call goes through the omnipool only, on the role-respawn-aware picker"""
     global _cd
@@ -303,7 +315,7 @@ def gwt_cdaemon():
             return llm(ms[0], system, prompt)
         d = os.path.join(HOME, ".local", "share", "gwt-immune")
         os.makedirs(d, exist_ok=True)
-        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"), recall=_cd_recall, memories=_cd_remember)
+        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"), recall=_cd_recall, memories=_cd_remember, sicht=_cd_sicht)
     return _cd
 
 

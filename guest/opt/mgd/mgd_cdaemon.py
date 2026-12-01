@@ -154,8 +154,8 @@ def _cos_bow(a, b):
 
 
 class CDaemon:
-    def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None, memories=None):
-        self.post, self.llm, self.sense, self.db_path, self.clock, self.recall, self.memories = post, llm, sense, db_path, clock, recall, memories
+    def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None, memories=None, sicht=None):
+        self.post, self.llm, self.sense, self.db_path, self.clock, self.recall, self.memories, self.sicht = post, llm, sense, db_path, clock, recall, memories, sicht
         self.stagnant = 0
         self.last, self.mood, self.baseline, self.L = {}, 0.0, 0.1, 1.0
         self.epq, self.events, self.goals, self.memory = [0.0] * 5, [], {}, []
@@ -281,13 +281,18 @@ class CDaemon:
             mem = " | ".join(_scrub(str(x))[:200] for x in (self.memories() if self.memories else [])[:2]) or "Nothing yet."
         except Exception:                                             # noqa: BLE001
             mem = "Nothing yet."
+        try:
+            see = _scrub(str(self.sicht() if self.sicht else ""))[:420].strip() or "Nothing seen or heard right now."
+        except Exception:                                             # noqa: BLE001
+            see = "Nothing seen or heard right now."
         prompt = ("[Functional state in words: mood %s, energy %s, %d open goals (%s), %d memories.]\n"
                   "[Recent conversation with the owner: %s]\n"
                   "[Things I remember: %s]\n"
+                  "[What I see and hear right now, from my own Okulus: %s]\n"
                   "[My last thoughts, do not repeat them: %s]\n"
                   "Direction (%s): %s%s\n"
                   "Answer in one to three whole sentences, first person, specific, no numbers. This is a functional description, not a claim of experience."
-                  % (mood, energy, len(self.goals), goals, len(self.memory), convo, mem, recent, cat, PATTERN_BREAK if cat == "pattern_break" else THOUGHT_CATEGORIES[cat], avoid))
+                  % (mood, energy, len(self.goals), goals, len(self.memory), convo, mem, see, recent, cat, PATTERN_BREAK if cat == "pattern_break" else THOUGHT_CATEGORIES[cat], avoid))
         try:
             self.llm_calls += 1
             text = _whole(_scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:450])

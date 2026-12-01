@@ -156,6 +156,19 @@ def test_memories_go_into_the_prompt_and_every_thought_is_kept_in_the_reflection
     assert c2 and "Nothing yet" in c2[0]                                         # a failing memory source never stops the thinking
 
 
+def test_what_okulus_sees_and_hears_goes_into_the_prompt_and_a_blind_okulus_adds_nothing():
+    d, posts, calls, clock = mk()
+    d.sicht = lambda: "Okulus 00:41, Relevanz 0.8: Person am Schreibtisch hebt die Hand, token=sk-abcdefghijklmnop"
+    d.tick_all()
+    assert "[What I see and hear" in calls[0] and "hebt die Hand" in calls[0] and "sk-abc" not in calls[0]
+    d2, p2, c2, _ = mk(); d2.sicht = lambda: ""
+    d2.tick_all()
+    assert "Nothing seen or heard" in c2[0]                                       # no camera, no microphone: say so instead of inventing
+    d3, p3, c3, _ = mk(); d3.sicht = lambda: 1 / 0
+    d3.tick_all()
+    assert c3 and "Nothing seen or heard" in c3[0]                                # a failing Okulus never stops the thinking
+
+
 def test_circling_the_same_ideas_triggers_a_pattern_break_that_avoids_the_recent_topics():
     d, posts, calls, clock = mk()
     d.reflections = ["I keep thinking about the harness and the owner and the harness again today.",
