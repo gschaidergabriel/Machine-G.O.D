@@ -14,7 +14,8 @@ MAX_FRAME_TOKENS = 4000
 BUDGET_TOKENS, BUDGET_REFILL_S = 60000, 3600
 _SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?i:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Za-z0-9+/_-]{32,}")
 SYSTEM = ("You are the inner voice of Machine God's workspace daemon: its idle thought, written like a short journal entry. Speak in the first person (I). "
-          "Be specific, honest and plain; never analytical, never a report on yourself from outside, no numbers, no metrics, no lists, no capability claims. "
+          "Be specific, honest and plain; never analytical, never a report on yourself from outside, no numbers, no metrics, no lists, no capability claims, "
+          "and never talk about channels, buffers, inputs, modules or settings: think about people, conversations, the work and the world. "
           "Write one to three whole sentences (at most 450 characters) about what the given direction brings up, grounded in the owner, the conversations, "
           "the systems and the work you know of. If a thought leads to something you want to do, say so in one sentence. "
           "Functional design: this is the voice of the workspace; do not assert that feelings or experience are real.")
@@ -28,6 +29,14 @@ THOUGHT_CATEGORIES = {
     "daily_activity": "What did I take part in recently, and what stayed with me?",
     "world_curiosity": "What in the world around this machine do I want to know more about?",
 }
+
+
+def _whole(t):
+    """a thought cut off mid-sentence is trimmed to its last whole sentence (kept as is when it has no sentence end at all)"""
+    if not t or t[-1] in ".!?":
+        return t
+    i = max(t.rfind("."), t.rfind("!"), t.rfind("?"))
+    return t[:i + 1] if i > 20 else t
 
 
 def _word(v, lo, hi, names):
@@ -129,8 +138,8 @@ def _cos_bow(a, b):
 
 
 class CDaemon:
-    def __init__(self, post, llm, sense, db_path, clock=time.time):
-        self.post, self.llm, self.sense, self.db_path, self.clock = post, llm, sense, db_path, clock
+    def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None):
+        self.post, self.llm, self.sense, self.db_path, self.clock, self.recall = post, llm, sense, db_path, clock, recall
         self.last, self.mood, self.baseline, self.L = {}, 0.0, 0.1, 1.0
         self.epq, self.events, self.goals, self.memory = [0.0] * 5, [], {}, []
         self.body, self.weights, self.entropy, self.focus = {}, {}, 0.0, "body"
@@ -233,15 +242,20 @@ class CDaemon:
         mood = _word(self.mood, -0.2, 0.2, ("low", "even", "good"))
         energy = _word(s["energy"], 0.35, 0.7, ("low", "moderate", "high"))
         recent = " | ".join(r[:140] for r in self.reflections[-3:]) or "none yet"
+        try:
+            convo = " | ".join(_scrub(str(x))[:220] for x in (self.recall() if self.recall else [])[-6:]) or "No recent conversation."
+        except Exception:                                             # noqa: BLE001  a failing source never stops the thinking
+            convo = "No recent conversation."
         goals = ", ".join(list(self.goals)[:3]) or "none"
-        prompt = ("[Functional workspace state in words: mood %s, energy %s, attention on the %s channel, %d open goals (%s), %d memories.]\n"
+        prompt = ("[Functional state in words: mood %s, energy %s, %d open goals (%s), %d memories.]\n"
+                  "[Recent conversation with the owner: %s]\n"
                   "[My last thoughts, do not repeat them: %s]\n"
                   "Direction (%s): %s\n"
                   "Answer in one to three whole sentences, first person, specific, no numbers. This is a functional description, not a claim of experience."
-                  % (mood, energy, self.focus, len(self.goals), goals, len(self.memory), recent, cat, THOUGHT_CATEGORIES[cat]))
+                  % (mood, energy, len(self.goals), goals, len(self.memory), convo, recent, cat, THOUGHT_CATEGORIES[cat]))
         try:
             self.llm_calls += 1
-            text = _scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:450]
+            text = _whole(_scrub(str(self.llm(SYSTEM, prompt) or "")).strip()[:450])
         except Exception:                                             # noqa: BLE001
             self.llm_fail += 1
             return

@@ -240,6 +240,34 @@ def _cd_sense():
     return {"cpu": load, "mem": mem, "load": load, "latency": 0.0 if OMNI.get("ok") else 1.0}
 
 
+def _cd_recall():
+    """what the daemon thinks about: the last turns of the newest chat transcript of the Machine God terminal (plain text only, hook/system injections skipped)"""
+    import glob
+    fs = sorted(glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl")), key=os.path.getmtime)
+    out = []
+    if not fs:
+        return out
+    with open(fs[-1], "rb") as f:
+        f.seek(0, 2)
+        start = max(0, f.tell() - 200000)
+        f.seek(start)
+        lines = f.read().decode("utf-8", "replace").splitlines()[1 if start else 0:]    # a cut-off first line only when we started mid-file
+    for ln in lines:
+        try:
+            m = json.loads(ln)
+        except ValueError:
+            continue
+        role = m.get("type")
+        if role not in ("user", "assistant") or not isinstance(m.get("message"), dict):
+            continue
+        c = m["message"].get("content")
+        t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in (c or []) if isinstance(x, dict) and x.get("type") == "text")
+        t = " ".join(t.split())
+        if t and not t.startswith("<") and "system-reminder" not in t:
+            out.append("%s: %s" % ("owner" if role == "user" else "me", t[:220]))
+    return out[-6:]
+
+
 def gwt_cdaemon():
     """the consciousness daemon (FUNCTIONAL design, mgd_cdaemon): own db gwt-immune/cdaemon.db; its one model call goes through the omnipool only, on the role-respawn-aware picker"""
     global _cd
@@ -257,7 +285,7 @@ def gwt_cdaemon():
             return llm(ms[0], system, prompt)
         d = os.path.join(HOME, ".local", "share", "gwt-immune")
         os.makedirs(d, exist_ok=True)
-        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"))
+        _cd = mgd_cdaemon.CDaemon(gwt_router(gwt_store()).post, call, _cd_sense, os.path.join(d, "cdaemon.db"), recall=_cd_recall)
     return _cd
 
 

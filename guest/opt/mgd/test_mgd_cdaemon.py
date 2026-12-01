@@ -130,6 +130,20 @@ def test_a_thought_is_a_first_person_sentence_with_a_category_and_lands_in_the_s
     assert len(cats) >= 3                                 # the direction rotates, it is not the same question every time
 
 
+def test_the_thought_is_grounded_in_recent_conversation_and_never_in_channel_jargon():
+    d, posts, calls, clock = mk(reply="I think about the owner's question on scrolling. It still nags me that the chat would not move. I hope the fix",)
+    d.recall = lambda: ["owner: the chat is not scrollable and it annoys me", "assistant: I will fix the wheel handling token=sk-abcdefghijklmnop"]
+    d.tick_all()
+    assert "not scrollable" in calls[0] and "sk-abc" not in calls[0]            # real material goes in, secrets stay out
+    low = calls[0].lower()
+    assert "channel" not in low and "buffer" not in low
+    t = [p["text"] for p in posts if p["kind"] == "cdaemon.reflection"][0]
+    assert t.endswith(".") and "I hope the fix" not in t                        # a thought cut off mid-sentence is trimmed to its last whole sentence
+    d2, p2, c2, _ = mk(); d2.recall = lambda: 1 / 0
+    d2.tick_all()
+    assert c2 and "No recent conversation" in c2[0]                             # a failing source never stops the thinking
+
+
 def test_reflection_is_scrubbed_budgeted_and_repetition_is_suppressed():
     d, posts, calls, clock = mk(reply="token=sk-abcdefghijklmnop leaks? no. Attention stays on the body channel because load is high.")
     d.tick_all()
