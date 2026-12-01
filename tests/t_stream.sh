@@ -84,4 +84,4 @@ curl -sf -X POST -H "X-MGD: 1" "$G/api/gwt/mode?set=active" | python3 -c 'import
 
 kill $PID
 rm -rf "$T"
-echo PASS t_stream
+echo STREAM_OK

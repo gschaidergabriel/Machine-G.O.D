@@ -69,4 +69,4 @@ js 'assert [i["kurz"] for i in d["items"]]==["kurz 3 <b>"], d' || fail "okulus l
 
 kill $PID
 rm -rf "$T"
-echo PASS t_devices
+echo DEVICES_OK

@@ -58,4 +58,4 @@ curl -sf "$G/api/export/info" | python3 -c 'import sys,json; d=json.load(sys.std
 
 kill $PID
 rm -rf "$T"
-echo PASS t_settings
+echo SETTINGS_OK
