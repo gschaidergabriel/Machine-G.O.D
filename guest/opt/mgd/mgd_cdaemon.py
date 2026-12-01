@@ -119,6 +119,7 @@ class CDaemon:
         self.body, self.weights, self.entropy, self.focus = {}, {}, 0.0, "body"
         self.vecs, self.reflections, self.pred, self.pred_err = [], [], None, 0.0
         self.budget_left, self.budget_ts, self.llm_fail, self.llm_calls = BUDGET_TOKENS, clock(), 0, 0
+        self._new_reflection = None
         self.c = sqlite3.connect(db_path, check_same_thread=False)
         self.c.execute("PRAGMA journal_mode=WAL")
         self.c.executescript("CREATE TABLE IF NOT EXISTS frames(frame_id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER, state_version INTEGER, state_hash TEXT, budget TEXT, policy_version TEXT, payload TEXT, ts REAL);"
@@ -220,6 +221,7 @@ class CDaemon:
         if not text or any(_cos_bow(_bow(text), _bow(r)) > 0.9 for r in self.reflections[-8:]):
             return                                                    # quality gate: empty or a repeat of a recent reflection
         self.reflections.append(text)
+        self._new_reflection = text
         self.post("cdaemon", "cdaemon.reflection", "reflection", text, severity=0.6, value=hashlib.sha256(text.encode()).hexdigest()[:8])
 
     def _l_mood(self):
@@ -276,9 +278,13 @@ class CDaemon:
                     continue
                 self.last[n] = self.clock(); fired.append(n)
         if fired:
+            events = [{"kind": "loop", "name": n} for n in fired]
+            if "idle" in fired and self._new_reflection:
+                events.append({"kind": "reflection", "text": self._new_reflection})
+                self._new_reflection = None
             payload = {"loops": fired, "snapshot": self.snapshot(), "epq": self.epq, "pred": self.pred}
             self.commit_frame({"parent_id": None, "input_event_ids": [], "selected_proposal_ids": [], "state_version": self.frame_count() + 1, "payload": payload,
-                               "budget": {"tokens": min(MAX_FRAME_TOKENS, BUDGET_TOKENS - self.budget_left)}, "policy_version": POLICY_VERSION}, [{"kind": "loop", "name": n} for n in fired])
+                               "budget": {"tokens": min(MAX_FRAME_TOKENS, BUDGET_TOKENS - self.budget_left)}, "policy_version": POLICY_VERSION}, events)
             self.save()
         return fired
 

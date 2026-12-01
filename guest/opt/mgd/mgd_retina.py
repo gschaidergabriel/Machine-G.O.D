@@ -79,6 +79,9 @@ class Retina:
             p = Path(path)
             if not (str(p).startswith('/home/mg') or str(p).startswith('/tmp')):
                 raise ValueError('file path must be under /home/mg or /tmp')
+        modality = (opts or {}).get('modality', 'other')
+        if modality not in ('video', 'audio', 'other'):
+            modality = 'other'
         device_id = os.urandom(4).hex()
         plain_token = os.urandom(16).hex()
         token_sha256 = _hash_token(plain_token)
@@ -87,6 +90,7 @@ class Retina:
             'id': device_id,
             'name': name,
             'kind': kind,
+            'modality': modality,
             'approved': False,
             'enabled': True,
             'token_sha256': token_sha256,

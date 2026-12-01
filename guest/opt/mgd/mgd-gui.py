@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """MGD GUI server (runs inside the EntityOS guest as user mg): xterm.js page, stdlib WebSocket pty bridge, health/selftest/config.
 Env overrides (for local tests): MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD."""
-import sys, shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
+import sys, glob, shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote
 
 PORT = int(os.environ.get("MGD_GUI_PORT", "8851"))
 HOME = os.environ.get("MGD_HOME_DIR", "/home/mg")
@@ -187,7 +187,20 @@ def gwt_immune_view(path, q=None, post=False):
 _okulus = _vorstufe = None
 
 
+_retina = None
 _eyes = False
+
+
+def retina():
+    """the one shared Retina instance for this server (mgd_retina.Retina). Used by gwt_eyes() and the Retina API routes."""
+    global _retina
+    if _retina is None:
+        try:
+            import mgd_retina
+            _retina = mgd_retina.Retina(os.path.join(HOME, ".machine-god", "retina"))
+        except Exception:                               # noqa: BLE001
+            _retina = None
+    return _retina
 
 
 def gwt_eyes():
@@ -195,8 +208,9 @@ def gwt_eyes():
     global _eyes
     if _eyes is False:
         try:
-            import mgd_okulus, mgd_retina               # own Retina only; without the module there are simply no eyes
-            _eyes = mgd_okulus.own_retina(mgd_retina.Retina(os.path.join(HOME, ".machine-god", "retina")))
+            import mgd_okulus
+            r = retina()
+            _eyes = mgd_okulus.own_retina(r) if r else None
         except Exception:                               # noqa: BLE001
             _eyes = None
     return _eyes
@@ -283,6 +297,50 @@ def gwt_cdaemon_loop():
         except Exception:                               # noqa: BLE001
             pass
         time.sleep(5)
+
+
+def cdaemon_stream(q):
+    """GET /api/cdaemon/stream?after=<int, default 0>&limit=<int, default 200, max 500>
+    -> {"items": [{"id": int, "ts": float, "kind": str, "text": str}, ...], "last": int}
+    Items in ascending id order, only ids greater than `after`; when after is 0 return the newest `limit` items."""
+    try:
+        after = int(q.get("after", ["0"])[0])
+    except ValueError:
+        after = 0
+    try:
+        limit = int(q.get("limit", ["200"])[0])
+    except ValueError:
+        limit = 200
+    limit = max(1, min(limit, 500))
+    cd = None
+    try:
+        cd = gwt_cdaemon()
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return {"items": [], "last": 0, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    try:
+        c = cd.c
+        if after == 0:
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events ORDER BY event_id DESC LIMIT ?", (limit,)).fetchall()
+            rows.reverse()
+        else:
+            rows = c.execute("SELECT event_id, ts, kind, payload FROM events WHERE event_id > ? ORDER BY event_id ASC LIMIT ?", (after, limit)).fetchall()
+        items, last = [], after
+        for eid, ts, kind, payload in rows:
+            last = eid
+            try:
+                p = json.loads(payload)
+            except ValueError:
+                p = {}
+            if not isinstance(p, dict):
+                p = {"value": p}
+            if kind == "reflection":                    # a thought: the text itself, not cut to a log line
+                text = str(p.get("text", ""))[:2000]
+            else:
+                text = ", ".join("%s=%s" % (k, v) for k, v in p.items() if k != "kind")[:300]
+            items.append({"id": eid, "ts": ts, "kind": kind, "text": text})
+        return {"items": items, "last": last}
+    except sqlite3.Error as e:
+        return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
 
@@ -557,6 +615,21 @@ def state_path(name):
     return os.path.join(HOME, ".machine-god", name)
 
 
+def unified_db_path():
+    return os.environ.get("MGD_UNIFIED_DB") or os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
+
+
+def profile_target():
+    """(file, applied). applied = the console plugin reads this file (env override or the plugin's data dir)."""
+    env_path = os.environ.get("MGD_PROFILE_FILE")
+    if env_path:
+        return env_path, True
+    for d in sorted(glob.glob("/opt/machine-god/**/scripts/star/data", recursive=True)):
+        if os.path.isdir(d):
+            return os.path.join(d, "user_profile.json"), True
+    return os.path.join(HOME, ".machine-god", "profile.json"), False
+
+
 def model_get():
     try:
         m = open(state_path("model")).read().strip()
@@ -678,7 +751,8 @@ def brain_status():
     import sqlite3
     home = "/home/mg"
     out = {"mounted": any(" %s/.brain " % home in l for l in open("/proc/mounts"))}
-    db, rl = home + "/.local/share/agentzero/unified.db", home + "/.claude/star/rl2/rl2.db"
+    db = unified_db_path()
+    rl = home + "/.claude/star/rl2/rl2.db"
     try:
         c = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
         out["tables"] = c.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
@@ -714,6 +788,91 @@ def load_json(path):
         return json.load(open(path))
     except (OSError, ValueError):
         return {}
+
+
+def profile_get():
+    path, applied = profile_target()
+    data = load_json(path)
+    if not isinstance(data, dict):
+        data = {}
+    return {"name": str(data.get("name") or ""), "lang": str(data.get("lang") or ""), "path": path, "applied": applied}
+
+
+def profile_post(body):
+    import getpass
+    if not isinstance(body.get("name"), str) or not isinstance(body.get("lang"), str):
+        return 400, {"error": "name and lang must be strings"}
+    name, lang = body["name"].strip(), body["lang"].strip()
+    if not (1 <= len(name) <= 60):
+        return 400, {"error": "name must be 1..60 characters"}
+    if re.search(r"[\x00-\x1f\x7f]", name):
+        return 400, {"error": "name contains control characters"}
+    if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?", lang):
+        return 400, {"error": "lang must match ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$"}
+    path, applied = profile_target()
+    data = load_json(path)
+    if not isinstance(data, dict):
+        data = {}
+    data["name"], data["lang"] = name, lang
+    if not data.get("user_id"):
+        data["user_id"] = getpass.getuser()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".profile.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    return 200, {"name": name, "lang": lang, "path": path, "applied": applied}
+
+
+def export_info():
+    path = unified_db_path()
+    exists = os.path.isfile(path)
+    size = os.path.getsize(path) if exists else 0
+    return {"path": path, "bytes": size, "exists": exists}
+
+
+def export_unified_db(self):
+    """consistent copy through the sqlite backup API, never the raw bytes of the live database"""
+    src = unified_db_path()
+    if not os.path.isfile(src):
+        return self.reply(404, {"error": "no unified.db"})
+    fd, tmp = tempfile.mkstemp(prefix="unified-export-", suffix=".db")
+    os.close(fd)
+    try:
+        try:
+            src_con = sqlite3.connect("file:%s?mode=ro" % quote(src), uri=True)
+            try:
+                dst_con = sqlite3.connect(tmp)
+                try:
+                    src_con.backup(dst_con)
+                finally:
+                    dst_con.close()
+            finally:
+                src_con.close()
+            size = os.path.getsize(tmp)
+        except (sqlite3.Error, OSError) as e:
+            return self.reply(500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", 'attachment; filename="machine-god-unified-%s.db"' % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with open(tmp, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 65536)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
 
 def config():
@@ -758,6 +917,102 @@ def config():
             "excluded": excl, "harness": "machine-god 0.1.2", "cli_version": ver}
 
 
+def retina_devices_get():
+    """GET /api/retina/devices: what may feed the guest's own Retina (TEXT only), with the approval state per device"""
+    r = retina()
+    if r is None:
+        return 200, {"devices": [], "error": "retina not available"}
+    return 200, {"devices": r.list_devices(), "status": r.status()}
+
+
+RETINA_OFF = (503, {"error": "retina not available"})
+
+
+def retina_device_post(body):
+    """{"id", "approved": bool} -> approve()/revoke()"""
+    device_id, approved = body.get("id"), body.get("approved")
+    if not isinstance(device_id, str) or not isinstance(approved, bool):
+        return 400, {"error": "id (string) and approved (bool) required"}
+    r = retina()
+    if r is None:
+        return RETINA_OFF
+    try:
+        (r.approve if approved else r.revoke)(device_id)
+    except KeyError:
+        return 404, {"error": "device not found"}
+    return 200, {"devices": r.list_devices(), "status": r.status()}
+
+
+def retina_register_post(body):
+    """{"name", "modality": video|audio} -> a new push device, NOT approved. The token leaves the server exactly once, here; the Retina keeps only its hash."""
+    name, modality = body.get("name"), body.get("modality")
+    if not isinstance(name, str) or not (1 <= len(name.strip()) <= 40) or re.search(r"[\x00-\x1f\x7f]", name.strip()):
+        return 400, {"error": "name must be 1..40 characters without control characters"}
+    if modality not in ("video", "audio"):
+        return 400, {"error": "modality must be video or audio"}
+    r = retina()
+    if r is None:
+        return RETINA_OFF
+    device_id, token = r.register(name.strip(), "push", {"modality": modality})
+    return 200, {"id": device_id, "token": token}
+
+
+def retina_push_post(body):
+    """{"id", "token", "text"}: how a feeder delivers TEXT lines. Unknown device, wrong token and blocked device all answer 403 (the Retina decides)."""
+    device_id, token, text = body.get("id"), body.get("token"), body.get("text")
+    if not isinstance(device_id, str) or not isinstance(token, str) or not isinstance(text, str):
+        return 400, {"error": "id, token, text (strings) required"}
+    if len(text) > 2000:
+        return 400, {"error": "text too long (max 2000 characters)"}
+    r = retina()
+    if r is None:
+        return RETINA_OFF
+    try:
+        r.push(device_id, token, text)
+    except PermissionError as e:
+        return 403, {"error": str(e)}
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    return 200, {"ok": True}
+
+
+def okulus_log_get(q):
+    """GET /api/gwt/okulus/log?after=<int, default 0>&limit=<int, default 100, max 300>
+    -> {"items": [{"id","ts","relevanz","konfidenz","kurz","warum","modell"}], "last": int}"""
+    try:
+        after = int(q.get("after", ["0"])[0])
+    except ValueError:
+        after = 0
+    try:
+        limit = int(q.get("limit", ["100"])[0])
+    except ValueError:
+        limit = 100
+    limit = max(1, min(limit, 300))
+    try:
+        ok = gwt_okulus()
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return 200, {"items": [], "last": 0, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    try:
+        ok._init()
+        c = sqlite3.connect(ok.db_path, timeout=10)
+        try:
+            if after == 0:
+                rows = c.execute("SELECT id, ts, relevanz, konfidenz, kurz, warum, modell FROM okulus_urteil ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+                rows.reverse()
+            else:
+                rows = c.execute("SELECT id, ts, relevanz, konfidenz, kurz, warum, modell FROM okulus_urteil WHERE id > ? ORDER BY id ASC LIMIT ?", (after, limit)).fetchall()
+            items = []
+            last = after
+            for row in rows:
+                last = row[0]
+                items.append({"id": row[0], "ts": row[1], "relevanz": row[2], "konfidenz": row[3], "kurz": row[4], "warum": row[5], "modell": row[6]})
+            return 200, {"items": items, "last": last}
+        finally:
+            c.close()
+    except sqlite3.Error as e:
+        return 200, {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+
+
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Machine God (EntityOS)</title>
 <link rel="stylesheet" href="/static/xterm.css"><style>
 :root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416}
@@ -775,6 +1030,34 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 #main{flex:1;display:flex;min-height:0}#panes{flex:1;position:relative;min-width:0;margin:10px 8px 8px 24px}
 .pane{position:absolute;inset:0;display:none}.pane.on{display:block}
 #side{width:256px;flex:none;border-left:1px solid var(--line);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:8px}body.ns #side{display:none}
+.term-sec{border:1px solid var(--line);padding:10px 12px;margin:10px 0;background:var(--surface)}
+.term-sec h3::before{content:">_ ";font-weight:700}
+.term-sec h3{margin:0 0 8px;color:var(--red);font-weight:400;text-transform:uppercase;font-size:12px;letter-spacing:1px}
+.term-in{display:block;width:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 8px;font:inherit;outline:none;margin:6px 0}
+.term-in:focus{border-color:var(--red)}
+.term-btn{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 12px;font:inherit;cursor:pointer}
+.term-btn:hover{border-color:var(--deep);color:#fff}
+.term-btn:focus{outline:1px solid var(--red)}
+.term-msg{margin-top:8px;font-size:12px;color:var(--muted)}
+.term-msg.ok{color:#9be0a8}
+.term-msg.err{color:var(--red)}
+.term-note{margin-top:8px;font-size:11px;color:var(--dim);line-height:1.5}
+#p-stream.on{display:flex;flex-direction:column}
+.stream-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stream-head .mode{font-size:12px;color:var(--muted);white-space:pre}
+.stream-log{flex:1;min-height:0;overflow:auto;margin-top:8px;border:1px solid var(--line);background:var(--surface);padding:8px 10px;font-size:12px;line-height:1.5}
+.stream-line{display:flex;gap:10px;padding:1px 0}.stream-line.dim{color:var(--muted)}
+.stream-time{color:var(--dim);flex:none}
+.stream-kind{flex:none;width:11ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
+.stream-text{flex:1;white-space:pre-wrap;word-break:break-word}
+.stream-empty{color:var(--muted)}
+.set-nav{display:flex;gap:10px;align-items:center}.set-nav .term-note{margin:0}
+.dev-group{display:block;color:var(--red);font-size:11px;letter-spacing:1px;margin-top:12px}
+.dev-line{display:flex;gap:10px;padding:3px 0;cursor:pointer;color:var(--muted)}.dev-line:hover,.dev-line.on{color:var(--text)}
+.dev-cb{flex:none;color:var(--dim)}.dev-line.on .dev-cb{color:#9be0a8}.dev-name{flex:1}.dev-meta{color:var(--dim);font-size:11px;white-space:pre}
+.dev-form{display:flex;gap:8px;align-items:center;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.dev-form .dev-group{margin:0}.dev-form .term-in{width:auto;margin:0}#dev-name{flex:1}
+.dev-token{display:none;margin-top:8px;padding:8px;border:1px solid var(--deep);background:var(--wash);word-break:break-all;user-select:all}
+#okulus-log{max-height:340px}.oku-score{flex:none;color:var(--red);white-space:pre}.oku-why{color:var(--muted);padding:0 0 4px 9ch;white-space:pre-wrap}
 #side h5{margin:10px 0 4px;font-size:11px;font-weight:400;letter-spacing:3px;color:var(--muted)}#side .hint{color:var(--dim);font-size:11px;margin-bottom:4px}
 #cn{display:flex;flex-direction:column;gap:8px}
 .pill{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--text);padding:5px 0}.pill:hover{color:#fff}
@@ -787,15 +1070,15 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 #mp .m{display:block;width:100%;text-align:left;margin:2px 0;padding:4px 8px}#mp .m.cur{background:var(--deep)}#mp .m.dis{opacity:.4;cursor:not-allowed}#mp .m:focus{outline:1px solid var(--red)}
 #mq{width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;outline:none}#mq:focus{border-color:var(--red)}
 #ml{max-height:56vh;overflow:auto;margin-top:4px}#mp .n.w{color:var(--text);background:var(--wash);border-left:2px solid var(--red);padding:5px 8px;margin:6px 0}#mp .ap{margin-left:6px}#mp .tg{display:block;margin:8px 0 2px;color:var(--muted)}
-#p-roles .rt{margin-bottom:10px;color:var(--muted)}#p-roles .rc{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--surface);max-width:760px}
-#p-roles h3{margin:0 0 2px;color:var(--red);font-weight:400}#p-roles .rn{color:var(--dim);font-size:12px;margin:2px 0}#p-roles .rm{color:#fff;margin:4px 0}
+#p-roles .rt{margin-bottom:10px;color:var(--muted)}#p-roles .rc{max-width:760px}
+#p-roles .rn{color:var(--dim);font-size:12px;margin:2px 0}#p-roles .rm{color:var(--text);margin:4px 0}
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:97px;bottom:0;background:var(--surface);z-index:8}body.so #side{display:flex}#hd .sub{display:none}#panes{margin-left:10px}}
 </style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
 <b>MACHINE <i>GOD</i></b><span class="sub">FRANKENSTEIN<br>TERMINAL</span><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
-<div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div>
+<div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div><div class="tab" data-t="stream">Consciousness Stream</div><div class="tab" data-t="settings">Settings</div>
 <button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-stream" style="padding:12px;box-sizing:border-box"></div><div class="pane" id="p-settings" style="overflow:auto;padding:12px"></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
 <h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
 <div class="motto">Measure first.<br>Then believe.</div></aside></div>
@@ -870,7 +1153,7 @@ async function loadRoles(){const box=document.getElementById("p-roles");if(!box.
  const top=RC("div","rt");const p=d.pool||{};
  top.appendChild(RC("b",null,"Free API pool: "));top.appendChild(RC("span",null,p.ok?p.keys_ok+"/"+p.keys+" keys ok, "+p.models+" models known, "+p.probed+" probed"+(p.off?", PAUSED":"")+(p.scanning?", scanning":""):"omnipool unreachable "+(p.error||"")));
  top.appendChild(RB("Rescan pool",()=>rolesAct("/api/omni/rescan","rescan")));box.replaceChildren(top);
- (d.roles||[]).forEach(r=>{const c=RC("div","rc");c.appendChild(RC("h3",null,r.label+"  ["+r.klasse+"]"));c.appendChild(RC("div","rn",r.note));
+ (d.roles||[]).forEach(r=>{const c=RC("div","rc term-sec");c.appendChild(RC("h3",null,r.label+"  ["+r.klasse+"]"));c.appendChild(RC("div","rn",r.note));
   const cur=r.current;c.appendChild(RC("div","rm",cur?cur.provider+" / "+cur.model+"   p="+(cur.p!=null?(+cur.p).toFixed(2):"?")+"  ~"+(cur.lat!=null?(+cur.lat).toFixed(1):"?")+" s":"no model available right now"));
   const pr=r.probe;if(pr){c.appendChild(RC("div",pr.ok?"rok":"rbad",(pr.ok?"works: ":"FAILED: ")+pr.model+"  "+pr.ms+" ms  "+(pr.ok?"reply "+pr.reply:pr.error)+"  ("+new Date(pr.ts*1000).toLocaleTimeString()+")"))}
   else c.appendChild(RC("div","rn","not probed yet"));
@@ -880,6 +1163,78 @@ async function loadRoles(){const box=document.getElementById("p-roles");if(!box.
   box.appendChild(c)})}
 setInterval(loadRoles,15000);
 const S={};let cur="mg";
+async function loadProfile(){const d=await J("/api/profile");const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");const p=document.getElementById("s-applied");if(n)n.value=d.name||"";if(l)l.value=d.lang||"";if(m)m.textContent="";if(p)p.textContent=d.applied?"":"(console plugin not found: not applied to the console yet)";p.style.color=d.applied?"transparent":"var(--muted)";return d}
+async function saveProfile(){const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");const p=document.getElementById("s-applied");if(!n||!l)return;const name=n.value.trim();const lang=l.value.trim();m.textContent="saving…";m.className="term-msg";try{const r=await J("/api/profile",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify({name,lang})});if(r.error){m.textContent=r.error;m.className="term-msg err";return}m.textContent="saved: "+r.path;m.className="term-msg ok";if(p){p.textContent=r.applied?"":"saved, but the console plugin was not found: not applied to the console yet";p.style.color=r.applied?"transparent":"var(--muted)"}}catch(e){m.textContent=e.message;m.className="term-msg err"}}
+async function loadExportInfo(){const d=await J("/api/export/info");const p=document.getElementById("s-db-path");const s=document.getElementById("s-db-size");const e=document.getElementById("s-db-exists");if(p)p.textContent=d.path||"";if(s)s.textContent=d.exists?(d.bytes+" bytes"):"not found";if(e)e.textContent=d.exists?"":"(file does not exist)";return d}
+function renderSettings(){const box=document.getElementById("p-settings");if(!box.classList.contains("on"))return;box.innerHTML="";
+if(DEVICES_SUBPAGE)return renderDevices();
+const nav=RC("div","set-nav");const bdev=RC("button","term-btn","Devices");bdev.id="s-devices";bdev.onclick=()=>{DEVICES_SUBPAGE=true;renderSettings()};nav.appendChild(bdev);nav.appendChild(RC("span","term-note","Retina device approvals (video, audio) and the live Okulus reflections"));box.appendChild(nav);
+const prof=RC("div","term-sec");prof.appendChild(RC("h3",null,"PROFILE"));
+const fn=RC("div",null);fn.appendChild(RC("label",null,"Name "));const iname=RC("input","term-in");iname.id="s-name";iname.type="text";iname.maxLength=60;iname.placeholder="display name";fn.appendChild(iname);prof.appendChild(fn);
+const fl=RC("div",null);fl.appendChild(RC("label",null,"Language "));const ilang=RC("input","term-in");ilang.id="s-lang";ilang.type="text";ilang.maxLength=20;ilang.placeholder="e.g. de, en-US";fl.appendChild(ilang);prof.appendChild(fl);
+const fs=RC("div",null);const bsave=RC("button","term-btn","Save");bsave.onclick=saveProfile;fs.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";fs.appendChild(mprof);prof.appendChild(fs);
+const papplied=RC("div","term-msg");papplied.id="s-applied";prof.appendChild(papplied);
+box.appendChild(prof);
+const data=RC("div","term-sec");data.appendChild(RC("h3",null,"DATA"));
+const fp=RC("div",null);fp.appendChild(RC("span",null,"Database: "));const ppath=RC("span",null);ppath.id="s-db-path";fp.appendChild(ppath);data.appendChild(fp);
+const fsz=RC("div",null);fsz.appendChild(RC("span",null,"Size: "));const psz=RC("span",null);psz.id="s-db-size";fsz.appendChild(psz);const pex=RC("span",null);pex.id="s-db-exists";pex.style.marginLeft="8px";pex.style.color="var(--muted)";fsz.appendChild(pex);data.appendChild(fsz);
+const fbtn=RC("div",null);const aexp=RC("a","term-btn","Export unified.db");aexp.href="/api/export/unified.db";aexp.style.textDecoration="none";aexp.style.display="inline-block";fbtn.appendChild(aexp);data.appendChild(fbtn);
+const fnote=RC("div","term-note","The export contains your private memory. Keep the file safe.");data.appendChild(fnote);
+box.appendChild(data);
+loadProfile();loadExportInfo()}
+let DEVICES_SUBPAGE=false,OKULUS_TIMER=null,OKULUS_AFTER=0;
+const POSTJ=(u,b)=>J(u,{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify(b)});
+const num=v=>typeof v==="number"?v.toFixed(2):"?";
+function stopOkulusPoll(){if(OKULUS_TIMER){clearInterval(OKULUS_TIMER);OKULUS_TIMER=null}}
+function devMsg(t,err){const m=document.getElementById("dev-msg");if(m){m.textContent=t||"";m.className="term-msg"+(err?" err":"")}}
+function devLine(dev){const l=RC("div","dev-line"+(dev.approved?" on":""));l.appendChild(RC("span","dev-cb",dev.approved?"[x]":"[ ]"));l.appendChild(RC("span","dev-name",dev.name));l.appendChild(RC("span","dev-meta",dev.kind+"  "+dev.id));
+l.onclick=async()=>{try{const r=await POSTJ("/api/retina/device",{id:dev.id,approved:!dev.approved});devMsg(r.error,true)}catch(e){devMsg(e.message,true)}loadRetinaDevices()};return l}
+async function loadRetinaDevices(){const list=document.getElementById("dev-list");if(!list)return;let d;try{d=await J("/api/retina/devices")}catch(e){d={devices:[],error:e.message}}
+list.innerHTML="";if(d.error)list.appendChild(RC("div","term-msg err",d.error));
+[["VIDEO","video"],["AUDIO","audio"],["OTHER","other"]].forEach(([label,m])=>{const devs=(d.devices||[]).filter(x=>(x.modality||"other")===m);if(m==="other"&&!devs.length)return;
+list.appendChild(RC("div","dev-group",label));if(!devs.length)list.appendChild(RC("div","term-note","no devices"));devs.forEach(x=>list.appendChild(devLine(x)))})}
+async function addDevice(){const n=document.getElementById("dev-name"),m=document.getElementById("dev-mod"),tk=document.getElementById("dev-token"),name=n.value.trim();if(!name)return devMsg("name required",true);
+try{const r=await POSTJ("/api/retina/register",{name,modality:m.value});if(r.error)return devMsg(r.error,true);n.value="";devMsg("device added. new devices start blocked");
+tk.textContent="token for "+name+" (copy it now, it is not shown again): "+r.token;tk.style.display="block";loadRetinaDevices()}catch(e){devMsg(e.message,true)}}
+function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",it.kurz||""));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
+async function loadOkulus(){const log=document.getElementById("okulus-log"),st=document.getElementById("okulus-status");if(!log)return;
+try{const s=await J("/api/gwt/okulus");st.textContent=s.line||"(no status yet)"}catch(e){}
+try{const d=await J("/api/gwt/okulus/log?after="+OKULUS_AFTER+"&limit=100");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no reflections yet ("+d.error+")"}
+d.items.forEach(it=>log.appendChild(okulusLine(it)));OKULUS_AFTER=d.last||OKULUS_AFTER;while(log.childElementCount>500)log.firstElementChild.remove();if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
+function renderDevices(){const box=document.getElementById("p-settings");box.innerHTML="";
+const nav=RC("div","set-nav");const back=RC("button","term-btn","< Settings");back.id="s-back";back.onclick=()=>{DEVICES_SUBPAGE=false;stopOkulusPoll();renderSettings()};nav.appendChild(back);box.appendChild(nav);
+const rs=RC("div","term-sec");rs.appendChild(RC("h3",null,"RETINA DEVICES"));rs.appendChild(RC("div","term-note","Approve which devices may feed the Retina. Text only, never images. Click a line to approve or block it."));
+const list=RC("div");list.id="dev-list";rs.appendChild(list);
+const form=RC("div","dev-form");form.appendChild(RC("span","dev-group","ADD DEVICE"));const n=RC("input","term-in");n.id="dev-name";n.maxLength=40;n.placeholder="name";form.appendChild(n);
+const m=RC("select","term-in");m.id="dev-mod";["video","audio"].forEach(v=>{const o=RC("option",null,v);o.value=v;m.appendChild(o)});form.appendChild(m);
+const add=RC("button","term-btn","Add");add.onclick=addDevice;form.appendChild(add);rs.appendChild(form);
+const dm=RC("div","term-msg");dm.id="dev-msg";rs.appendChild(dm);const tk=RC("div","dev-token");tk.id="dev-token";rs.appendChild(tk);box.appendChild(rs);
+const os=RC("div","term-sec");os.appendChild(RC("h3",null,"OKULUS REFLECTIONS"));const st=RC("div","term-msg");st.id="okulus-status";os.appendChild(st);
+const log=RC("div","stream-log");log.id="okulus-log";log.appendChild(RC("div","stream-empty","no reflections yet"));os.appendChild(log);box.appendChild(os);
+loadRetinaDevices();stopOkulusPoll();OKULUS_AFTER=0;loadOkulus();OKULUS_TIMER=setInterval(loadOkulus,5000)}
+let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false;
+const fmtTime=ts=>new Date(ts*1000).toLocaleTimeString([],{hour12:false});
+function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line"+(r?"":" dim"));w.appendChild(RC("span","stream-time",fmtTime(it.ts)));w.appendChild(RC("span","stream-kind",r?">":it.kind));w.appendChild(RC("span","stream-text",it.text));return w}
+async function loadStream(){const log=document.getElementById("stream-log");if(!log||STREAM_PAUSED)return;
+try{const d=await J("/api/cdaemon/stream?after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no thoughts recorded yet ("+d.error+")"}
+d.items.forEach(it=>log.appendChild(streamLine(it)));STREAM_LAST=d.last||STREAM_LAST;
+while(log.childElementCount>1000)log.firstElementChild.remove();
+if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
+async function loadStreamHead(){try{const [g,c]=await Promise.all([J("/api/gwt/status"),J("/api/cdaemon")]);const s=id=>document.getElementById(id);if(!s("stream-mode"))return;
+const m=g.mode||"off",nx=m==="active"?"shadow":"active";s("stream-mode").textContent="mode: "+m;s("stream-toggle").textContent="Switch to "+nx;s("stream-toggle").dataset.next=nx;
+s("stream-stat").textContent="frames "+c.frames+"   focus "+c.focus+"   mood "+c.mood+"   llm calls "+c.llm_calls;s("stream-policy").textContent=c.policy||""}catch(e){}}
+async function toggleStreamMode(ev){const nx=ev.target.dataset.next;if(!nx)return;await J("/api/gwt/mode?set="+nx,{method:"POST",headers:{"X-MGD":"1"}});loadStreamHead()}
+function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";
+const head=RC("div","stream-head");const md=RC("span","mode","mode: …");md.id="stream-mode";head.appendChild(md);
+const tg=RC("button","term-btn","…");tg.id="stream-toggle";tg.onclick=toggleStreamMode;head.appendChild(tg);
+const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
+const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
+const pol=RC("div","term-note");pol.id="stream-policy";box.appendChild(pol);
+const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts recorded yet"));box.appendChild(log);
+STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
+function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
  if(term&&term.modes.mouseTrackingMode!="none")term.reset();   // the old process died on its live welcome: drop its dead cards and its mouse mode
@@ -889,11 +1244,13 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  ws.onopen=send;ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>term.write("\\r\\n[disconnected]\\r\\n");
  S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
-function show(t){cur=t;if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
- if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
- document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));return}
- document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));
- document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));open(t);setTimeout(()=>S[t].send(),50);}
+function act(t){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t))}
+function show(t){cur=t;act(t);stopStream();stopOkulusPoll();
+if(t=="roles")return loadRoles();
+if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");return}
+if(t=="settings")return renderSettings();
+if(t=="stream")return renderStream();
+open(t);setTimeout(()=>S[t].send(),50);}
 document.querySelectorAll(".tab").forEach(x=>x.onclick=()=>show(x.dataset.t));
 document.getElementById("re").onclick=()=>{if(cur=="omni"){document.getElementById("omf").contentWindow.location.reload();return}const s=S[cur];if(s&&s.ws)s.ws.close();setTimeout(()=>open(cur),100)};
 async function loadHealth(){const e=document.getElementById("hl");try{const d=await J("/health");e.textContent=d.vm+" · "+d.harness+" · omnibrain "+(d.omnibrain?"up":"down")}catch(x){e.textContent="vm unreachable"}}
@@ -941,11 +1298,20 @@ def send_frame(sock, lock, op, data=b""):
 OMNI_ABS = re.compile(r"""(["'`(])/(api/|texte\.json|manual\.json|icon\.png|ui[A-Za-z_]*\.(?:js|css))""")
 
 
+# the Console look for the embedded Omni Brain UI: its stylesheet is variable-driven, so the theme only re-points those variables (one UI, no second implementation)
+OMNI_THEME = """:root{--bg:#0b0b0d;--bg-elev:#101012;--bg-glass:#101012;--bg-input:#0b0b0d;--bg-card:#101012;--line:#28282e;--line-strong:#3a3a42;--line-focus:#ef5359;--ink:#ececf0;--ink-dim:#ececf0;--ink-muted:#a5a5b0;--ink-subtle:#7f7f8c;--ink-faint:#7f7f8c;--ac:#ef5359;--ac-dim:#a72b32;--ac-bg:#271416;--ac-strong:#ef5359;--ac-glow:transparent;--radius-sm:3px;--radius:3px;--radius-lg:3px;--radius-xl:3px;--radius-2xl:3px;--shadow-1:none;--shadow-2:none;--shadow-3:none;--shadow-glass:none;--font-sans:"DejaVu Sans Mono","Liberation Mono",Consolas,monospace;--font-mono:"DejaVu Sans Mono","Liberation Mono",Consolas,monospace;--fs-base:13px;--fs-md:13px}
+body{background-image:none}header>img,header>h1{display:none}
+button.p,button.p:hover{background:var(--ac-bg);color:var(--ink);border:1px solid var(--ac-dim)}.pill{border-radius:3px}
+"""
+
+
 def omni_proxy(h, method):
     """/omni/<path> -> the API-OMNI-BRAIN UI on BASE, same origin so the iframe works through the single forwarded GUI port. GET and POST only; POST needs the UI's own
     X-Omnipool: 1 header (a cross-site form cannot set it). Text bodies get their absolute URLs moved under /omni/."""
     u = urlparse(h.path)
     path = u.path[len("/omni"):] or "/"
+    if method == "GET" and path == "/mgd-theme.css":
+        return h.reply(200, OMNI_THEME, "text/css")
     if method == "POST" and (h.headers.get("X-Omnipool") != "1" or not path.startswith("/api/")):
         return h.reply(403, {"error": "forbidden"})
     body = None
@@ -966,8 +1332,14 @@ def omni_proxy(h, method):
     except Exception as e:
         return h.reply(502, {"error": "omnibrain unreachable: %s" % type(e).__name__})
     if re.match(r"(text/html|application/javascript|text/javascript)", ct):
-        data = OMNI_ABS.sub(lambda m: m.group(1) + "/omni/" + m.group(2), data.decode("utf-8", "replace")).encode()
+        text = OMNI_ABS.sub(lambda m: m.group(1) + "/omni/" + m.group(2), data.decode("utf-8", "replace"))
+        if ct.startswith("text/html"):
+            text = text.replace("</head>", '<link rel="stylesheet" href="/omni/mgd-theme.css"></head>', 1)
+        data = text.encode()
     h.reply(code, data, ct)
+
+
+JSON_POSTS = {"/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -985,6 +1357,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def json_body(self):
+        """the request body as a JSON object, or None after the 4xx reply was sent"""
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 65536:
+            self.reply(413, {"error": "body too large"})
+            return None
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            self.reply(400, {"error": "a JSON object is required"})
+            return None
+        return body
 
     def do_GET(self):
         try:
@@ -1021,18 +1408,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(*gwt_immune_view(u.path))
             elif u.path == "/api/gwt/okulus":
                 self.reply(200, dict(gwt_okulus().status(), gate_on=os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "VORSTUFE_GATE_AN"))))
+            elif u.path == "/api/gwt/okulus/log":
+                self.reply(*okulus_log_get(parse_qs(u.query)))
             elif u.path == "/api/gwt/collectors":
                 self.reply(200, dict(_collected))
             elif u.path == "/api/cdaemon/eea":
                 self.reply(200, gwt_eea().metrics())
             elif u.path == "/api/cdaemon":
                 self.reply(200, gwt_cdaemon().status())
+            elif u.path == "/api/cdaemon/stream":
+                self.reply(200, cdaemon_stream(parse_qs(u.query)))
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
             elif u.path == "/api/gwt/vorstufe":
                 self.reply(200, {"lessons": len(gwt_vorstufe().lessons), "off": os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")), "llm": bool(gwt_vorstufe().llm)})
             elif u.path == "/api/status-check":
                 self.reply(200, status_check())
+            elif u.path == "/api/profile":
+                self.reply(200, profile_get())
+            elif u.path == "/api/retina/devices":
+                self.reply(*retina_devices_get())
+            elif u.path == "/api/export/info":
+                self.reply(200, export_info())
+            elif u.path == "/api/export/unified.db":
+                export_unified_db(self)
             elif u.path in STATIC:
                 rel, ctype = STATIC[u.path]
                 try:
@@ -1056,6 +1455,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-MGD") != "1":
             return self.reply(404, {"error": "not found"})
         q = parse_qs(u.query)
+        if u.path in JSON_POSTS:
+            body = self.json_body()
+            return None if body is None else self.reply(*JSON_POSTS[u.path](body))
         if u.path == "/api/model":
             return self.reply(*model_set(q.get("set", [""])[0]))
         if u.path == "/api/auth":

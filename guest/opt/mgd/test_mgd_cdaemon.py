@@ -115,6 +115,16 @@ def test_idle_reflection_posts_to_the_gwt_through_the_omnipool_llm_only():
     assert "experience" not in calls[0].lower() or "functional" in calls[0].lower()   # prompt states the functional frame
 
 
+def test_a_reflection_is_stored_once_as_an_event_so_the_stream_can_show_it():
+    d, posts, calls, clock = mk()
+    d.tick_all()
+    posted = [p["text"] for p in posts if p["kind"] == "cdaemon.reflection"]
+    stored = [json.loads(r[0])["text"] for r in d.c.execute("SELECT payload FROM events WHERE kind='reflection'")]
+    assert posted and stored == posted                                    # exactly what went to the workspace
+    d.tick_all()                                                          # the repeat is suppressed: nothing new is stored
+    assert len(d.c.execute("SELECT 1 FROM events WHERE kind='reflection'").fetchall()) == 1
+
+
 def test_reflection_is_scrubbed_budgeted_and_repetition_is_suppressed():
     d, posts, calls, clock = mk(reply="token=sk-abcdefghijklmnop leaks? no. Attention stays on the body channel because load is high.")
     d.tick_all()
