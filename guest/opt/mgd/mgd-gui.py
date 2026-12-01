@@ -782,9 +782,11 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 .pill.none .ps{border-style:dashed}#epq{display:block;cursor:default;color:var(--muted)}
 #mb,#au{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #side .motto{margin-top:auto;color:var(--dim);font-size:12px;line-height:1.6;border-top:1px solid var(--line);padding-top:12px}#side .motto::first-line{color:var(--red)}
-#mp{position:absolute;top:104px;right:264px;width:min(560px,90%);max-height:70%;overflow:auto;background:var(--el);border:1px solid var(--deep);border-radius:6px;z-index:9;display:none;padding:8px}
+#mp{position:absolute;top:104px;right:264px;width:min(560px,90%);background:var(--el);border:1px solid var(--deep);border-radius:6px;z-index:9;display:none;padding:8px}
 body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#mp .n{color:var(--dim);font-size:12px;margin-bottom:3px}
-#mp .m{display:block;width:100%;text-align:left;margin:2px 0;padding:4px 8px}#mp .m.cur{background:var(--deep)}#mp .m.dis{opacity:.4;cursor:not-allowed}
+#mp .m{display:block;width:100%;text-align:left;margin:2px 0;padding:4px 8px}#mp .m.cur{background:var(--deep)}#mp .m.dis{opacity:.4;cursor:not-allowed}#mp .m:focus{outline:1px solid var(--red)}
+#mq{width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;outline:none}#mq:focus{border-color:var(--red)}
+#ml{max-height:56vh;overflow:auto;margin-top:4px}#mp .n.w{color:var(--text);background:var(--wash);border-left:2px solid var(--red);padding:5px 8px;margin:6px 0}#mp .ap{margin-left:6px}#mp .tg{display:block;margin:8px 0 2px;color:var(--muted)}
 #p-roles .rt{margin-bottom:10px;color:var(--muted)}#p-roles .rc{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--surface);max-width:760px}
 #p-roles h3{margin:0 0 2px;color:var(--red);font-weight:400}#p-roles .rn{color:var(--dim);font-size:12px;margin:2px 0}#p-roles .rm{color:#fff;margin:4px 0}
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
@@ -792,7 +794,7 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 </style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
 <b>MACHINE <i>GOD</i></b><span class="sub">FRANKENSTEIN<br>TERMINAL</span><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div>
-<button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"></div>
+<button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
 <div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:#fff"></iframe></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
 <h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the Machine God terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
@@ -800,16 +802,34 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
 const msg=t=>{document.getElementById("msg").textContent=t;setTimeout(()=>{document.getElementById("msg").textContent=""},9000)};
-async function loadModels(){const d=await J("/api/models");document.getElementById("mb").textContent="model: "+d.current;
- const mp=document.getElementById("mp");mp.innerHTML="";
- if(!d.ok){const e=document.createElement("div");e.className="n";e.textContent="omnipool catalog unreachable: "+(d.error||"");mp.appendChild(e)}
- d.groups.forEach(g=>{const h=document.createElement("h4");h.textContent=g.group+" ("+g.models.length+")";mp.appendChild(h);
-  if(g.note){const n=document.createElement("div");n.className="n";n.textContent=g.note;mp.appendChild(n)}
-  g.models.forEach(m=>{const b=document.createElement("button");b.className="m"+(m.id==d.current?" cur":"")+(m.usable?"":" dis");
-   b.textContent=m.id+(m.status&&m.status!="ok"?"  ["+m.status+"]":"");b.title=m.usable?"use this model":"not usable right now";
-   if(m.usable)b.onclick=async()=>{const r=await J("/api/model?set="+encodeURIComponent(m.id),{method:"POST",headers:{"X-MGD":"1"}});
-    msg(r.error?r.error:"model "+r.current+": "+r.applies);document.getElementById("mp").style.display="none";loadModels()};
-   mp.appendChild(b)})})}
+let MD=null,MQ="",MALL=false,MRUN=null;
+const mpOpen=()=>document.getElementById("mp").style.display=="block";
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+async function loadModels(){const [d,a]=await Promise.all([J("/api/models"),J("/api/auth")]);MD=d;MD.auth=a.effective;if(MRUN===null)MRUN=d.current;
+ document.getElementById("mb").textContent="model: "+d.current+(MD.auth=="subscription"?" (omni only)":d.current!=MRUN?" (after restart)":"");if(mpOpen())renderModels()}
+function renderModels(){if(!MD)return;const mi=document.getElementById("mi"),ml=document.getElementById("ml");mi.textContent="";ml.textContent="";
+ if(MD.auth=="subscription")mi.appendChild(el("div","n w","Auth is subscription: the Claude login chooses the model, use /model in the console. This list applies in omni mode."));
+ if(!MD.ok)mi.appendChild(el("div","n","omnipool catalog unreachable: "+(MD.error||"")));
+ if(MD.current!=MRUN&&MD.auth!="subscription"){const d=el("div","n w","Model "+MD.current+" applies to a new session. ");const b=el("button","ap","Restart console now");b.onclick=restartConsole;d.appendChild(b);mi.appendChild(d)}
+ const q=MQ.toLowerCase();let off=0,hit=0;
+ MD.groups.forEach(g=>{off+=g.models.filter(m=>!m.usable).length;const ms=g.models.filter(m=>(MALL||m.usable)&&m.id.toLowerCase().includes(q));if(!ms.length)return;hit+=ms.length;
+  ml.appendChild(el("h4","",g.group+" ("+ms.length+")"));if(g.note)ml.appendChild(el("div","n",g.note));
+  ms.forEach(m=>{const b=el("button","m"+(m.id==MD.current?" cur":"")+(m.usable?"":" dis"),m.id+(m.status&&m.status!="ok"?"  ["+m.status+"]":""));
+   b.title=m.usable?"use this model":"not usable right now";if(m.usable)b.onclick=()=>setModel(m.id);else b.disabled=true;ml.appendChild(b)})});
+ if(!hit)ml.appendChild(el("div","n","No model matches."));
+ if(off){const t=el("button","tg",MALL?"Hide unavailable":"Show "+off+" unavailable");t.onclick=()=>{MALL=!MALL;renderModels()};ml.appendChild(t)}}
+async function setModel(id){const r=await J("/api/model?set="+encodeURIComponent(id),{method:"POST",headers:{"X-MGD":"1"}});if(r.error){msg(r.error);return}
+ msg("model "+r.current);await loadModels();if(MD.current==MRUN||MD.auth=="subscription")closeModels()}
+function restartConsole(){const s=S.mg;if(s&&s.ws)s.ws.close();setTimeout(()=>open("mg"),100);closeModels()}
+function openModels(){document.getElementById("mp").style.display="block";renderModels();const q=document.getElementById("mq");q.focus();q.select();loadModels()}
+function closeModels(){document.getElementById("mp").style.display="none";const s=S[cur];if(s&&s.term)s.term.focus()}
+document.getElementById("mq").oninput=e=>{MQ=e.target.value;renderModels()};
+document.addEventListener("keydown",e=>{if(mpOpen()&&e.key=="Escape")closeModels()});
+document.addEventListener("mousedown",e=>{if(mpOpen()&&!document.getElementById("mp").contains(e.target)&&e.target.id!="mb")closeModels()});
+document.getElementById("mp").addEventListener("keydown",e=>{const bs=[...document.querySelectorAll("#ml .m:not(.dis)")],i=bs.indexOf(document.activeElement);
+ if(e.key=="Enter"&&e.target.id=="mq"){if(bs[0])bs[0].click();e.preventDefault()}
+ else if(e.key=="ArrowDown"){if(bs[i+1])bs[i+1].focus();e.preventDefault()}
+ else if(e.key=="ArrowUp"){(i>0?bs[i-1]:document.getElementById("mq")).focus();e.preventDefault()}});
 async function loadConn(){const d=await J("/api/connectors");const box=document.getElementById("cn");box.innerHTML="";
  Object.entries(d).forEach(([k,c])=>{const p=document.createElement("div");p.className="pill "+(c.on?"on":"off")+(c.backend=="none"?" none":"");
   const a=document.createElement("span");a.textContent=c.label;const z=document.createElement("span");z.className="ps";z.textContent=c.on?"on":"off";p.replaceChildren(a,z);p.title=c.note||(c.backend=="unreachable"?c.error:"click to switch");
@@ -820,7 +840,7 @@ async function loadAuth(){const d=await J("/api/auth");const b=document.getEleme
 document.getElementById("au").onclick=async()=>{const d=await loadAuth();const nx={auto:"omni",omni:"subscription",subscription:"auto"}[d.mode];
  const r=await J("/api/auth?set="+nx,{method:"POST",headers:{"X-MGD":"1"}});msg(r.error?r.error:"auth mode "+r.mode+" -> "+r.effective+" ("+r.applies+")");loadAuth()};
 loadAuth();setInterval(loadAuth,20000);
-document.getElementById("mb").onclick=()=>{const mp=document.getElementById("mp");mp.style.display=mp.style.display=="block"?"none":"block"};
+document.getElementById("mb").onclick=()=>mpOpen()?closeModels():openModels();
 async function loadEpq(){const d=await J("/api/epq");const e=document.getElementById("epq");
  e.textContent="EPQ: "+(d.ok?(d.stimmung||"on"):"off");e.title=d.ok?d.charakter+"\\n\\n"+d.gefuehle+"\\n\\nstate: "+d.state_dir:(d.error||"unavailable")}
 loadModels();loadConn();loadEpq();setInterval(loadConn,20000);setInterval(loadEpq,60000);
@@ -867,7 +887,7 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t);ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  ws.onopen=send;ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>term.write("\\r\\n[disconnected]\\r\\n");
- S[t]={term,fit,ws,send};}
+ S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
 function show(t){cur=t;if(t=="roles"){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));loadRoles();return}
  if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t));return}
