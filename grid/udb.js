@@ -16,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as RT from "./retrieval.js"; // FTS5 retrieval layer; recall() falls back to recallLegacy() when it is off or fails
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -246,7 +247,7 @@ const stemOf = (t) => (t.length > 5 ? t.slice(0, -2) : t);
 const likeEsc = (s) => s.replace(/[\\%_]/g, (m) => "\\" + m);
 
 /** Rank memories for a query: LIKE prefilter in SQLite, then idf-weighted token score with prefix matching, phrase bonus and a small recency term. */
-export function recall(db, query, { k = 5, kinds = null } = {}) {
+export function recallLegacy(db, query, { k = 5, kinds = null } = {}) {
   const toks = tokenize(query).slice(0, 12);
   const kindSql = kinds?.length ? ` AND kind IN (${kinds.map(() => "?").join(",")})` : "";
   const kindArgs = kinds?.length ? kinds : [];
@@ -286,6 +287,19 @@ export function recall(db, query, { k = 5, kinds = null } = {}) {
   }
   scored.sort((a, b) => b[0] - a[0] || b[1].ts - a[1].ts);
   return scored.slice(0, k).map(([s, r]) => pack(r, s));
+}
+
+let rtCalls = 0;
+/** Recall via the FTS5 retrieval layer (kill switch: MG_RETRIEVAL=legacy or meta rt_enabled=0); any failure falls back to recallLegacy(). */
+export function recall(db, query, opts = {}) {
+  try {
+    if (RT.retrievalEnabled(db) && RT.ensureRetrieval(db)) {
+      const hits = RT.recallFast(db, query, opts);
+      if (++rtCalls % 25 === 0) RT.maybeImprove(db);
+      return hits;
+    }
+  } catch {}
+  return recallLegacy(db, query, opts);
 }
 
 export function forget(db, idOrPrefix) {

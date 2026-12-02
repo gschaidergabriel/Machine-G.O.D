@@ -146,11 +146,11 @@ fn format_field(app: &App, id: FooterFieldId) -> FooterItem {
             .git_branch()
             .filter(|branch| !branch.is_empty())
             .map(|branch| (format!("Branch: {branch}"), gray)),
-        FooterFieldId::ContextRemaining => app
+        FooterFieldId::ContextTokens => app
             .session_runtime
             .session_usage
-            .context_usage_percent
-            .map(|used| (format!("Context: {}%", 100_u8.saturating_sub(used)), gray)),
+            .context_usage_tokens
+            .map(|tokens| (format!("Context: {}k", tokens.saturating_add(500) / 1000), gray)),
     }
 }
 
@@ -371,7 +371,7 @@ mod tests {
     #[test]
     fn mcp_auth_notice_and_context_are_both_visible_when_space_allows() {
         let mut app = App::test_default();
-        app.session_runtime.session_usage.context_usage_percent = Some(62);
+        app.session_runtime.session_usage.context_usage_tokens = Some(38_500);
         app.mcp.servers.push(McpServerStatus {
             name: "filesystem".to_owned(),
             status: McpServerConnectionStatus::NeedsAuth,
@@ -386,7 +386,8 @@ mod tests {
         let serialized = serialize_footer_rows(&app, 160);
         let text = line_text(&serialized.rows[0]);
         assert!(text.contains("1 MCP NEEDS AUTH"));
-        assert!(text.contains("Context: 38%"));
+        // 38 500 tokens in context round half up to 39k.
+        assert!(text.contains("Context: 39k"));
     }
 
     #[test]

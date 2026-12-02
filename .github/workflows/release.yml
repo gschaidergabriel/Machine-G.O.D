@@ -129,7 +129,7 @@ jobs:
       asset: ${{ matrix.asset }}
       version: ${{ needs.verify.outputs.version }}
       artifact_prefix: release-binary
-      attest: true
+      attest: false
 
   stage-bun-runtimes:
     needs: [verify]
@@ -241,14 +241,6 @@ jobs:
           sha256sum "${public_assets[@]}" > SHA256SUMS
           cat SHA256SUMS
 
-      - name: Attest public release assets
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
-        with:
-          subject-path: |
-            dist-install/*.tar.gz
-            dist-install/*.zip
-            machine-god-${{ needs.verify.outputs.version }}-release-bundle.tar.gz
-            SHA256SUMS
 
       - name: Upload release package set
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

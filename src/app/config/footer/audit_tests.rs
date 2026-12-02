@@ -173,7 +173,7 @@ async fn queued_edits_acknowledge_in_order_and_close_only_after_the_final_layout
             {"id":"directory","visible":true,"side":"left"},
             {"id":"model","visible":true,"side":"left"},
             {"id":"gitBranch","visible":false,"side":"right"},
-            {"id":"contextRemaining","visible":true,"side":"right"}
+            {"id":"contextTokens","visible":true,"side":"right"}
         ])));
         let original = document(&app);
         let active = footer(&app);
@@ -220,7 +220,7 @@ async fn queued_edits_acknowledge_in_order_and_close_only_after_the_final_layout
         let position = |id| entries.iter().position(|e| e["id"] == id).unwrap();
         assert!(
             position("directory") < position("model")
-                && position("model") < position("contextRemaining")
+                && position("model") < position("contextTokens")
         );
         let mut siblings = final_doc;
         siblings["presentation"]["footer"] = original["presentation"]["footer"].clone();

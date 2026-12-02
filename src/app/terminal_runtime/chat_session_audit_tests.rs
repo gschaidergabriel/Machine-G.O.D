@@ -1034,3 +1034,40 @@ fn unicode_composer_cursor_follows_focus_and_recovers_from_clipped_text() {
 
 #[path = "live_feedback_audit_tests.rs"]
 mod live_feedback;
+
+#[test]
+fn welcome_cards_are_drawn_where_the_hit_test_geometry_says() {
+    use crate::app::welcome_cards::testing::{click_row_for, geometry_for};
+    let now = std::time::Instant::now();
+    for width in [80u16, 120] {
+        let (mut app, _) = crate::app::test_support::welcome_lifecycle_app(now, true, Some(false));
+        app.chat_render.observe_terminal_size(width, 60);
+        let serialized = crate::ui::inline_chat_rows::serialize_live_rows_at(
+            &mut app,
+            width,
+            &BTreeSet::new(),
+            now,
+            &LayoutControl::uninterrupted(),
+        );
+        let live = serialized.rows();
+        let surface = ChatTerminalSession::build_composer_surface(&mut app, width);
+        let plan = MutableLayoutPlan::new(live, &surface, 60);
+        let area = Rect::new(0, 3, width, 60);
+        let (la, ..) = plan.areas(area);
+        let visible = plan.live_visible_rows(live).to_vec();
+        let mut terminal = Terminal::new(TestBackend::new(width, 70)).unwrap();
+        terminal
+            .draw(|frame| super::render_mutable_frame(frame, &mut app, &surface, plan, &visible, area))
+            .unwrap();
+        app.chat_render.live_region.live_top = la.y;
+        app.chat_render.live_region.live_height = la.height;
+        let buffer = terminal.backend().buffer();
+        let geometry = geometry_for(&app, width);
+        for (index, rect) in geometry.cards.iter().enumerate() {
+            let (col, row) = click_row_for(&app, *rect);
+            assert_eq!(buffer[(col, row)].symbol(), "\u{256d}", "{width}: card {index} corner");
+            let right = buffer[(col + rect.w - 1, row)].symbol();
+            assert_eq!(right, "\u{256e}", "{width}: card {index} right corner");
+        }
+    }
+}

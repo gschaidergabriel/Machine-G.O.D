@@ -88,13 +88,15 @@ impl BridgeLauncher {
             cmd.env_remove("CLAUDE_CODE_OAUTH_TOKEN");
             cmd.env("MACHINE_GOD_OMNIPOOL_ACTIVE", "1");
         }
-        // Built-in FranKenstein 3.0 plugin (with Agent Zero): <root>/plugins/frankenstein3 next to agent-sdk/.
-        if let Some(root) = self.script_path.parent().and_then(Path::parent).and_then(Path::parent)
+        // Built-in plugins: <root>/plugins/<name> next to agent-sdk/.
+        if let Some(plugins) = self
+            .script_path
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .and_then(builtin_plugins)
         {
-            let fs3 = root.join("plugins").join("frankenstein3");
-            if fs3.is_dir() {
-                cmd.env("MACHINE_GOD_BUILTIN_PLUGINS", fs3);
-            }
+            cmd.env("MACHINE_GOD_BUILTIN_PLUGINS", plugins);
         }
         cmd.stdin(std::process::Stdio::piped());
         cmd.stdout(std::process::Stdio::piped());
@@ -104,6 +106,23 @@ impl BridgeLauncher {
         cmd.stderr(std::process::Stdio::piped());
         cmd
     }
+}
+
+/// Plugins shipped with machine-god, in load order: FranKenstein 3.0 (with Agent Zero), ponytail, dbpulse, offload, selfimprove, zentrum.
+const BUILTIN_PLUGINS: &[&str] = &["frankenstein3", "ponytail", "dbpulse", "offload", "selfimprove", "zentrum"];
+
+/// The built-in plugin folders present under `<root>/plugins`, joined with the
+/// platform path delimiter (the bridge splits on the same one).
+fn builtin_plugins(root: &Path) -> Option<std::ffi::OsString> {
+    let present: Vec<PathBuf> = BUILTIN_PLUGINS
+        .iter()
+        .map(|name| root.join("plugins").join(name))
+        .filter(|dir| dir.is_dir())
+        .collect();
+    if present.is_empty() {
+        return None;
+    }
+    std::env::join_paths(present).ok()
 }
 
 pub fn resolve_bridge_launcher(explicit_script: Option<&Path>) -> anyhow::Result<BridgeLauncher> {
@@ -638,5 +657,33 @@ mod tests {
         .expect("release resolution should use bundled runtime");
 
         assert_eq!(resolved, fixture.packaged_runtime);
+    }
+
+    #[test]
+    fn builtin_plugins_lists_only_present_folders_in_order() {
+        let root = tempfile::tempdir().expect("tempdir");
+        assert_eq!(super::builtin_plugins(root.path()), None);
+
+        let plugins = root.path().join("plugins");
+        std::fs::create_dir_all(plugins.join("ponytail")).expect("ponytail dir");
+        std::fs::create_dir_all(plugins.join("not-builtin")).expect("other dir");
+        let only_ponytail = super::builtin_plugins(root.path()).expect("one plugin");
+        assert_eq!(std::env::split_paths(&only_ponytail).collect::<Vec<_>>(), [plugins.join("ponytail")]);
+
+        std::fs::create_dir_all(plugins.join("frankenstein3")).expect("fs3 dir");
+        let both = super::builtin_plugins(root.path()).expect("two plugins");
+        assert_eq!(
+            std::env::split_paths(&both).collect::<Vec<_>>(),
+            [plugins.join("frankenstein3"), plugins.join("ponytail")]
+        );
+    }
+
+    #[test]
+    fn shipped_builtin_plugins_have_a_manifest() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for name in super::BUILTIN_PLUGINS {
+            let manifest = root.join("plugins").join(name).join(".claude-plugin").join("plugin.json");
+            assert!(manifest.is_file(), "missing {}", manifest.display());
+        }
     }
 }

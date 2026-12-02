@@ -119,7 +119,7 @@ try {
           await run.guardRelease.promise;
         }
         if (index === 1 && run.name === "guard-failure") throw new Error("OWNED-GUARD-CAUSE");
-        return { percentage: 23, model: { id: "haiku" } };
+        return { totalTokens: 23000, model: { id: "haiku" } };
       },
       rewindFiles: async function (target, options) {
         assert.equal(this, query);

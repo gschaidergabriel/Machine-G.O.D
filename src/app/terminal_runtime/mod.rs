@@ -217,6 +217,14 @@ impl<I: RuntimeIo> TerminalRuntime<I> {
             }
         }
 
+        // Mouse reporting only while the welcome cards are shown: it breaks
+        // native text selection, so the normal chat keeps it off.
+        let wanted = crate::app::welcome_cards::mouse_capture_wanted(
+            app,
+            app.chat_render.terminal_size().width,
+            crate::app::input_event_now(),
+        );
+        self.modes.set_mouse_capture(wanted).context("failed to switch mouse capture")?;
         Ok(())
     }
 

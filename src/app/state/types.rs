@@ -201,7 +201,7 @@ pub struct UsageState {
 #[allow(clippy::struct_field_names)]
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SessionUsageState {
-    pub context_usage_percent: Option<u8>,
+    pub context_usage_tokens: Option<u64>,
     pub context_usage_in_flight: bool,
     pub context_usage_refresh_pending: bool,
     pub context_usage_last_requested_at: Option<Instant>,

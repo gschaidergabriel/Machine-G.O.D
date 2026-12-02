@@ -311,6 +311,10 @@ function copyMachineGodExtras(appRoot) {
     throw new Error("Missing plugins/frankenstein3/scripts/star/data/schema_empty.sql; the GRID memory needs it.");
   }
   fs.copyFileSync(schema, path.join(appRoot, "grid", "schema_empty.sql"));
+  // built-in skill-only plugins (no hooks, no scripts); bridge.rs looks for <appRoot>/plugins/<name>
+  for (const name of ["ponytail", "dbpulse", "offload", "selfimprove", "zentrum"]) {
+    copyDirectoryFiltered(path.join(repoRoot, "plugins", name), path.join(appRoot, "plugins", name), () => true);
+  }
 }
 
 function copyDirectoryFiltered(sourceDir, destinationDir, includePath) {

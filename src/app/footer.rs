@@ -18,14 +18,16 @@ pub(crate) enum FooterFieldId {
     RunningSubagents,
     Directory,
     GitBranch,
-    ContextRemaining,
+    /// Saved layouts written before the field showed tokens name it `contextRemaining`.
+    #[serde(alias = "contextRemaining")]
+    ContextTokens,
 }
 
 impl FooterFieldId {
     pub(crate) const fn supports_color(self) -> bool {
         matches!(
             self,
-            Self::Model | Self::Effort | Self::Directory | Self::GitBranch | Self::ContextRemaining
+            Self::Model | Self::Effort | Self::Directory | Self::GitBranch | Self::ContextTokens
         )
     }
 
@@ -39,7 +41,7 @@ impl FooterFieldId {
             Self::RunningSubagents => "Running subagents",
             Self::Directory => "Working directory",
             Self::GitBranch => "Git branch",
-            Self::ContextRemaining => "Context remaining",
+            Self::ContextTokens => "Context tokens",
         }
     }
 }
@@ -116,7 +118,7 @@ impl Default for FooterLayout {
                 (Id::RunningSubagents, Left),
                 (Id::Directory, Right),
                 (Id::GitBranch, Right),
-                (Id::ContextRemaining, Right),
+                (Id::ContextTokens, Right),
             ]
             .into_iter()
             .map(|(id, side)| FooterField { id, visible: true, side, color: None })
@@ -215,7 +217,7 @@ mod tests {
             ("effort", FooterFieldId::Effort),
             ("directory", FooterFieldId::Directory),
             ("gitBranch", FooterFieldId::GitBranch),
-            ("contextRemaining", FooterFieldId::ContextRemaining),
+            ("contextRemaining", FooterFieldId::ContextTokens),
         ] {
             let layout = FooterLayout::from_saved(Some(&json!([
                 {"id":id,"visible":true,"side":"left","color":"cyan"}

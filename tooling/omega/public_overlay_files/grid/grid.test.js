@@ -624,7 +624,7 @@ describe("MCP server", () => {
   const rpc = (id, method, params) => ({ jsonrpc: "2.0", id, method, params });
   test("tools/list names exactly the five tools", async () => {
     const r = await MCP.handle(rpc(1, "tools/list"), { env: {} });
-    expect(r.result.tools.map((t) => t.name)).toEqual(["grid_ask", "remember", "recall", "whoami", "history"]);
+    expect(r.result.tools.map((t) => t.name)).toEqual(["grid_ask", "remember", "recall", "melden", "whoami", "history"]);
     expect(MCP.selfIdFromClient("claude-code")).toBe("claude");
     expect(MCP.selfIdFromClient("gemini-cli-mcp-client")).toBe("gemini");
     expect(MCP.selfIdFromClient("cursor")).toBeNull();
@@ -673,7 +673,7 @@ describe("MCP server", () => {
     child.stdin.end();
     await exited;
     expect(out.find((m) => m.id === 1).result.serverInfo.name).toBe("machine-god-grid");
-    expect(out.find((m) => m.id === 2).result.tools).toHaveLength(5);
+    expect(out.find((m) => m.id === 2).result.tools).toHaveLength(6);
     const r3 = out.find((m) => m.id === 3).result;
     expect(r3.isError).toBe(false);
     expect(r3.content[0].text).toContain("answered by: gemini");

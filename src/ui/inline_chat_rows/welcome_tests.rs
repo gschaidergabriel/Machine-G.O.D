@@ -130,20 +130,41 @@ fn lifecycle_welcome_motion_settles_without_shifting_metadata() {
         moving.push(welcome_art(&text));
     }
     assert!(moving.windows(2).any(|frames| frames[0] != frames[1]));
-    let mut final_region = None;
+    // The welcome stays live and looping while it is the whole transcript.
     for seconds in [2, 60] {
         let rows = rows_at(&mut ready, 120, now + std::time::Duration::from_secs(seconds));
         let (segment, text) = output_region(&rows, &id);
-        assert!(segment.commit_ready);
-        assert!(rows.stable_row_count() >= segment.end_row);
+        assert!(!segment.commit_ready);
         assert_metadata(&text);
         assert_eq!(Some(metadata_positions(&text)), positions);
-        if let Some(expected) = &final_region {
-            assert_eq!(&text, expected);
-        } else {
-            final_region = Some(text);
-        }
     }
+    let still = welcome_art(&output_region(&rows_at(&mut ready, 120, now), &id).1);
+    assert!(moving.iter().any(|frame| *frame != still));
+    // First real transcript content commits it, showing frame 0.
+    ready.push_message_tracked(ChatMessage::new(
+        MessageRole::User,
+        vec![MessageBlock::Text(TextBlock::from_complete("FIRST_PROMPT"))],
+        None,
+    ));
+    let rows = rows_at(&mut ready, 120, now + std::time::Duration::from_secs(60));
+    let (segment, text) = output_region(&rows, &id);
+    assert!(segment.commit_ready);
+    assert!(rows.stable_row_count() >= segment.end_row);
+    assert_metadata(&text);
+    // The committed welcome drops the cards block (cards, hint, blank row):
+    // columns and order are unchanged, rows sit that much higher.
+    let dropped = usize::from(
+        crate::ui::machine_god_banner(120)
+            .map_or(0, |banner| crate::ui::welcome_cards::geometry(banner, 120, false).block_rows),
+    );
+    let expected: Vec<_> = positions
+        .as_ref()
+        .expect("positions")
+        .iter()
+        .map(|(row, column)| (row - dropped, *column))
+        .collect();
+    assert_eq!(metadata_positions(&text), expected);
+    assert_eq!(welcome_art(&text), still);
 }
 
 #[test]
@@ -193,8 +214,11 @@ fn lifecycle_welcome_preferences_release_only_finalized_values() {
         }
         let expired = rows_at(&mut app, 120, now + std::time::Duration::from_secs(2));
         let (segment, text) = output_region(&expired, &id);
-        assert!(segment.commit_ready, "unknown preferences cannot hold history indefinitely");
-        assert_eq!(welcome_art(&text), resting);
+        // Unknown preferences cannot hold history indefinitely; known motion keeps it live.
+        assert_eq!(segment.commit_ready, arrival != Some(false));
+        if segment.commit_ready {
+            assert_eq!(welcome_art(&text), resting);
+        }
         assert_metadata(&text);
     }
 }
@@ -203,7 +227,7 @@ fn lifecycle_welcome_preferences_release_only_finalized_values() {
 fn lifecycle_narrow_layout_and_content_arrival_release_the_welcome_region() {
     let now = Instant::now();
     let (mut settled, settled_id) = welcome_lifecycle_app(now, true, Some(false));
-    let rows = rows_at(&mut settled, 120, now + std::time::Duration::from_secs(2));
+    let rows = rows_at(&mut settled, 120, now);
     let resting = welcome_art(&output_region(&rows, &settled_id).1);
     for width in [30, 36] {
         let (mut app, id) = welcome_lifecycle_app(now, true, Some(false));
@@ -234,4 +258,50 @@ fn lifecycle_narrow_layout_and_content_arrival_release_the_welcome_region() {
     let (neighbor, text) = output_region(&rows, &pending_id);
     assert!(!neighbor.commit_ready, "the welcome settles independently of live neighbors");
     assert!(text.iter().any(|row| row.contains("UNFINISHED_NEIGHBOR")));
+}
+
+fn banner_rows(text: &[String]) -> usize {
+    text.iter().take_while(|row| !row.contains("What are we working on?")).count().saturating_sub(1)
+}
+
+#[test]
+fn stacked_banner_layout_at_120_and_two_column_layout_at_60() {
+    let now = Instant::now();
+    let (mut app, id) = welcome_lifecycle_app(now, true, Some(true));
+    let rows = rows_at(&mut app, 120, now);
+    let (_, text) = output_region(&rows, &id);
+    assert_eq!(banner_rows(&text), 20, "{text:?}");
+    assert_eq!(text.iter().filter(|row| row.contains("What are we working on?")).count(), 1);
+    assert!(text.iter().any(|row| row.contains("Understand code. Find bugs. Rethink systems.")));
+    for label in ["Version:", "Subscription:", "Cwd:", "Session ID:", "Tips:"] {
+        assert_eq!(text.iter().filter(|row| row.contains(label)).count(), 1, "{label}");
+    }
+    assert_metadata(&text);
+    let rows = rows_at(&mut app, 60, now);
+    let (_, text) = output_region(&rows, &id);
+    assert!(!text.iter().any(|row| row.contains("What are we working on?")));
+    assert!(!welcome_art(&text).is_empty(), "two-column art beside the fields");
+    assert_metadata(&text);
+}
+
+#[test]
+fn live_banner_loops_and_committed_banner_is_frame_zero() {
+    let now = Instant::now();
+    let (mut app, id) = welcome_lifecycle_app(now, true, Some(false));
+    let frame0 = welcome_art(&output_region(&rows_at(&mut app, 120, now), &id).1);
+    let later = std::time::Duration::from_millis(100 * 7 + 5);
+    let live = welcome_art(&output_region(&rows_at(&mut app, 120, now + later), &id).1);
+    assert_ne!(live, frame0);
+    let wrapped = std::time::Duration::from_millis(100 * 60);
+    let again = welcome_art(&output_region(&rows_at(&mut app, 120, now + wrapped), &id).1);
+    assert_eq!(again, frame0, "60 frames loop back to frame 0");
+    app.push_message_tracked(ChatMessage::new(
+        MessageRole::User,
+        vec![MessageBlock::Text(TextBlock::from_complete("PROMPT"))],
+        None,
+    ));
+    let rows = rows_at(&mut app, 120, now + later);
+    let (segment, text) = output_region(&rows, &id);
+    assert!(segment.commit_ready);
+    assert_eq!(welcome_art(&text), frame0);
 }

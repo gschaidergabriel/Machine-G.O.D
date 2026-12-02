@@ -328,9 +328,9 @@ pub(super) async fn handle_bridge_event(
                 })
                 .await;
         }
-        crate::agent::wire::BridgeEvent::ContextUsage { session_id, percentage } => {
+        crate::agent::wire::BridgeEvent::ContextUsage { session_id, total_tokens } => {
             let _ =
-                event_tx.send(ClientEvent::ContextUsageReceived { session_id, percentage }).await;
+                event_tx.send(ClientEvent::ContextUsageReceived { session_id, total_tokens }).await;
         }
         crate::agent::wire::BridgeEvent::UsageSnapshot { session_id, snapshot, error } => {
             let _ = event_tx

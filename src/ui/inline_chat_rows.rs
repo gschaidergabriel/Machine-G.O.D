@@ -576,13 +576,24 @@ fn serialize_compact_welcome_entry(
     width: u16,
     now: Instant,
 ) -> Vec<Line<'static>> {
-    let heading = Line::from(Span::styled(
-        "Overview",
-        Style::default().fg(theme::ACCENT).add_modifier(Modifier::BOLD),
-    ));
-    let mut lines = wrap_lines_to_physical_rows(&[heading], width);
+    let mut lines = Vec::new();
+    if crate::ui::machine_god_art::banner_for_width(width).is_none() {
+        let heading = Line::from(Span::styled(
+            "Overview",
+            Style::default().fg(theme::ACCENT).add_modifier(Modifier::BOLD),
+        ));
+        lines.extend(wrap_lines_to_physical_rows(&[heading], width));
+    }
     let ferris = welcome::ferris_frame(welcome::ferris_phase(app, entry, width, now));
-    lines.extend(welcome::overview_lines(entry, Some(status_label(app)), ferris, width));
+    let banner_frame = welcome::banner_live_frame(app, width, now).unwrap_or(0);
+    lines.extend(welcome::overview_lines_interactive(
+        entry,
+        Some(status_label(app)),
+        ferris,
+        banner_frame,
+        width,
+        welcome::welcome_interactive(app, entry, width, now),
+    ));
     lines
 }
 
@@ -2273,6 +2284,8 @@ mod tests {
 #[cfg(test)]
 mod lifecycle_tests;
 
+#[cfg(test)]
+mod welcome_cards_tests;
 #[cfg(test)]
 mod welcome_tests;
 

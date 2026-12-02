@@ -88,8 +88,8 @@ pub(super) fn handle(app: &mut App, event: ClientEvent) {
         ClientEvent::StatusSnapshotReceived { session_id, account } => {
             apply_status_snapshot(app, &session_id, account);
         }
-        ClientEvent::ContextUsageReceived { session_id: _, percentage } => {
-            crate::app::session_runtime::apply_context_usage_snapshot(app, percentage);
+        ClientEvent::ContextUsageReceived { session_id: _, total_tokens } => {
+            crate::app::session_runtime::apply_context_usage_snapshot(app, total_tokens);
         }
         ClientEvent::RewindTargetsReceived { session_id, targets, error } => {
             apply_rewind_targets(app, session_id, targets, error);

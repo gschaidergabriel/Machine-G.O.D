@@ -3,7 +3,9 @@
 use super::chat_terminal::NativeTerminalIo;
 use super::panic_hook::restore_once;
 use crossterm::cursor::{Hide, SetCursorStyle, Show};
-use crossterm::event::{DisableFocusChange, EnableFocusChange};
+use crossterm::event::{
+    DisableFocusChange, DisableMouseCapture, EnableFocusChange, EnableMouseCapture,
+};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use crossterm::event::{
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
@@ -32,6 +34,8 @@ impl ModeIo for NativeTerminalIo {
 pub(super) struct TerminalModes<I: ModeIo = NativeTerminalIo> {
     pub(super) io: I,
     alternate_screen: AtomicBool,
+    /// Mouse reporting is on (set before the write, cleared only after a successful disable).
+    mouse_capture: AtomicBool,
     restored: AtomicBool,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     keyboard_enhancement_active: AtomicBool,
@@ -42,10 +46,23 @@ impl<I: ModeIo> TerminalModes<I> {
         Self {
             io,
             alternate_screen: AtomicBool::new(false),
+            mouse_capture: AtomicBool::new(false),
             restored: AtomicBool::new(false),
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             keyboard_enhancement_active: AtomicBool::new(false),
         }
+    }
+
+    /// Switches mouse reporting to `wanted`, writing the escape only on a change.
+    pub(super) fn set_mouse_capture(&self, wanted: bool) -> std::io::Result<()> {
+        if self.mouse_capture.load(Ordering::SeqCst) == wanted {
+            return Ok(());
+        }
+        self.apply(&[if wanted {
+            TerminalModeAction::EnableMouseCapture
+        } else {
+            TerminalModeAction::DisableMouseCapture
+        }])
     }
 
     pub(super) fn is_restored(&self) -> bool {
@@ -106,6 +123,17 @@ impl<I: ModeIo> TerminalModes<I> {
                     }
                     result
                 }
+                TerminalModeAction::EnableMouseCapture => {
+                    self.mouse_capture.store(true, Ordering::SeqCst);
+                    self.io.command(EnableMouseCapture)
+                }
+                TerminalModeAction::DisableMouseCapture => {
+                    let result = self.io.command(DisableMouseCapture);
+                    if result.is_ok() {
+                        self.mouse_capture.store(false, Ordering::SeqCst);
+                    }
+                    result
+                }
                 TerminalModeAction::EnableFocusChange => self.io.command(EnableFocusChange),
                 TerminalModeAction::DisableFocusChange => self.io.command(DisableFocusChange),
                 TerminalModeAction::HideCursor => self.io.command(Hide),
@@ -161,6 +189,8 @@ pub(super) enum TerminalModeAction {
     DisableRawMode,
     EnterAlternateScreen,
     LeaveAlternateScreen,
+    EnableMouseCapture,
+    DisableMouseCapture,
     EnableFocusChange,
     DisableFocusChange,
     HideCursor,
@@ -176,6 +206,8 @@ pub(super) enum TerminalModeAction {
 }
 
 const CHAT_STARTUP_ACTIONS: &[TerminalModeAction] = &[
+    // A killed process can leave mouse tracking on in a reused terminal.
+    TerminalModeAction::DisableMouseCapture,
     TerminalModeAction::EnableRawMode,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     TerminalModeAction::PushKeyboardEnhancement,
@@ -186,6 +218,7 @@ const CHAT_STARTUP_ACTIONS: &[TerminalModeAction] = &[
 ];
 
 const ENTER_FULLSCREEN_ACTIONS: &[TerminalModeAction] = &[
+    TerminalModeAction::DisableMouseCapture,
     TerminalModeAction::RestoreDefaultCursorShape,
     TerminalModeAction::HideCursor,
     TerminalModeAction::EnableLineWrap,
@@ -200,6 +233,7 @@ const EXIT_FULLSCREEN_ACTIONS: &[TerminalModeAction] = &[
 ];
 
 const SHUTDOWN_RESTORE_ACTIONS: &[TerminalModeAction] = &[
+    TerminalModeAction::DisableMouseCapture,
     TerminalModeAction::RestoreDefaultCursorShape,
     TerminalModeAction::ShowCursor,
     TerminalModeAction::EnableLineWrap,
@@ -210,6 +244,7 @@ const SHUTDOWN_RESTORE_ACTIONS: &[TerminalModeAction] = &[
 ];
 
 const RELEASE_TO_CHILD_ACTIONS: &[TerminalModeAction] = &[
+    TerminalModeAction::DisableMouseCapture,
     TerminalModeAction::RestoreDefaultCursorShape,
     TerminalModeAction::ShowCursor,
     TerminalModeAction::EnableLineWrap,

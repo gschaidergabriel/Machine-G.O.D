@@ -213,11 +213,20 @@ pub(crate) fn output_region<'a>(
 }
 
 /// Compare the artwork independently of metadata and without fixing its glyphs.
+/// Side-by-side layouts keep the art left of the `Version:` label; the stacked
+/// banner layout keeps it in the braille rows above the metadata.
 pub(crate) fn welcome_art(region: &[String]) -> Vec<String> {
     let start = region.iter().position(|row| row.contains("Version:")).expect("version field");
     let byte_column = region[start].find("Version:").expect("version label");
     // Character column, not byte offset: the welcome art is multi-byte braille.
     let column = region[start][..byte_column].chars().count();
+    if column == 0 {
+        return region[..start]
+            .iter()
+            .filter(|row| row.chars().any(|ch| ('\u{2801}'..='\u{28ff}').contains(&ch)))
+            .map(|row| row.trim_end().to_owned())
+            .collect();
+    }
     region[start..]
         .iter()
         .map(|row| row.chars().take(column).collect::<String>())

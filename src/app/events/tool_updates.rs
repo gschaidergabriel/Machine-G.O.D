@@ -80,6 +80,12 @@ fn apply_tool_call_status_update(
     if let Some(status) = status
         && tc.status != status
     {
+        if matches!(status, model::ToolCallStatus::Failed) {
+            crate::organs::koerper::melden(
+                crate::organs::koerper::Verstoss::ToolFehler,
+                crate::organs::koerper::jetzt(),
+            );
+        }
         tc.status = status;
         return true;
     }

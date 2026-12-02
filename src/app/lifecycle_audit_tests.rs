@@ -321,9 +321,21 @@ fn lifecycle_scheduled_welcome_releases_final_rows_and_then_quiesces() {
             }
             view::set_chat_surface(&mut app);
         }
-        let final_frame = scheduled_welcome_rows(&mut app, base + Duration::from_secs(2));
+        let mut final_frame = scheduled_welcome_rows(&mut app, base + Duration::from_secs(2));
         if narrow {
             assert!(final_frame.is_none());
+        }
+        if motion == Some(false) && !narrow {
+            // Known motion keeps the banner live until the first transcript content.
+            let live = final_frame.as_ref().expect("live banner redraws");
+            assert!(!test_support::output_region(live, &id).0.commit_ready);
+            app.push_message_tracked(ChatMessage::new(
+                MessageRole::User,
+                vec![MessageBlock::Text(TextBlock::from_complete("PROMPT"))],
+                None,
+            ));
+            final_frame = scheduled_welcome_rows(&mut app, base + Duration::from_secs(2));
+            app.surface_dirty.chat.repaint = false;
         }
         let final_frame = final_frame.as_ref().unwrap_or(&initial);
         let (segment, text) = test_support::output_region(final_frame, &id);
@@ -338,4 +350,28 @@ fn lifecycle_scheduled_welcome_releases_final_rows_and_then_quiesces() {
             );
         }
     }
+}
+
+#[test]
+fn paused_banner_schedules_no_frames_and_play_resumes_them() {
+    let base = Instant::now();
+    let (mut app, _) = test_support::welcome_lifecycle_app(base, true, Some(false));
+    app.startup.toggle_banner_paused();
+    // First pass draws the still frame once; after that nothing is re-armed.
+    schedule_animation_frame(&mut app, base);
+    for millis in (100..=5_000).step_by(100) {
+        app.surface_dirty.chat.repaint = false;
+        assert!(!schedule_animation_frame(&mut app, base + Duration::from_millis(millis)));
+        assert!(!app.surface_dirty.chat.repaint, "paused banner repainted at {millis} ms");
+    }
+    // The welcome stays live (uncommitted) while paused.
+    assert!(crate::ui::banner_live_frame_now(&app, base + Duration::from_secs(9)).is_some());
+    app.startup.toggle_banner_paused();
+    let mut repaints = 0;
+    for millis in (5_000..=6_000).step_by(100) {
+        app.surface_dirty.chat.repaint = false;
+        schedule_animation_frame(&mut app, base + Duration::from_millis(millis));
+        repaints += usize::from(app.surface_dirty.chat.repaint);
+    }
+    assert!(repaints >= 5, "play resumes frame requests, got {repaints}");
 }

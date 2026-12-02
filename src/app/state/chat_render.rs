@@ -98,6 +98,7 @@ impl ChatRenderState {
         self.live_region.hidden_rows_above = 0;
         self.live_region.viewport_height = 0;
         self.live_region.last_rendered_rows = 0;
+        self.live_region.live_height = 0;
     }
 
     pub fn mark_resize_purge_replay_during_turn(&mut self) {
@@ -142,4 +143,8 @@ pub struct LiveRegionRenderState {
     pub hidden_rows_above: u16,
     pub viewport_height: u16,
     pub last_rendered_rows: u16,
+    /// Screen row of the first live row and the rows the live area spans, as
+    /// of the last draw; mouse hit-testing maps clicks through them.
+    pub live_top: u16,
+    pub live_height: u16,
 }

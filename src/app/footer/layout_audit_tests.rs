@@ -72,14 +72,14 @@ fn missing_empty_and_partial_preferences_have_distinct_editable_visibility() {
         FooterFieldId::RunningSubagents,
         FooterFieldId::Directory,
         FooterFieldId::GitBranch,
-        FooterFieldId::ContextRemaining,
+        FooterFieldId::ContextTokens,
     ] {
         assert!(defaults.fields()[position(&defaults, id)].visible);
     }
     for (id, side) in [
         (FooterFieldId::Model, FooterSide::Left),
         (FooterFieldId::Directory, FooterSide::Right),
-        (FooterFieldId::ContextRemaining, FooterSide::Right),
+        (FooterFieldId::ContextTokens, FooterSide::Right),
     ] {
         let field = defaults.fields()[position(&defaults, id)];
         assert!(field.visible);
@@ -97,7 +97,7 @@ fn missing_empty_and_partial_preferences_have_distinct_editable_visibility() {
             FooterFieldId::RunningSubagents,
             FooterFieldId::Directory,
             FooterFieldId::GitBranch,
-            FooterFieldId::ContextRemaining,
+            FooterFieldId::ContextTokens,
         ] {
             let field = layout.fields()[position(&layout, id)];
             assert_eq!(

@@ -1253,14 +1253,30 @@ fn lifecycle_reconnection_keeps_the_welcome_settled_after_the_first_hello() {
             assert!(
                 text.iter().any(|row| row.contains("Session ID:") && row.contains("test-session"))
             );
-            assert_eq!(segment.commit_ready, seconds != 0 || offset == 2_000);
-            let art = welcome_art(&text);
-            assert!(!art.is_empty());
-            if seconds == 0 && offset == 2_000 {
-                settled_art = Some(art);
-            } else if seconds != 0 {
-                assert_eq!(Some(art), settled_art);
-            }
+            // Each welcome stays live and looping while it is the whole transcript.
+            assert!(!segment.commit_ready);
+            assert!(!welcome_art(&text).is_empty());
         }
+        // The first transcript content commits it, showing the still frame 0.
+        app.push_message_tracked(ChatMessage::new(
+            MessageRole::User,
+            vec![MessageBlock::Text(TextBlock::from_complete("PROMPT"))],
+            None,
+        ));
+        let at = clock.at_millis(seconds * 1000 + 2_000);
+        let rows = serialize_live_rows_at(
+            &mut app,
+            120,
+            &std::collections::BTreeSet::new(),
+            at,
+            &crate::ui::layout_control::LayoutControl::uninterrupted(),
+        );
+        let (segment, text) = output_region(&rows, &id);
+        assert!(segment.commit_ready);
+        let art = welcome_art(&text);
+        assert!(!art.is_empty());
+        settled_art.get_or_insert_with(|| art.clone());
+        assert_eq!(Some(art), settled_art, "committed welcomes show the same frame 0");
+        app.transcript.messages.pop();
     }
 }

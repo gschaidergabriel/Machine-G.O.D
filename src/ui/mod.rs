@@ -34,10 +34,18 @@ mod trusted;
 mod two_column_list;
 mod update;
 mod welcome;
+pub(crate) mod welcome_cards;
 mod wrap;
 
 pub use message::SpinnerState;
-pub(crate) use welcome::{ferris_hello_live, welcome_is_whole_transcript};
+pub(crate) use welcome::{
+    banner_live_frame_now, ferris_hello_live, interactive_welcome_width, welcome_block,
+    welcome_interactive, welcome_is_whole_transcript,
+};
+
+pub(crate) fn machine_god_banner(width: u16) -> Option<&'static machine_god_art::Banner> {
+    machine_god_art::banner_for_width(width)
+}
 
 use crate::app::App;
 use crate::app::{FullscreenView, SurfaceMode};

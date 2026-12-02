@@ -628,7 +628,7 @@ pub enum BridgeEvent {
     },
     ContextUsage {
         session_id: String,
-        percentage: Option<u8>,
+        total_tokens: Option<u64>,
     },
     UsageSnapshot {
         session_id: String,

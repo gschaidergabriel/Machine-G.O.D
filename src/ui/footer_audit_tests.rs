@@ -208,7 +208,7 @@ fn configured_groups_keep_reading_order_opposite_anchors_and_field_colors() {
     let mut app = app();
     app.cwd = "HIDDEN_DIRECTORY".into();
     app.set_git_branch_for_test(Some("feature/footer"));
-    app.session_runtime.session_usage.context_usage_percent = Some(28);
+    app.session_runtime.session_usage.context_usage_tokens = Some(72_499);
     let fields = layout(&json!([
         {"id":"model","visible":true,"side":"left","color":"cyan"},
         {"id":"fastMode","visible":true,"side":"left"},
@@ -218,7 +218,7 @@ fn configured_groups_keep_reading_order_opposite_anchors_and_field_colors() {
     let buffer = draw(&app, &fields, 100);
     let model = region(&buffer, "[test-model]");
     let fast = region(&buffer, "[FAST:OFF]");
-    let context = region(&buffer, "Context: 72%");
+    let context = region(&buffer, "Context: 72k");
     let branch = region(&buffer, "Branch: feature/footer");
     assert_eq!(model.0, 0);
     assert!(model.1 < fast.0);

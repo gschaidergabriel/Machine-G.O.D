@@ -846,6 +846,8 @@ fn complete_draw(app: &mut App, completion: DrawCompletion) {
     app.chat_render.live_region.hidden_rows_above =
         u16::try_from(completion.live_rows_hidden_above).unwrap_or(u16::MAX);
     app.chat_render.live_region.viewport_height = completion.viewport_area.height;
+    app.chat_render.live_region.live_top = completion.live_area.y;
+    app.chat_render.live_region.live_height = completion.live_area.height;
     app.chat_render.live_region.last_rendered_rows =
         u16::try_from(completion.live_rows_visible).unwrap_or(u16::MAX);
     app.chat_render.composer.last_rendered_rows =

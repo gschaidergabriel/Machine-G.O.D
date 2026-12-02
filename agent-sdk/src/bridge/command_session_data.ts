@@ -236,12 +236,12 @@ async function getContextUsage(
       observeSessionModel(session, usage.model.trim());
       refreshCurrentModel(session, true);
     }
-    const rawPercentage =
-      typeof usage.percentage === "number" ? usage.percentage : undefined;
-    const normalizedPercentage =
-      rawPercentage === undefined || !Number.isFinite(rawPercentage)
+    const rawTotalTokens =
+      typeof usage.totalTokens === "number" ? usage.totalTokens : undefined;
+    const totalTokens =
+      rawTotalTokens === undefined || !Number.isFinite(rawTotalTokens)
         ? undefined
-        : Math.max(0, Math.min(100, Math.round(rawPercentage)));
+        : Math.max(0, Math.round(rawTotalTokens));
     bridgeLogger.debug({
       target: LOG_TARGETS.APP_SESSION,
       eventName: "context_usage_succeeded",
@@ -250,10 +250,7 @@ async function getContextUsage(
       ...(requestId ? { requestId } : {}),
       sessionId: session.sessionId,
       fields: {
-        raw_percentage: rawPercentage,
-        normalized_percentage: normalizedPercentage,
-        total_tokens:
-          typeof usage.totalTokens === "number" ? usage.totalTokens : undefined,
+        total_tokens: totalTokens,
         max_tokens:
           typeof usage.maxTokens === "number" ? usage.maxTokens : undefined,
         raw_max_tokens:
@@ -267,9 +264,7 @@ async function getContextUsage(
       {
         event: "context_usage",
         session_id: session.sessionId,
-        ...(normalizedPercentage !== undefined
-          ? { percentage: normalizedPercentage }
-          : {}),
+        ...(totalTokens !== undefined ? { total_tokens: totalTokens } : {}),
       },
       requestId,
     );

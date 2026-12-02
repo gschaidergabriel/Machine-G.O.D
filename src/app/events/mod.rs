@@ -246,6 +246,11 @@ fn dispatch_key_by_view(app: &mut App, key: crossterm::event::KeyEvent) -> Termi
 
     match app.surface_mode {
         SurfaceMode::Chat => {
+            if let Some(changed) =
+                super::welcome_cards::handle_key(app, key, super::input_event_now())
+            {
+                return TerminalEventOutcome::handled(changed);
+            }
             if !super::keys::can_extend_paste_burst(key) {
                 app.paste.clear_active_session();
             }
@@ -286,6 +291,10 @@ fn dispatch_mouse_by_view(app: &mut App, mouse: crossterm::event::MouseEvent) {
     match app.surface_mode {
         SurfaceMode::Chat => {
             app.paste.clear_active_session();
+            if super::welcome_cards::handle_mouse(app, mouse, super::input_event_now()).is_some() {
+                app.request_chat_repaint();
+                return;
+            }
             match mouse.kind {
                 crossterm::event::MouseEventKind::ScrollUp => app.chat_render.viewport.scroll(-3),
                 crossterm::event::MouseEventKind::ScrollDown => app.chat_render.viewport.scroll(3),

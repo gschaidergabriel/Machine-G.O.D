@@ -182,8 +182,8 @@ pub(crate) fn request_status_snapshot_refresh(app: &mut App) {
     }
 }
 
-pub(crate) fn apply_context_usage_snapshot(app: &mut App, percentage: Option<u8>) {
-    app.session_runtime.session_usage.context_usage_percent = percentage;
+pub(crate) fn apply_context_usage_snapshot(app: &mut App, total_tokens: Option<u64>) {
+    app.session_runtime.session_usage.context_usage_tokens = total_tokens;
     app.session_runtime.session_usage.context_usage_in_flight = false;
     let refresh_pending =
         std::mem::take(&mut app.session_runtime.session_usage.context_usage_refresh_pending);
@@ -274,24 +274,24 @@ mod tests {
             }
             assert!(commands.try_recv().is_err());
             context_result(&mut app, "old-session", Some(99));
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(17));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(17));
             assert!(commands.try_recv().is_err());
             // A stale snapshot must not release the outstanding request either.
             tick_context_usage_refresh(&mut app, Instant::now() + Duration::from_secs(20));
             assert!(commands.try_recv().is_err());
             context_result(&mut app, "session-1", Some(0));
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(0));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(0));
             if explicit {
                 expect_context_usage_command(&mut commands);
                 assert!(commands.try_recv().is_err());
                 context_result(&mut app, "session-1", None);
-                assert_eq!(app.session_runtime.session_usage.context_usage_percent, None);
+                assert_eq!(app.session_runtime.session_usage.context_usage_tokens, None);
             }
             assert!(commands.try_recv().is_err(), "one response must finish the coalesced work");
             request_context_usage_refresh(&mut app);
             expect_context_usage_command(&mut commands);
             context_result(&mut app, "session-1", Some(62));
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(62));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(62));
             assert!(commands.try_recv().is_err());
         }
     }
@@ -345,17 +345,17 @@ mod tests {
             tick_context_usage_refresh(&mut app, start + Duration::from_secs(35));
             expect_context_usage_command(&mut commands);
             context_result(&mut app, "session-1", Some(76));
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(76));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(76));
             assert!(commands.try_recv().is_err());
         }
     }
 
-    fn context_result(app: &mut App, session: &str, percentage: Option<u8>) {
+    fn context_result(app: &mut App, session: &str, total_tokens: Option<u64>) {
         crate::app::handle_client_event(
             app,
             crate::agent::events::ClientEvent::ContextUsageReceived {
                 session_id: session.into(),
-                percentage,
+                total_tokens,
             },
         );
     }
@@ -524,7 +524,7 @@ mod tests {
             drop(commands);
             let start = Instant::now();
             request_context_usage_refresh_at(&mut app, start);
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(37));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(37));
             assert_eq!(app.input.text(), "unsent refresh draft");
             assert_eq!(app.input.cursor(), (0, 6));
             let (connection, mut commands) = crate::agent::client::AgentConnection::test_channel();
@@ -543,14 +543,14 @@ mod tests {
             }
             expect_context_usage_command(&mut commands);
             context_result(&mut app, "session-1", Some(68));
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(68));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(68));
             assert_eq!(app.input.text(), "unsent refresh draft");
             assert_eq!(app.input.cursor(), (0, 6));
             assert!(commands.try_recv().is_err());
             request_context_usage_refresh_at(&mut app, start + Duration::from_secs(9));
             expect_context_usage_command(&mut commands);
             context_result(&mut app, "session-1", Some(72));
-            assert_eq!(app.session_runtime.session_usage.context_usage_percent, Some(72));
+            assert_eq!(app.session_runtime.session_usage.context_usage_tokens, Some(72));
         }
     }
 }

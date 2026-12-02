@@ -1,6 +1,6 @@
 {
   "name": "machine-god",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Machine God - native Rust terminal interface for Claude Code",
   "keywords": [
     "cli",

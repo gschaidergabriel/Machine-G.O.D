@@ -7,6 +7,7 @@
 
 pub mod agent;
 pub mod app;
+pub mod arbeitsraum;
 mod claude_paths;
 pub mod cli;
 mod epoch_time;
@@ -17,6 +18,7 @@ mod json_file;
 pub mod logging;
 mod markdown;
 pub mod omnipool;
+pub mod organs;
 pub mod permission_mode;
 pub mod session_config;
 pub mod ui;

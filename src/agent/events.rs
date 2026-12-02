@@ -219,7 +219,7 @@ pub enum ClientEvent {
     /// Status snapshot received from bridge (account info).
     StatusSnapshotReceived { session_id: String, account: model::AccountInfo },
     /// Session context window usage received from bridge.
-    ContextUsageReceived { session_id: String, percentage: Option<u8> },
+    ContextUsageReceived { session_id: String, total_tokens: Option<u64> },
     StructuredUsageReceived {
         session_id: String,
         snapshot: Option<crate::agent::types::StructuredUsageSnapshot>,

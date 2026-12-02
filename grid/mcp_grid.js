@@ -4,6 +4,8 @@
 // Every client that uses this server shares the same persona and the same unified.db memory.
 import { formatAsk, formatWhoami, openGrid } from "./core.js";
 import { autoSync } from "./sync.js";
+import { spawn } from "node:child_process";
+import { homedir } from "node:os";
 
 const S = (props, required = []) => ({ type: "object", properties: props, required });
 export const TOOLS = [
@@ -16,6 +18,7 @@ export const TOOLS = [
   },
   { name: "remember", description: "Save a durable fact or note into the shared Machine God memory (unified.db). Never put secrets in it.", inputSchema: S({ text: { type: "string" } }, ["text"]) },
   { name: "recall", description: "Search the shared Machine God memory; returns the best matching saved facts and notes.", inputSchema: S({ query: { type: "string" }, k: { type: "integer", description: "How many (default 5)." } }, ["query"]) },
+  { name: "melden", description: "Report to Gabriel via a terminal-style popup (green on black, closes itself). The only way Machine God / FranKenstein reports unprompted. No secrets.", inputSchema: S({ text: { type: "string" }, titel: { type: "string", description: "Default FRANKENSTEIN." } }, ["text"]) },
   { name: "whoami", description: "Machine God's persona, connected AIs and their declared capabilities, and memory statistics.", inputSchema: S({}) },
   { name: "history", description: "The last n answered requests (who asked, which AI answered).", inputSchema: S({ n: { type: "integer", description: "Default 10." } }) },
 ];
@@ -63,6 +66,13 @@ export async function callTool(name, args, { env = process.env, client = "", ope
         if (typeof a.query !== "string" || !a.query.trim()) return { text: "query required", isError: true };
         const hits = g.recall(a.query, { k: Math.min(20, Math.max(1, Number(a.k) || 5)) });
         return { text: hits.length ? hits.map((m) => `- (${m.id}, ${m.kind}${m.ai ? `, ${m.ai}` : ""}) ${m.subject ? m.subject + ": " : ""}${m.value}`).join("\n") : "nothing found", isError: false };
+      }
+      case "melden": {
+        if (typeof a.text !== "string" || !a.text.trim()) return { text: "text required", isError: true };
+        const args = [a.text.slice(0, 1200)];
+        if (typeof a.titel === "string" && a.titel.trim()) args.push("--titel", a.titel.slice(0, 40));
+        spawn(`${homedir()}/.local/bin/frank-melden`, args, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+        return { text: "popup requested", isError: false };
       }
       case "whoami":
         return { text: formatWhoami(g.whoami()), isError: false };

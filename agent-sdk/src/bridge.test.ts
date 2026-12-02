@@ -3984,17 +3984,16 @@ async function dispatchData(session:SessionState,command:string,request:string):
   return captureBridgeEventsAsync(async()=>handleSessionDataCommand(parsed.command as Parameters<typeof handleSessionDataCommand>[0],parsed.requestId,dataCommandDeps()));
 }
 
-test("parsed context requests publish independent bounded percentages and the returned model on the intended session", async () => {
+test("parsed context requests publish the tokens in context and the returned model on the intended session", async () => {
   const rows = [
-    { value: { percentage: 42.4, model: " claude-sonnet-4-7 " }, expected: 42, model: true },
-    { value: { percentage: 42.6 }, expected: 43 },
-    { value: { percentage: -18.6 }, expected: 0 },
-    { value: { percentage: 145.2 }, expected: 100 },
-    { value: { percentage: 0 }, expected: 0 },
-    { value: { percentage: Number.NaN }, expected: undefined },
-    { value: { percentage: Number.POSITIVE_INFINITY }, expected: undefined },
-    { value: {}, expected: undefined },
-    { value: { percentage: "42" }, expected: undefined },
+    { value: { totalTokens: 42400.4, model: " claude-sonnet-4-7 " }, expected: 42400, model: true },
+    { value: { totalTokens: 42400.6 }, expected: 42401 },
+    { value: { totalTokens: -18.6 }, expected: 0 },
+    { value: { totalTokens: 0 }, expected: 0 },
+    { value: { totalTokens: Number.NaN }, expected: undefined },
+    { value: { totalTokens: Number.POSITIVE_INFINITY }, expected: undefined },
+    { value: { percentage: 42 }, expected: undefined },
+    { value: { totalTokens: "42400" }, expected: undefined },
   ];
   for (const row of rows) {
     await withCommandTargets(async (target, sibling) => {
@@ -4016,7 +4015,7 @@ test("parsed context requests publish independent bounded percentages and the re
         event: "context_usage",
         session_id: target.sessionId,
         request_id: "context-summary-request",
-        ...(row.expected === undefined ? {} : { percentage: row.expected }),
+        ...(row.expected === undefined ? {} : { total_tokens: row.expected }),
       });
       assert.equal(
         events.some((event) => event.session_id === sibling.sessionId),
@@ -4227,14 +4226,14 @@ test("usage query failures settle their original requests and allow a later succ
     ]);
     target.query = {
       close: () => {},
-      getContextUsage: async () => ({ percentage: 36.6 }),
+      getContextUsage: async () => ({ totalTokens: 36600.6 }),
     } as unknown as SessionState["query"];
     assert.deepEqual(await dispatchData(target, "get_context_usage", "recovered-context-request"), [
       {
         event: "context_usage",
         session_id: target.sessionId,
         request_id: "recovered-context-request",
-        percentage: 37,
+        total_tokens: 36601,
       },
     ]);
     const method = "usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET";
@@ -4606,7 +4605,7 @@ test("scheduled rewind validates before applying files and reports success, refu
       assert.equal(usable.length, 1);
       assert.equal(usable[0]?.event, "context_usage");
       assert.equal(usable[0]?.session_id, row.sourceId);
-      assert.equal(usable[0]?.percentage, 23);
+      assert.equal(usable[0]?.total_tokens, 23000);
       const retry = row.events.filter((event) => event.request_id === `retry-${row.name}`);
       assert.deepEqual(retry, [
         {

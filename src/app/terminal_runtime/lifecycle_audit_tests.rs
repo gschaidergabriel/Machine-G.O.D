@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::chat_terminal::{TerminalIo, test_io::TestIo};
-use super::modes::{release_to_child_actions, return_from_child_actions};
+use super::modes::{
+    enter_fullscreen_actions, release_to_child_actions, return_from_child_actions,
+    shutdown_restore_actions,
+};
 use super::*;
 use std::collections::BTreeMap;
 use std::io;
@@ -16,6 +19,7 @@ struct ExternalState {
     visible: bool,
     bar: bool,
     alternate: bool,
+    mouse: bool,
     keyboard_depth: i32,
 }
 impl Default for ExternalState {
@@ -27,10 +31,21 @@ impl Default for ExternalState {
             visible: true,
             bar: false,
             alternate: false,
+            mouse: false,
             keyboard_depth: 0,
         }
     }
 }
+fn mouse_sequence(enable: bool) -> String {
+    let mut bytes = String::new();
+    if enable {
+        crossterm::Command::write_ansi(&crossterm::event::EnableMouseCapture, &mut bytes).unwrap();
+    } else {
+        crossterm::Command::write_ansi(&crossterm::event::DisableMouseCapture, &mut bytes).unwrap();
+    }
+    bytes
+}
+
 #[derive(Default)]
 struct Observation {
     state: ExternalState,
@@ -61,6 +76,14 @@ impl ObservedIo {
             return Err(io::Error::new(io::ErrorKind::BrokenPipe, "persistent writer failure"));
         }
         let state = &mut observation.state;
+        if operation == mouse_sequence(true) {
+            state.mouse = true;
+            return Ok(());
+        }
+        if operation == mouse_sequence(false) {
+            state.mouse = false;
+            return Ok(());
+        }
         match operation {
             "raw:on" => state.raw = true,
             "raw:off" => state.raw = false,
@@ -100,6 +123,7 @@ impl ObservedIo {
                 visible: true,
                 bar: true,
                 alternate: false,
+                mouse: false,
                 keyboard_depth: i32::from(cfg!(any(target_os = "macos", target_os = "linux"))),
             }
         );
@@ -552,4 +576,46 @@ fn fullscreen_frames_retarget_populated_diff_to_editable_form_without_stale_cont
             )),
         );
     }
+}
+
+#[test]
+fn mouse_capture_is_written_once_per_change_and_cleared_on_every_exit_path() {
+    let io = ObservedIo::default();
+    let modes = TerminalModes::new(io.clone());
+    let enable = mouse_sequence(true);
+    let disable = mouse_sequence(false);
+    let count = |sequence: &str| io.attempts().iter().filter(|s| *s == sequence).count();
+    // Startup clears stale tracking first, before raw mode or anything else.
+    modes.apply(chat_startup_actions()).unwrap();
+    assert_eq!(io.attempts().first(), Some(&disable));
+    assert_eq!((count(&enable), count(&disable)), (0, 1));
+    // Repeated identical wishes write nothing.
+    modes.set_mouse_capture(false).unwrap();
+    assert_eq!((count(&enable), count(&disable)), (0, 1));
+    for _ in 0..3 {
+        modes.set_mouse_capture(true).unwrap();
+    }
+    assert!(io.state().mouse);
+    assert_eq!((count(&enable), count(&disable)), (1, 1));
+    for _ in 0..3 {
+        modes.set_mouse_capture(false).unwrap();
+    }
+    assert!(!io.state().mouse);
+    assert_eq!((count(&enable), count(&disable)), (1, 2));
+    // Suspend for a child, fullscreen and shutdown all switch it off.
+    for actions in
+        [release_to_child_actions(), enter_fullscreen_actions(), shutdown_restore_actions()]
+    {
+        modes.set_mouse_capture(true).unwrap();
+        assert!(io.state().mouse);
+        modes.apply(actions).unwrap();
+        assert!(!io.state().mouse);
+        modes.apply(return_from_child_actions()).unwrap();
+        assert!(!io.state().mouse);
+    }
+    // Panic and exit path: restore() disables a capture that is still on.
+    modes.set_mouse_capture(true).unwrap();
+    assert!(io.state().mouse);
+    modes.restore().unwrap();
+    assert!(!io.state().mouse);
 }

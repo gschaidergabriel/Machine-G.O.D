@@ -92,7 +92,7 @@ fn clear_session_runtime_identity_resets_active_state_and_preserves_resumable_se
         current_mode_name: "Plan".to_owned(),
         available_modes: Vec::new(),
     });
-    app.session_runtime.session_usage.context_usage_percent = Some(62);
+    app.session_runtime.session_usage.context_usage_tokens = Some(62);
     app.session_runtime.session_usage.context_usage_in_flight = true;
     app.session_runtime.session_usage.context_usage_refresh_pending = true;
     app.session_runtime.session_usage.context_usage_last_requested_at = Some(Instant::now());
