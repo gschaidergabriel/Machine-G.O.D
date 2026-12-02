@@ -698,6 +698,13 @@ def term_cmd(term):
     return TERMS[term] + (["--append-system-prompt", " ".join(said)] if said else [])
 
 
+def sessions():
+    """named Console sessions (mgd_sessions): a small registry over the engine's own transcripts of the workspace; returns (module, Sessions)"""
+    import mgd_sessions
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
+    return mgd_sessions, mgd_sessions.Sessions(os.path.join(HOME, ".machine-god", "sessions.json"), os.path.join(cfg, "projects"), os.path.realpath(os.path.join(HOME, "workspace")))
+
+
 def model_get():
     try:
         m = open(state_path("model")).read().strip()
@@ -1288,7 +1295,7 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  if(!term){term=new Terminal({fontSize:14,cursorBlink:true,theme:{background:"#0b0b0d",foreground:"#ececf0",cursor:"#ef5359"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById("p-"+t));
   term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});term.attachCustomWheelEventHandler(e=>{if(term.buffer.active.type!=="normal")return true;term.scrollLines((e.deltaY<0?-1:1)*(e.deltaMode===0?Math.max(1,Math.round(Math.abs(e.deltaY)/20)):3));return false});   // the chat lives in the scrollback (inline TUI): the wheel always scrolls it, even while the welcome cards have mouse reporting on; fullscreen (alt screen) keeps passing wheel events to the app
   if(t=="mg")barLinks(t,term);}
- const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t);ws.binaryType="arraybuffer";
+ const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t+(t=="mg"&&localStorage.getItem("mgd.session")?"&session="+encodeURIComponent(localStorage.getItem("mgd.session")):""));ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
  const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
@@ -1446,7 +1453,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             u = urlparse(self.path)
             if u.path == "/":
-                self.reply(200, PAGE, "text/html; charset=utf-8")
+                self.reply(200, sessions()[0].inject(PAGE), "text/html; charset=utf-8")
             elif u.path == "/health":
                 self.reply(200, {"vm": "entityos", "harness": "machine-god 0.1.2", "omnibrain": OMNI["ok"]})
             elif u.path == "/api/selftest":
@@ -1495,6 +1502,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, status_check())
             elif u.path == "/api/profile":
                 self.reply(200, profile_get())
+            elif u.path == "/api/sessions":
+                self.reply(*sessions()[0].handle(sessions()[1], "GET", u.path, None))
             elif u.path == "/api/retina/devices":
                 self.reply(*retina_devices_get())
             elif u.path == "/api/export/info":
@@ -1510,7 +1519,7 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/omni" or u.path.startswith("/omni/"):
                 omni_proxy(self, "GET")
             elif u.path == "/ws":
-                self.websocket(parse_qs(u.query).get("term", [""])[0])
+                self.websocket(parse_qs(u.query).get("term", [""])[0], parse_qs(u.query).get("session", [""])[0])
             else:
                 self.reply(404, {"error": "not found"})
         except (BrokenPipeError, ConnectionResetError, EOFError):
@@ -1527,6 +1536,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in JSON_POSTS:
             body = self.json_body()
             return None if body is None else self.reply(*JSON_POSTS[u.path](body))
+        if u.path in ("/api/sessions", "/api/sessions/rename"):
+            body = self.json_body()
+            return None if body is None else self.reply(*sessions()[0].handle(sessions()[1], "POST", u.path, body))
         if u.path == "/api/model":
             return self.reply(*model_set(q.get("set", [""])[0]))
         if u.path == "/api/auth":
@@ -1566,7 +1578,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(500, {"error": str(ex)})
         self.reply(200, {"drill": unit})
 
-    def websocket(self, term):
+    def websocket(self, term, session=""):
         key = self.headers.get("Sec-WebSocket-Key", "")
         origin = self.headers.get("Origin")
         if term not in TERMS or not key or self.headers.get("Upgrade", "").lower() != "websocket":
@@ -1580,7 +1592,7 @@ class Handler(BaseHTTPRequestHandler):
         sock, lock = self.connection, threading.Lock()
         sock.settimeout(None)
         master, slave = os.openpty()
-        proc = subprocess.Popen(term_cmd(term), stdin=slave, stdout=slave, stderr=slave, cwd=os.path.join(HOME, "workspace"), env=child_env(),
+        proc = subprocess.Popen(term_cmd(term) + (sessions()[0].safe_argv(sessions()[1], session) if term == "mg" else []), stdin=slave, stdout=slave, stderr=slave, cwd=os.path.join(HOME, "workspace"), env=child_env(),
                                 preexec_fn=lambda: (os.setsid(), fcntl.ioctl(0, termios.TIOCSCTTY, 0)), close_fds=True)
         os.close(slave)
         alive = threading.Event()

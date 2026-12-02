@@ -22,6 +22,8 @@ opt/mgd/mgd_roles.py	/opt/mgd/mgd_roles.py	0755
 opt/mgd/test_mgd_roles.py	/opt/mgd/test_mgd_roles.py	0755
 opt/mgd/mgd_collectors.py	/opt/mgd/mgd_collectors.py	0755
 opt/mgd/test_mgd_collectors.py	/opt/mgd/test_mgd_collectors.py	0755
+opt/mgd/mgd_sessions.py	/opt/mgd/mgd_sessions.py	0755
+opt/mgd/test_mgd_sessions.py	/opt/mgd/test_mgd_sessions.py	0755
 opt/mgd/mgd_cdaemon.py	/opt/mgd/mgd_cdaemon.py	0755
 opt/mgd/test_mgd_cdaemon.py	/opt/mgd/test_mgd_cdaemon.py	0755
 opt/mgd/mgd_eea.py	/opt/mgd/mgd_eea.py	0755
