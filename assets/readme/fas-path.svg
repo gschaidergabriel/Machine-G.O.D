@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1080" viewBox="0 0 1280 1080" role="img" aria-labelledby="title desc">
+<title id="title">FAS / FROM THREE SYMBOLS TO A CHECKED TRANSITION</title><desc id="desc">Readable program, a/dot/zero wire packet, codebook and AST validation, capability-bounded local interpreter, state and receipt, independent replay and host integration boundary. The FAS/EEA companion workspace can select and broadcast these programs; no Machine God adapter is claimed.</desc>
+<rect x="1" y="1" width="1278" height="1078" rx="14" fill="#090a0c" stroke="#36373e"/>
+<text x="40" y="57" fill="#eeeae3" font-family="Courier, monospace" font-size="28" font-weight="700">FAS / FROM THREE SYMBOLS TO A CHECKED TRANSITION</text>
+<text x="40" y="99" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">Companion FAS Claycode 3 + FAS/EEA v0.5 / representation is not execution authority</text>
+<path d="M40 128H1240" stroke="#36373e"/>
+<rect x="40" y="186" width="350" height="130" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="221" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Readable program</text>
+<text x="58" y="252" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">IF_TEST_FAIL</text>
+<text x="58" y="277" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">RESTORE / RECORD_FAILURE</text>
+<rect x="465" y="186" width="350" height="130" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="483" y="221" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Wire + codebook</text>
+<text x="483" y="252" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">a.0.aa0a.</text>
+<text x="483" y="277" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">version + content hashes</text>
+<rect x="890" y="186" width="350" height="130" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="908" y="221" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Validate + decode</text>
+<text x="908" y="252" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">packet / dictionary pin</text>
+<text x="908" y="277" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">typed syntax tree</text>
+<path d="M398 251L457 251" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M457 251L448.0 255.0L448.0 247.0Z" fill="#ed4053"/>
+<path d="M823 251L882 251" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M882 251L873.0 255.0L873.0 247.0Z" fill="#ed4053"/>
+<rect x="890" y="488" width="350" height="130" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="908" y="523" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Local interpreter</text>
+<text x="908" y="554" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">caller capabilities</text>
+<text x="908" y="579" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">step-bounded state copy</text>
+<rect x="465" y="488" width="350" height="130" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="483" y="523" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">State + receipt</text>
+<text x="483" y="554" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">input/output provenance</text>
+<text x="483" y="579" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">operations / steps</text>
+<rect x="40" y="488" width="350" height="130" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="523" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Independent replay</text>
+<text x="58" y="554" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">recipient supplies grants</text>
+<text x="58" y="579" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">recompute and compare</text>
+<path d="M1065 324L1065 480" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M1065 480L1061.0 471.0L1069.0 471.0Z" fill="#ed4053"/>
+<text x="715" y="388" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Python implementation</text>
+<text x="715" y="424" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">fixed language operations</text>
+<path d="M882 553L823 553" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M823 553L832.0 549.0L832.0 557.0Z" fill="#ed4053"/>
+<path d="M457 553L398 553" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M398 553L407.0 549.0L407.0 557.0Z" fill="#ed4053"/>
+<rect x="40" y="766" width="1200" height="111" rx="7" fill="#111216" stroke="#eab970" stroke-dasharray="7 5"/>
+<text x="58" y="801" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Host boundary / Pull + ACK</text>
+<text x="58" y="832" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">FAS/EEA sidecar offers replayable broadcasts; the host separately admits real effects.</text>
+<path d="M215 626L215 758" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M215 758L211.0 749.0L219.0 749.0Z" fill="#ed4053"/>
+<text x="40" y="929" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">The FAS/EEA workspace adds state-triggered selection, macros and bounded re-entry.</text>
+<text x="40" y="976" fill="#eab970" font-family="Courier, monospace" font-size="17" font-weight="400">No FAS adapter was located in the inspected native Machine God workspace coordinator.</text>
+<text x="40" y="1031" fill="#ed4053" font-family="Courier, monospace" font-size="17" font-weight="400">Three symbols do not guarantee fewer LLM tokens. Include dictionary and packet costs.</text>
+</svg>

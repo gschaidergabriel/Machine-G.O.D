@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1130" viewBox="0 0 1280 1130" role="img" aria-labelledby="title desc">
+<title id="title">FRANKENSTEIN / SOURCE ARCHITECTURE</title><desc id="desc">Terminal and inference, compiled organ/workspace modules, separate GRID tools and separately configured EntityOS sources. Dashed edges mark terminal loop adapters not found in the inspected caller files.</desc>
+<rect x="1" y="1" width="1278" height="1128" rx="14" fill="#090a0c" stroke="#36373e"/>
+<text x="40" y="57" fill="#eeeae3" font-family="Courier, monospace" font-size="28" font-weight="700">FRANKENSTEIN / SOURCE ARCHITECTURE</text>
+<text x="40" y="99" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">machine-god-v1 / inspected source 0.1.3 / distinct runtime boundaries</text>
+<path d="M40 128H1240" stroke="#36373e"/>
+<text x="40" y="172" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">01 / TERMINAL AND INFERENCE</text>
+<rect x="40" y="194" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="229" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Rust terminal</text>
+<text x="58" y="260" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">sessions / tool events</text>
+<rect x="480" y="194" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="498" y="229" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">SDK bridge</text>
+<text x="498" y="260" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">NDJSON / TypeScript / Bun</text>
+<rect x="920" y="194" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="938" y="229" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Model access</text>
+<text x="938" y="260" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Agent SDK / Omnipool</text>
+<path d="M366 242L472 242" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M472 242L463.0 246.0L463.0 238.0Z" fill="#ed4053"/>
+<path d="M806 242L912 242" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M912 242L903.0 246.0L903.0 238.0Z" fill="#ed4053"/>
+<text x="40" y="344" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">02 / NATIVE ORGAN AND WORKSPACE MODULES</text>
+<rect x="40" y="368" width="320" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="403" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Organs</text>
+<text x="58" y="434" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">appraisal / conflict</text>
+<text x="58" y="459" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">motivation / memory</text>
+<rect x="480" y="368" width="320" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="498" y="403" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Arbeitsraum</text>
+<text x="498" y="434" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">admission / gate / rank</text>
+<text x="498" y="459" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">context block / feedback</text>
+<rect x="920" y="368" width="320" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="938" y="403" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Local state + trace</text>
+<text x="938" y="434" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">partial organ snapshot</text>
+<text x="938" y="459" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">selection/outcome ledger</text>
+<path d="M366 426L472 426" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M472 426L463.0 430.0L463.0 422.0Z" fill="#ed4053"/>
+<path d="M806 426L912 426" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M912 426L903.0 430.0L903.0 422.0Z" fill="#ed4053"/>
+<path d="M640 360L640 298" fill="none" stroke="#eab970" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M640 298L644.0 307.0L636.0 307.0Z" fill="#eab970"/>
+<text x="40" y="526" fill="#eab970" font-family="Courier, monospace" font-size="18" font-weight="400">Dashed link: prompt/response/outcome wiring not found in documented terminal callers.</text>
+<path d="M40 553H1240" stroke="#36373e"/>
+<text x="40" y="598" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">03 / SEPARATE GRID REQUEST PATH</text>
+<rect x="40" y="621" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="656" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">CLI / MCP</text>
+<text x="58" y="687" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">shared-context requests</text>
+<rect x="480" y="621" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="498" y="656" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">GRID core</text>
+<text x="498" y="687" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">recall / route / record</text>
+<rect x="920" y="621" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="938" y="656" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Fusion + providers</text>
+<text x="938" y="687" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">cloud / local adapters</text>
+<path d="M366 669L472 669" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M472 669L463.0 673.0L463.0 665.0Z" fill="#ed4053"/>
+<path d="M806 669L912 669" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M912 669L903.0 673.0L903.0 665.0Z" fill="#ed4053"/>
+<path d="M640 725L640 762" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M640 762L636.0 753.0L644.0 753.0Z" fill="#ed4053"/>
+<rect x="480" y="773" width="320" height="96" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="498" y="808" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">SQLite + FTS5</text>
+<text x="498" y="839" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">durable memory / rt_*</text>
+<text x="40" y="910" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">GRID salience records change. Capability rules choose providers.</text>
+<path d="M40 938H1240" stroke="#36373e"/>
+<text x="40" y="981" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">04 / BUNDLED ENTITYOS SERVICE SOURCES</text>
+<rect x="40" y="1004" width="1200" height="97" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="1039" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Identity / retrieval / workspace / effects / goals</text>
+<text x="58" y="1070" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">zero/code/produkt/ — separate state, service and deployment configuration</text>
+</svg>

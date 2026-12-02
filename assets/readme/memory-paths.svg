@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1150" viewBox="0 0 1280 1150" role="img" aria-labelledby="title desc">
+<title id="title">MEMORY / THREE DISTINCT STATE PATHS</title><desc id="desc">Rust Hippocampus and partial local snapshot; GRID durable memory and FTS5 retrieval with evaluation feedback; workspace admission, selection and outcome ledger as a projection. No automatic universal store is implied.</desc>
+<rect x="1" y="1" width="1278" height="1148" rx="14" fill="#090a0c" stroke="#36373e"/>
+<text x="40" y="57" fill="#eeeae3" font-family="Courier, monospace" font-size="28" font-weight="700">MEMORY / THREE DISTINCT STATE PATHS</text>
+<text x="40" y="99" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">Continuity depends on which path is invoked and which state is actually retained.</text>
+<path d="M40 128H1240" stroke="#36373e"/>
+<text x="40" y="171" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">01 / RUST HIPPOCAMPUS</text>
+<rect x="40" y="193" width="350" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="228" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Memories + features</text>
+<text x="58" y="259" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">similarity / learned rank</text>
+<text x="58" y="284" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">associations / recency</text>
+<rect x="465" y="193" width="350" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="483" y="228" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Workspace offers</text>
+<text x="483" y="259" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">up to 3 retrieved hits</text>
+<text x="483" y="284" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">similarity cutoff 0.15</text>
+<rect x="890" y="193" width="350" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="908" y="228" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Outcome feedback</text>
+<text x="908" y="259" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">cited candidate IDs</text>
+<text x="908" y="284" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">usefulness / associations</text>
+<path d="M398 251L457 251" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M457 251L448.0 255.0L448.0 247.0Z" fill="#ed4053"/>
+<path d="M823 251L882 251" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M882 251L873.0 255.0L873.0 247.0Z" fill="#ed4053"/>
+<path d="M1065 317L1065 354L215 354L215 317" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M215 317L219.0 326.0L211.0 326.0Z" fill="#ed4053"/>
+<text x="410" y="389" fill="#eab970" font-family="Courier, monospace" font-size="17" font-weight="400">local memory serialization + selected state; partial checkpoint</text>
+<path d="M40 422H1240" stroke="#36373e"/>
+<text x="40" y="466" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">02 / GRID SQLITE + FTS5</text>
+<rect x="40" y="489" width="350" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="524" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">durable_memory</text>
+<text x="58" y="555" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">canonical memory rows</text>
+<text x="58" y="580" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">FTS5 trigger/index path</text>
+<rect x="465" y="489" width="350" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="483" y="524" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Retrieve + compact</text>
+<text x="483" y="555" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">BM25 / coverage / recency</text>
+<text x="483" y="580" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">full text on drill-down</text>
+<rect x="890" y="489" width="350" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="908" y="524" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Logs + evaluation</text>
+<text x="908" y="555" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">drill / aliases / gold</text>
+<text x="908" y="580" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">versioned parameters</text>
+<path d="M398 547L457 547" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M457 547L448.0 551.0L448.0 543.0Z" fill="#ed4053"/>
+<path d="M823 547L882 547" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M882 547L873.0 551.0L873.0 543.0Z" fill="#ed4053"/>
+<path d="M1065 613L1065 666L640 666L640 613" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M640 613L644.0 622.0L636.0 622.0Z" fill="#ed4053"/>
+<text x="40" y="714" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Evaluated retrieval changes stay in rt_* state. Legacy recall remains a fallback.</text>
+<text x="40" y="752" fill="#eab970" font-family="Courier, monospace" font-size="18" font-weight="400">No new benchmark result is implied by the checked-in performance targets.</text>
+<path d="M40 790H1240" stroke="#36373e"/>
+<text x="40" y="835" fill="#ed4053" font-family="Courier, monospace" font-size="20" font-weight="700">03 / WORKSPACE LEDGER</text>
+<rect x="40" y="858" width="1200" height="118" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="893" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Admission → gains → rankings → selected IDs → reported outcome</text>
+<text x="58" y="924" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">append-only ledger.jsonl with event IDs / a projection, not a canonical DB writer</text>
+<text x="40" y="1025" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">The ledger is not automatically replayed as gate state or learned source boosts.</text>
+<text x="40" y="1082" fill="#ed4053" font-family="Courier, monospace" font-size="18" font-weight="400">Different stores and learners. Shared architecture does not erase their boundaries.</text>
+</svg>
