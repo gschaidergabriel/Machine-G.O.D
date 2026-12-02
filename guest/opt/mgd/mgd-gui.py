@@ -752,6 +752,17 @@ def profile_prompt(data):
     return out
 
 
+_MB = []
+
+
+def minibrowser():
+    """mini browser (mgd_minibrowser): reader-mode pages as a GUI subpage; returns (module, MiniBrowser)"""
+    import mgd_minibrowser
+    if not _MB:
+        _MB.append(mgd_minibrowser.MiniBrowser(os.path.join(HOME, ".machine-god", "minibrowser")))
+    return mgd_minibrowser, _MB[0]
+
+
 def sessions():
     """named Console sessions (mgd_sessions): a small registry over the engine's own transcripts of the workspace; returns (module, Sessions)"""
     import mgd_sessions
@@ -1656,7 +1667,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             u = urlparse(self.path)
             if u.path == "/":
-                self.reply(200, sessions()[0].inject(PAGE), "text/html; charset=utf-8")
+                self.reply(200, minibrowser()[0].inject(sessions()[0].inject(PAGE)), "text/html; charset=utf-8")
             elif u.path == "/health":
                 self.reply(200, {"vm": "entityos", "harness": "machine-god 0.1.2", "omnibrain": OMNI["ok"]})
             elif u.path == "/api/selftest":

@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
-PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"
+PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
 usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop" >&2; exit 1; }
@@ -45,7 +45,21 @@ cmd_up() {
     -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
 }
 
+# host side of the GUI mini browser (the VM itself has no internet): 127.0.0.1:$MBPORT, answers only the GUI origin
+mb_up() {
+  curl -sf -m 2 "http://127.0.0.1:$MBPORT/health" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN" "$MGD_HOME/minibrowser"
+  setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-minibrowser" "$MBPORT" "$PORT" "$MGD_HOME/minibrowser" >"$RUN/minibrowser.log" 2>&1 &
+  echo $! >"$RUN/minibrowser.pid"
+}
+
+mb_down() {
+  local p; [ -s "$RUN/minibrowser.pid" ] && p="$(cat "$RUN/minibrowser.pid")" && grep -qa mgd-minibrowser "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/minibrowser.pid"
+}
+
 cmd_down() {
+  mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
   kill -TERM "$p" 2>/dev/null || true
   for _ in $(seq 1 20); do [ -d "/proc/$p" ] || break; sleep 0.5; done
@@ -64,6 +78,7 @@ cmd_open() {
   cmd_up
   for _ in $(seq 1 120); do curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 1; done
   curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || { tail -5 "$RUN/console.log" 2>/dev/null; echo "gui not healthy in 120 s" >&2; return 1; }
+  mb_up
   pgrep -af -- "--class=MGD" | grep -q -- "--app=http://127.0.0.1:$PORT" && return 0
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
   setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 &
