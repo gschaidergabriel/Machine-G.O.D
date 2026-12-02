@@ -45,8 +45,9 @@ State dir `$MGD_HOME` (default `~/mgd`). Ports: GUI `$MGD_GUI_PORT` (default 885
   that runs `machine-god-core` as user `mg` with the env above. Endpoints: `GET /health` JSON `{"vm":"entityos","harness":"machine-god 0.1.2","omnibrain":true|false}`
   (omnibrain = a real `/v1/models` round trip to the omnipool succeeded), `GET /api/selftest` runs `claude -p "reply with exactly: pong"` and returns the text,
   `GET /api/config` returns counts of hooks/skills/plugins/MCP servers that the guest actually loaded plus the list of excluded local-model items.
-- Desktop window: `bin/mgd open` starts the VM if needed and opens `google-chrome --app=http://127.0.0.1:$MGD_GUI_PORT --class=MGD
-  --user-data-dir=$MGD_HOME/chrome`; `mgd.desktop` installed to `~/.local/share/applications/` and `~/Desktop/` (Name "Machine God (EntityOS)").
+- Desktop window: `bin/mgd open` starts the VM if needed and opens a normal Chrome window (all Chrome functions, no `--app`/kiosk flags):
+  `google-chrome --class=MGD --user-data-dir=$MGD_HOME/chrome --no-first-run --no-default-browser-check --new-window http://127.0.0.1:$MGD_GUI_PORT`
+  (`bin/mgd open-window` does the same without touching the VM); `mgd.desktop` installed to `~/.local/share/applications/` and `~/Desktop/` (Name "Machine God (EntityOS)").
 - Config port (`bin/mgd sync`): builds the snapshot in `$MGD_HOME/stage/home-mg/` from the host config list above, rewrites absolute host paths
   (`/home/immortal369` -> `/home/mg`), writes `settings.json` for the guest with hook commands that still make sense inside the guest, sets
   `ANTHROPIC_BASE_URL`/model env through the harness env, never copies vault dirs (`~/.config/frank_vault`, `~/.last-resort`, `~/.ssh`, `*.key`, `keys.env`, cookie files).

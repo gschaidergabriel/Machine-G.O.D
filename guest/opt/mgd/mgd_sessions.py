@@ -401,10 +401,10 @@ def inject(page):
     return page
 
 
-UI_CSS = r"""#ssp{position:absolute;top:104px;right:264px;width:min(460px,90%);background:var(--el);border:1px solid var(--deep);border-radius:6px;z-index:9;display:none;padding:8px}
+UI_CSS = r"""#ssp{position:absolute;top:104px;right:264px;width:min(460px,90%);background:var(--el);border:1px solid var(--deep);border-radius:3px;z-index:9;display:none;padding:8px}
 body.ns #ssp{right:8px}
 .ssh{display:flex;gap:6px}
-#ssn{flex:1;background:var(--surface);border:1px solid var(--deep);color:var(--text);padding:4px 8px;border-radius:4px;font:inherit}
+#ssn{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:4px 8px;border-radius:3px;font:inherit;outline:none}#ssn:focus{border-color:var(--red)}
 #sse{color:var(--red);font-size:12px;min-height:14px}
 #ssl{max-height:56vh;overflow:auto}
 .ssr{display:flex;gap:6px;align-items:center;margin:2px 0}

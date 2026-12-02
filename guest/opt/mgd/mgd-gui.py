@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """MGD GUI server (runs inside the EntityOS guest as user mg): xterm.js page, stdlib WebSocket pty bridge, health/selftest/config.
-Env overrides (for local tests): MGD_GUI_PORT, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD."""
+Env overrides (for local tests): MGD_GUI_PORT, MGD_GUI_BIND, MGD_HOME_DIR, MGD_OPT_DIR, MGD_TERM_MG_CMD, MGD_PROFILE_FILE."""
 import sys, glob, shutil, sqlite3, tempfile, base64, fcntl, hashlib, json, os, re, select, shlex, signal, socket, struct, subprocess, termios, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote
@@ -686,7 +686,8 @@ def profile_path():
 
 
 def term_cmd(term):
-    """command line of a terminal: the Console gets the user's profile, read fresh at every start, as appended system-prompt instructions"""
+    """command line of a terminal: the Console gets the user's profile, read fresh at every start, as appended system-prompt instructions.
+    Name and language as before; bio/occupation/use cases only with the approval use_profile, the derived age (never the date) only with use_age."""
     data = load_json(profile_path())
     data = data if isinstance(data, dict) else {}
     name, lang = str(data.get("name") or "").strip(), str(data.get("lang") or "").strip()
@@ -695,7 +696,60 @@ def term_cmd(term):
         said.append("The user's name is %s." % json.dumps(name, ensure_ascii=False))
     if lang:
         said.append("The user's preferred language is %s: use it unless they write in another language." % json.dumps(lang))
+    said += profile_prompt(data)
     return TERMS[term] + (["--append-system-prompt", " ".join(said)] if said else [])
+
+
+PROFILE_USE_CASES = ("Coding", "Research", "Writing", "Learning", "Business", "Creative", "Everyday life")
+# key -> (label, enforced, how). enforced=True only where this GUI holds the one gate the data passes through (the Console's system prompt);
+# the others have no reader in this code base yet: they are stored for the agent and future code, not enforced
+PROFILE_APPROVALS = (
+    ("use_profile", "FranKenstein may use my profile in answers", True,
+     "bio, occupation and use cases go into the Console's system prompt only when this is on (read at every Console start)"),
+    ("use_age", "FranKenstein may use my age (derived, never the exact date)", True,
+     "only the age in whole years goes into the Console's system prompt, and only when this is on; the birth date itself never does"),
+    ("memory", "FranKenstein may store facts about me in long-term memory", False,
+     "stored in profile.json only: no memory writer in this code base reads it yet"),
+    ("web_search", "FranKenstein may search the web for me", False,
+     "stored in profile.json only: the Console's web tools do not read it yet"),
+    ("shared_files", "FranKenstein may read files in the shared folder", False,
+     "stored in profile.json only: the Console's file tools do not read it yet"),
+)
+CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+CTRL_RE_TEXT = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")   # multi-line text: newline allowed
+
+
+def profile_age(birth, today=None):
+    """whole years since a YYYY-MM-DD date, or None"""
+    import datetime
+    try:
+        b = datetime.date.fromisoformat(birth)
+    except (TypeError, ValueError):
+        return None
+    t = today or datetime.date.today()
+    return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+
+
+def profile_prompt(data):
+    """the approval-gated part of the Console's system prompt: [] unless the user switched the matching approval on"""
+    ap = data.get("approvals") if isinstance(data.get("approvals"), dict) else {}
+    out = []
+    if ap.get("use_profile") is True:
+        occ = str(data.get("occupation") or "").strip()
+        uses = [u for u in (data.get("use_cases") or []) if isinstance(u, str)] if isinstance(data.get("use_cases"), list) else []
+        other = str(data.get("use_case_other") or "").strip()
+        bio = str(data.get("bio") or "").strip()
+        if occ:
+            out.append("The user's occupation is %s." % json.dumps(occ, ensure_ascii=False))
+        if uses or other:
+            out.append("The user uses FranKenstein for: %s." % json.dumps(uses + ([other] if other else []), ensure_ascii=False))
+        if bio:
+            out.append("The user describes themselves as: %s." % json.dumps(bio, ensure_ascii=False))
+    if ap.get("use_age") is True:
+        age = profile_age(data.get("birth_date"))
+        if age is not None and age >= 0:
+            out.append("The user is %d years old." % age)
+    return out
 
 
 def sessions():
@@ -865,12 +919,77 @@ def load_json(path):
         return {}
 
 
+def profile_view(data, path):
+    """the known profile fields with defaults (approvals default off) plus the approval catalogue with its honest enforcement state"""
+    ap = data.get("approvals") if isinstance(data.get("approvals"), dict) else {}
+    uses = data.get("use_cases") if isinstance(data.get("use_cases"), list) else []
+    return {"name": str(data.get("name") or ""), "lang": str(data.get("lang") or ""), "bio": str(data.get("bio") or ""),
+            "birth_date": str(data.get("birth_date") or ""), "occupation": str(data.get("occupation") or ""),
+            "use_cases": [u for u in uses if u in PROFILE_USE_CASES], "use_case_other": str(data.get("use_case_other") or ""),
+            "approvals": {k: ap.get(k) is True for k, _, _, _ in PROFILE_APPROVALS},
+            "approval_info": [{"key": k, "label": lb, "enforced": en, "how": how} for k, lb, en, how in PROFILE_APPROVALS],
+            "use_case_choices": list(PROFILE_USE_CASES), "path": path}
+
+
 def profile_get():
     path = profile_path()
     data = load_json(path)
     if not isinstance(data, dict):
         data = {}
-    return {"name": str(data.get("name") or ""), "lang": str(data.get("lang") or ""), "path": path}
+    return profile_view(data, path)
+
+
+def profile_fields(body):
+    """validate the optional new fields of a profile POST -> (dict of fields to set, None) or (None, error)"""
+    import datetime
+    out = {}
+    for key, n, multi in (("bio", 1000, True), ("occupation", 80, False), ("use_case_other", 120, False)):
+        if key not in body:
+            continue
+        v = body[key]
+        if not isinstance(v, str):
+            return None, "%s must be a string" % key
+        v = v.replace("\r\n", "\n").strip()
+        if len(v) > n:
+            return None, "%s must be at most %d characters" % (key, n)
+        if (CTRL_RE_TEXT if multi else CTRL_RE).search(v):
+            return None, "%s contains control characters" % key
+        out[key] = v
+    if "birth_date" in body:
+        v = body["birth_date"]
+        if not isinstance(v, str):
+            return None, "birth_date must be a string"
+        v = v.strip()
+        if v:
+            try:
+                d = datetime.date.fromisoformat(v) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+            except ValueError:
+                d = None
+            if d is None:
+                return None, "birth_date must be a real date YYYY-MM-DD"
+            if not (datetime.date(1900, 1, 1) <= d < datetime.date.today()):
+                return None, "birth_date must be in the past (1900-01-01 or later)"
+        out["birth_date"] = v
+    if "use_cases" in body:
+        v = body["use_cases"]
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            return None, "use_cases must be a list of strings"
+        bad = [x for x in v if x not in PROFILE_USE_CASES]
+        if bad:
+            return None, "unknown use case: %s" % bad[0][:40]
+        out["use_cases"] = [u for u in PROFILE_USE_CASES if u in v]
+    if "approvals" in body:
+        v = body["approvals"]
+        known = [k for k, _, _, _ in PROFILE_APPROVALS]
+        if not isinstance(v, dict):
+            return None, "approvals must be an object"
+        bad = [k for k in v if k not in known]
+        if bad:
+            return None, "unknown approval: %s" % str(bad[0])[:40]
+        if not all(isinstance(x, bool) for x in v.values()):
+            return None, "approvals must be true or false"
+        out["approvals"] = dict(v)
+    return out, None
 
 
 def profile_post(body):
@@ -884,10 +1003,17 @@ def profile_post(body):
         return 400, {"error": "name contains control characters"}
     if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?", lang):
         return 400, {"error": "lang must match ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$"}
+    extra, err = profile_fields(body)
+    if err:
+        return 400, {"error": err}
     path = profile_path()
     data = load_json(path)
     if not isinstance(data, dict):
         data = {}
+    if "approvals" in extra:   # a partial approvals object only changes the keys it names
+        old = data.get("approvals") if isinstance(data.get("approvals"), dict) else {}
+        extra["approvals"] = dict(old, **extra["approvals"])
+    data.update(extra)
     data["name"], data["lang"] = name, lang
     if not data.get("user_id"):
         data["user_id"] = getpass.getuser()
@@ -904,7 +1030,7 @@ def profile_post(body):
         except OSError:
             pass
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
-    return 200, {"name": name, "lang": lang, "path": path}
+    return 200, profile_view(data, path)
 
 
 def export_info():
@@ -1091,28 +1217,33 @@ def okulus_log_get(q):
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>FranKenstein (EntityOS)</title>
 <link rel="stylesheet" href="/static/xterm.css"><style>
 :root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) var(--bg)}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--line);border:2px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:var(--deep)}
+::selection{background:var(--deep);color:var(--text)}a{color:var(--red)}a:hover{color:var(--text)}
+input,select,textarea:not(.xterm-helper-textarea){font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:6px 8px;outline:none}
+input:focus,select:focus,textarea:not(.xterm-helper-textarea):focus{border-color:var(--red)}input::placeholder,textarea::placeholder{color:var(--dim)}
+input[type=checkbox],input[type=radio]{accent-color:var(--red);width:auto;margin:0;padding:0;cursor:pointer}input[type=date]{color-scheme:dark}select{color-scheme:dark}option{background:var(--el);color:var(--text)}
 body{display:flex;flex-direction:column;overflow:hidden}
 #hd{display:flex;align-items:center;gap:18px;height:52px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap;overflow:hidden}
-#hd svg{width:26px;height:26px;flex:none}#hd b{font:700 17px Inter,"Segoe UI",Arial,sans-serif;letter-spacing:1.5px}#hd b i{font-style:normal;font-weight:400;color:var(--muted)}
+#hd svg{width:26px;height:26px;flex:none}#hd b{font-weight:700;font-size:16px;letter-spacing:1.5px}#hd b i{font-style:normal;font-weight:400;color:var(--muted)}
 #hd .sub{font-size:10px;letter-spacing:2px;line-height:1.5;color:var(--muted);border-left:1px solid var(--line);padding-left:14px}
 #hl{margin-left:auto;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis}#msg{color:var(--red);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 #bar{display:flex;align-items:stretch;gap:26px;height:44px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto;white-space:nowrap}
-.tab{display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;padding-top:2px}.tab:hover{color:#fff}
-.tab.on{color:#fff;border-bottom-color:var(--red)}.tab.on::before{content:">_";color:var(--red);margin-right:9px;font-weight:700}
-button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(--line);border-radius:4px;cursor:pointer;padding:5px 10px}button:hover{border-color:var(--deep);color:#fff}
+.tab{display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;padding-top:2px}.tab:hover{color:var(--text)}
+.tab.on{color:var(--text);border-bottom-color:var(--red)}.tab.on::before{content:">_";color:var(--red);margin-right:9px;font-weight:700}
+button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:3px;cursor:pointer;padding:5px 10px}button:hover{border-color:var(--deep)}button:focus-visible{outline:1px solid var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
 #sb{margin-left:auto;align-self:center}#re{align-self:center;border-color:var(--deep);background:var(--wash)}
 #main{flex:1;display:flex;min-height:0}#panes{flex:1;position:relative;min-width:0;margin:10px 8px 8px 24px}
-.pane{position:absolute;inset:0;display:none}.pane.on{display:block}
-.disc{position:absolute;top:10px;right:16px;z-index:20;padding:3px 10px;border:1px solid var(--deep);background:var(--wash);color:var(--red);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;cursor:pointer;user-select:none;white-space:nowrap}.disc:hover{border-color:var(--red)}
+.pane{position:absolute;inset:0;display:none}.pane.on{display:block}.pane.page{overflow:auto;padding:12px}.pane.page>*{max-width:880px}#p-stream.page>*{max-width:none}
+.disc{position:absolute;top:10px;right:16px;z-index:20;padding:3px 10px;border:1px solid var(--deep);background:var(--wash);color:var(--red);font-size:12px;line-height:1.5;cursor:pointer;user-select:none;white-space:nowrap}.disc:hover{border-color:var(--red)}
 #side{width:256px;flex:none;border-left:1px solid var(--line);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:8px}body.ns #side{display:none}
 .term-sec{border:1px solid var(--line);padding:10px 12px;margin:10px 0;background:var(--surface)}
-.term-sec h3::before{content:">_ ";font-weight:700}
-.term-sec h3{margin:0 0 8px;color:var(--red);font-weight:400;text-transform:uppercase;font-size:12px;letter-spacing:1px}
+.term-sec h3::before,.page-h::before{content:">_ ";font-weight:700}
+.term-sec h3,.page-h{margin:0 0 8px;color:var(--red);font-weight:400;text-transform:uppercase;font-size:12px;letter-spacing:1px}.page-h{margin:2px 0 10px}
 .term-in{display:block;width:100%;box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 8px;font:inherit;outline:none;margin:6px 0}
 .term-in:focus{border-color:var(--red)}
 .term-btn{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 12px;font:inherit;cursor:pointer}
-.term-btn:hover{border-color:var(--deep);color:#fff}
+.term-btn:hover{border-color:var(--deep)}a.term-btn{display:inline-block;text-decoration:none;color:var(--text)}
 .term-btn:focus{outline:1px solid var(--red)}
 .term-msg{margin-top:8px;font-size:12px;color:var(--muted)}
 .term-msg.ok{color:#9be0a8}
@@ -1127,7 +1258,16 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 .stream-kind{flex:none;width:22ch;overflow:hidden;color:var(--red);font-weight:700}.stream-line.dim .stream-kind{color:var(--dim);font-weight:400}
 .stream-text{flex:1;white-space:pre-wrap;word-break:break-word}
 .stream-empty{color:var(--muted)}
-.set-nav{display:flex;gap:10px;align-items:center}.set-nav .term-note{margin:0}
+.set-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.set-nav .term-note{margin:0}
+.set-row{display:flex;gap:12px;align-items:baseline;padding:4px 0}.set-row .term-btn{flex:none;min-width:12ch;text-align:left}.set-row .term-note{margin:0}
+.fld{display:grid;grid-template-columns:15ch minmax(0,1fr);gap:4px 12px;align-items:center;margin:6px 0}.fld>label{color:var(--muted)}.fld .term-in{margin:0}.fld .term-note{grid-column:2;margin:0}
+textarea.term-in{min-height:8em;resize:vertical;line-height:1.5}
+.chk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(18ch,1fr));gap:2px 12px}
+.chk{display:flex;gap:10px;align-items:center;padding:4px 0;cursor:pointer;color:var(--muted)}.chk:hover,.chk.on{color:var(--text)}.chk>span:first-of-type{flex:1}
+.chk.locked{cursor:default;color:var(--dim)}.chk.locked .lk{flex:none;color:var(--dim)}
+.tag{flex:none;font-size:10px;line-height:1.6;letter-spacing:.5px;border:1px solid var(--line);border-radius:3px;padding:0 6px;color:var(--dim);white-space:nowrap}
+.tag.enf{color:#9be0a8;border-color:#2c5a37}.tag.rec{color:var(--muted);border-style:dashed}
+.sec-foot{display:flex;gap:12px;align-items:center;margin-top:8px}.sec-foot .term-msg{margin:0}.side-note{margin-left:8px;color:var(--muted)}
 .dev-group{display:block;color:var(--red);font-size:11px;letter-spacing:1px;margin-top:12px}
 .dev-line{display:flex;gap:10px;padding:3px 0;cursor:pointer;color:var(--muted)}.dev-line:hover,.dev-line.on{color:var(--text)}
 .dev-cb{flex:none;color:var(--dim)}.dev-line.on .dev-cb{color:#9be0a8}.dev-name{flex:1}.dev-meta{color:var(--dim);font-size:11px;white-space:pre}
@@ -1136,25 +1276,26 @@ button{font:inherit;color:var(--text);background:var(--el);border:1px solid var(
 #okulus-log{max-height:340px}.oku-score{flex:none;color:var(--red);white-space:pre}.oku-why{color:var(--muted);padding:0 0 4px 9ch;white-space:pre-wrap}
 #side h5{margin:10px 0 4px;font-size:11px;font-weight:400;letter-spacing:3px;color:var(--muted)}#side .hint{color:var(--dim);font-size:11px;margin-bottom:4px}
 #cn{display:flex;flex-direction:column;gap:8px}
-.pill{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--text);padding:5px 0}.pill:hover{color:#fff}
+.pill{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--text);padding:5px 0}.pill:hover{color:var(--red)}
 .pill .ps,#epq{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:2px 7px;color:var(--dim)}.pill.on .ps{color:#9be0a8;border-color:#2c5a37}
 .pill.none .ps{border-style:dashed}#epq{display:block;cursor:default;color:var(--muted)}
 #mb,#au{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #side .motto{margin-top:auto;color:var(--dim);font-size:12px;line-height:1.6;border-top:1px solid var(--line);padding-top:12px}#side .motto::first-line{color:var(--red)}
-#mp{position:absolute;top:104px;right:264px;width:min(560px,90%);background:var(--el);border:1px solid var(--deep);border-radius:6px;z-index:9;display:none;padding:8px}
+#mp{position:absolute;top:104px;right:264px;width:min(560px,90%);background:var(--el);border:1px solid var(--deep);border-radius:3px;z-index:9;display:none;padding:8px}
 body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#mp .n{color:var(--dim);font-size:12px;margin-bottom:3px}
 #mp .m{display:block;width:100%;text-align:left;margin:2px 0;padding:4px 8px}#mp .m.cur{background:var(--deep)}#mp .m.dis{opacity:.4;cursor:not-allowed}#mp .m:focus{outline:1px solid var(--red)}
-#mq{width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;outline:none}#mq:focus{border-color:var(--red)}
+#mq{width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:6px 8px;font:inherit;outline:none}#mq:focus{border-color:var(--red)}
 #ml{max-height:56vh;overflow:auto;margin-top:4px}#mp .n.w{color:var(--text);background:var(--wash);border-left:2px solid var(--red);padding:5px 8px;margin:6px 0}#mp .ap{margin-left:6px}#mp .tg{display:block;margin:8px 0 2px;color:var(--muted)}
-#p-roles .rt{margin-bottom:10px;color:var(--muted)}#p-roles .rc{max-width:760px}
+#p-roles .rt .rm{color:var(--muted)}#p-roles .rt .rb{margin-top:8px}#p-roles .rc{max-width:760px}
 #p-roles .rn{color:var(--dim);font-size:12px;margin:2px 0}#p-roles .rm{color:var(--text);margin:4px 0}
 #p-roles .rok{color:#9be0a8}#p-roles .rbad{color:var(--red)}#p-roles .rrow{margin:6px 0}#p-roles .rb{margin-right:6px}
+#bm{position:fixed;z-index:50;background:var(--el);border:1px solid var(--deep);border-radius:3px;padding:4px}#bm button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:5px 12px;cursor:pointer;font:inherit}#bm button:hover{background:var(--wash);color:var(--red)}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:97px;bottom:0;background:var(--surface);z-index:8}body.so #side{display:flex}#hd .sub{display:none}#panes{margin-left:10px}}
 </style></head><body><div id="hd"><svg viewBox="0 0 32 32"><path d="M6 25V8l5-3 5 3 5-3 5 3v17l-5 3-5-3-5 3-5-3Z" fill="none" stroke="#ef5359" stroke-width="1.6"/><path d="M11 11v10m5-7v9m5-12v10" stroke="#ef5359" stroke-width="1.6"/></svg>
 <b>FRAN<i>KENSTEIN</i></b><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab on" data-t="mg">Console</div><div class="tab" data-t="omni">Omni Brain</div><div class="tab" data-t="roles">Free API</div><div class="tab" data-t="stream">Consciousness Stream</div><div class="tab" data-t="settings">Settings</div>
 <button id="sb" title="show or hide the connections panel">Connections</button><button id="re">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane" id="p-roles" style="overflow:auto;padding:12px"></div><div class="pane" id="p-stream" style="padding:12px;box-sizing:border-box"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-settings" style="overflow:auto;padding:12px"></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
 <h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
 <div class="motto">Measure first.<br>Then believe.</div></aside></div>
@@ -1207,7 +1348,6 @@ const BAR=[["/mode ",[["Default","default"],["Auto","auto"],["Accept Edits","acc
  ["/model ",[["Default","default"],["Opus 5.5","opus"],["Fable 5.2","fable"],["Sonnet 5.5","sonnet"],["Haiku 5.5","haiku"]]],
  ["/effort ",[["Low","low"],["Medium","medium"],["High","high"],["XHigh","xhigh"],["Max","max"]]],["/fast",null]];
 const CR=String.fromCharCode(13),CU=String.fromCharCode(21);
-(()=>{const st=document.createElement("style");st.textContent="#bm{position:fixed;z-index:50;background:#14141c;border:1px solid #8b1d2c;border-radius:6px;padding:4px;box-shadow:0 0 14px #8b1d2c88}#bm button{display:block;width:100%;text-align:left;background:none;border:0;color:#ddd;padding:5px 12px;cursor:pointer;font:13px sans-serif}#bm button:hover{background:#8b1d2c}";document.head.appendChild(st)})();
 function barSend(t,txt){const w=S[t]&&S[t].ws;if(w&&w.readyState==1)w.send(CU+txt+CR)}
 function barMenu(t,i,ev){const old=document.getElementById("bm");if(old)old.remove();const b=BAR[i];
  if(!b[1]){barSend(t,b[0]);return}
@@ -1221,13 +1361,13 @@ function barLinks(t,term){term.registerLinkProvider({provideLinks(y,cb){const ln
   L.push({range:{start:{x:a+1,y:y},end:{x:e+1,y:y}},text:s.slice(a,e+1),activate:ev=>barMenu(t,i,ev)})}
  cb(L)}})}
 const RC=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const RB=(l,f)=>{const b=RC("button","rb",l);b.onclick=f;return b};
+const RB=(l,f)=>{const b=RC("button","term-btn rb",l);b.onclick=f;return b};
 async function rolesAct(path,label){msg(label+" …");const r=await J(path,{method:"POST",headers:{"X-MGD":"1"}});
  msg(r.ok?label+": "+(r.to?r.from+" -> "+r.to+" ("+r.probe.ms+" ms)":r.model?r.model+" "+r.ms+" ms":"ok"):label+": "+(r.error||"failed")+(r.tried?" ("+r.tried.join(", ")+")":""));loadRoles()}
 async function loadRoles(){const box=document.getElementById("p-roles");if(!box.classList.contains("on"))return;
  let d;try{d=await J("/api/omni/roles")}catch(e){box.textContent="roles unavailable: "+e;return}
- const top=RC("div","rt");const p=d.pool||{};
- top.appendChild(RC("b",null,"Free API pool: "));top.appendChild(RC("span",null,p.ok?p.keys_ok+"/"+p.keys+" keys ok, "+p.models+" models known, "+p.probed+" probed"+(p.off?", PAUSED":"")+(p.scanning?", scanning":""):"omnipool unreachable "+(p.error||"")));
+ const top=RC("div","rt term-sec");const p=d.pool||{};
+ top.appendChild(RC("h3",null,"Free API pool"));top.appendChild(RC("div","rm",p.ok?p.keys_ok+"/"+p.keys+" keys ok, "+p.models+" models known, "+p.probed+" probed"+(p.off?", PAUSED":"")+(p.scanning?", scanning":""):"omnipool unreachable "+(p.error||"")));
  top.appendChild(RB("Rescan pool",()=>rolesAct("/api/omni/rescan","rescan")));box.replaceChildren(top);
  (d.roles||[]).forEach(r=>{const c=RC("div","rc term-sec");c.appendChild(RC("h3",null,r.label+"  ["+r.klasse+"]"));c.appendChild(RC("div","rn",r.note));
   const cur=r.current;c.appendChild(RC("div","rm",cur?cur.provider+" / "+cur.model+"   p="+(cur.p!=null?(+cur.p).toFixed(2):"?")+"  ~"+(cur.lat!=null?(+cur.lat).toFixed(1):"?")+" s":"no model available right now"));
@@ -1239,25 +1379,66 @@ async function loadRoles(){const box=document.getElementById("p-roles");if(!box.
   box.appendChild(c)})}
 setInterval(loadRoles,15000);
 const S={};let cur="mg";
-async function loadProfile(){const d=await J("/api/profile");const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");if(n)n.value=d.name||"";if(l)l.value=d.lang||"";if(m)m.textContent="";return d}
-async function saveProfile(){const n=document.getElementById("s-name");const l=document.getElementById("s-lang");const m=document.getElementById("s-msg");if(!n||!l)return;const name=n.value.trim();const lang=l.value.trim();m.textContent="saving…";m.className="term-msg";try{const r=await J("/api/profile",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify({name,lang})});if(r.error){m.textContent=r.error;m.className="term-msg err";return}m.textContent="saved: "+r.path;m.className="term-msg ok"}catch(e){m.textContent=e.message;m.className="term-msg err"}}
+let PROFILE_SUBPAGE=false;
+const setv=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v};
+const getv=id=>{const e=document.getElementById(id);return e?e.value:null};
+function chkOn(c){const l=c.closest(".chk");if(l)l.classList.toggle("on",c.checked)}
+function bioCount(){const b=document.getElementById("s-bio"),c=document.getElementById("s-bio-n");if(b&&c)c.textContent=b.value.length+" / 1000 characters"}
+function fillProfile(d){setv("s-name",d.name||"");setv("s-lang",d.lang||"");setv("s-bio",d.bio||"");setv("s-birth",d.birth_date||"");setv("s-occ",d.occupation||"");setv("s-other",d.use_case_other||"");
+document.querySelectorAll("#p-settings input[data-uc]").forEach(c=>{c.checked=(d.use_cases||[]).includes(c.dataset.uc);chkOn(c)});
+document.querySelectorAll("#p-settings input[data-ap]").forEach(c=>{c.checked=(d.approvals||{})[c.dataset.ap]===true;chkOn(c)});
+const m=document.getElementById("s-msg");if(m)m.textContent="";bioCount();return d}
+async function loadProfile(){return fillProfile(await J("/api/profile"))}
+async function saveProfile(){const m=document.getElementById("s-msg");if(getv("s-name")==null||getv("s-lang")==null)return;
+const body={name:getv("s-name").trim(),lang:getv("s-lang").trim()};
+if(getv("s-bio")!=null){body.bio=getv("s-bio");body.birth_date=getv("s-birth")||"";body.occupation=getv("s-occ");body.use_case_other=getv("s-other");
+ body.use_cases=[...document.querySelectorAll("#p-settings input[data-uc]")].filter(c=>c.checked).map(c=>c.dataset.uc);
+ body.approvals={};document.querySelectorAll("#p-settings input[data-ap]").forEach(c=>{body.approvals[c.dataset.ap]=c.checked})}
+m.textContent="saving…";m.className="term-msg";
+try{const r=await POSTJ("/api/profile",body);if(r.error){m.textContent=r.error;m.className="term-msg err";return}fillProfile(r);m.textContent="saved: "+r.path;m.className="term-msg ok"}catch(e){m.textContent=e.message;m.className="term-msg err"}}
 async function loadExportInfo(){const d=await J("/api/export/info");const p=document.getElementById("s-db-path");const s=document.getElementById("s-db-size");const e=document.getElementById("s-db-exists");if(p)p.textContent=d.path||"";if(s)s.textContent=d.exists?(d.bytes+" bytes"):"not found";if(e)e.textContent=d.exists?"":"(file does not exist)";return d}
+function setRow(label,id,note,go){const r=RC("div","set-row");const b=RC("button","term-btn",label);b.id=id;b.onclick=go;r.appendChild(b);r.appendChild(RC("span","term-note",note));return r}
 function renderSettings(){const box=document.getElementById("p-settings");if(!box.classList.contains("on"))return;box.innerHTML="";
+if(PROFILE_SUBPAGE)return renderProfile();
 if(DEVICES_SUBPAGE)return renderDevices();
-const nav=RC("div","set-nav");const bdev=RC("button","term-btn","Devices");bdev.id="s-devices";bdev.onclick=()=>{DEVICES_SUBPAGE=true;renderSettings()};nav.appendChild(bdev);nav.appendChild(RC("span","term-note","Retina device approvals (video, audio) and the live Okulus reflections"));box.appendChild(nav);
-const prof=RC("div","term-sec");prof.appendChild(RC("h3",null,"PROFILE"));
-const fn=RC("div",null);fn.appendChild(RC("label",null,"Name "));const iname=RC("input","term-in");iname.id="s-name";iname.type="text";iname.maxLength=60;iname.placeholder="display name";fn.appendChild(iname);prof.appendChild(fn);
-const fl=RC("div",null);fl.appendChild(RC("label",null,"Language "));const ilang=RC("input","term-in");ilang.id="s-lang";ilang.type="text";ilang.maxLength=20;ilang.placeholder="e.g. de, en-US";fl.appendChild(ilang);prof.appendChild(fl);
-const fs=RC("div",null);const bsave=RC("button","term-btn","Save");bsave.onclick=saveProfile;fs.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";fs.appendChild(mprof);prof.appendChild(fs);
-prof.appendChild(RC("div","term-note","The Console gets name and language when it starts: reload this page to restart it with a changed profile."));
-box.appendChild(prof);
+const nav=RC("div","term-sec");nav.appendChild(RC("h3",null,"SETTINGS"));
+nav.appendChild(setRow("Profile","s-profile","Your name, language, bio, birth date, occupation, use cases and approvals",()=>{PROFILE_SUBPAGE=true;renderSettings()}));
+const bdev=setRow("Devices","s-devices","Retina device approvals (video, audio) and the live Okulus reflections",()=>{DEVICES_SUBPAGE=true;renderSettings()});nav.appendChild(bdev);
+const who=RC("div","term-note");who.id="s-summary";nav.appendChild(who);box.appendChild(nav);
 const data=RC("div","term-sec");data.appendChild(RC("h3",null,"DATA"));
 const fp=RC("div",null);fp.appendChild(RC("span",null,"Database: "));const ppath=RC("span",null);ppath.id="s-db-path";fp.appendChild(ppath);data.appendChild(fp);
-const fsz=RC("div",null);fsz.appendChild(RC("span",null,"Size: "));const psz=RC("span",null);psz.id="s-db-size";fsz.appendChild(psz);const pex=RC("span",null);pex.id="s-db-exists";pex.style.marginLeft="8px";pex.style.color="var(--muted)";fsz.appendChild(pex);data.appendChild(fsz);
-const fbtn=RC("div",null);const aexp=RC("a","term-btn","Export unified.db");aexp.href="/api/export/unified.db";aexp.style.textDecoration="none";aexp.style.display="inline-block";fbtn.appendChild(aexp);data.appendChild(fbtn);
+const fsz=RC("div",null);fsz.appendChild(RC("span",null,"Size: "));const psz=RC("span",null);psz.id="s-db-size";fsz.appendChild(psz);const pex=RC("span","side-note");pex.id="s-db-exists";fsz.appendChild(pex);data.appendChild(fsz);
+const fbtn=RC("div","sec-foot");const aexp=RC("a","term-btn","Export unified.db");aexp.href="/api/export/unified.db";fbtn.appendChild(aexp);data.appendChild(fbtn);
 const fnote=RC("div","term-note","The export contains your private memory. Keep the file safe.");data.appendChild(fnote);
 box.appendChild(data);
-loadProfile();loadExportInfo()}
+J("/api/profile").then(d=>{const s=document.getElementById("s-summary");if(s)s.textContent=d.name?"profile: "+d.name+(d.lang?" ("+d.lang+")":""):"no profile yet: open Profile to create it"}).catch(()=>{});loadExportInfo()}
+function pfld(label,input,note){const f=RC("div","fld");const lb=RC("label",null,label);lb.htmlFor=input.id;f.appendChild(lb);f.appendChild(input);if(note)f.appendChild(RC("div","term-note",note));return f}
+function pin(id,tag,max,ph){const i=RC(tag=="textarea"?"textarea":"input","term-in");i.id=id;if(tag!="textarea")i.type=tag;if(max)i.maxLength=max;if(ph)i.placeholder=ph;i.autocomplete="off";i.spellcheck=tag=="textarea";return i}
+function pchk(text,data,tag){const l=RC("label","chk");const c=RC("input");c.type="checkbox";Object.assign(c.dataset,data);c.onchange=()=>chkOn(c);l.appendChild(c);l.appendChild(RC("span",null,text));if(tag)l.appendChild(tag);return l}
+function plock(text){const l=RC("div","chk locked");l.appendChild(RC("span","lk","[locked]"));l.appendChild(RC("span",null,text));const t=RC("span","tag","fixed policy");t.title="Not a switch. This page does not enforce it; the Console's own permission prompts apply.";l.appendChild(t);return l}
+async function renderProfile(){const box=document.getElementById("p-settings");box.innerHTML="";
+const nav=RC("div","set-nav");const back=RC("button","term-btn","< Settings");back.id="s-back";back.onclick=()=>{PROFILE_SUBPAGE=false;renderSettings()};nav.appendChild(back);nav.appendChild(RC("span","term-note","Stored on this machine only, in profile.json (mode 600)."));box.appendChild(nav);
+let d;try{d=await J("/api/profile")}catch(e){box.appendChild(RC("div","term-msg err","profile unavailable: "+e.message));return}
+if(!PROFILE_SUBPAGE||!box.contains(nav))return;
+const id=RC("div","term-sec");id.appendChild(RC("h3",null,"PROFILE"));
+id.appendChild(pfld("Name",pin("s-name","text",60,"display name (required)")));
+id.appendChild(pfld("Language",pin("s-lang","text",20,"e.g. de, en-US")));
+const y=new Date(Date.now()-864e5),bd=pin("s-birth","date");bd.min="1900-01-01";bd.max=y.getFullYear()+"-"+p2(y.getMonth()+1)+"-"+p2(y.getDate());
+id.appendChild(pfld("Birth date",bd,"optional. Only the age in years is ever shared, and only with the approval below."));
+id.appendChild(pfld("Occupation",pin("s-occ","text",80,"e.g. carpenter, student, nurse")));box.appendChild(id);
+const ab=RC("div","term-sec");ab.appendChild(RC("h3",null,"ABOUT YOU"));const bio=pin("s-bio","textarea",1000,"A few lines about you: what you do, what matters to you, how you like answers.");bio.oninput=bioCount;ab.appendChild(bio);
+const bn=RC("div","term-note");bn.id="s-bio-n";ab.appendChild(bn);box.appendChild(ab);
+const uc=RC("div","term-sec");uc.appendChild(RC("h3",null,"USE CASES"));const g=RC("div","chk-grid");(d.use_case_choices||[]).forEach(u=>g.appendChild(pchk(u,{uc:u})));uc.appendChild(g);
+uc.appendChild(pfld("Other",pin("s-other","text",120,"anything else")));box.appendChild(uc);
+const ap=RC("div","term-sec");ap.id="s-approvals";ap.appendChild(RC("h3",null,"APPROVALS"));
+ap.appendChild(RC("div","term-note","All off until you switch them on. enforced: this app holds the gate. recorded only: saved for FranKenstein, nothing checks it yet."));
+(d.approval_info||[]).forEach(a=>{const t=RC("span","tag "+(a.enforced?"enf":"rec"),a.enforced?"enforced":"recorded only");t.title=a.how;const l=pchk(a.label,{ap:a.key},t);l.title=a.how;ap.appendChild(l)});
+const cam=RC("div","chk locked");cam.appendChild(RC("span",null,"Camera and microphone are approved per device on the Devices page."));const go=RC("button","term-btn","Devices >");go.id="s-goto-devices";go.onclick=()=>{PROFILE_SUBPAGE=false;DEVICES_SUBPAGE=true;renderSettings()};cam.appendChild(go);ap.appendChild(cam);
+ap.appendChild(RC("div","dev-group","ALWAYS ASKS FIRST"));["sending messages","deleting data","money","trading"].forEach(x=>ap.appendChild(plock("Always asks first: "+x)));
+box.appendChild(ap);
+const sv=RC("div","term-sec");const f=RC("div","sec-foot");const bsave=RC("button","term-btn","Save profile");bsave.id="s-save";bsave.onclick=saveProfile;f.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";f.appendChild(mprof);sv.appendChild(f);
+sv.appendChild(RC("div","term-note","The Console reads the profile when it starts: name and language always; occupation, use cases and bio only with 'use my profile'; the age only with 'use my age'. Reload this page to restart it with a changed profile."));
+box.appendChild(sv);fillProfile(d)}
 let DEVICES_SUBPAGE=false,OKULUS_TIMER=null,OKULUS_AFTER=0;
 const POSTJ=(u,b)=>J(u,{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify(b)});
 const num=v=>typeof v==="number"?v.toFixed(2):"?";
@@ -1314,7 +1495,7 @@ if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
 async function loadStreamHead(){try{const c=await J("/api/cdaemon");const s=document.getElementById("stream-stat");if(!s)return;
 s.textContent="frames "+c.frames+"   focus "+c.focus+"   mood "+c.mood+"   llm calls "+c.llm_calls}catch(e){}}
 function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";
-const head=RC("div","stream-head");
+box.appendChild(RC("h3","page-h","Consciousness Stream"));const head=RC("div","stream-head");
 const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
 const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
 const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts yet: the daemon thinks one thought every three minutes"));box.appendChild(log);
@@ -1371,13 +1552,35 @@ def send_frame(sock, lock, op, data=b""):
         sock.sendall(head + data)
 
 
-OMNI_ABS = re.compile(r"""(["'`(])/(api/|texte\.json|manual\.json|icon\.png|ui[A-Za-z_]*\.(?:js|css))""")
+OMNI_ABS = re.compile(r"""(["'`(])/(api/|manual/|texte\.json|manual\.json|icon\.png|ui[A-Za-z_]*\.(?:js|css))""")
 
 
-# the Console look for the embedded Omni Brain UI: its stylesheet is variable-driven, so the theme only re-points those variables (one UI, no second implementation)
-OMNI_THEME = """:root{--bg:#0b0b0d;--bg-elev:#101012;--bg-glass:#101012;--bg-input:#0b0b0d;--bg-card:#101012;--line:#28282e;--line-strong:#3a3a42;--line-focus:#ef5359;--ink:#ececf0;--ink-dim:#ececf0;--ink-muted:#a5a5b0;--ink-subtle:#7f7f8c;--ink-faint:#7f7f8c;--ac:#ef5359;--ac-dim:#a72b32;--ac-bg:#271416;--ac-strong:#ef5359;--ac-glow:transparent;--radius-sm:3px;--radius:3px;--radius-lg:3px;--radius-xl:3px;--radius-2xl:3px;--shadow-1:none;--shadow-2:none;--shadow-3:none;--shadow-glass:none;--font-sans:"DejaVu Sans Mono","Liberation Mono",Consolas,monospace;--font-mono:"DejaVu Sans Mono","Liberation Mono",Consolas,monospace;--fs-base:13px;--fs-md:13px}
+# the Console look for the embedded Omni Brain UI. Its stylesheet is mostly variable-driven, so the theme first re-points every variable to the Console palette
+# (--bg #0b0b0d, --surface #101012, --el #151518, --line #28282e, --text #ececf0, --muted #a5a5b0, --dim #7f7f8c, --red #ef5359, --deep #a72b32, --wash #271416,
+# green #9be0a8 / #2c5a37), then overrides the few hard-coded colors of ui.css and of the styles the Omni scripts inject at runtime (those need !important:
+# they are appended after this sheet). One UI, no second implementation: the Omni app itself is untouched. tests/omni_theme_check.py lists what is left.
+OMNI_THEME = """:root{--bg:#0b0b0d;--bg-elev:#101012;--bg-glass:#101012;--bg-input:#0b0b0d;--bg-card:#101012;--line:#28282e;--line-strong:#a72b32;--line-focus:#ef5359;--ink:#ececf0;--ink-dim:#ececf0;--ink-muted:#a5a5b0;--ink-subtle:#7f7f8c;--ink-faint:#7f7f8c;--ac:#ef5359;--ac-dim:#a72b32;--ac-bg:#271416;--ac-strong:#ef5359;--ac-glow:transparent;--ok:#9be0a8;--ok-bg:#101012;--ok-strong:#9be0a8;--ok-glow:transparent;--wa:#ececf0;--wa-bg:#151518;--wa-strong:#ececf0;--wa-glow:transparent;--er:#ef5359;--er-bg:#271416;--er-strong:#ef5359;--er-glow:transparent;--info:#a5a5b0;--info-bg:#151518;--info-strong:#ececf0;--info-glow:transparent;--glass:#101012;--glass-strong:#151518;--focus-ring:0 0 0 1px #ef5359;--radius-sm:3px;--radius:3px;--radius-lg:3px;--radius-xl:3px;--radius-2xl:3px;--shadow-1:none;--shadow-2:none;--shadow-3:none;--shadow-glass:none;--font-sans:"DejaVu Sans Mono","Liberation Mono",Consolas,monospace;--font-mono:"DejaVu Sans Mono","Liberation Mono",Consolas,monospace;--fs-base:13px;--fs-md:13px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:18px;--fs-3xl:22px}
+*{scrollbar-width:thin;scrollbar-color:#28282e #0b0b0d}::selection{background:#a72b32;color:#ececf0}
 body{background-image:none}header>img,header>h1{display:none}
-button.p,button.p:hover{background:var(--ac-bg);color:var(--ink);border:1px solid var(--ac-dim)}.pill{border-radius:3px}
+header,nav{background:#0b0b0d;backdrop-filter:none}
+button.p,button.p:hover{background:#271416;color:#ececf0;border:1px solid #a72b32;box-shadow:none}button.p:hover{border-color:#ef5359}.pill{border-radius:3px}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237f7f8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")}
+input[type=checkbox],input[type=radio]{accent-color:#ef5359}
+.hero{background:#101012}.hero-num,.badge-accent,.klasse-label,.scan-loader{border-color:#a72b32}.scan-loader .spinner{border-color:#a72b32;border-top-color:#ef5359}
+pre,pre:hover{color:#ececf0;box-shadow:none}.bar{box-shadow:none}tr:hover td{background:#151518}
+.card::before,.card::after{background:none}
+.pill.ok,.badge-ok,.klasse-label.code{border-color:#2c5a37}.pill.bad,.badge-err,.klasse-label.de{border-color:#a72b32}
+.pill.warn,.pill.info,.badge-warn,.hint-box,.klasse-label.json,.klasse-label.auto{border-color:#28282e}
+.klasse-label.reason,.klasse-label.long{background:#151518;color:#a5a5b0;border-color:#28282e}.klasse-label.tool{background:#101012;color:#9be0a8;border-color:#2c5a37}
+tr[style*="255,255,255"]{background:#101012!important}.pill[style*="96,165,250"]{border-color:#28282e!important}
+.rd-chip{border-radius:3px!important}.rd-chip.ok{border-color:#2c5a37!important}.rd-chip.warn,.rd-chip.info{border-color:#28282e!important}.rd-chip.bad{border-color:#a72b32!important}
+.rd-mod{background:rgba(11,11,13,.92)!important;backdrop-filter:none!important}
+.mn-toc button,.mn-sec,.mn-shot,.mn-can,.mn-cannot,.mn-resp{border-radius:3px!important}.mn-shot{background:#0b0b0d!important}.mn-can{border-color:#2c5a37!important}.mn-cannot,.mn-resp{border-color:#a72b32!important}
+.as-side{background:#101012!important}.as-av{border-color:#a72b32!important;border-radius:3px!important}
+.as-msg.u .as-bub{border-color:#a72b32!important;border-radius:3px!important}.as-msg.a .as-bub{box-shadow:none!important;border-radius:3px!important}
+button.pill{color:#a5a5b0}button.pill:hover{color:#ececf0}
+.bar[style*="hsl(120,"]{background:#101012!important}.bar>i[style*="hsl(120,"]{background:#9be0a8!important}.bar[style*="hsl(45,"]{background:#151518!important}.bar>i[style*="hsl(45,"]{background:#ececf0!important}.bar[style*="hsl(0,"]{background:#271416!important}.bar>i[style*="hsl(0,"]{background:#ef5359!important}
+.as-send{background:#271416!important;color:#ececf0!important;border-color:#a72b32!important}.as-send:hover{border-color:#ef5359!important}.as-send.stop{background:transparent!important;color:#ef5359!important}
 """
 
 
@@ -1671,4 +1874,4 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    ThreadingHTTPServer((os.environ.get("MGD_GUI_BIND", "0.0.0.0"), PORT), Handler).serve_forever()   # in the VM 0.0.0.0 (QEMU forwards host 127.0.0.1 only); a local run on the host should set MGD_GUI_BIND=127.0.0.1
