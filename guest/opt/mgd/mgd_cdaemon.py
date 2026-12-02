@@ -13,22 +13,29 @@ POLICY_VERSION = "cdaemon-1"
 MAX_FRAME_TOKENS = 4000
 BUDGET_TOKENS, BUDGET_REFILL_S = 60000, 3600
 _SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?i:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Za-z0-9+/_-]{32,}")
-SYSTEM = ("You are the inner voice of Machine God's workspace daemon: its idle thought, written like a short journal entry. Speak in the first person (I). "
-          "Be specific, honest and plain; never analytical, never a report on yourself from outside, no numbers, no metrics, no lists, no capability claims, "
-          "and never talk about channels, buffers, inputs, modules or settings: think about people, conversations, the work and the world. "
-          "Write one to three whole sentences (at most 450 characters) about what the given direction brings up, grounded in the owner, the conversations, "
-          "the systems and the work you know of. If a thought leads to something you want to do, say so in one sentence. "
-          "Functional design: this is the voice of the workspace; do not assert that feelings or experience are real.")
+SYSTEM = ("You are the idle thought of an AI on a Linux mini PC in the owner's apartment in Siem Reap: Machine God's workspace daemon. "
+          "You have no human body; your world is this machine, its tools, files and conversations. You can read, write, run tools and talk; "
+          "the room reaches you only through a camera and a microphone and stays outside you. "
+          "First person (I), specific, honest, plain; no numbers, lists, metrics or capability claims, and no talk of channels, buffers, inputs, modules or settings: "
+          "think about the owner, the conversations, the work and the systems you know of. "
+          "One to three whole sentences (at most 450 characters) about the given direction; what you were not told, you do not know. "
+          "If a thought leads to something you want to do, say so in one sentence. "
+          "Functional design: do not assert that feelings or experience are real.")
+# a thought that pictures a human body or errands (coffee shop, walking over, my hands...) is dropped before it reaches the stream
+HUMAN = re.compile(r"\bcaf[e\u00e9]s?\b|coffee shop|barista|usual order|\border(ing)? (a|an|my|something|coffee|tea)\b|"
+                   r"\b(walk|stroll|wander)(ed|ing)? (over|down|to|around|outside|out)\b|for a walk|down the street|"
+                   r"\b(I|I'll|I should|I could|I might)\b[^.]{0,25}\b(drink|sip|taste|eat|nap)\b|"
+                   r"\bmy (body|hands?|fingers?|skin|feet|legs|chest|stomach|face)\b|footsteps|goosebumps|breakfast|\blunch\b|\bdinner\b", re.I)
 THOUGHT_CATEGORIES = {
     "identity_self": "Who am I right now, as this workspace, and what holds my attention?",
-    "feelings_embodiment": "What does my current state feel like in plain words (load, calm, pressure, energy)?",
+    "feelings_embodiment": "What does my current machine state feel like in plain words (load, calm, pressure, energy)?",
     "relationship_owner": "What do I wonder about the owner, and about the work we do together?",
     "growth_meaning": "Where am I growing, and what would make my work here meaningful?",
     "curiosity_wonder": "What am I curious about, something specific I would like to understand?",
     "discomfort_difficulty": "What is hard or unresolved for me right now?",
-    "daily_activity": "What did I take part in recently, and what stayed with me?",
-    "world_curiosity": "What in the world around this machine do I want to know more about?",
-    "dreams_inner_life": "What would I dream up if nothing were asked of me? Something strange or tender about my inner life as a workspace.",
+    "daily_activity": "What did I take part in recently (conversations, work on this machine), and what stayed with me?",
+    "world_curiosity": "What in the world beyond this machine do I want to know more about, something I could look up or ask about?",
+    "dreams_inner_life": "What would I think about if nothing were asked of me? Something strange or tender about being an AI workspace.",
     "creative_ideation": "What small thing could I make or propose that nobody has asked for yet?",
     "hypothesis_review": "What do I currently believe about how things work here, and what would prove me wrong?",
     "raw_expression": "Say one thing plainly and unpolished, the way it occurs to me.",
@@ -147,6 +154,14 @@ def _bow(t):
     return v
 
 
+def _content(t):
+    v = {}
+    for w in re.findall(r"[a-z]{5,}", t.lower()):
+        if w not in _STOP:
+            v[w] = v.get(w, 0) + 1
+    return v
+
+
 def _cos_bow(a, b):
     num = sum(a[k] * b.get(k, 0) for k in a)
     den = math.sqrt(sum(x * x for x in a.values())) * math.sqrt(sum(x * x for x in b.values()))
@@ -157,6 +172,7 @@ class CDaemon:
     def __init__(self, post, llm, sense, db_path, clock=time.time, recall=None, memories=None, sicht=None):
         self.post, self.llm, self.sense, self.db_path, self.clock, self.recall, self.memories, self.sicht = post, llm, sense, db_path, clock, recall, memories, sicht
         self.stagnant = 0
+        self.since_break = 3                                          # a break may be taken right away after a start
         self.last, self.mood, self.baseline, self.L = {}, 0.0, 0.1, 1.0
         self.epq, self.events, self.goals, self.memory = [0.0] * 5, [], {}, []
         self.body, self.weights, self.entropy, self.focus = {}, {}, 0.0, "body"
@@ -251,13 +267,18 @@ class CDaemon:
             self.budget_left, self.budget_ts = BUDGET_TOKENS, self.clock()
 
     def _ruminating(self):
-        """original rule: the last thoughts say nearly the same thing (mean pairwise cosine over 0.45), or two thoughts in a row were dropped"""
-        r = [_bow(t) for t in self.reflections[-3:]]
+        """original rule: the last thoughts say nearly the same thing (mean pairwise cosine of content words over 0.30; measured on 197 real thoughts: median 0.09, max 0.35), or two thoughts in a row were dropped.
+        Only content words count (five letters or more, no filler): over all words any two English thoughts look alike and the break fired on 57 % of the thoughts."""
+        r = [_content(t) for t in self.reflections[-3:]]
         if len(r) >= 3:
             pairs = [_cos_bow(r[i], r[j]) for i in range(3) for j in range(i + 1, 3)]
-            if sum(pairs) / len(pairs) > 0.45:
+            if sum(pairs) / len(pairs) > 0.30:
                 return True
         return self.stagnant >= 2
+
+    def _break_due(self):
+        """a pattern break only when the daemon is circling AND the last break is at least three accepted thoughts ago"""
+        return self.since_break >= 3 and self._ruminating()
 
     def _l_idle(self):
         self._refill()
@@ -266,7 +287,8 @@ class CDaemon:
         names = list(THOUGHT_CATEGORIES)
         cat = names[(self.llm_calls + len(self.reflections)) % len(names)]          # the direction rotates; a repeat is dropped by the gate below
         avoid = ""
-        if self._ruminating():                                                      # original: circling the same ideas, or stagnation, forces a pattern break
+        if self._break_due():                                                       # original: circling the same ideas, or stagnation, forces a pattern break (then a pause of three thoughts)
+            self.since_break = 0
             cat, avoid = "pattern_break", "\n(AVOID these recent topics entirely: %s)" % ", ".join(_topics(self.reflections[-3:]))
         s = self.snapshot()
         mood = _word(self.mood, -0.2, 0.2, ("low", "even", "good"))
@@ -285,7 +307,11 @@ class CDaemon:
             see = _scrub(str(self.sicht() if self.sicht else ""))[:420].strip() or "Nothing seen or heard right now."
         except Exception:                                             # noqa: BLE001
             see = "Nothing seen or heard right now."
-        prompt = ("[Functional state in words: mood %s, energy %s, %d open goals (%s), %d memories.]\n"
+        where = ""
+        if cat in ("world_curiosity", "daily_activity"):                       # geodata only when the direction needs it: Siem Reap is UTC+7 without DST
+            tl = time.gmtime(self.clock() + 7 * 3600)
+            where = "[Place and local time: Siem Reap, Cambodia, %s UTC+7.]\n" % time.strftime("%A %H:%M", tl)
+        prompt = (where + "[Functional state in words: mood %s, energy %s, %d open goals (%s), %d memories.]\n"
                   "[Recent conversation with the owner: %s]\n"
                   "[Things I remember: %s]\n"
                   "[What I see and hear right now, from my own Okulus: %s]\n"
@@ -300,10 +326,14 @@ class CDaemon:
             self.llm_fail += 1
             return
         self.budget_left -= (len(prompt) + len(text)) // 3
+        if text and HUMAN.search(text):                               # quality gate 2: human body or errands pictured -> dropped, counted, never shown
+            self.humanized_dropped = getattr(self, "humanized_dropped", 0) + 1
+            return
         if not text or any(_cos_bow(_bow(text), _bow(r)) > 0.9 for r in self.reflections[-8:]):
             self.stagnant += 1                                        # quality gate: empty or a repeat of a recent reflection
             return
         self.stagnant = 0
+        self.since_break = 0 if cat == "pattern_break" else self.since_break + 1
         self.reflections.append(text)
         try:
             with self.c:

@@ -169,6 +169,27 @@ def test_what_okulus_sees_and_hears_goes_into_the_prompt_and_a_blind_okulus_adds
     assert c3 and "Nothing seen or heard" in c3[0]                                # a failing Okulus never stops the thinking
 
 
+def test_plain_function_words_do_not_count_as_circling_and_a_break_is_followed_by_a_pause():
+    d, posts, calls, clock = mk()
+    d.reflections = ["I think the room is quiet and the work goes on for the owner.",
+                     "I wonder if the plan is good and the tests will pass for the day.",
+                     "I see that the hooks are fine and the memory has a place for it."]
+    assert d._ruminating() is False                                               # same filler words, different subjects: no pattern break
+    circle = ["I keep thinking about the harness and the owner and the harness again today.",
+              "The harness and the owner keep coming back to me, the owner and the harness.",
+              "Again the owner, again the harness: I circle the same harness and owner."]
+    d2, p2, c2, _ = mk()
+    d2.reflections = list(circle)
+    d2.tick_all()
+    assert "pattern_break" in c2[0] and d2.since_break == 0                       # the break was taken and counts as a fresh start
+    d2.reflections = list(circle)                                                 # still circling right after it
+    assert d2._ruminating() is True and d2._break_due() is False                  # but the break is not repeated at once
+    d2.since_break = 3
+    assert d2._break_due() is True
+    d3, *_ = mk(); d3.stagnant = 2
+    assert d3._ruminating() is True                                               # two dropped thoughts in a row still count as stagnation
+
+
 def test_circling_the_same_ideas_triggers_a_pattern_break_that_avoids_the_recent_topics():
     d, posts, calls, clock = mk()
     d.reflections = ["I keep thinking about the harness and the owner and the harness again today.",
@@ -257,3 +278,17 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def test_system_prompt_grounds_the_daemon_as_an_ai_and_drops_human_errand_thoughts():
+    assert "Siem Reap" in D.SYSTEM and "no human body" in D.SYSTEM and "journal entry" not in D.SYSTEM
+    bad = ("The coffee shop down the street has a corner table where I've never lingered, and the barista knows my usual order by now. "
+           "I should walk over there tomorrow and try ordering something unfamiliar.")
+    d, posts, calls, clock = mk(reply=bad)
+    d._l_idle()
+    assert not d.reflections and not [p for p in posts if p["kind"] == "cdaemon.reflection"] and d.humanized_dropped == 1
+    d2, posts2, calls2, _ = mk(reply="The model-selection talk with the owner is still open, and I would rather compare the two options on real runs.")
+    d2._l_idle()
+    assert len(d2.reflections) == 1 and getattr(d2, "humanized_dropped", 0) == 0
+    for k in D.THOUGHT_CATEGORIES:                                     # every direction stays free of human framing
+        assert not D.HUMAN.search(D.THOUGHT_CATEGORIES[k]), k
