@@ -132,13 +132,14 @@ def main():
         if not line.strip():
             continue
         rel, target, mode = line.rstrip("\n").split("\t")
-        add_file(os.path.normpath(os.path.join(ROOT, "guest", rel)), target, int(mode, 8))
+        src = os.path.join(MGD_HOME, rel) if rel.startswith("stage/") else os.path.join(ROOT, "guest", rel)   # stage/ = host-built artefacts (the pulse binary)
+        add_file(os.path.normpath(src), target, int(mode, 8))
     # Debian packages (usr-merge mapping, no docs)
     add_tree(DEBS, "/", skip=lambda rel: any(rel == s or rel.startswith(s + "/") for s in SKIP_DEB), mapper=usrmerge)
     if not os.path.lexists(os.path.join(DEBS, "usr/bin/ip")) and not os.path.lexists(os.path.join(DEBS, "usr/sbin/ip")):
         add_link("/usr/bin/ip", "busybox")
     add_link("/usr/local/bin/claude", CLAUDE)
-    for u in ("mgd-net", "mgd-data", "mgd-brain", "mgd-relay", "mgd-status", "mgd-gui", "mgd-immune"):
+    for u in ("mgd-net", "mgd-data", "mgd-brain", "mgd-relay", "mgd-status", "mgd-gui", "mgd-immune", "mgd-pulse"):
         add_link("/etc/systemd/system/multi-user.target.wants/%s.service" % u, "../%s.service" % u)
     users(tmp)
     extra = os.path.join(MGD_HOME, "extra-tree")
