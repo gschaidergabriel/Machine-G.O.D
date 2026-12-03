@@ -127,3 +127,27 @@ def test_own_chrome_backend_shapes(mb, monkeypatch):
     monkeypatch.setattr(mgd_chrome, "http", lambda path, **k: [{"id": "t1", "webSocketDebuggerUrl": "ws://127.0.0.1:1/x"}])
     assert "OSError" in mgd_chrome.call("get_page_text", {"tabId": 1001})["error"] or "Error" in mgd_chrome.call("get_page_text", {"tabId": 1001})["error"]
     assert mb.BACKEND == "own"
+
+
+def test_chromeview_inject_and_url_rules():
+    import mgd_chromeview as cv
+    page = cv.inject("<html><head></head><body><div id=bar></div></body></html>")
+    assert "p-chrome" in page and "/view/stream" in page and page.count("<script>") == 1
+    assert cv.inject(None) is None
+    assert cv.to_url("example.org/x") == "https://example.org/x" and cv.to_url("http://a.b") == "http://a.b"
+    assert cv.to_url("cheap ptz camera").startswith("https://www.google.com/search?q=cheap%20ptz")
+
+
+def test_view_routes_only_for_gui_origin(mb, monkeypatch):
+    monkeypatch.setattr(mb.mgd_chromeview, "tabs", lambda: [{"id": "T1", "title": "t", "url": "u"}])
+    monkeypatch.setattr(mb.mgd_chromeview, "do_input", lambda b: {"ok": True, "got": b["type"]})
+    srv, base = _serve(mb)
+    gui = {"Origin": "http://127.0.0.1:%d" % mb.GUI_PORT}
+    assert _req(base + "/view/tabs")[0] in (403, 404)                                   # no origin (other local process / page)
+    assert _req(base + "/view/tabs", headers={"Origin": "http://evil"})[0] == 403
+    c, body = _req(base + "/view/tabs", headers=gui)
+    assert c == 200 and json.loads(body)["tabs"][0]["id"] == "T1"
+    assert _req(base + "/view/input", {"type": "key", "id": "T1"}, gui)[0] == 403   # missing X-MGD
+    c, body = _req(base + "/view/input", {"type": "key", "id": "T1"}, dict(gui, **{"X-MGD": "1"}))
+    assert c == 200 and json.loads(body)["got"] == "key"
+    srv.shutdown()

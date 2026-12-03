@@ -1724,7 +1724,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             u = urlparse(self.path)
             if u.path == "/":
-                self.reply(200, minibrowser()[0].inject(sessions()[0].inject(PAGE)), "text/html; charset=utf-8")
+                self.reply(200, __import__("mgd_chromeview").inject(minibrowser()[0].inject(sessions()[0].inject(PAGE))), "text/html; charset=utf-8")
             elif u.path == "/health":
                 self.reply(200, {"vm": "entityos", "harness": "machine-god " + HARNESS_VERSION, "omnibrain": OMNI["ok"]})
             elif u.path == "/api/selftest":

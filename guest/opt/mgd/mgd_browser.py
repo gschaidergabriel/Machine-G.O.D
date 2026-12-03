@@ -20,6 +20,7 @@ import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mgd_chrome
+import mgd_chromeview
 import mgd_popup
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -196,7 +197,48 @@ def handle_call(body):
     return 200, r
 
 
+GUI_PORT = int(os.environ.get("MGD_GUI_PORT", "8861"))
+
+
 class H(BaseHTTPRequestHandler):
+    def gui(self):
+        """The GUI page (the only web origin allowed to see/drive the Chrome view)."""
+        return self.headers.get("Origin") in ("http://127.0.0.1:%d" % GUI_PORT, "http://localhost:%d" % GUI_PORT)
+
+    def cors(self):
+        self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
+        self.send_header("Vary", "Origin")
+
+    def do_OPTIONS(self):
+        if not self.gui():
+            return self._send(403, {"error": "forbidden"})
+        self.send_response(204)
+        self.cors()
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-MGD")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST")
+        self.end_headers()
+
+    def view_get(self, path, qs):
+        if path == "/view/tabs":
+            b = json.dumps({"tabs": mgd_chromeview.tabs()}).encode()
+            self.send_response(200)
+            self.cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b)))
+            return self.end_headers() or self.wfile.write(b)
+        self.send_response(200)
+        self.cors()
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        def write(b):
+            self.wfile.write(b)
+            self.wfile.flush()
+        try:
+            mgd_chromeview.stream(write, qs.get("id", [""])[0])
+        except (OSError, EOFError, KeyError, RuntimeError):
+            pass
+
     def log_message(self, *a):
         pass
 
@@ -209,6 +251,9 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        path0 = urlparse(self.path).path
+        if path0 in ("/view/tabs", "/view/stream") and self.gui():
+            return self.view_get(path0, parse_qs(urlparse(self.path).query))
         if self.headers.get("Origin"):   # a web page in the host browser must never drive this
             return self._send(403, {"error": "forbidden"})
         path, qs = urlparse(self.path).path, parse_qs(urlparse(self.path).query)
@@ -245,6 +290,17 @@ class H(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
 
     def do_POST(self):
+        if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
+            try:
+                r = mgd_chromeview.do_input(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}"))
+            except Exception as e:
+                r = {"error": str(e)[:200]}
+            b = json.dumps(r).encode()
+            self.send_response(200)
+            self.cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b)))
+            return self.end_headers() or self.wfile.write(b)
         m = re.fullmatch(r"/popup/(a\d+)/answer", urlparse(self.path).path)
         if m:
             return self._answer(m.group(1))
