@@ -69,3 +69,49 @@ def test_notify_user_popup_without_consent(mb, monkeypatch):
     monkeypatch.setattr(mb.subprocess, "Popen", lambda argv, **k: sent.append(argv))
     code, r = mb.handle_call({"tool": "notify_user", "args": {"message": "please log into WhatsApp"}})
     assert code == 200 and sent and sent[0][0] == "notify-send" and "WhatsApp" in sent[0][-1] and mb.calls == []
+
+
+def _serve(mb):
+    srv = mb.ThreadingHTTPServer(("127.0.0.1", 0), mb.H)
+    mb.PORT[0] = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d" % mb.PORT[0]
+
+
+def _req(url, data=None, headers=None):
+    r = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, headers=headers or {})
+    try:
+        with urllib.request.urlopen(r, timeout=5) as f:
+            return f.status, f.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+
+
+def test_ask_user_popup_roundtrip(mb, monkeypatch):
+    opened = []
+    monkeypatch.setattr(mb.subprocess, "Popen", lambda argv, **k: opened.append(argv))
+    srv, base = _serve(mb)
+    code, r = mb.handle_call({"tool": "ask_user", "args": {"question": "Please log into WhatsApp Web", "options": ["I logged in", "Deny"], "why": "login is yours"}})
+    a = mb.asks[r["id"]]
+    assert code == 200 and mb.calls == [] and opened[0][0] == "google-chrome" and a["token"] in opened[0][1]
+    assert mb.handle_call({"tool": "ask_result", "args": {"id": r["id"]}})[1]["answered"] is False
+    page = "%s/popup/%s?t=%s" % (base, r["id"], a["token"])
+    c, html_ = _req(page)
+    assert c == 200 and "MACHINE GOD" in html_ and "Please log into WhatsApp Web" in html_ and "keyframes" in html_
+    assert _req("%s/popup/%s?t=wrong" % (base, r["id"]))[0] == 403
+    ans = "%s/popup/%s/answer" % (base, r["id"])
+    good = {"t": a["token"], "answer": "I logged in"}
+    assert _req(ans, good)[0] == 403                                                    # no Origin
+    assert _req(ans, good, {"Origin": "http://evil"})[0] == 403
+    assert _req(ans, {"t": "x", "answer": "I logged in"}, {"Origin": base})[0] == 403   # bad token
+    assert _req(ans, {"t": a["token"], "answer": "Sure, anything"}, {"Origin": base})[0] == 403   # not an offered option
+    assert _req(ans, good, {"Origin": base})[0] == 200
+    assert mb.handle_call({"tool": "ask_result", "args": {"id": r["id"]}})[1] == {"answered": True, "answer": "I logged in"}
+    assert _req(ans, {"t": a["token"], "answer": "Deny"}, {"Origin": base})[0] == 200 and a["answer"] == "I logged in"   # first answer wins
+    srv.shutdown()
+
+
+def test_ask_user_needs_question_and_two_options(mb):
+    assert mb.handle_call({"tool": "ask_user", "args": {"question": "", "options": ["a", "b"]}})[0] == 400
+    assert mb.handle_call({"tool": "ask_user", "args": {"question": "x", "options": ["only"]}})[0] == 400
+    assert mb.handle_call({"tool": "ask_result", "args": {"id": "nope"}})[0] == 404

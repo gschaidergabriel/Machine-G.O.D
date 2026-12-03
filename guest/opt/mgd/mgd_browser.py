@@ -7,6 +7,7 @@ Rules (all enforced here, on the host, not by the guest):
 - tabs are only touched when this bridge opened/navigated them itself (tabId -> host map), never a tab it does not know
 - no screenshots/zoom (Retina rule: text only), no javascript_tool, no file upload, no tab closing
 - every call is logged (host, tool, short args) to ~/mgd/eos/run/browser-audit.jsonl
+- ask_user {question, options[], kind, why} opens the animated popup window; ask_result {id, wait<=25} returns the human's choice
 - notify_user {message}: desktop popup for the human (log in, captcha); the guest never types passwords\nCLI: mgd_browser.py status | allow HOST read|write | deny HOST | serve [PORT]"""
 import glob
 import json
@@ -17,8 +18,10 @@ import subprocess
 import struct
 import sys
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mgd_popup
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 MGD_HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 CONSENT = os.path.join(MGD_HOME, "browser_consent.json")
@@ -122,10 +125,55 @@ def notify_user(message):
     return 200, {"result": "popup sent", "message": msg}
 
 
+asks = {}   # id -> ask dict; the human answers in the popup window, the guest polls ask_result
+PORT = [8865]
+
+
+def open_popup(a):
+    """Animated terminal-style window (Chrome --app, own profile) + a desktop notification as backup."""
+    url = "http://127.0.0.1:%d/popup/%s?t=%s" % (PORT[0], a["id"], a["token"])
+    try:
+        subprocess.Popen(["google-chrome", "--app=" + url, "--window-size=560,460", "--user-data-dir=" + os.path.join(MGD_HOME, "popup-profile"),
+                          "--no-first-run", "--no-default-browser-check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+    msg = (a["question"][:200] + " (popup window: " + url.split("?")[0] + ")")
+    try:
+        subprocess.Popen(["notify-send", "-a", "Machine God", "-u", "critical", "Machine God needs you", msg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def ask_user(args, opener=open_popup):
+    q = " ".join(str(args.get("question", "")).split())[:600]
+    opts = [" ".join(str(o).split())[:80] for o in (args.get("options") or ["Allow", "Deny"])][:6]
+    if not q or len(opts) < 2:
+        return 400, {"error": "ask_user needs question and at least two options"}
+    a = {"id": "a%d" % int(time.time() * 1000), "token": os.urandom(12).hex(), "question": q, "options": opts,
+         "kind": str(args.get("kind", "question"))[:20], "why": str(args.get("why", ""))[:300], "answer": None}
+    asks[a["id"]] = a
+    audit(tool="ask_user", id=a["id"], question=q[:200], options=opts)
+    opener(a)
+    return 200, {"id": a["id"], "result": "asked; call ask_result with this id until answered"}
+
+
+def ask_result(args):
+    a, end = asks.get(str(args.get("id", ""))), time.time() + min(float(args.get("wait", 0) or 0), 25)
+    while a and a["answer"] is None and time.time() < end:
+        time.sleep(0.5)
+    if not a:
+        return 404, {"error": "unknown ask id"}
+    return 200, {"answered": a["answer"] is not None, "answer": a["answer"]}
+
+
 def handle_call(body):
     tool, args = body.get("tool", ""), dict(body.get("args") or {})
     if tool == "notify_user":
         return notify_user(args.get("message", ""))
+    if tool == "ask_user":
+        return ask_user(args)
+    if tool == "ask_result":
+        return ask_result(args)
     host, why = check(tool, args)
     short = {k: str(v)[:160] for k, v in args.items()}
     if why:
@@ -155,14 +203,43 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Origin"):   # a web page in the host browser must never drive this
             return self._send(403, {"error": "forbidden"})
-        path = urlparse(self.path).path
+        path, qs = urlparse(self.path).path, parse_qs(urlparse(self.path).query)
+        m = re.fullmatch(r"/popup/(a\d+)", path)
+        if m:
+            a = asks.get(m.group(1))
+            if not a or qs.get("t", [""])[0] != a["token"]:
+                return self._send(403, {"error": "forbidden"})
+            b = mgd_popup.render(a).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return self.wfile.write(b)
         if path == "/health":
             return self._send(200, {"ok": True})
         if path == "/consent":
             return self._send(200, {"hosts": consent(), "tabs": tabs})
         self._send(404, {"error": "not found"})
 
+    def _answer(self, aid):
+        """The popup page answers with a same-origin POST; the guest never sends Origin, so the two paths cannot be confused."""
+        a = asks.get(aid)
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)) or b"{}")
+        except ValueError:
+            body = {}
+        if self.headers.get("Origin") != "http://127.0.0.1:%d" % PORT[0] or not a or body.get("t") != a["token"] or body.get("answer") not in a["options"]:
+            return self._send(403, {"error": "forbidden"})
+        if a["answer"] is None:
+            a["answer"] = body["answer"]
+            audit(tool="ask_answer", id=aid, answer=a["answer"])
+        self._send(200, {"ok": True})
+
     def do_POST(self):
+        m = re.fullmatch(r"/popup/(a\d+)/answer", urlparse(self.path).path)
+        if m:
+            return self._answer(m.group(1))
         if self.headers.get("Origin") or self.headers.get("X-MGD") != "1" or urlparse(self.path).path != "/call":
             return self._send(403, {"error": "forbidden"})
         try:
@@ -179,7 +256,8 @@ class H(BaseHTTPRequestHandler):
 def main(argv):
     cmd = argv[0] if argv else "status"
     if cmd == "serve":
-        ThreadingHTTPServer(("127.0.0.1", int(argv[1]) if len(argv) > 1 else 8865), H).serve_forever()
+        PORT[0] = int(argv[1]) if len(argv) > 1 else 8865
+        ThreadingHTTPServer(("127.0.0.1", PORT[0]), H).serve_forever()
     elif cmd == "allow" and len(argv) == 3 and argv[2] in ("read", "write"):
         save_consent(dict(consent(), **{argv[1].lower(): argv[2]}))
         print("allowed", argv[1], argv[2])
