@@ -212,7 +212,8 @@ class ECA:
         if len(w) < 3 or any(f for _, f, _ in w):
             return "RUNNING"
         steady = all(max(abs(a[0][k] - b[0][k]) for k in AXES) <= self.cfg["eps"] for a, b in zip(w, w[1:]))
-        if not steady or (self.armed and any(a >= self.cfg["on"] for _, _, a in w)):
+        can_fire = self.armed and self.chain < self.cfg["max_chain"] and bool(self.pool)
+        if not steady or (can_fire and any(a >= self.cfg["on"] for _, _, a in w)):
             return "RUNNING"
         return "STABLE" if all(lo <= x[k] <= hi for k, (lo, hi) in self.targets.items()) else "STALLED"
 
