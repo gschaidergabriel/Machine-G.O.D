@@ -10,7 +10,7 @@ const DEFAULT = {
   goal_bias: 0.15, lam: 0.7, gain: 1.0, fatigue_alpha: 0.5, recency_rate: 0.1,
 };
 // meaning of the cells in Machine God (measured, not guessed): the rest stay 0 until something honest can feed them
-export const CELL_MEANING = { G6: "code", G7: "goal", G8: "memory", G9: "novelty", G10: "length" };
+export const CELL_MEANING = { G1: "heart:surprise", G2: "heart:entropy", G3: "heart:spread", G4: "heart:novelty", G5: "heart:shift", G6: "code", G7: "goal", G8: "memory", G9: "novelty", G10: "length" }; // mg-patch H1a: G1..G5 are fed by the heart (herz.js) in mode active
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 const zero = () => Object.fromEntries(CELLS.map((c) => [c, 0]));

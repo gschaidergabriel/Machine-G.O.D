@@ -1,0 +1,16 @@
+# Laptop install (user unit). Copy to ~/.config/systemd/user/ and adjust the path if the organ lives elsewhere.
+[Unit]
+Description=Machine God endogenous initiative: organ state changes start read-only diagnosis + reflection by themselves (kill: ~/.local/share/machine-god/INITIATIVE_OFF)
+After=mg-fasgwt.service
+Wants=mg-fasgwt.service
+[Service]
+ExecStart=/usr/bin/python3 -I %h/mgd-stage/from-vps/machine-god/0.1.3/organs/fas-gwt/initiative.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share/machine-god %h/.local/share/agentzero %h/.cache
+PrivateTmp=true
+Nice=10
+[Install]
+WantedBy=default.target

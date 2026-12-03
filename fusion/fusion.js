@@ -15,6 +15,7 @@ export const PROVIDERS = {
     base: "https://generativelanguage.googleapis.com",
   },
   local: { label: "Local (Ollama / LM Studio)", kind: "local" },
+  omnipool: { label: "Omnipool (free API pool in the sandbox)", kind: "pool", model: "omnipool-auto", base: "http://127.0.0.1:8799", chatPath: "/v1/chat/completions" }, // mg-patch G2a
   copilot: {
     label: "Copilot (GitHub Models)", kind: "key", keyUrl: "https://github.com/settings/personal-access-tokens", model: "openai/gpt-4.1-mini",
     base: "https://models.github.ai", chatPath: "/inference/chat/completions", extraHeaders: { "x-github-api-version": "2022-11-28", accept: "application/vnd.github+json" },
@@ -179,6 +180,13 @@ function runCli(cmd, args, { input, cwd, ms }) {
  * Ask one connected AI. Returns the answer text; throws Error (scrubbed message) on failure.
  * opts: { env, fetchFn, paths, timeoutMs, maxTokens, allowEmpty, cli, kind (local only: "ollama" | "lmstudio") }
  */
+// mg-patch G2b: what the GRID wants (cls.tasks) -> which class of the pool delivers it. Everything else: the pool's own classifier (omnipool-auto).
+export const POOL_CLASS_OF_TASK = { code: "code", code_exec: "code", long_context: "long" };
+export function poolModelFor(tasks = []) {
+  for (const t of ["code", "code_exec", "long_context"]) if (tasks.includes(t)) return `omnipool-${POOL_CLASS_OF_TASK[t]}`;
+  return "omnipool-auto";
+}
+
 export async function askProvider(id, prompt, opts = {}) {
   const env = opts.env || process.env;
   const fetchFn = opts.fetchFn || fetch;
@@ -208,6 +216,24 @@ export async function askProvider(id, prompt, opts = {}) {
     }
     const body = { model, messages: [{ role: "user", content: prompt }], ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}) };
     const j = await postJson(base + P.chatPath, { authorization: `Bearer ${k.key}`, ...(P.extraHeaders || {}) }, body, fetchFn, ms, secrets);
+    return done(j.choices?.[0]?.message?.content);
+  }
+
+  if (P.kind === "pool") { // mg-patch G2c: loopback only, app key from a mode-600 file (never printed), which model answered is reported back
+    let key = "";
+    try {
+      key = fs.readFileSync(env.MG_POOL_KEY_FILE || "", "utf8").trim();
+    } catch {}
+    if (!key) throw new Error("omnipool: no app key (set MG_POOL_KEY_FILE to a mode-600 file)");
+    const model = poolModelFor(opts.tasks);
+    let route = "";
+    const grab = async (u, o) => {
+      const r = await fetchFn(u, o);
+      route = r.headers?.get?.("x-omnipool-route") || "";
+      return r;
+    };
+    const j = await postJson(baseFor(id, env) + P.chatPath, { authorization: `Bearer ${key}` }, { model, messages: [{ role: "user", content: prompt }], ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}) }, grab, ms, [key]);
+    if (opts.meta) opts.meta.pool = { model, route };
     return done(j.choices?.[0]?.message?.content);
   }
 

@@ -1,8 +1,15 @@
 {
   "version": 1,
   "_comment": "Honest defaults for what Machine God can reach THROUGH each AI as connected by `machine-god ais` (API key, CLI or bridge). Edit your copy in the config dir (machine-god grid caps edit shows the path); anything you set there wins. true = Machine God has a working path to it, false = it does not (even if the vendor product can do it elsewhere). skills are 0-3 and only break ties.",
-  "priority": ["claude", "chatgpt", "gemini", "copilot", "perplexity", "grok", "local"],
+  "priority": ["claude", "chatgpt", "gemini", "copilot", "perplexity", "grok", "local", "omnipool"],
   "ais": {
+    "omnipool": {
+      "_patch": "mg-patch G4",
+      "label": "Omnipool (free API models, picked per request class inside the sandbox)",
+      "capabilities": { "web_search": false, "images": false, "code_exec": false, "long_context": true, "local_private": false, "connectors": false },
+      "skills": { "general": 2, "code": 2, "writing": 2, "reasoning": 2 },
+      "notes": "Text only. The pool picks the model (Thompson sampling in the EntityOS VM kernel) from free providers; free-tier limits apply. No browsing, no files, no code execution, not private (the prompt goes to the chosen provider)."
+    },
     "chatgpt": {
       "label": "ChatGPT (your account, through the browser bridge)",
       "capabilities": { "web_search": true, "images": true, "code_exec": true, "long_context": false, "local_private": false, "connectors": true },

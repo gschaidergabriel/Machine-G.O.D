@@ -7,6 +7,9 @@ import { resolvePaths } from "../firstrun/mg-common.js";
 import { PROVIDERS, askProvider, connectedIds, scrub } from "../fusion/fusion.js";
 import { classify, describeCaps, loadCapabilities, rank } from "./capabilities.js";
 import { CELL_MEANING, Engine, signalsFor } from "./engine.js";
+import * as H from "./herz.js"; // mg-patch H1b
+import * as V from "./stepvm.js"; // mg-patch H2c
+import * as FG from "./fasgwt.js"; // mg-patch W1a: second GWT (FAS x EEA), shadow
 import * as U from "./udb.js";
 
 export const DEFAULT_PERSONA = [
@@ -103,20 +106,35 @@ export function openGrid(opts = {}) {
   const connected = () => connectedIds(paths.configDir);
   const persona = () => U.getPersonaOverride(db) || DEFAULT_PERSONA;
 
-  function stepEngine(prompt, memoryHits) {
+  // mg-patch H1c: the heart (r4 reader, organ mg-herz, loopback) is asked ONCE per request BEFORE the engine step; its numbers become G1..G5 only in mode active.
+  // In every mode the heart cells get the engine's own baseline when there is no valid number (neutral: no false jump), so mode off behaves exactly as before.
+  async function stepEngine(prompt, memoryHits, asker) {
     const eng = Engine.fromJSON(U.safeJson(U.metaGet(db, "mg_engine"), null));
-    const o = eng.step(signalsFor(prompt, { recentPrompts: U.recentUserPrompts(db, 8), memoryHits }));
+    const reading = await H.before(db, env, prompt, asker, { fetchFn: opts.herzFetch || fetch });
+    const sig = signalsFor(prompt, { recentPrompts: U.recentUserPrompts(db, 8), memoryHits });
+    const fed = H.feed(eng, sig, reading, U.safeJson(U.metaGet(db, H.KEY_PRIMED), {}));
+    const before = JSON.parse(JSON.stringify(eng.toJSON())); // mg-patch H2a: state just before the step (after the heart feed), for the VM twin
+    const o = eng.step(sig);
     U.metaSet(db, "mg_engine", JSON.stringify(eng.toJSON()));
-    return { winner: o.winner || null, meaning: o.winner ? CELL_MEANING[o.winner] || o.winner : null, abstain: o.abstain, max_score: Math.round(o.max_score * 1000) / 1000, thresh: Math.round(o.thresh * 1000) / 1000, step: eng.steps };
+    const twin = await V.verify(db, env, before, sig, JSON.parse(JSON.stringify(eng.toJSON())), JSON.parse(JSON.stringify(o)), { fetchFn: opts.stepFetch || fetch }); // never throws, never changes the result
+    if (Object.keys(fed.primed).length) U.metaSet(db, H.KEY_PRIMED, JSON.stringify(fed.primed));
+    const frame = { winner: o.winner || null, meaning: o.winner ? CELL_MEANING[o.winner] || o.winner : null, abstain: o.abstain, max_score: Math.round(o.max_score * 1000) / 1000, thresh: Math.round(o.thresh * 1000) / 1000, step: eng.steps, ...(reading ? { heart: H.summary(reading, fed.fed) } : {}), ...(twin.reason === "off" ? {} : { twin: twin.via }) }; // mg-patch H2b
+    return { frame, reading, fed: fed.fed };
   }
 
-  function prepare(prompt, { asker, k = 5, learn = true, autofacts = false }) {
+  async function prepare(prompt, { asker, k = 5, learn = true, autofacts = false }) { // mg-patch H1d
     const memories = U.recall(db, prompt, { k });
-    const frame = stepEngine(prompt, memories.length);
+    const { frame, reading, fed } = await stepEngine(prompt, memories.length, asker);
     const c = caps();
     const ids = connected();
-    const full = (selfNote) => `${buildPreamble({ persona: persona(), connected: ids, caps: c, memories, learn })}${selfNote ? selfNote + "\n\n" : ""}=== Request ===\n${prompt}`;
+    const full = (selfNote, sit = FG.situation(db, env)) => `${buildPreamble({ persona: persona(), connected: ids, caps: c, memories, learn })}${sit ? sit + "\n\n" : ""}${selfNote ? selfNote + "\n\n" : ""}=== Request ===\n${prompt}`; // mg-patch W1d: opt-in measured Situation block (mg.situation.mode=on), empty otherwise
     const reqTurn = U.addTurn(db, { asker, role: "user", content: prompt, provenance: { frame, recalled: memories.map((m) => m.id) } });
+    try {
+      H.after(db, { turnId: reqTurn, session: asker, reading, fed }); // mg-patch H1e: log the reading with this request's turn id; a heart problem never breaks a turn
+    } catch {}
+    try {
+      await FG.after(db, env, { turnId: reqTurn, session: asker, frame }, { fetchFn: opts.fasFetch || fetch }); // mg-patch W1b: shadow coupling to the second GWT; off by default, never throws, never changes a result
+    } catch {}
     const stored = [];
     if (autofacts && env.MG_GRID_AUTOFACTS !== "0") {
       for (const f of extractFacts(prompt)) {
@@ -170,16 +188,18 @@ export function openGrid(opts = {}) {
       if (!ranked.length) {
         throw new Error(cls.force ? `${cls.force} is not connected (connected: ${have.join(", ")})` : cls.tasks.includes("private") ? "this looks private, and no local model is connected (Ollama / LM Studio). Connect one with `machine-god ais connect local`, or ask with hint \"ai:<name>\" to override." : "no connected AI can take this request");
       }
-      const prep = prepare(prompt, { asker, k, learn, autofacts });
+      const prep = await prepare(prompt, { asker, k, learn, autofacts }); // mg-patch H1f
       const attempts = [];
       const limit = cls.force ? 1 : 3;
       for (const cand of ranked.slice(0, limit)) {
         const t0 = Date.now();
         try {
-          const raw = await askProvider(cand.id, prep.full(), provOpts);
-          const done = finish(prep, asker, cand.id, raw, { routing: { tasks: cls.tasks, reasons: cls.reasons, score: cand.score, missing: cand.missing }, ms: Date.now() - t0, frame: prep.frame });
+          const meta = {}; // mg-patch G3a: the GRID's wish (tasks) goes to the provider; a pool provider reports which model answered
+          const raw = await askProvider(cand.id, prep.full(), { ...provOpts, tasks: cls.tasks, meta });
+          const done = finish(prep, asker, cand.id, raw, { ...(meta.pool ? { pool: meta.pool } : {}), routing: { tasks: cls.tasks, reasons: cls.reasons, score: cand.score, missing: cand.missing }, ms: Date.now() - t0, frame: prep.frame });
           attempts.push({ id: cand.id, ok: true });
-          return { ok: true, ai: cand.id, answer: done.answer, attempts, routing: { tasks: cls.tasks, reasons: cls.reasons, ranked }, memories: prep.memories, stored: [...prep.stored, ...done.stored], turns: { request: prep.reqTurn, answer: done.turn }, frame: prep.frame };
+          return { ok: true, ai: cand.id, pool: meta.pool, answer: done.answer, // mg-patch G3b
+          attempts, routing: { tasks: cls.tasks, reasons: cls.reasons, ranked }, memories: prep.memories, stored: [...prep.stored, ...done.stored], turns: { request: prep.reqTurn, answer: done.turn }, frame: prep.frame };
         } catch (e) {
           attempts.push({ id: cand.id, ok: false, error: scrub(String(e.message || e)).slice(0, 200) });
         }
@@ -196,7 +216,7 @@ export function openGrid(opts = {}) {
       const have = connected();
       const use = (ids || have).filter((x) => have.includes(x) && !exclude.includes(x));
       if (!use.length) throw new Error("no AIs connected. Run: machine-god ais");
-      const prep = prepare(prompt, { asker, k, learn, autofacts });
+      const prep = await prepare(prompt, { asker, k, learn, autofacts }); // mg-patch H1g
       const results = await Promise.all(use.map(async (id) => {
         const t0 = Date.now();
         try {
@@ -233,6 +253,9 @@ export function openGrid(opts = {}) {
         connected: have.map((id) => ({ id, label: PROVIDERS[id]?.label || id, capabilities: c.ais[id]?.capabilities || {}, notes: c.ais[id]?.notes || "" })),
         priority: c.priority,
         sync: U.confGet(db, "mg.sync", "off"),
+        heart: H.status(db, env), // mg-patch H1h
+        twin: V.status(db, env), // mg-patch H2d
+        fasgwt: FG.status(db, env), // mg-patch W1c
         stats: U.stats(db),
       };
     },
