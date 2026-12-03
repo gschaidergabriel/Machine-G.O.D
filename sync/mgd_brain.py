@@ -88,6 +88,7 @@ PAKETE = [  # (id, auftrag, womit, warum, stand, ergebnis, beleg)
 
 DM = [  # (kind, subject, dict)
     ("grundfakt", "identity", {"inhalt": "Machine God (EntityOS): Debian guest VM with the Machine God harness and the official Claude Code CLI; LLM only through the omnipool."}),
+    ("grundfakt", "reverse-engineering", {"inhalt": "Reverse-engineering knowledge lives in /opt/mgd/knowledge/re (Awesome REA list: what AI agents reverse-engineered and rebuilt, tools like Ghidra/IDA MCP, morluto/rea). Analyse locally and read-only, build own tools in ~/tools, never install anything into the owner's browser or system without his click; login needed -> notify_user popup."}),
     ("grundfakt", "omnipool", {"inhalt": "API-OMNI-BRAIN is a separate host application; the guest reaches it at 127.0.0.1:8799 through mgd-relay. Free models only, no local LLM."}),
     ("grundfakt", "exceptions", {"inhalt": "Only two things may run locally in the guest: the speech layer (ASR/TTS) and the RL2 e5 sentence encoder; both ordered by the owner."}),
     ("projekt", "machine-god", {"inhalt": "Goal: the guest equals the host Claude Code configuration (hooks, skills, memory, organs, retrieval), built layer by layer and measured, not claimed."}),

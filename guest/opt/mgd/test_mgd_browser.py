@@ -62,3 +62,10 @@ def test_audit_logs_calls(mb):
     mb.save_consent({"example.org": "read"})
     mb.handle_call({"tool": "navigate", "args": {"url": "https://example.org", "tabId": 1}})
     assert "example.org" in open(mb.AUDIT).read()
+
+
+def test_notify_user_popup_without_consent(mb, monkeypatch):
+    sent = []
+    monkeypatch.setattr(mb.subprocess, "Popen", lambda argv, **k: sent.append(argv))
+    code, r = mb.handle_call({"tool": "notify_user", "args": {"message": "please log into WhatsApp"}})
+    assert code == 200 and sent and sent[0][0] == "notify-send" and "WhatsApp" in sent[0][-1] and mb.calls == []

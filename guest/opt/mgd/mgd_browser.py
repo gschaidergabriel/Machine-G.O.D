@@ -7,12 +7,13 @@ Rules (all enforced here, on the host, not by the guest):
 - tabs are only touched when this bridge opened/navigated them itself (tabId -> host map), never a tab it does not know
 - no screenshots/zoom (Retina rule: text only), no javascript_tool, no file upload, no tab closing
 - every call is logged (host, tool, short args) to ~/mgd/eos/run/browser-audit.jsonl
-CLI: mgd_browser.py status | allow HOST read|write | deny HOST | serve [PORT]"""
+- notify_user {message}: desktop popup for the human (log in, captcha); the guest never types passwords\nCLI: mgd_browser.py status | allow HOST read|write | deny HOST | serve [PORT]"""
 import glob
 import json
 import os
 import re
 import socket
+import subprocess
 import struct
 import sys
 import time
@@ -110,8 +111,21 @@ def check(tool, args):
     return None, "tool %r not allowed" % tool
 
 
+def notify_user(message):
+    """A popup on the host desktop: the guest asks the human for something only he can do (log in, solve a captcha)."""
+    msg = " ".join(str(message).split())[:300] or "Machine God needs you"
+    audit(tool="notify_user", message=msg)
+    try:
+        subprocess.Popen(["notify-send", "-a", "Machine God", "-u", "critical", "Machine God needs you", msg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+    return 200, {"result": "popup sent", "message": msg}
+
+
 def handle_call(body):
     tool, args = body.get("tool", ""), dict(body.get("args") or {})
+    if tool == "notify_user":
+        return notify_user(args.get("message", ""))
     host, why = check(tool, args)
     short = {k: str(v)[:160] for k, v in args.items()}
     if why:

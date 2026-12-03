@@ -66,3 +66,9 @@ mgd-pulse.service	/etc/systemd/system/mgd-pulse.service	0644
 stage/pulse/mg-pulse	/opt/mgd/bin/mg-pulse	0755
 opt/mgd/bin/mgd-browser-call	/opt/mgd/bin/mgd-browser-call	0755
 opt/mgd/test_mgd_browser.py	/opt/mgd/test_mgd_browser.py	0755
+opt/mgd/knowledge/re/LICENSE	/opt/mgd/knowledge/re/LICENSE	0644
+opt/mgd/knowledge/re/README.md	/opt/mgd/knowledge/re/README.md	0644
+opt/mgd/knowledge/re/by-app.md	/opt/mgd/knowledge/re/by-app.md	0644
+opt/mgd/knowledge/re/is-it-rea.md	/opt/mgd/knowledge/re/is-it-rea.md	0644
+opt/mgd/knowledge/re/rea-vs-craft-anything.md	/opt/mgd/knowledge/re/rea-vs-craft-anything.md	0644
+opt/mgd/knowledge/re/what-is-rea.md	/opt/mgd/knowledge/re/what-is-rea.md	0644
