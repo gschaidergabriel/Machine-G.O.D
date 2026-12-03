@@ -161,6 +161,10 @@ class ECA:
         self.hist = (self.hist + [[x, fired, A]])[-3:]
         rec["verdict"] = self.verdict()  # derived from history, not part of the hash
         self.receipts.append(rec)
+        if len(self.receipts) > 256:
+            self.receipts = self.receipts[-256:]
+        if len(self.seen) > 4096:
+            self.seen = set(list(self.seen)[-4096:])
         return rec
 
     def _propose(self):
@@ -194,6 +198,8 @@ class ECA:
     def verdict(self):
         if self.steps_left <= 0:
             return "BUDGET_EXHAUSTED"
+        if not self.hist:
+            return "RUNNING"
         x = self.hist[-1][0]
         key = digest([sorted((k, round(v, 4)) for k, v in x.items()), digest(self.state),
                       self.armed, round(self.F, 3), self.refr, self.chain])
@@ -219,13 +225,17 @@ class ECA:
         return "LIMIT"
 
     # ---- permanence -------------------------------------------------------------------------------
-    def snapshot(self):
+    def refill(self):
+        self.steps_left = self.cfg["total_steps"]
+
+    def snapshot(self, keep=64):
         """JSON-clean image of the persistent superposition state; restore() continues the hash chain."""
+        receipts = self.receipts[-keep:] if keep else self.receipts
         return deepcopy({"variant": self.variant, "cfg": self.cfg, "targets": self.targets, "f": self.f,
                          "F": self.F, "refr": self.refr, "armed": self.armed, "pressure": self.pressure,
                          "P": self.P, "steps_left": self.steps_left, "n": self.n, "chain": self.chain,
                          "used": sorted(self.used), "state": self.state, "hist": self.hist,
-                         "seen": sorted(self.seen), "pkey": self._pkey, "receipts": self.receipts,
+                         "seen": sorted(self.seen), "pkey": self._pkey, "receipts": receipts,
                          "allow": sorted(self.allow)})
 
     @classmethod

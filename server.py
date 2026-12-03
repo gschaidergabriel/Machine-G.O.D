@@ -8,9 +8,12 @@ from fas import assemble, demo_state
 from fas.language import CONCEPTS, ALL_CAPS
 from fas.workspace import Workspace
 from fas.host_port import HostPort
+from fas.eca import ECA
+from fas.eca_store import ECAStore
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("MG_FASGWT_PORT", "8482"))
 DB = os.environ.get("MG_FASGWT_DB", os.path.expanduser("~/.local/share/machine-god/fas-gwt.sqlite"))
+ECA_DB = os.environ.get("MG_FASGWT_ECA_DB", os.path.expanduser("~/.local/share/machine-god/fas-eca.sqlite"))
 CELL_CONCEPT = {"G1": "novelty", "G2": "uncertain", "G3": "context", "G4": "novelty", "G5": "conflict",
                 "G6": "test", "G7": "hypothesis", "G8": "memory", "G9": "novelty", "G10": "context"}
 EXTRA = ("memory", "context", "observation")  # fixed trusted companions so the competition has more than one candidate
@@ -41,6 +44,19 @@ class Organ:
         self.ws = Workspace(DB, allow=ALL_CAPS, max_depth=2)
         self.port = HostPort(self.ws)
         self.last_t = self.ws._get()["t"]
+        self.eca_off = os.environ.get("MG_FASGWT_ECA_OFF", "0") == "1"
+        # Build ECA pool from distinct concepts in CELL_CONCEPT + EXTRA + "quiet"
+        concepts = set(CELL_CONCEPT.values()) | set(EXTRA) | {"quiet"}
+        pool = [{"wire": assemble("REMEMBER @" + c), "concept": c} for c in concepts if c in CONCEPTS]
+        # Try to restore ECA from store, otherwise create new
+        store = ECAStore(ECA_DB) if not self.eca_off else None
+        if store:
+            self.eca = store.load(pool, allow=("memory.write",))
+            if self.eca is None:
+                self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
+        else:
+            self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
+        self._last_eca_eval, self.eca_errors = 0.0, 0
     def now(self):
         return max(time.time(), self.last_t)
     def observe(self, body):
@@ -50,20 +66,64 @@ class Organ:
         o = frame_to_observe(body.get("frame") or {}, self.now(), self.last_t)
         parent = self.ws.observe(event_key=key, **o)
         self.last_t = max(self.last_t, o["t"])
+        # ECA integration
+        if not self.eca_off:
+            evidence = {e["concept"]: clamp(e["weight"] / 1000.0, 0, 1) for e in o.get("evidence", [])}
+            def _obs():
+                self.eca.refill()
+                self.eca.observe(evidence)
+                self.eca.evaluate()
+            self._eca_run(_obs)
         return parent
     def tick(self):
         """event loop part: wake only at the computed crossing, never a watchdog thought."""
+        self.eca_tick()
         due = self.ws.next_due()
         if due is not None and time.time() >= due:
             self.last_t = max(self.last_t, time.time())
             return self.ws.step(self.last_t)
+    def eca_verdict(self):
+        return self.eca.receipts[-1]["verdict"] if self.eca.receipts else "RUNNING"
+    def eca_tick(self):
+        """endogenous part: only while the last verdict is RUNNING, at most once per second; silent once STABLE/STALLED."""
+        if self.eca_off or self.eca_verdict() != "RUNNING" or time.time() - self._last_eca_eval < 1.0:
+            return
+        self._last_eca_eval = time.time()
+        self._eca_run(lambda: self.eca.evaluate())
+    def _eca_run(self, fn):
+        try:
+            fn()
+            ECAStore(ECA_DB).save(self.eca)
+        except Exception:  # shadow layer must never break the workspace
+            self.eca_errors += 1
     def status(self):
         kinds = {}
         for _id, raw in self.ws.db.execute("SELECT id,payload FROM eea_events"):
             k = json.loads(raw)["kind"]
             kinds[k] = kinds.get(k, 0) + 1
+        # ECA status
+        if self.eca_off or self.eca is None:
+            eca_status = {"mode": "off"}
+        else:
+            rec = self.eca.receipts[-1] if self.eca.receipts else None
+            # top_concepts: 3 largest field values
+            field_vals = [(CONCEPTS[i], v) for i, v in enumerate(self.eca.f) if v > 0]
+            top_concepts = sorted(field_vals, key=lambda t: -t[1])[:3]
+            eca_status = {
+                "mode": "SHADOW",
+                "authority": "none",
+                "variant": self.eca.variant,
+                "n": self.eca.n,
+                "verdict": self.eca_verdict(), "errors": self.eca_errors,
+                "A": rec.get("A") if rec else None,
+                "F": round(self.eca.F, 6),
+                "fires": sum(1 for r in self.eca.receipts if r.get("fired")),
+                "top_concepts": top_concepts,
+                "steps_left": self.eca.steps_left
+            }
         return {"ok": True, "mode": "SHADOW", "authority": "none", "events": kinds, "due": self.ws.next_due(),
-                "pending": len(self.port.pending(256)), "halted": bool(self.ws._get()["halted"])}
+                "pending": len(self.port.pending(256)), "halted": bool(self.ws._get()["halted"]),
+                "eca": eca_status}
 
 def make_handler(organ):
     class H(BaseHTTPRequestHandler):
@@ -83,6 +143,10 @@ def make_handler(organ):
                     return self._send(200, organ.status())
                 if self.path == "/pending":
                     return self._send(200, {"ok": True, "events": organ.port.pending(64)})
+                if self.path == "/eca":
+                    eca = organ.status().get("eca", {"mode": "off"})
+                    receipts = organ.eca.receipts[-5:] if organ.eca and organ.eca.receipts else []
+                    return self._send(200, {"ok": True, "eca": eca, "receipts": receipts})
                 self._send(404, {"ok": False, "error": "route"})
             except Exception as e:
                 self._send(500, {"ok": False, "error": type(e).__name__})
@@ -96,6 +160,7 @@ def make_handler(organ):
                 if self.path == "/ack":
                     return self._send(200, {"ok": True, "digest": organ.port.ack(str(b.get("event_id", "")), str(b.get("receipt", "")))})
                 if self.path == "/halt":
+                    organ.eca_off = True
                     organ.ws.halt()
                     return self._send(200, {"ok": True})
                 self._send(404, {"ok": False, "error": "route"})
