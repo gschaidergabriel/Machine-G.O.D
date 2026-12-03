@@ -51,6 +51,16 @@ assert settle(o) == 'STABLE', o.eca_verdict()
 by = {x['id']: x for x in o.self_report()}
 assert by['world_status']['value'] == 'pass' and by['unresolved']['value'] == 0 and by['unresolved_reason']['value'] == 'none'
 assert {m['verdict'] for m in o.moments_list()} >= {'STALLED', 'STABLE'}
+assert o.eca.state['memory'].get('failure') == 'world-health', 'a world change must keep what the organ remembered'
+
+# the real loop: frames every 5 s, health checks at most every 30 s (systemctl is not polled per tick)
+calls = []
+server.W.checks = lambda **kw: calls.append(1) or OK
+o._last_world = o._last_frames = 0.
+for k in range(3):
+    o._last_frames = 0.
+    o.tick()
+assert len(calls) == 1, calls
 
 # unchanged world: no new external observation, no busy loop
 n = o.eca.n

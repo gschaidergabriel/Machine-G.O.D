@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fas.runtime import ENGINE_HASH, demo_state
+from fas import eca
 
 
 def _probe_synthetic_state(organ) -> bool:
@@ -58,6 +59,43 @@ def _probe_host_moment_polls(organ) -> int:
     return organ.moment_polls
 
 
+def _probe_world_status(organ) -> str:
+    """World health status measured by the organ."""
+    return organ.eca.state["test"]["status"] if getattr(organ, "world", False) else "none"
+
+
+def _probe_world_failing(organ) -> str:
+    """Failing world checks."""
+    tokens = getattr(organ, "world_tokens", None)
+    return ":".join(tokens)[:64] if tokens else "none"
+
+
+def _probe_unresolved(organ) -> int:
+    """Open repair parts in the mapped state."""
+    return eca.unresolved(organ.eca.state)
+
+
+def _probe_unresolved_reason(organ) -> str:
+    """Why the open parts stay open."""
+    s = organ.eca.state
+    if s["test"]["status"] != "fail":
+        return "none"
+    parts = []
+    if not s["verified"] or s["revision"] != s["verified"][-1]:
+        parts.append("restore_needs_authority")
+    ev = {"id": s["test"]["id"], "revision": s["test"]["revision"]}
+    if ev not in s["failures"]:
+        parts.append("failure_not_recorded")
+    if "failure" not in s["memory"]:
+        parts.append("failure_not_remembered")
+    return ":".join(parts) if parts else "none"
+
+
+def _probe_grid_source(organ) -> str:
+    """Where GRID frames come from."""
+    return "f3_grid_v2_log" if getattr(organ, "world", False) else "none"
+
+
 PROBES = {
     "host_moment_polls": _probe_host_moment_polls,
     "synthetic_state": _probe_synthetic_state,
@@ -69,6 +107,11 @@ PROBES = {
     "eca_evaluations": _probe_eca_evaluations,
     "grid_frames_seen": _probe_grid_frames_seen,
     "real_grid_state_mapped": _probe_real_grid_state_mapped,
+    "world_status": _probe_world_status,
+    "world_failing": _probe_world_failing,
+    "unresolved": _probe_unresolved,
+    "unresolved_reason": _probe_unresolved_reason,
+    "grid_source": _probe_grid_source,
 }
 
 

@@ -1,10 +1,11 @@
 """Machine God organ mg-fasgwt: the second GWT (FAS x EEA reference Workspace) behind a loopback HTTP seam.
 Single thread, stdlib only, 127.0.0.1 only. SHADOW: authority 'none', no host actions, no network, no LLM. The host (grid/fasgwt.js) pulls /pending and ACKs.
-Synthetic limit (kit v0.3): the FAS interpreter state is demo_state(), not a projection of the real GRID state."""
+With MG_FASGWT_WORLD=1 the state is the measured world (health checks + f3_grid_v2_log frames), otherwise demo_state()."""
 import json, math, os, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fas import assemble, demo_state
+from fas import world as W
 from fas.language import CONCEPTS, ALL_CAPS
 from fas.workspace import Workspace
 from fas.host_port import HostPort
@@ -12,6 +13,18 @@ from fas.eca import ECA
 from fas.eca_store import ECAStore
 from fas.selfmodel import PROBES, verify
 from fas.moments import capture, MomentStore
+
+WORLD_EVERY_S = 30
+FRAMES_EVERY_S = 5
+WORLD_BASE = {
+    "revision": "w-ok",
+    "verified": ["w-ok"],
+    "test": {"id": "world-health", "revision": "w-ok", "status": "unknown"},
+    "heard": None,
+    "memory": {},
+    "failures": [],
+    "outbox": []
+}
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("MG_FASGWT_PORT", "8482"))
 DB = os.environ.get("MG_FASGWT_DB", os.path.expanduser("~/.local/share/machine-god/fas-gwt.sqlite"))
@@ -48,22 +61,40 @@ class Organ:
         self.port = HostPort(self.ws)
         self.last_t = self.ws._get()["t"]
         self.eca_off = os.environ.get("MG_FASGWT_ECA_OFF", "0") == "1"
+        # Read WORLD at construction time (tests set env before import)
+        self.world = os.environ.get("MG_FASGWT_WORLD", "0") == "1" and not self.eca_off
         # Build ECA pool from distinct concepts in CELL_CONCEPT + EXTRA + "quiet"
         concepts = set(CELL_CONCEPT.values()) | set(EXTRA) | {"quiet"}
         pool = [{"wire": assemble("REMEMBER @" + c), "concept": c} for c in concepts if c in CONCEPTS]
+        # When self.world, extend the ECA pool with two more candidates
+        if self.world:
+            pool.append({"concept": "failure", "wire": assemble("IF FAILED RECORD_FAILURE ELSE SKIP END")})
+            pool.append({"concept": "recall", "wire": assemble("IF FAILED REMEMBER @failure ELSE SKIP END")})
         # Try to restore ECA from store, otherwise create new
         store = ECAStore(ECA_DB) if not self.eca_off else None
         if store:
             self.eca = store.load(pool, allow=("memory.write",))
+            if self.eca is not None and self.world and self.eca.state["test"]["id"] != "world-health":
+                self.eca = None  # a stored demo snapshot never leaks its synthetic memory into the measured world
             if self.eca is None:
-                self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
+                initial_state = W.world_state([], WORLD_BASE) if self.world else demo_state()
+                self.eca = ECA(initial_state, pool, allow=("memory.write",), variant="D")
         else:
-            self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
+            initial_state = W.world_state([], WORLD_BASE) if self.world else demo_state()
+            self.eca = ECA(initial_state, pool, allow=("memory.write",), variant="D")
         self._last_eca_eval, self.eca_errors = 0.0, 0
         self.grid_frames_seen = 0
         self.moment_polls = 0  # GET /moments requests served (the organ sees fetches, not what the host does with them)
         self._last_eca_verdict = None
         self.moments_store = MomentStore(MOMENTS_DB) if not self.eca_off else None
+        # World-related attributes
+        self.grid_db = os.environ.get("MG_FASGWT_GRID_DB", os.path.expanduser("~/.local/share/agentzero/unified.db"))
+        self.grid_cursor = W.grid_head(self.grid_db)[0] if self.world else 0
+        self.world_checks = []
+        self.world_tokens = None
+        self.world_status = None
+        self._last_world = 0.0
+        self._last_frames = 0.0
     def now(self):
         return max(time.time(), self.last_t)
     def observe(self, body):
@@ -83,8 +114,42 @@ class Organ:
                 self.eca.evaluate()
             self._eca_run(_obs)
         return parent
+    def world_tick(self, now=None, checks=None):
+        if not self.world:
+            return
+        now = now or time.time()
+        try:
+            # frames
+            fr, self.grid_cursor = W.read_frames(self.grid_db, self.grid_cursor)
+            for f in fr:
+                try:
+                    self.observe({"event_key": f"f3:{f['step']}", "frame": f})
+                except Exception:
+                    self.eca_errors += 1
+            # health: run if checks passed explicitly or if it's time for a health check
+            do_health = checks is not None or (now - self._last_world >= WORLD_EVERY_S)
+            if do_health:
+                if checks is None:
+                    checks = W.checks(grid_db=self.grid_db)
+                self.world_checks, self._last_world = checks, now
+                tokens = W.failing(checks)
+                status = W.world_state(checks, WORLD_BASE)["test"]["status"]
+                if (tokens, status) == (self.world_tokens, self.world_status):
+                    return
+                P = W.surprise(self.world_tokens or [], tokens)
+                self.world_tokens, self.world_status = tokens, status
+                def _fn():
+                    self.eca.refill()
+                    self.eca.observe(W.evidence(checks), state=W.world_state(checks, self.eca.state), P=P)
+                    self.eca.evaluate()
+                self._eca_run(_fn)
+        except Exception:
+            self.eca_errors += 1
     def tick(self):
         """event loop part: wake only at the computed crossing, never a watchdog thought."""
+        if self.world and time.time() - self._last_frames >= FRAMES_EVERY_S:
+            self._last_frames = time.time()
+            self.world_tick()  # frames every FRAMES_EVERY_S; health checks inside only every WORLD_EVERY_S
         self.eca_tick()
         due = self.ws.next_due()
         if due is not None and time.time() >= due:
@@ -140,9 +205,17 @@ class Organ:
                 "top_concepts": top_concepts,
                 "steps_left": self.eca.steps_left
             }
-        return {"ok": True, "mode": "SHADOW", "authority": "none", "events": kinds, "due": self.ws.next_due(),
+        result = {"ok": True, "mode": "SHADOW", "authority": "none", "events": kinds, "due": self.ws.next_due(),
                 "pending": len(self.port.pending(256)), "halted": bool(self.ws._get()["halted"]),
                 "eca": eca_status}
+        if self.world:
+            result["world"] = {
+                "on": self.world,
+                "status": self.world_status,
+                "failing": self.world_tokens,
+                "grid_cursor": self.grid_cursor
+            }
+        return result
 
     def self_report(self):
         """Return a list of self-model claims with probes."""
@@ -161,6 +234,14 @@ class Organ:
                 {"id": "host_moment_polls", "text": "GET /moments requests served this process", "status": "OBSERVED", "probe": "host_moment_polls", "value": PROBES["host_moment_polls"](self)},
                 {"id": "real_grid_state_mapped", "text": "Organ state is a projection of the real GRID state", "status": "OBSERVED", "probe": "real_grid_state_mapped", "value": PROBES["real_grid_state_mapped"](self)},
             ]
+            if self.world:
+                eca_claims += [
+                    {"id": "world_status", "text": "World health status measured by the organ", "status": "OBSERVED", "probe": "world_status", "value": PROBES["world_status"](self)},
+                    {"id": "world_failing", "text": "Failing world checks", "status": "OBSERVED", "probe": "world_failing", "value": PROBES["world_failing"](self)},
+                    {"id": "unresolved", "text": "Open repair parts in the mapped state", "status": "OBSERVED", "probe": "unresolved", "value": PROBES["unresolved"](self)},
+                    {"id": "unresolved_reason", "text": "Why the open parts stay open", "status": "OBSERVED", "probe": "unresolved_reason", "value": PROBES["unresolved_reason"](self)},
+                    {"id": "grid_source", "text": "Where GRID frames come from", "status": "OBSERVED", "probe": "grid_source", "value": PROBES["grid_source"](self)},
+                ]
 
         unknown_claims = [
             {"id": "host_reads_eca", "text": "Host process reads ECA state", "status": "UNKNOWN", "probe": None, "value": None, "why": "the organ cannot see the host"},
