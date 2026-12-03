@@ -144,11 +144,11 @@ RT_SCHEMA_PATH = os.path.join(ROOT, "guest", "opt", "mgd", "rt_schema.sql")
 
 def build_db(out):
     db, made, skipped, ndrop = schema_only(out)
+    db.executescript(open(RT_SCHEMA_PATH).read())   # before the bootstrap rows: the rt_ai trigger then fills rt_fts
     bootstrap(db)
-    db.executescript(open(RT_SCHEMA_PATH).read())
-    db.execute("DROP TABLE IF EXISTS meta")
-    db.execute("CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT)")
-    db.execute("INSERT INTO meta (k, v) VALUES ('rt_version', '1')")
+    db.execute("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)")
+    db.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('rt_version', '1')")
+    db.commit()
     n_tables = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
     rows = {t: db.execute("SELECT count(*) FROM %s" % t).fetchone()[0] for t in ("fehler", "artikel_suchtext", "themen_status", "entityos_arbeitspaket", "durable_memory")}
     ok = db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
