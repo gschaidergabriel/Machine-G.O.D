@@ -1,0 +1,15 @@
+# Laptop install (user unit). Copy to ~/.config/systemd/user/ and adjust the path if the organ lives elsewhere.
+[Unit]
+Description=Machine God second GWT (FAS x EEA) + ECA on the measured world, SHADOW, loopback 127.0.0.1:8482
+[Service]
+ExecStart=/usr/bin/python3 -I %h/mgd-stage/from-vps/machine-god/0.1.3/organs/fas-gwt/server.py
+Environment=MG_FASGWT_PORT=8482
+Environment=MG_FASGWT_WORLD=1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share/machine-god
+PrivateTmp=true
+[Install]
+WantedBy=default.target
