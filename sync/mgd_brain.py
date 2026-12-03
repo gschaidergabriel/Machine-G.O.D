@@ -12,7 +12,7 @@ import sys
 import time
 
 MGD_HOME = os.environ.get("MGD_HOME") or os.path.expanduser("~/mgd")
-HOST_DB = os.environ.get("MGD_HOST_DB") or os.path.expanduser("~/.local/share/agentzero/unified.db")
+HOST_DB = os.environ.get("MGD_UNIFIED_DB") or os.environ.get("MGD_HOST_DB") or os.path.expanduser("~/.local/share/agentzero/unified.db")
 # tables whose schema (let alone rows) does not belong in the guest: credentials, money, private messages, phone and chat bridges
 PRIVATE = re.compile(r"^(kb_zugang|kb_konto|vault_|bank_|free_token|p2p_|phone_|f2_chatgpt_organ|star_telegram|raum_nachricht)")
 VIRTUAL_SHADOW = ("_data", "_idx", "_content", "_docsize", "_config")
@@ -38,7 +38,7 @@ FEHLER_FIELDS = "(id, art, ausloeser_muster, was_passiert, wie_erkannt, wie_verm
 
 ARTICLES = [  # (id, title, text)
     ("arch:what-am-i", "What this system is",
-     "I am Machine God (EntityOS): a Debian guest VM (KVM) that runs the Machine God harness v0.1.2 and the official Claude Code CLI. "
+    "I am Machine God (EntityOS): a Debian guest VM (KVM) that runs the Machine God harness v0.1.3 and the official Claude Code CLI. "
      "Everything runs inside the VM except API-OMNI-BRAIN, the omnipool, a separate host application that the VM reaches through a local relay at "
      "127.0.0.1:8799. All language-model calls go through the omnipool with free models. I am a worker with tools, hooks, skills and memory, "
      "not a person; I report measured facts and say when something is unverified."),

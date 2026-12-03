@@ -88,6 +88,33 @@ def copy_tree(src, dst, skip_dirs=SKIP_DIRS):
             copy_file(os.path.join(dp, fn), os.path.join(dst, os.path.relpath(os.path.join(dp, fn), src)))
 
 
+ROOTFS = os.environ.get("MGD_ROOTFS_TREE", os.path.expanduser("~/mgd/rootfs-tree"))
+
+
+def interp_missing(cmd):
+    """First real program of a hook command (skipping env/flags/VAR=x); returns it if the guest rootfs has no such binary, else None.
+    Shell builtins and a missing rootfs tree never count as missing (fails open)."""
+    import shlex
+    if not os.path.isdir(ROOTFS):
+        return None
+    try:
+        t = shlex.split(cmd)
+    except ValueError:
+        return None
+    i = 0
+    while i < len(t) and (t[i] == "env" or t[i].startswith("-") or "=" in t[i] or (i > 0 and t[i - 1] == "-u")):
+        i += 1
+    if i >= len(t) or t[i] in ("cd", "exec", "test", "[", ":", "true", "export", "source", "."):
+        return None
+    ex = t[i]
+    if ex.startswith("/"):
+        return None if os.path.exists(ROOTFS + ex) else ex
+    for d in ("usr/local/bin", "usr/bin", "bin", "usr/sbin", "sbin"):
+        if os.path.exists(os.path.join(ROOTFS, d, ex)):
+            return None
+    return ex
+
+
 def filter_settings():
     s = json.load(open(os.path.join(SRC, ".claude/settings.json")))
     s = json.loads(json.dumps(s).replace(HOST_HOME, GUEST_HOME))
@@ -108,6 +135,8 @@ def filter_settings():
                 hits = lm.closure_hits(cmd, GUEST, roots=(os.path.join(GUEST, ".claude/star"),))
                 if missing:
                     not_ported.append("- %s: %s :: script not in ported tree (%s)" % (ev, short, missing[0].replace(GUEST, "~")))
+                elif interp_missing(cmd):
+                    not_ported.append("- %s: %s :: program not in guest image (%s)" % (ev, short, interp_missing(cmd)))
                 elif hits:
                     local_lines.append("- %s: %s :: %s in %s" % (ev, short, hits[0][1], hits[0][0].replace(GUEST, "~")))
                 else:

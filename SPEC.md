@@ -1,7 +1,7 @@
 # MGD: Machine God Desktop (EntityOS VM on this laptop)
 
 Goal (Immortal, 2026-11-30): a desktop app. Opening it boots the EntityOS VM; inside the VM runs the already built
-Machine God harness (v0.1.2: `machine-god-core` TUI + the bundled `claude` agent CLI), rebuilt so it equals the
+Machine God harness (v0.1.3: `machine-god-core` TUI + the bundled `claude` agent CLI), rebuilt so it equals the
 Claude Code configuration of this laptop (hooks, skills, CLAUDE.md, memory, MCP/organs). Everything runs INSIDE the VM,
 except API-OMNI-BRAIN (omnipool), which is a separate application on the host and is only CONNECTED to the VM.
 NO local models anywhere (no llama/gguf/ollama/whisper/embedding servers, no 0.8B organ, no "herz"/Titan model calls).
@@ -13,7 +13,7 @@ All language-model calls go to the omnipool.
 - Assets (read-only inputs, copied from the machine-god server, do not modify): `$MGD_ASSETS` (default `~/mgd-stage/from-vps`):
   - `eos/vmlinuz`, `eos/initrd.img`, `eos/rootfs.raw` (1 GiB ext4 label eosroot, Debian 13 cloud kernel 6.12.117, python3.13 with sqlite3/ssl/ctypes,
     systemd, bash, awk, sed, perl; NO ip, curl, git, jq, sqlite3 CLI; virtio_net/virtio_blk are modules, virtiofs/fuse built in, 9p absent)
-  - `machine-god/0.1.2/` (Apache-2.0): `machine-god-core` (Rust TUI, glibc only), `machine-god-bridge-bun`, `grid/`, `reflect/`, `fusion/`, `bridge/`,
+  - `machine-god/0.1.3/` (Apache-2.0): `machine-god-core` (Rust TUI, glibc only), `machine-god-bridge-bun`, `grid/`, `reflect/`, `fusion/`, `bridge/`,
     `node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude` (the native agent CLI, 362 MB)
   - `mg-vm/` run-vm.sh and README (original isolation design: no network; we deliberately deviate, see below)
   - Reference of how the server starts the harness: env `ANTHROPIC_BASE_URL=<omnipool>`, `ANTHROPIC_API_KEY=<pool key>`, `MACHINE_GOD_OMNIPOOL=0`,
@@ -42,7 +42,7 @@ State dir `$MGD_HOME` (default `~/mgd`). Ports: GUI `$MGD_GUI_PORT` (default 885
   The original `eos-agent` (jspace) stays as is.
 - GUI: `mgd-gui` = Python stdlib server in the guest on 0.0.0.0:8851 (reached only via hostfwd): serves a page with a vendored xterm.js
   (npm `@xterm/xterm` + `@xterm/addon-fit`, vendored into `app/vendor/`, no CDN at runtime) and a WebSocket pty bridge (RFC 6455 implemented with stdlib)
-  that runs `machine-god-core` as user `mg` with the env above. Endpoints: `GET /health` JSON `{"vm":"entityos","harness":"machine-god 0.1.2","omnibrain":true|false}`
+  that runs `machine-god-core` as user `mg` with the env above. Endpoints: `GET /health` JSON `{"vm":"entityos","harness":"machine-god 0.1.3","omnibrain":true|false}`
   (omnibrain = a real `/v1/models` round trip to the omnipool succeeded), `GET /api/selftest` runs `claude -p "reply with exactly: pong"` and returns the text,
   `GET /api/config` returns counts of hooks/skills/plugins/MCP servers that the guest actually loaded plus the list of excluded local-model items.
 - Desktop window: `bin/mgd open` starts the VM if needed and opens `google-chrome --app=http://127.0.0.1:$MGD_GUI_PORT --class=MGD
@@ -86,6 +86,6 @@ The first run therefore must keep `guest/` extensible: units are listed in `gues
 
 ## Interface contracts between units (parallel work depends on these exact names)
 - GUEST owns `guest/**`. It provides `guest/MANIFEST`: one line per file, tab separated: `<path relative to guest/>\t<absolute path inside the guest>\t<octal mode>`. Includes the three systemd units, `mgd-gui.py`, `mg-env`, `claude` link target info, and the xterm assets copied from `app/vendor/` (listed with a path starting `../app/vendor/`).
-- IMAGE owns `image/**`. `image/build_image.sh` (env MGD_HOME, MGD_ASSETS) builds `$MGD_HOME/eos/rootfs-mgd.img` from `$MGD_ASSETS/eos/rootfs.raw`, injects `$MGD_ASSETS/machine-god/0.1.2` to `/opt/machine-god` (without `node_modules` other than `@anthropic-ai`), every file listed in `guest/MANIFEST`, enables the units by symlink, injects unpacked packages from `$MGD_HOME/debs-root/` (produced by `image/fetch_debs.sh`), and prints `IMAGE_BUILT`.
+- IMAGE owns `image/**`. `image/build_image.sh` (env MGD_HOME, MGD_ASSETS) builds `$MGD_HOME/eos/rootfs-mgd.img` from `$MGD_ASSETS/eos/rootfs.raw`, injects `$MGD_ASSETS/machine-god/0.1.3` to `/opt/machine-god` (without `node_modules` other than `@anthropic-ai`), every file listed in `guest/MANIFEST`, enables the units by symlink, injects unpacked packages from `$MGD_HOME/debs-root/` (produced by `image/fetch_debs.sh`), and prints `IMAGE_BUILT`.
 - SYNC owns `sync/**`. `sync/mgd-sync` (env MGD_HOME) writes `$MGD_HOME/stage/home-mg/`, `$MGD_HOME/stage/LOCAL_MODEL_EXCLUDED.md`, builds `$MGD_HOME/data.img` and prints `SYNC_DONE`. `sync/mgd-audit-local` prints `violations: N` and exits 0 only when N is 0.
 - APP owns `bin/**` and `app/**`. `bin/mgd build` = `image/fetch_debs.sh && sync/mgd-sync && image/build_image.sh`; `audit-local` = `sync/mgd-audit-local`; `up/down/status/open/selftest` implemented in `bin/mgd`; `app/vendor/` holds xterm.js assets; desktop entry installed as in this spec using the icon at `$MGD_HOME/icon/mgd.png` (do not create or change the icon).
