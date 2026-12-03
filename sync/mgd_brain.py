@@ -146,6 +146,12 @@ def build_db(out):
     db, made, skipped, ndrop = schema_only(out)
     db.executescript(open(RT_SCHEMA_PATH).read())   # before the bootstrap rows: the rt_ai trigger then fills rt_fts
     bootstrap(db)
+    cols = [r[1] for r in db.execute("PRAGMA table_info(meta)")]
+    if cols and "k" not in cols:   # the host meta is (key, value); the stick ledger reads (k, v): same rows, stick shape
+        db.execute("ALTER TABLE meta RENAME TO meta_host")
+        db.execute("CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT)")
+        db.execute("INSERT OR IGNORE INTO meta SELECT %s, %s FROM meta_host" % (cols[0], cols[1]))
+        db.execute("DROP TABLE meta_host")
     db.execute("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)")
     db.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('rt_version', '1')")
     db.commit()

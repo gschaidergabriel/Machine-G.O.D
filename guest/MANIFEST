@@ -60,3 +60,7 @@ opt/mgd/mgd-status.py	/opt/mgd/mgd-status.py	0755
 generated/status-cert.pem	/opt/mgd/status/cert.pem	0644
 generated/status-ca.pem	/opt/mgd/status/ca.pem	0644
 generated/status-key.pem	/opt/mgd/status/key.pem	0600
+opt/mgd/rt_schema.sql	/opt/mgd/rt_schema.sql	0644
+opt/mgd/test_mgd_db.py	/opt/mgd/test_mgd_db.py	0755
+mgd-pulse.service	/etc/systemd/system/mgd-pulse.service	0644
+stage/pulse/mg-pulse	/opt/mgd/bin/mg-pulse	0755
