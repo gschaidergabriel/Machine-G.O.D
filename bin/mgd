@@ -49,7 +49,7 @@ cmd_up() {
 mb_up() {
   curl -sf -m 2 "http://127.0.0.1:$MBPORT/health" >/dev/null 2>&1 && return 0
   mkdir -p "$RUN" "$MGD_HOME/minibrowser"
-  setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-minibrowser" "$MBPORT" "$PORT" "$MGD_HOME/minibrowser" >"$RUN/minibrowser.log" 2>&1 &
+  setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-minibrowser" "$MBPORT" "$PORT" "$MGD_HOME/minibrowser" >"$RUN/minibrowser.log" 2>&1 9>&- &
   echo $! >"$RUN/minibrowser.pid"
 }
 
@@ -74,14 +74,24 @@ cmd_status() {
 
 chrome_bin() { for b in google-chrome google-chrome-stable chromium chromium-browser; do command -v "$b" && return 0; done; return 1; }
 
+note() { command -v notify-send >/dev/null && notify-send -a "Machine God" -i machine-god "$1" "${2:-}" 2>/dev/null || true; }  # a desktop click has no terminal: say what happens
+
+gui_open() { pgrep -af -- "--class=MGD" | grep -q -- "chrome.*--app=http://127.0.0.1:$PORT"; }
+
 cmd_open() {
+  mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
+  # one instance only: a second click while the first is booting or open starts nothing
+  flock -n 9 || { note "Machine God is already starting" "The window opens by itself, no second one is started."; return 0; }
+  gui_open && { note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
+  trap 'rc=$?; [ "$rc" -ne 0 ] && note "Machine God could not start" "Run: mgd open (log: $RUN/console.log)"; exit "$rc"' EXIT
+  vm_pid >/dev/null || note "Machine God is starting" "The VM boots in up to 2 minutes, the window opens by itself."
   cmd_up
   for _ in $(seq 1 120); do curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 1; done
   curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || { tail -5 "$RUN/console.log" 2>/dev/null; echo "gui not healthy in 120 s" >&2; return 1; }
   mb_up
-  pgrep -af -- "--class=MGD" | grep -q -- "--app=http://127.0.0.1:$PORT" && return 0
+  gui_open && return 0
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
-  setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 &
+  setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
 }
 
 cmd_selftest() {
