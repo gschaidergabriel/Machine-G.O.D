@@ -40,7 +40,14 @@ def test_ticks_stay_untouched_and_run_alongside():
     assert "workspace" in fired and "idle" in fired
     drive(e, d, clock, 10, pe=0.5)
     clock.t += 31
-    assert "idle" in d.tick()
+    # the daemon's own cadence decides the next loops (since the stick cdaemon v3 an idle thought is followed by a pause);
+    # the EEA must not change it: same loops as an identical run whose EEA saw no prediction error at all
+    e2, d2, _, _, clock2 = mk()
+    clock2.t += 31
+    d2.tick()
+    drive(e2, d2, clock2, 10, pe=0.0)
+    clock2.t += 31
+    assert d.tick() == d2.tick()
 
 
 def test_hybrid_ignition_adds_one_extra_reflection_on_top_of_ticks_and_respects_the_refractory_period():
