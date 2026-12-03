@@ -223,7 +223,7 @@ class Organ:
             eca_claims = []
         else:
             eca_claims = [
-                {"id": "synthetic_state", "text": "ECA state uses demo_state()", "status": "OBSERVED", "probe": "synthetic_state", "value": PROBES["synthetic_state"](self)},
+                {"id": "synthetic_state", "text": "ECA state is the synthetic demo_state()", "status": "OBSERVED", "probe": "synthetic_state", "value": PROBES["synthetic_state"](self)},
                 {"id": "authority", "text": "ECA authority level", "status": "OBSERVED", "probe": "authority", "value": PROBES["authority"](self)},
                 {"id": "allow", "text": "Fixed capability set granted to ECA impulses", "status": "OBSERVED", "probe": "allow", "value": PROBES["allow"](self)},
                 {"id": "mode", "text": "ECA operating mode", "status": "OBSERVED", "probe": "mode", "value": PROBES["mode"](self)},
