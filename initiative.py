@@ -15,7 +15,7 @@ KILL = os.path.expanduser("~/.local/share/machine-god/INITIATIVE_OFF")
 STATE = os.path.expanduser("~/.local/share/machine-god/initiative.json")
 ORGAN = "http://127.0.0.1:8482"
 TERMINAL = {"STABLE", "STALLED", "BUDGET_EXHAUSTED", "CYCLE"}
-MG = os.path.expanduser("~/mgd-stage/from-vps/machine-god/0.1.3")
+MG = os.environ.get("MG_ROOT", os.path.expanduser("~/mgd-stage/from-vps/machine-god/0.1.3"))  # Machine God install with grid/cli.js
 
 
 def fresh_state():
