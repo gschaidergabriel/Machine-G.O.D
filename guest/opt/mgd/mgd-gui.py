@@ -684,6 +684,21 @@ def omni_refresh():
         time.sleep(15)
 
 
+def pool_view():
+    """the pool brain as part of Machine God: smallH router counters (requests, recovered, failed, strikes per model) and the web tools (search/read) state"""
+    out = {"ok": False}
+    try:
+        k = read_key()
+        for name, path in (("smallh", "/api/smallh/status"), ("web", "/api/web/status")):
+            req = urllib.request.Request(BASE + path, headers={"x-api-key": k, "Authorization": "Bearer " + k, "X-Omnipool": "1"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                out[name] = json.loads(r.read().decode())
+        out["ok"] = True
+    except Exception as e:
+        out["error"] = type(e).__name__
+    return out
+
+
 def omnibrain_probe():
     k = read_key()
     try:
@@ -695,7 +710,7 @@ def omnibrain_probe():
 
 
 ANTHROPIC_MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
-DEFAULT_MODEL = "omnipool-auto"
+DEFAULT_MODEL = "omnipool-smallh"   # smallH decides class and role per request, the pool serves it, bad answers move on to the next model
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./:@-]{0,119}$")
 CONNECTORS = {"chatgpt": "ChatGPT bridge", "grok": "Grok bridge", "github": "GitHub connector"}
 CAT = {"t": 0.0, "data": None}
@@ -1733,6 +1748,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, config())
             elif u.path == "/api/immune":
                 self.reply(200, immune_status())
+            elif u.path == "/api/pool":
+                self.reply(200, pool_view())
             elif u.path == "/api/models":
                 self.reply(200, models_view())
             elif u.path == "/api/connectors":

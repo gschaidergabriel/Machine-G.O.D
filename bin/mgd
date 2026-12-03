@@ -23,6 +23,7 @@ cmd_build() {
 }
 
 cmd_up() {
+  omni_up
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
   vm_pid >/dev/null && return 0
@@ -46,6 +47,17 @@ cmd_up() {
 }
 
 # host side of the GUI mini browser (the VM itself has no internet): 127.0.0.1:$MBPORT, answers only the GUI origin
+# the pool brain (API-OMNI-BRAIN) is part of the app: if nothing answers on $OMNI, start the copy that ships with Machine God (poolbrain/API-OMNI-BRAIN.pyz)
+omni_up() {
+  curl -s -m 2 -o /dev/null "http://127.0.0.1:$OMNI/" && return 0
+  local pyz="$ROOT/poolbrain/API-OMNI-BRAIN.pyz"; [ -f "$pyz" ] || return 0
+  mkdir -p "$RUN"
+  setsid nohup nice -n 5 python3 "$pyz" --daemon >"$RUN/poolbrain.log" 2>&1 9>&- &
+  echo $! >"$RUN/poolbrain.pid"
+  for _ in $(seq 1 20); do curl -s -m 2 -o /dev/null "http://127.0.0.1:$OMNI/" && return 0; sleep 1; done
+  echo "pool brain did not start (log: $RUN/poolbrain.log)" >&2
+}
+
 mb_up() {
   curl -sf -m 2 "http://127.0.0.1:$MBPORT/health" >/dev/null 2>&1 && return 0
   mkdir -p "$RUN" "$MGD_HOME/minibrowser"
