@@ -10,6 +10,7 @@ from fas.workspace import Workspace
 from fas.host_port import HostPort
 from fas.eca import ECA
 from fas.eca_store import ECAStore
+from fas.selfmodel import PROBES, verify
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("MG_FASGWT_PORT", "8482"))
 DB = os.environ.get("MG_FASGWT_DB", os.path.expanduser("~/.local/share/machine-god/fas-gwt.sqlite"))
@@ -57,6 +58,7 @@ class Organ:
         else:
             self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
         self._last_eca_eval, self.eca_errors = 0.0, 0
+        self.grid_frames_seen = 0
     def now(self):
         return max(time.time(), self.last_t)
     def observe(self, body):
@@ -66,6 +68,7 @@ class Organ:
         o = frame_to_observe(body.get("frame") or {}, self.now(), self.last_t)
         parent = self.ws.observe(event_key=key, **o)
         self.last_t = max(self.last_t, o["t"])
+        self.grid_frames_seen += 1
         # ECA integration
         if not self.eca_off:
             evidence = {e["concept"]: clamp(e["weight"] / 1000.0, 0, 1) for e in o.get("evidence", [])}
@@ -125,6 +128,33 @@ class Organ:
                 "pending": len(self.port.pending(256)), "halted": bool(self.ws._get()["halted"]),
                 "eca": eca_status}
 
+    def self_report(self):
+        """Return a list of self-model claims with probes."""
+        if self.eca_off or self.eca is None:
+            eca_claims = []
+        else:
+            eca_claims = [
+                {"id": "synthetic_state", "text": "ECA state uses demo_state()", "status": "OBSERVED", "probe": "synthetic_state", "value": PROBES["synthetic_state"](self)},
+                {"id": "authority", "text": "ECA authority level", "status": "OBSERVED", "probe": "authority", "value": PROBES["authority"](self)},
+                {"id": "allow", "text": "Fixed capability set granted to ECA impulses", "status": "OBSERVED", "probe": "allow", "value": PROBES["allow"](self)},
+                {"id": "mode", "text": "ECA operating mode", "status": "OBSERVED", "probe": "mode", "value": PROBES["mode"](self)},
+                {"id": "engine_hash", "text": "Interpreter engine hash (fas.runtime.ENGINE_HASH)", "status": "OBSERVED", "probe": "engine_hash", "value": PROBES["engine_hash"](self)},
+                {"id": "eca_verdict", "text": "Current ECA homeostatic verdict", "status": "OBSERVED", "probe": "eca_verdict", "value": PROBES["eca_verdict"](self)},
+                {"id": "eca_evaluations", "text": "Total ECA evaluations performed", "status": "OBSERVED", "probe": "eca_evaluations", "value": PROBES["eca_evaluations"](self)},
+                {"id": "grid_frames_seen", "text": "GRID frames observed via observe() this process", "status": "OBSERVED", "probe": "grid_frames_seen", "value": PROBES["grid_frames_seen"](self)},
+                {"id": "real_grid_state_mapped", "text": "Organ state is a projection of the real GRID state", "status": "OBSERVED", "probe": "real_grid_state_mapped", "value": PROBES["real_grid_state_mapped"](self)},
+            ]
+
+        unknown_claims = [
+            {"id": "host_reads_eca", "text": "Host process reads ECA state", "status": "UNKNOWN", "probe": None, "value": None, "why": "the organ cannot see the host"},
+        ]
+
+        unmeasurable_claims = [
+            {"id": "consciousness", "text": "Organ is conscious", "status": "UNMEASURABLE", "probe": None, "value": None, "why": "no probe decides it; no claim either way"},
+        ]
+
+        return eca_claims + unknown_claims + unmeasurable_claims
+
 def make_handler(organ):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -147,6 +177,8 @@ def make_handler(organ):
                     eca = organ.status().get("eca", {"mode": "off"})
                     receipts = organ.eca.receipts[-5:] if organ.eca and organ.eca.receipts else []
                     return self._send(200, {"ok": True, "eca": eca, "receipts": receipts})
+                if self.path == "/self":
+                    return self._send(200, {"ok": True, "claims": organ.self_report()})
                 self._send(404, {"ok": False, "error": "route"})
             except Exception as e:
                 self._send(500, {"ok": False, "error": type(e).__name__})
