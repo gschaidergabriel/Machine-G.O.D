@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# mgd-browser: bridge from Machine God (VM) to the user's Chrome (Claude-in-Chrome extension), runs on the HOST.
+# usage: mgd-browser serve [PORT=8865] | allow HOST read|write | deny HOST | status
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec python3 "$ROOT/guest/opt/mgd/mgd_browser.py" "$@"
