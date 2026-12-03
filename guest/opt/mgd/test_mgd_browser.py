@@ -115,3 +115,15 @@ def test_ask_user_needs_question_and_two_options(mb):
     assert mb.handle_call({"tool": "ask_user", "args": {"question": "", "options": ["a", "b"]}})[0] == 400
     assert mb.handle_call({"tool": "ask_user", "args": {"question": "x", "options": ["only"]}})[0] == 400
     assert mb.handle_call({"tool": "ask_result", "args": {"id": "nope"}})[0] == 404
+
+
+def test_own_chrome_backend_shapes(mb, monkeypatch):
+    import mgd_chrome
+    monkeypatch.setattr(mgd_chrome, "ensure", lambda: None)
+    r = mgd_chrome.call("tabs_close_mcp", {"tabId": 1})
+    assert "not allowed" in r["error"]
+    assert "unknown tabId" in mgd_chrome.call("get_page_text", {"tabId": 4242})["error"]
+    mgd_chrome.ids["1001"] = "t1"
+    monkeypatch.setattr(mgd_chrome, "http", lambda path, **k: [{"id": "t1", "webSocketDebuggerUrl": "ws://127.0.0.1:1/x"}])
+    assert "OSError" in mgd_chrome.call("get_page_text", {"tabId": 1001})["error"] or "Error" in mgd_chrome.call("get_page_text", {"tabId": 1001})["error"]
+    assert mb.BACKEND == "own"

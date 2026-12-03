@@ -19,6 +19,7 @@ import struct
 import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mgd_chrome
 import mgd_popup
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -54,7 +55,14 @@ def audit(**kw):
         pass
 
 
+BACKEND = os.environ.get("MGD_BROWSER_BACKEND", "own")   # own = Machine God's own Chrome (mgd_chrome.py); claude = the user's Chrome via the Claude extension sockets
+
+
 def ext_call(tool, args, timeout=60):
+    return mgd_chrome.call(tool, args) if BACKEND == "own" else ext_call_claude(tool, args, timeout)
+
+
+def ext_call_claude(tool, args, timeout=60):
     """One execute_tool round trip on the first native-host socket that answers (4-byte LE length + JSON)."""
     last = "no bridge socket (is Chrome with the Claude extension running? try frank-ext-wake)"
     socks = glob.glob("/tmp/claude-mcp-browser-bridge-%s/*.sock" % os.environ.get("USER", ""))

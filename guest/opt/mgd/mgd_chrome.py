@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""mgd_chrome: Machine God's OWN real Google Chrome (own profile ~/mgd/chrome-agent, visible window) driven over the DevTools protocol.
+It speaks the same tool surface as the browser extension Claude uses (tabs_context_mcp, tabs_create_mcp, navigate, read_page, get_page_text, find,
+computer{left_click,type,key,scroll,wait,hover}, form_input) so the agent's habits carry over. Own code, stdlib only; nothing of any extension is copied.
+The user logs in (Google, WhatsApp, ...) once in THIS window; the session stays in the profile. Host side only. DevTools port is 127.0.0.1 only."""
+import base64, json, os, socket, struct, subprocess, time, urllib.request
+
+HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
+PROFILE = os.path.join(HOME, "chrome-agent")
+PORT = int(os.environ.get("MGD_CHROME_PORT", "9333"))
+BASE = "http://127.0.0.1:%d" % PORT
+ids = {}      # public numeric tabId -> CDP target id
+nxt = [1001]
+
+
+class WS:
+    def __init__(self, url, timeout=30):
+        host, rest = url[5:].split("/", 1)
+        h, p = host.split(":")
+        self.s = socket.create_connection((h, int(p)), timeout=timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(("GET /%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (rest, host, key)).encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            c = self.s.recv(1)
+            if not c:
+                raise OSError("websocket handshake failed")
+            buf += c
+        if b" 101 " not in buf.split(b"\r\n")[0]:
+            raise OSError("websocket refused: " + buf.split(b"\r\n")[0].decode())
+        self.n = 0
+
+    def _read(self, k):
+        d = b""
+        while len(d) < k:
+            c = self.s.recv(k - len(d))
+            if not c:
+                raise EOFError
+            d += c
+        return d
+
+    def send(self, obj):
+        d = json.dumps(obj).encode()
+        m = os.urandom(4)
+        n = len(d)
+        h = b"\x81" + (bytes([0x80 | n]) if n < 126 else b"\xfe" + struct.pack(">H", n) if n < 65536 else b"\xff" + struct.pack(">Q", n))
+        self.s.sendall(h + m + bytes(b ^ m[i % 4] for i, b in enumerate(d)))
+
+    def recv(self):
+        out = b""
+        while True:
+            b0, b1 = self._read(2)
+            n = b1 & 0x7F
+            n = struct.unpack(">H", self._read(2))[0] if n == 126 else struct.unpack(">Q", self._read(8))[0] if n == 127 else n
+            d = self._read(n)
+            if b0 & 0x0F == 8:
+                raise EOFError
+            if b0 & 0x0F in (0, 1, 2):
+                out += d
+                if b0 & 0x80:
+                    return json.loads(out.decode())
+
+    def call(self, method, params=None):
+        self.n += 1
+        self.send({"id": self.n, "method": method, "params": params or {}})
+        while True:
+            m = self.recv()
+            if m.get("id") == self.n:
+                if "error" in m:
+                    raise RuntimeError(m["error"].get("message", "cdp error"))
+                return m.get("result", {})
+
+
+def http(path, method="GET", timeout=5):
+    return json.loads(urllib.request.urlopen(urllib.request.Request(BASE + path, method=method), timeout=timeout).read().decode() or "null")
+
+
+def ensure():
+    """Start Machine God's Chrome (visible) when it is not running."""
+    try:
+        http("/json/version", timeout=1.5)
+        return
+    except OSError:
+        pass
+    os.makedirs(PROFILE, exist_ok=True)
+    subprocess.Popen(["google-chrome", "--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1",
+                      "--remote-allow-origins=http://127.0.0.1", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(40):
+        time.sleep(0.5)
+        try:
+            http("/json/version", timeout=1.5)
+            return
+        except OSError:
+            pass
+    raise RuntimeError("Machine God's Chrome did not start")
+
+
+def target(tab):
+    t = ids.get(str(tab))
+    if not t:
+        raise KeyError("unknown tabId %s" % tab)
+    for x in http("/json/list"):
+        if x["id"] == t:
+            return x
+    raise KeyError("tab %s is closed" % tab)
+
+
+def new_tab(url="about:blank"):
+    ensure()
+    x = http("/json/new?" + urllib.request.quote(url, safe=":/?&=%#"), method="PUT")
+    i = nxt[0]
+    nxt[0] += 1
+    ids[str(i)] = x["id"]
+    return i
+
+
+def ev(w, expr):
+    r = w.call("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": True})
+    if "exceptionDetails" in r:
+        raise RuntimeError(r["exceptionDetails"].get("text", "js error"))
+    return r["result"].get("value")
+
+
+READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};R.els=[];const out=[];
+const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'};
+const inter='a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=checkbox],[contenteditable=true],[contenteditable=""],[tabindex]';
+const walk=(n,d)=>{for(const e of n.children){if(!vis(e))continue;const t=e.matches(inter);
+ if(t||/^(H[1-6]|LI|P|LABEL|TD|TH|SPAN|DIV)$/.test(e.tagName)&&e.children.length===0&&(e.innerText||'').trim()){R.els.push(e);
+  const name=((e.getAttribute('aria-label')||e.innerText||e.value||e.placeholder||e.title||'')+'').replace(/\s+/g,' ').trim().slice(0,100);
+  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+(R.els.length-1):'')+'] '+name)}
+ walk(e,d+1)}};walk(document.body,0);return out.join('\n')})()"""
+BOX_JS = """((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})(%d)"""
+KEYS = {"enter": ("Enter", 13), "tab": ("Tab", 9), "escape": ("Escape", 27), "esc": ("Escape", 27), "backspace": ("Backspace", 8), "delete": ("Delete", 46),
+        "arrowdown": ("ArrowDown", 40), "arrowup": ("ArrowUp", 38), "arrowleft": ("ArrowLeft", 37), "arrowright": ("ArrowRight", 39), "space": (" ", 32)}
+
+
+def mouse(w, x, y, kind="click", n=1):
+    if kind == "hover":
+        return w.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+    for t in ("mousePressed", "mouseReleased"):
+        w.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": "left", "clickCount": n})
+
+
+def xy(w, a):
+    if a.get("ref"):
+        p = ev(w, BOX_JS % int(str(a["ref"]).replace("ref_", "")))
+        if not p:
+            raise KeyError("ref %s not on the page (read_page again)" % a["ref"])
+        return p
+    return a["coordinate"]
+
+
+def key(w, text):
+    for combo in text.split():
+        parts = combo.lower().split("+")
+        mod = (2 if "ctrl" in parts else 0) | (1 if "alt" in parts else 0) | (8 if "shift" in parts else 0)
+        k = parts[-1]
+        name, code = KEYS.get(k, (k, ord(k.upper()) if len(k) == 1 else 0))
+        for t in ("keyDown", "keyUp"):
+            w.call("Input.dispatchKeyEvent", {"type": t, "key": name, "windowsVirtualKeyCode": code, "modifiers": mod, "text": "\r" if name == "Enter" and t == "keyDown" else ""})
+
+
+def computer(w, a):
+    act = a.get("action", "")
+    if act in ("left_click", "double_click", "triple_click", "hover"):
+        x, y = xy(w, a)
+        mouse(w, x, y, "hover" if act == "hover" else "click", {"double_click": 2, "triple_click": 3}.get(act, 1))
+    elif act == "type":
+        w.call("Input.insertText", {"text": a.get("text", "")})
+    elif act == "key":
+        key(w, a.get("text", ""))
+    elif act in ("scroll", "scroll_to"):
+        if act == "scroll_to":
+            xy(w, a)
+        else:
+            x, y = a.get("coordinate", [400, 300])
+            d = {"down": (0, 1), "up": (0, -1), "right": (1, 0), "left": (-1, 0)}[a.get("scroll_direction", "down")]
+            k = 100 * int(a.get("scroll_amount", 3))
+            w.call("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": d[0] * k, "deltaY": d[1] * k})
+    elif act == "wait":
+        time.sleep(min(float(a.get("duration", 1)), 10))
+    else:
+        raise ValueError("action %r not supported (no screenshots by design)" % act)
+    return "%s done" % act
+
+
+def run(tool, a):
+    """-> text result or raises. tabId in a is the public number."""
+    if tool == "tabs_context_mcp":
+        ensure()
+        if a.get("createIfEmpty") and not ids:
+            new_tab()
+        return "tabs: " + ", ".join("tabId %s" % i for i in ids)
+    if tool == "tabs_create_mcp":
+        i = new_tab(a.get("url") or "about:blank")
+        return "created tabId %d" % i
+    if tool == "tabs_close_mcp":
+        raise ValueError("closing tabs is not allowed")
+    ensure()
+    x = target(a["tabId"])
+    w = WS(x["webSocketDebuggerUrl"])
+    try:
+        if tool == "navigate":
+            w.call("Page.navigate", {"url": a["url"] if "://" in a["url"] else "https://" + a["url"]})
+            for _ in range(60):
+                time.sleep(0.5)
+                if ev(w, "document.readyState") in ("complete", "interactive") and ev(w, "location.href") != "about:blank":
+                    break
+            return "navigated tabId %s to %s title %r" % (a["tabId"], ev(w, "location.href"), ev(w, "document.title"))
+        if tool == "get_page_text":
+            return (ev(w, "location.href + '\\n---\\n' + document.body.innerText") or "")[:int(a.get("max_chars", 50000))]
+        if tool == "read_page":
+            return (ev(w, READ_JS) or "")[:int(a.get("max_chars", 50000))]
+        if tool == "find":
+            q = str(a.get("query", "")).lower()
+            return "\n".join(l for l in (ev(w, READ_JS) or "").split("\n") if q in l.lower())[:8000] or "no match"
+        if tool == "form_input":
+            v = json.dumps(a.get("value"))
+            ok = ev(w, "((i,v)=>{const e=window.__mgd&&window.__mgd.els[i];if(!e)return false;e.scrollIntoView({block:'center'});if(e.type==='checkbox')e.checked=!!v;else if(e.tagName==='SELECT'){for(const o of e.options)if(o.value==v||o.text==v)e.value=o.value}else{const p=Object.getPrototypeOf(e),d=Object.getOwnPropertyDescriptor(p,'value');d?d.set.call(e,v):e.textContent=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})(%d,%s)" % (int(str(a["ref"]).replace("ref_", "")), v))
+            return "set" if ok else "ref not found"
+        if tool == "computer":
+            return computer(w, a)
+        raise ValueError("tool %r not supported by Machine God's Chrome" % tool)
+    finally:
+        w.s.close()
+
+
+def call(tool, a):
+    """Same shape the bridge expects from ext_call: {"result": {"content": [{"text": ...}]}} or {"error": ...}."""
+    try:
+        return {"result": {"content": [{"type": "text", "text": run(tool, dict(a))}]}}
+    except Exception as e:
+        return {"error": "%s: %s" % (type(e).__name__, str(e)[:300])}
