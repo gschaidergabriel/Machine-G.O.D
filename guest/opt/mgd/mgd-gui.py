@@ -689,8 +689,8 @@ def pool_view():
     out = {"ok": False}
     try:
         k = read_key()
-        for name, path in (("smallh", "/api/smallh/status"), ("web", "/api/web/status")):
-            req = urllib.request.Request(BASE + path, headers={"x-api-key": k, "Authorization": "Bearer " + k, "X-Omnipool": "1"})
+        for name, path, post in (("smallh", "/api/smallh/status", None), ("web", "/api/web/status", b"{}")):
+            req = urllib.request.Request(BASE + path, post, {"x-api-key": k, "Authorization": "Bearer " + k, "X-Omnipool": "1", "Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=5) as r:
                 out[name] = json.loads(r.read().decode())
         out["ok"] = True
