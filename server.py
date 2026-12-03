@@ -11,10 +11,12 @@ from fas.host_port import HostPort
 from fas.eca import ECA
 from fas.eca_store import ECAStore
 from fas.selfmodel import PROBES, verify
+from fas.moments import capture, MomentStore
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("MG_FASGWT_PORT", "8482"))
 DB = os.environ.get("MG_FASGWT_DB", os.path.expanduser("~/.local/share/machine-god/fas-gwt.sqlite"))
 ECA_DB = os.environ.get("MG_FASGWT_ECA_DB", os.path.expanduser("~/.local/share/machine-god/fas-eca.sqlite"))
+MOMENTS_DB = os.environ.get("MG_FASGWT_MOMENTS_DB", ECA_DB)
 CELL_CONCEPT = {"G1": "novelty", "G2": "uncertain", "G3": "context", "G4": "novelty", "G5": "conflict",
                 "G6": "test", "G7": "hypothesis", "G8": "memory", "G9": "novelty", "G10": "context"}
 EXTRA = ("memory", "context", "observation")  # fixed trusted companions so the competition has more than one candidate
@@ -59,6 +61,8 @@ class Organ:
             self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
         self._last_eca_eval, self.eca_errors = 0.0, 0
         self.grid_frames_seen = 0
+        self._last_eca_verdict = None
+        self.moments_store = MomentStore(MOMENTS_DB) if not self.eca_off else None
     def now(self):
         return max(time.time(), self.last_t)
     def observe(self, body):
@@ -97,6 +101,17 @@ class Organ:
         try:
             fn()
             ECAStore(ECA_DB).save(self.eca)
+            # Capture moment on terminal verdict transition
+            if not self.eca_off and self.moments_store:
+                verdict = self.eca_verdict()
+                terminal = verdict in ("STABLE", "STALLED", "BUDGET_EXHAUSTED", "CYCLE")
+                if terminal and self._last_eca_verdict != verdict:
+                    try:
+                        mom = capture(self.eca, self.self_report())
+                        self.moments_store.add(mom)
+                    except Exception:
+                        self.eca_errors += 1
+                self._last_eca_verdict = verdict
         except Exception:  # shadow layer must never break the workspace
             self.eca_errors += 1
     def status(self):
@@ -155,6 +170,16 @@ class Organ:
 
         return eca_claims + unknown_claims + unmeasurable_claims
 
+    def moments_list(self):
+        if self.eca_off or not self.moments_store:
+            return []
+        return self.moments_store.list()
+
+    def moment(self, mid: str):
+        if self.eca_off or not self.moments_store:
+            return None
+        return self.moments_store.get(mid)
+
 def make_handler(organ):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -179,6 +204,12 @@ def make_handler(organ):
                     return self._send(200, {"ok": True, "eca": eca, "receipts": receipts})
                 if self.path == "/self":
                     return self._send(200, {"ok": True, "claims": organ.self_report()})
+                if self.path == "/moments":
+                    return self._send(200, {"ok": True, "moments": organ.moments_list()})
+                if self.path.startswith("/moment?"):
+                    mid = self.path.split("?", 1)[1].split("=", 1)[-1]
+                    m = organ.moment(mid)
+                    return self._send(200, {"ok": True, "moment": m} if m else {"ok": False, "error": "not found"})
                 self._send(404, {"ok": False, "error": "route"})
             except Exception as e:
                 self._send(500, {"ok": False, "error": type(e).__name__})
