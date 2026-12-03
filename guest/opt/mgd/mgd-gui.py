@@ -17,6 +17,15 @@ STATIC = {"/static/xterm.js": ("vendor/xterm/xterm.js", "application/javascript"
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 LOCAL_MODEL_RE = re.compile(r"(?i)llama|ollama|whisper|vosk|gguf|vllm|llama-server")
 
+def _read_harness_version():
+    try:
+        with open("/opt/machine-god/package.json") as f:
+            return json.load(f).get("version", "unknown")
+    except Exception:
+        return "unknown"
+
+HARNESS_VERSION = _read_harness_version()
+
 
 def read_key():
     try:
@@ -503,6 +512,25 @@ def auth_set(m):
     return 200, auth_view()
 
 
+def _bridge_trace():
+    try:
+        return open(os.path.join(HOME, ".machine-god", "extra-models.log")).read().strip().splitlines()[-1][:300]
+    except (OSError, IndexError):
+        return None
+
+
+def extra_models():
+    """usable omnipool classes (+ the current model when it is not a Claude name) for the /model picker; [] if the catalog is unreachable"""
+    try:
+        extra = [x["id"] for g in catalog()["groups"] if g["group"] == "omnibrain" for x in g["models"] if x.get("usable")]
+    except Exception:
+        extra = []
+    cur = model_get()
+    if cur not in ANTHROPIC_MODELS and cur not in extra:
+        extra.append(cur)
+    return extra
+
+
 def child_env():
     e = dict(os.environ)
     e.update(HOME=HOME, TERM="xterm-256color", PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
@@ -518,6 +546,7 @@ def child_env():
         except OSError:
             pass
         e["ANTHROPIC_MODEL"] = model_get()
+        e["MG_EXTRA_MODELS"] = ",".join(extra_models())   # non-Claude routes for the in-chat /model picker (the bridge appends them to the CLI's own list)
     else:   # subscription route: the CLI uses its own login, so nothing of ours may override it
         for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL"):
             e.pop(v, None)
@@ -546,7 +575,7 @@ def omnibrain_probe():
 
 
 ANTHROPIC_MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
-DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_MODEL = "omnipool-auto"
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./:@-]{0,119}$")
 CONNECTORS = {"chatgpt": "ChatGPT bridge", "grok": "Grok bridge", "github": "GitHub connector"}
 CAT = {"t": 0.0, "data": None}
@@ -755,7 +784,7 @@ def config():
         ver = ""
     return {"hooks_loaded": loaded, "skills_loaded": skills, "plugins_loaded": sum(1 for v in (s.get("enabledPlugins") or {}).values() if v),
             "mcp_servers": mcp, "claude_md": os.path.isfile(cmd) and os.path.getsize(cmd) > 0, "local_model_processes": procs,
-            "excluded": excl, "harness": "machine-god 0.1.2", "cli_version": ver}
+            "excluded": excl, "harness": "machine-god " + HARNESS_VERSION, "cli_version": ver, "extra_models": extra_models(), "bridge_models_trace": _bridge_trace()}
 
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Machine God (EntityOS)</title>
@@ -951,7 +980,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/":
                 self.reply(200, PAGE, "text/html; charset=utf-8")
             elif u.path == "/health":
-                self.reply(200, {"vm": "entityos", "harness": "machine-god 0.1.2", "omnibrain": OMNI["ok"]})
+                self.reply(200, {"vm": "entityos", "harness": "machine-god " + HARNESS_VERSION, "omnibrain": OMNI["ok"]})
             elif u.path == "/api/selftest":
                 self.reply(200, selftest())
             elif u.path == "/api/config":

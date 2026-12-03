@@ -92,16 +92,33 @@ PY
 
 cmd_install_desktop() {
   mkdir -p "$HOME/.local/share/applications" "$HOME/Desktop"
+  local icon_dest="$HOME/.local/share/icons/hicolor/256x256/apps/machine-god.png"
+  mkdir -p "$(dirname "$icon_dest")"
+  if [ ! -f "$icon_dest" ]; then
+    local vendor="$ROOT/image/icon/machine-god-512.png"
+    if command -v python3 >/dev/null && python3 -c "from PIL import Image" 2>/dev/null; then
+      python3 -c "
+from PIL import Image
+import sys
+src = sys.argv[1]; dst = sys.argv[2]
+img = Image.open(src)
+img.resize((256, 256), Image.LANCZOS).save(dst)
+" "$vendor" "$icon_dest"
+    else
+      cp "$vendor" "$icon_dest"
+    fi
+  fi
   local f
   for f in "$HOME/.local/share/applications/mgd.desktop" "$HOME/Desktop/mgd.desktop"; do
     cat >"$f" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Machine God (EntityOS)
-Comment=EntityOS VM with the Machine God harness
+Name=Machine God
+GenericName=EntityOS terminal (v0.1.3)
+Comment=Machine God 0.1.3 in the EntityOS VM, models via API-OMNI-BRAIN
 Exec=$ROOT/bin/mgd open
-Icon=$MGD_HOME/icon/mgd.png
+Icon=$icon_dest
 Terminal=false
 StartupWMClass=MGD
 Categories=Development;System;

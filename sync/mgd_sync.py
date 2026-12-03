@@ -16,8 +16,22 @@ MGD_HOME = os.environ.get("MGD_HOME") or os.path.expanduser("~/mgd")
 SRC = os.environ.get("MGD_SRC_HOME") or os.path.expanduser("~")
 STAGE = os.path.join(MGD_HOME, "stage")
 GUEST = os.path.join(STAGE, "home-mg")
-HOST_HOME, GUEST_HOME = "/home/immortal369", "/home/mg"
-MEMORY_SRC = os.path.join(SRC, ".claude/projects/-home-immortal369-repos-github-all-agentzero-2026-08-22-prototype/memory")
+HOST_HOME = os.environ.get("MGD_HOST_HOME") or os.path.expanduser("~")
+GUEST_HOME = "/home/mg"
+
+def _project_dir_name(path):
+    """Claude's project-dir naming rule: cwd with / and . replaced by -"""
+    return "-" + path.lstrip("/").replace("/", "-").replace(".", "-")
+
+_default_memory_project = "-home-immortal369-repos-github-all-agentzero-2026-08-22-prototype"
+_memory_project = os.environ.get("MGD_MEMORY_SRC")
+if _memory_project:
+    pass
+elif HOST_HOME == "/home/immortal369":
+    _memory_project = _default_memory_project
+else:
+    _memory_project = _project_dir_name(HOST_HOME)
+MEMORY_SRC = os.path.join(SRC, ".claude/projects", _memory_project, "memory")
 SKIP_DIRS = {"rl2", "emb", "run", "__pycache__", ".git", "node_modules", "backups"}
 SKIP_FILE = re.compile(r"(?i)\.(db|sqlite3?|npz|npy|gguf|log|pyc)$|\.db-|\.bak|\.backup")
 SECRET_NAME = re.compile(r"(?i)keys?\.env|\.key$|\.pem$|cookie|token|secret|credential|id_rsa|id_ed25519|vault|last-resort|\.ssh|\.netrc|\.gnupg|auth\.json")
@@ -74,6 +88,33 @@ def copy_tree(src, dst, skip_dirs=SKIP_DIRS):
             copy_file(os.path.join(dp, fn), os.path.join(dst, os.path.relpath(os.path.join(dp, fn), src)))
 
 
+ROOTFS = os.environ.get("MGD_ROOTFS_TREE", os.path.expanduser("~/mgd/rootfs-tree"))
+
+
+def interp_missing(cmd):
+    """First real program of a hook command (skipping env/flags/VAR=x); returns it if the guest rootfs has no such binary, else None.
+    Shell builtins and a missing rootfs tree never count as missing (fails open)."""
+    import shlex
+    if not os.path.isdir(ROOTFS):
+        return None
+    try:
+        t = shlex.split(cmd)
+    except ValueError:
+        return None
+    i = 0
+    while i < len(t) and (t[i] == "env" or t[i].startswith("-") or "=" in t[i] or (i > 0 and t[i - 1] == "-u")):
+        i += 1
+    if i >= len(t) or t[i] in ("cd", "exec", "test", "[", ":", "true", "export", "source", "."):
+        return None
+    ex = t[i]
+    if ex.startswith("/"):
+        return None if os.path.exists(ROOTFS + ex) else ex
+    for d in ("usr/local/bin", "usr/bin", "bin", "usr/sbin", "sbin"):
+        if os.path.exists(os.path.join(ROOTFS, d, ex)):
+            return None
+    return ex
+
+
 def filter_settings():
     s = json.load(open(os.path.join(SRC, ".claude/settings.json")))
     s = json.loads(json.dumps(s).replace(HOST_HOME, GUEST_HOME))
@@ -94,6 +135,8 @@ def filter_settings():
                 hits = lm.closure_hits(cmd, GUEST, roots=(os.path.join(GUEST, ".claude/star"),))
                 if missing:
                     not_ported.append("- %s: %s :: script not in ported tree (%s)" % (ev, short, missing[0].replace(GUEST, "~")))
+                elif interp_missing(cmd):
+                    not_ported.append("- %s: %s :: program not in guest image (%s)" % (ev, short, interp_missing(cmd)))
                 elif hits:
                     local_lines.append("- %s: %s :: %s in %s" % (ev, short, hits[0][1], hits[0][0].replace(GUEST, "~")))
                 else:
@@ -168,7 +211,12 @@ def sync():
         copy_tree(os.path.join(SRC, ".claude", sub), os.path.join(GUEST, ".claude", sub))
     # RL2 code (the generic skip of directories named rl2 is meant for the huge state dir star/rl2, not for the code)
     copy_tree(os.path.join(SRC, ".claude/star/modules/rl2"), os.path.join(GUEST, ".claude/star/modules/rl2"), skip_dirs={"__pycache__", ".git"})
-    copy_tree(MEMORY_SRC, os.path.join(GUEST, ".claude/projects/-home-mg-workspace/memory"), skip_dirs=set())
+    mem_dst = os.path.join(GUEST, ".claude/projects/-home-mg-workspace/memory")
+    if os.path.isdir(MEMORY_SRC):
+        copy_tree(MEMORY_SRC, mem_dst, skip_dirs=set())
+    else:
+        say("WARN memory source not found: %s" % MEMORY_SRC)
+        os.makedirs(mem_dst, exist_ok=True)
     settings, kept, local_lines, not_ported = filter_settings()
     os.makedirs(os.path.join(GUEST, ".claude"), exist_ok=True)
     json.dump(settings, open(os.path.join(GUEST, ".claude/settings.json"), "w"), indent=2)

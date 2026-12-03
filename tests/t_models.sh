@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# CHECK models: default model is claude-sonnet-5-5, the catalog is grouped (anthropic, omnibrain, providers), a click-equivalent switch persists and reverts, connector switches exist
+# CHECK models: default model is omnipool-auto, the catalog is grouped (anthropic, omnibrain, providers), a click-equivalent switch persists and reverts, connector switches exist
 . "$(dirname "$0")/lib.sh"; need_up
 J() { curl -sf -m 60 "$@"; }
 J "$GUI/api/models" | python3 -c '
 import sys, json
 d = json.load(sys.stdin); g = [x["group"] for x in d["groups"]]
-assert d["current"] == d["default"] == "claude-sonnet-5-5", d["current"]
+assert d["current"] == d["default"] == "omnipool-auto", d["current"]
 assert g[:2] == ["anthropic", "omnibrain"] and d["ok"] and len(g) >= 4, g
 assert [m["id"] for m in d["groups"][0]["models"]][:1] == ["claude-sonnet-5-5"]' || fail "models catalog"
 J -X POST -H "X-MGD: 1" "$GUI/api/model?set=claude-opus-5-5" >/dev/null || fail "switch model"
