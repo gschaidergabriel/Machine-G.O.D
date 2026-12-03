@@ -82,15 +82,24 @@ def tabs():
     return [{"id": x["id"], "title": x.get("title", "")[:80], "url": x.get("url", "")[:300]} for x in mgd_chrome.http("/json/list") if x.get("type") == "page"]
 
 
+def _shot(w2):
+    """One still frame (the screencast sends nothing while the page is idle, so an idle view would stay blank)."""
+    m = w2.call("Page.getLayoutMetrics")["cssVisualViewport"]
+    d = w2.call("Page.captureScreenshot", {"format": "jpeg", "quality": 55})["data"]
+    return ("data: " + json.dumps({"w": m["clientWidth"], "h": m["clientHeight"], "img": d}) + "\n\n").encode()
+
+
 def stream(write, tid):
     """SSE: one JPEG frame per message until the client goes away. write(bytes) raises when the client is gone."""
     mc, x = _page(tid)
     w = mc.WS(x["webSocketDebuggerUrl"], timeout=30)
+    w2 = mc.WS(x["webSocketDebuggerUrl"], timeout=30)
     try:
+        w.call("Page.bringToFront")   # a background tab renders no frames; the user opened this view on purpose
         w.call("Page.startScreencast", {"format": "jpeg", "quality": 55, "maxWidth": 1400, "maxHeight": 1000, "everyNthFrame": 1})
         while True:
-            if not select.select([w.s], [], [], 10)[0]:
-                write(b": keepalive\n\n")
+            if not select.select([w.s], [], [], 2)[0]:
+                write(_shot(w2))
                 continue
             m = w.recv()
             if m.get("method") == "Page.screencastFrame":
@@ -105,6 +114,7 @@ def stream(write, tid):
         except Exception:
             pass
         w.s.close()
+        w2.s.close()
 
 
 def to_url(v):
