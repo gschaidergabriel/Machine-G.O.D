@@ -74,12 +74,14 @@ class ECA:
         self.hist, self.receipts, self.seen, self._pkey = [], [], set(), None
 
     # ---- inputs -----------------------------------------------------------------------------
-    def observe(self, evidence=None, *, test=None, P=None):
-        """External input: concept->amount, optional new test observation, optional prediction error."""
+    def observe(self, evidence=None, *, test=None, P=None, state=None):
+        """External input: concept->amount, optional new test observation or whole new (measured) state, optional prediction error."""
         for k, v in (evidence or {}).items():
             if k not in CONCEPTS or not 0 <= v <= 1:
                 raise ValueError("evidence")
-        s = deepcopy(self.state)
+        s = deepcopy(self.state if state is None else state)
+        if state is not None:
+            validate_state(s)
         if test is not None:
             s["test"] = test
             validate_state(s)
