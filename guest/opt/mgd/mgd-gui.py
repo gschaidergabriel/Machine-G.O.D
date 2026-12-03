@@ -1441,6 +1441,7 @@ function setRow(label,id,note,go){const r=RC("div","set-row");const b=RC("button
 function renderSettings(){const box=document.getElementById("p-settings");if(!box.classList.contains("on"))return;box.innerHTML="";
 if(PROFILE_SUBPAGE)return renderProfile();
 if(DEVICES_SUBPAGE)return renderDevices();
+if(PHONE_SUBPAGE)return renderPhoneBridge();
 const nav=RC("div","term-sec");nav.appendChild(RC("h3",null,"SETTINGS"));
 nav.appendChild(setRow("Profile","s-profile","Your name, language, bio, birth date, occupation, use cases and approvals",()=>{PROFILE_SUBPAGE=true;renderSettings()}));
 const bdev=setRow("Devices","s-devices","Retina device approvals (video, audio) and the live Okulus reflections",()=>{DEVICES_SUBPAGE=true;renderSettings()});nav.appendChild(bdev);
@@ -1479,7 +1480,7 @@ box.appendChild(ap);
 const sv=RC("div","term-sec");const f=RC("div","sec-foot");const bsave=RC("button","term-btn","Save profile");bsave.id="s-save";bsave.onclick=saveProfile;f.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";f.appendChild(mprof);sv.appendChild(f);
 sv.appendChild(RC("div","term-note","The Console reads the profile when it starts: name and language always; occupation, use cases and bio only with 'use my profile'; the age only with 'use my age'. Reload this page to restart it with a changed profile."));
 box.appendChild(sv);fillProfile(d)}
-let DEVICES_SUBPAGE=false,OKULUS_TIMER=null,OKULUS_AFTER=0;
+let DEVICES_SUBPAGE=false,OKULUS_TIMER=null,OKULUS_AFTER=0,PHONE_SUBPAGE=false,PHONE_TIMER=null;
 const POSTJ=(u,b)=>J(u,{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify(b)});
 const num=v=>typeof v==="number"?v.toFixed(2):"?";
 function stopOkulusPoll(){if(OKULUS_TIMER){clearInterval(OKULUS_TIMER);OKULUS_TIMER=null}}
@@ -1500,7 +1501,8 @@ try{const d=await J("/api/gwt/okulus/log?after="+OKULUS_AFTER+"&limit=100");cons
 const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no reflections yet ("+d.error+")"}
 d.items.forEach(it=>log.appendChild(okulusLine(it)));OKULUS_AFTER=d.last||OKULUS_AFTER;while(log.childElementCount>500)log.firstElementChild.remove();if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
 function renderDevices(){const box=document.getElementById("p-settings");box.innerHTML="";
-const nav=RC("div","set-nav");const back=RC("button","term-btn","< Settings");back.id="s-back";back.onclick=()=>{DEVICES_SUBPAGE=false;stopOkulusPoll();renderSettings()};nav.appendChild(back);box.appendChild(nav);
+const nav=RC("div","set-nav");const back=RC("button","term-btn","< Settings");back.id="s-back";back.onclick=()=>{DEVICES_SUBPAGE=false;stopOkulusPoll();renderSettings()};nav.appendChild(back);
+const phoneBtn=RC("button","term-btn","Smartphone bridge");phoneBtn.id="phone-bridge";phoneBtn.onclick=()=>{DEVICES_SUBPAGE=false;stopOkulusPoll();PHONE_SUBPAGE=true;renderSettings()};nav.appendChild(phoneBtn);box.appendChild(nav);
 const rs=RC("div","term-sec");rs.appendChild(RC("h3",null,"RETINA DEVICES"));rs.appendChild(RC("div","term-note","Approve which devices may feed the Retina. Text only, never images. Click a line to approve or block it."));
 const list=RC("div");list.id="dev-list";rs.appendChild(list);
 const form=RC("div","dev-form");form.appendChild(RC("span","dev-group","ADD DEVICE"));const n=RC("input","term-in");n.id="dev-name";n.maxLength=40;n.placeholder="name";form.appendChild(n);
@@ -1510,6 +1512,32 @@ const dm=RC("div","term-msg");dm.id="dev-msg";rs.appendChild(dm);const tk=RC("di
 const os=RC("div","term-sec");os.appendChild(RC("h3",null,"OKULUS REFLECTIONS"));const st=RC("div","term-msg");st.id="okulus-status";os.appendChild(st);
 const log=RC("div","stream-log");log.id="okulus-log";log.appendChild(RC("div","stream-empty","no reflections yet"));os.appendChild(log);box.appendChild(os);
 loadRetinaDevices();stopOkulusPoll();OKULUS_AFTER=0;loadOkulus();OKULUS_TIMER=setInterval(loadOkulus,5000)}
+function stopPhonePoll(){if(PHONE_TIMER){clearInterval(PHONE_TIMER);PHONE_TIMER=null}}
+async function renderPhoneBridge(){const box=document.getElementById("p-settings");box.innerHTML="";
+const nav=RC("div","set-nav");const back=RC("button","term-btn","< Devices");back.id="s-back";back.onclick=()=>{PHONE_SUBPAGE=false;stopPhonePoll();DEVICES_SUBPAGE=true;renderSettings()};nav.appendChild(back);box.appendChild(nav);
+const statusBox=RC("div","term-sec");statusBox.appendChild(RC("h3",null,"SMARTPHONE BRIDGE"));const msg=RC("div","term-msg");msg.id="phone-msg";statusBox.appendChild(msg);box.appendChild(statusBox);
+const tabs=RC("div","set-nav");const usbTab=RC("button","term-btn","USB");usbTab.id="phone-tab-usb";const wifiTab=RC("button","term-btn","Wi-Fi (Developer options)");wifiTab.id="phone-tab-wifi";tabs.appendChild(usbTab);tabs.appendChild(wifiTab);box.appendChild(tabs);
+const panel=RC("div","term-sec");panel.id="phone-panel";box.appendChild(panel);
+let currentModus="usb";
+function setTab(m){currentModus=m;usbTab.classList.toggle("on",m==="usb");wifiTab.classList.toggle("on",m==="wifi");renderPanel()}
+usbTab.onclick=()=>setTab("usb");wifiTab.onclick=()=>setTab("wifi");
+async function fetchPhone(path){try{const r=await fetch("http://127.0.0.1:8864"+path,{});if(!r.ok)throw new Error("http "+r.status);return await r.json()}catch(e){return {error:e.message}}}
+async function postPhone(path,body){try{const r=await fetch("http://127.0.0.1:8864"+path,{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("http "+r.status);return await r.json()}catch(e){return {error:e.message}}}
+async function loadStatus(){const d=await fetchPhone("/status");if(d.error){msg.textContent="Phone helper not running. Start Machine God with bin/mgd open.";msg.className="term-msg err";return null}
+msg.textContent="";msg.className="term-msg";return d}
+async function renderSteps(schritt){const steps=await fetchPhone("/anleitung?schritt="+encodeURIComponent(schritt)+"&modus="+currentModus);const list=RC("div","chk-grid");if(steps.error||!steps.zeilen){list.appendChild(RC("div","term-msg err",steps.error||"no steps"));return list}
+steps.zeilen.forEach(s=>{const item=RC("div","chk");item.style.gridColumn="1/-1";item.textContent=s;list.appendChild(item)});return list}
+async function renderFragen(){const d=await fetchPhone("/fragen");if(d.error){return RC("div","term-msg err",d.error)}
+const sec=RC("div","term-sec");sec.appendChild(RC("h3",null,"USE CASES"));d.forEach(q=>{const g=RC("div","chk-grid");q.optionen.forEach(o=>{const l=RC("label","chk");const c=RC("input");c.type="radio";c.name="phone-q-"+q.id;c.value=o.id;c.dataset.q=q.id;c.onchange=saveUsecase;l.appendChild(c);l.appendChild(RC("span",null,o.text));g.appendChild(l)});sec.appendChild(g)});
+const saveBtn=RC("button","term-btn","Save");saveBtn.onclick=saveUsecase;sec.appendChild(saveBtn);return sec}
+async function saveUsecase(){const answers={};document.querySelectorAll("input[name^='phone-q-']:checked").forEach(c=>{answers[c.dataset.q]=c.value});const r=await postPhone("/usecase",{antworten:answers});if(r.error)msg.textContent=r.error;else msg.textContent="saved";setTimeout(()=>{if(msg.textContent==="saved")msg.textContent=""},3000)}
+async function renderKapazitaeten(){const d=await fetchPhone("/kapazitaeten");if(d.error){return RC("div","term-msg err",d.error)}
+const sec=RC("div","term-sec");sec.appendChild(RC("h3",null,"CAPABILITIES"));Object.entries(d).forEach(([cap,info])=>{const row=RC("div","chk");const c=RC("input");c.type="checkbox";c.checked=info.erlaubt===true;c.disabled=info.erlaubt===undefined;c.onchange=async()=>{const r=await postPhone("/zustimmung",{cap,ja:c.checked});if(r.error){c.checked=!c.checked;msg.textContent=r.error}else msg.textContent=c.checked?"allowed":"revoked";setTimeout(()=>{if(msg.textContent==="allowed"||msg.textContent==="revoked")msg.textContent=""},3000)};row.appendChild(c);row.appendChild(RC("span",null,cap+": "+info.text+(info.risiko==="hoch"?" (high risk)":"")));if(info.risiko==="hoch")row.style.color="#ef5359";sec.appendChild(row)});return sec}
+async function renderPanel(){panel.innerHTML="";const status=await loadStatus();if(!status){panel.appendChild(RC("div","term-note","Start the phone helper on the host: bin/mgd-phone"));return}
+const stepDiv=RC("div");stepDiv.appendChild(await renderSteps(status.schritt));panel.appendChild(stepDiv);
+panel.appendChild(await renderFragen());panel.appendChild(await renderKapazitaeten())}
+async function poll(){await renderPanel()}
+renderPanel();PHONE_TIMER=setInterval(poll,3000)}
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
  if(term&&term.modes.mouseTrackingMode!="none")term.reset();   // the old process died on its live welcome: drop its dead cards and its mouse mode

@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
-PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"
+PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
 usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop" >&2; exit 1; }
@@ -58,7 +58,21 @@ mb_down() {
   rm -f "$RUN/minibrowser.pid"
 }
 
+# host side of the smartphone bridge: 127.0.0.1:$PHONEPORT, answers only the GUI origin
+phone_up() {
+  curl -sf -m 2 "http://127.0.0.1:$PHONEPORT/health" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN"
+  setsid nohup "$ROOT/bin/mgd-phone" "$PHONEPORT" "$PORT" >"$RUN/phone.log" 2>&1 9>&- &
+  echo $! >"$RUN/phone.pid"
+}
+
+phone_down() {
+  local p; [ -s "$RUN/phone.pid" ] && p="$(cat "$RUN/phone.pid")" && grep -qa mgd_phone "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/phone.pid"
+}
+
 cmd_down() {
+  phone_down
   mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
   kill -TERM "$p" 2>/dev/null || true
@@ -89,6 +103,7 @@ cmd_open() {
   for _ in $(seq 1 120); do curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 1; done
   curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || { tail -5 "$RUN/console.log" 2>/dev/null; echo "gui not healthy in 120 s" >&2; return 1; }
   mb_up
+  phone_up
   gui_open && return 0
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
   setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
