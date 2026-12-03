@@ -53,7 +53,13 @@ def _probe_real_grid_state_mapped(organ) -> bool:
     return not _probe_synthetic_state(organ)
 
 
+def _probe_host_moment_polls(organ) -> int:
+    """Count of GET /moments requests served this process."""
+    return organ.moment_polls
+
+
 PROBES = {
+    "host_moment_polls": _probe_host_moment_polls,
     "synthetic_state": _probe_synthetic_state,
     "authority": _probe_authority,
     "allow": _probe_allow,

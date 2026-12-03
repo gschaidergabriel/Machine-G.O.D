@@ -61,6 +61,7 @@ class Organ:
             self.eca = ECA(demo_state(), pool, allow=("memory.write",), variant="D")
         self._last_eca_eval, self.eca_errors = 0.0, 0
         self.grid_frames_seen = 0
+        self.moment_polls = 0  # GET /moments requests served (the organ sees fetches, not what the host does with them)
         self._last_eca_verdict = None
         self.moments_store = MomentStore(MOMENTS_DB) if not self.eca_off else None
     def now(self):
@@ -157,6 +158,7 @@ class Organ:
                 {"id": "eca_verdict", "text": "Current ECA homeostatic verdict", "status": "OBSERVED", "probe": "eca_verdict", "value": PROBES["eca_verdict"](self)},
                 {"id": "eca_evaluations", "text": "Total ECA evaluations performed", "status": "OBSERVED", "probe": "eca_evaluations", "value": PROBES["eca_evaluations"](self)},
                 {"id": "grid_frames_seen", "text": "GRID frames observed via observe() this process", "status": "OBSERVED", "probe": "grid_frames_seen", "value": PROBES["grid_frames_seen"](self)},
+                {"id": "host_moment_polls", "text": "GET /moments requests served this process", "status": "OBSERVED", "probe": "host_moment_polls", "value": PROBES["host_moment_polls"](self)},
                 {"id": "real_grid_state_mapped", "text": "Organ state is a projection of the real GRID state", "status": "OBSERVED", "probe": "real_grid_state_mapped", "value": PROBES["real_grid_state_mapped"](self)},
             ]
 
@@ -205,6 +207,7 @@ def make_handler(organ):
                 if self.path == "/self":
                     return self._send(200, {"ok": True, "claims": organ.self_report()})
                 if self.path == "/moments":
+                    organ.moment_polls += 1
                     return self._send(200, {"ok": True, "moments": organ.moments_list()})
                 if self.path.startswith("/moment?"):
                     mid = self.path.split("?", 1)[1].split("=", 1)[-1]

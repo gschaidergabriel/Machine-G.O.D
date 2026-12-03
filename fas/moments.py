@@ -138,6 +138,7 @@ class MomentStore:
 
     def list(self) -> list:
         """Return [{id, n, verdict, A, wall_time}] oldest first."""
+        # shortcut: parses every payload (~57 ms at the 200 cap, measured); add summary columns when the cap or polling rate grows
         with sqlite3.connect(self.path) as db:
             db.row_factory = sqlite3.Row
             rows = db.execute("SELECT id, payload FROM eca_moments ORDER BY rowid ASC").fetchall()
