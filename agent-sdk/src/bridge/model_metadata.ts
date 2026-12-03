@@ -247,7 +247,33 @@ function resolveCatalogModel(
   return compatible.length === 1 ? compatible[0] : undefined;
 }
 
+// Machine God (EntityOS): non-Claude routes (omnipool classes) from MG_EXTRA_MODELS (comma list) join the CLI's own list.
 export function mapAvailableModels(
+  models: ModelInfo[] | undefined,
+  extra: string = process.env.MG_EXTRA_MODELS ?? ""
+): AvailableModel[] {
+  const cliModels = mapCliModels(models);
+  const existingIds = new Set(cliModels.map((m) => m.id));
+  const extraIds = extra
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  for (const id of extraIds) {
+    if (!existingIds.has(id)) {
+      existingIds.add(id);
+      cliModels.push({
+        id,
+        display_name: id,
+        description: "Omni Brain route (not Claude), served by the omnipool",
+        supports_effort: false,
+        supported_effort_levels: [],
+      });
+    }
+  }
+  return cliModels;
+}
+
+function mapCliModels(
   models: ModelInfo[] | undefined,
 ): AvailableModel[] {
   if (!Array.isArray(models)) {
