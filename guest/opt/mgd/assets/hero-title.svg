@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="120" viewBox="0 0 900 120" role="img" aria-labelledby="title">
+<title id="title">FRANKENSTEIN</title>
+<style>
+  .reveal{transform-origin:0 0;animation:reveal 1.22s cubic-bezier(.5,.05,.25,1) .12s both}
+  .sweep{animation:sweep 1.22s cubic-bezier(.5,.05,.25,1) .12s both}
+  .rule{animation:rule 1.04s cubic-bezier(.24,.72,.25,1) .4s both}
+  .split{animation:split 8s linear 1.4s infinite}
+  @keyframes reveal{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes sweep{0%{transform:translateX(-75px);opacity:0} 8%,82%{opacity:1} 100%{transform:translateX(970px);opacity:0}}
+  @keyframes rule{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes split{0%,95%,100%{opacity:0;transform:translateX(0)}95.2%{opacity:.6;transform:translateX(5px)}95.7%{opacity:0}96.05%{opacity:.4;transform:translateX(-3px)}96.4%{opacity:0}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}.sweep,.split{opacity:0}}
+</style>
+<defs>
+  <path id="f" d="M0 0H61L54 13H16V29H49V42H16V70H0Z"/>
+  <path id="r" fill-rule="evenodd" d="M0 0H50L61 11V32L49 44L63 70H45L32 46H16V70H0ZM16 13V33H41L45 29V17L41 13Z"/>
+  <path id="a" fill-rule="evenodd" d="M22 0H42L65 70H48L44 56H20L15 70H-1ZM24 43H40L32 15Z"/>
+  <path id="n" d="M0 0H15L45 44V0H61V70H45L16 26V70H0Z"/>
+  <path id="k" d="M0 0H16V27H24L45 0H64L36 34L65 70H45L24 42H16V70H0Z"/>
+  <path id="e" d="M0 0H61L54 13H16V28H49V41H16V57H61V70H0Z"/>
+  <path id="s" d="M12 0H60L53 13H20L16 17V25L20 29H49L60 40V58L48 70H0L7 57H40L44 53V45L40 41H11L0 30V12Z"/>
+  <path id="t" d="M0 0H65L58 13H40V70H24V13H0Z"/>
+  <path id="i" d="M6 0H55V13H38V57H55V70H6V57H22V13H6Z"/>
+  <g id="letters" transform="translate(14 15)">
+    <use href="#f"/><use href="#r" x="73"/><use href="#a" x="146"/><use href="#n" x="219"/>
+    <use href="#k" x="292"/><use href="#e" x="365"/><use href="#n" x="438"/><use href="#s" x="511"/>
+    <use href="#t" x="584"/><use href="#e" x="657"/><use href="#i" x="730"/><use href="#n" x="803"/>
+  </g>
+  <linearGradient id="metal" x2="0" y2="1">
+    <stop stop-color="#f2f3f5"/><stop offset=".51" stop-color="#f2f3f5"/><stop offset=".53" stop-color="#c9ccd2"/><stop offset="1" stop-color="#6b7078"/>
+  </linearGradient>
+  <linearGradient id="red"><stop stop-color="#5a0d12" stop-opacity="0"/><stop offset=".83" stop-color="#c81e28"/><stop offset=".96" stop-color="#ff2d37"/><stop offset="1" stop-color="#ff2d37" stop-opacity="0"/></linearGradient>
+  <linearGradient id="underline"><stop stop-color="#ff2d37"/><stop offset=".22" stop-color="#c81e28"/><stop offset="1" stop-color="#5a0d12" stop-opacity=".18"/></linearGradient>
+  <clipPath id="incoming"><rect class="reveal" width="900" height="100"/></clipPath>
+  <clipPath id="slices"><path d="M0 40h900v3H0zM0 64h900v2H0zM0 79h900v4H0z"/></clipPath>
+  <mask id="glyphMask"><use href="#letters" fill="#f2f3f5"/></mask>
+</defs>
+<g clip-path="url(#incoming)"><use href="#letters" fill="url(#metal)"/></g>
+<g mask="url(#glyphMask)"><rect class="sweep" width="75" height="90" fill="url(#red)" opacity="0"/></g>
+<g clip-path="url(#slices)"><use class="split" href="#letters" fill="#c81e28" opacity="0"/></g>
+<path class="rule" d="M14 104H876" pathLength="1" stroke-dasharray="1" stroke="url(#underline)"/>
+<path class="rule" d="M14 104H125" pathLength="1" stroke-dasharray="1" stroke="#ff2d37" stroke-width="2"/>
+</svg>
