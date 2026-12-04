@@ -193,3 +193,15 @@ def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_miss
     assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=436764378932"]
     p = P(False, False, wid="")
     assert ws.open_self(p, now, sleep) == {"ok": False, "error": "own number unknown"} and not p.nav
+
+
+def test_header_js_skips_the_avatar_initial():
+    import shutil, subprocess
+    if shutil.which("node") is None:
+        return
+    def name(header):
+        stub = "global.document={querySelector:()=>({innerText:%s})};console.log(%s)" % (__import__("json").dumps(header), ws.HEADER_JS)
+        return subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
+    assert name("L\nLena\nBusiness Account") == "Lena"
+    assert name("Andreas\nBusiness Account") == "Andreas"
+    assert name("+43 676 4378932\n(You)\nMessage yourself") == "+43 676 4378932"

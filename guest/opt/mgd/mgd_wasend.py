@@ -11,7 +11,10 @@ import mgd_chrome
 
 MAX_CHARS = 1000
 _SEND_LOCK = threading.Lock()
-HEADER_JS = r"""(document.querySelector('#main header')?.innerText ?? '').split(/\r?\n/, 1)[0]"""
+HEADER_JS = r"""(() => {
+    const lines = (document.querySelector('#main header')?.innerText ?? '').split(/\r?\n/).filter(Boolean);
+    return lines.length > 1 && lines[0].length === 1 ? lines[1] : (lines[0] ?? '');    // a one-letter first line is the avatar initial
+})()"""
 CHAT_CLICK_JS = """((name) => {
     const matches = Array.from(document.querySelectorAll('#pane-side span[title]'))
         .filter(span => name === null ? span.textContent.includes('(You)') : span.textContent === name);
