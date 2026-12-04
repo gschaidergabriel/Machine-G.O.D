@@ -4,95 +4,57 @@ import stat
 import pytest
 
 import mgd_wachat
-from mgd_wachat import State, Watcher, new_user_text, parse_chat
-
-
-HEADER = "https://web.whatsapp.com/\n---\nOwner (You)\nMessage yourself\n"
-FIRST = "MG: Ready."
+from mgd_wachat import State, Watcher
 
 
 class Bridge:
-    def __init__(self, text="Hello"):
-        self.page = HEADER + FIRST + "\n" + text
-        self.events = []
-        self.draft = ""
+    def __init__(self):
+        self.self_chat = True
+        self.rows = []
+        self.add("MG: Ready.", "Hello")
+        self.sent = []
         self.deliver = True
 
-    def __call__(self, tool, args):
-        if tool == "tabs_context_mcp":
-            assert args == {"createIfEmpty": True}
-            result = "tabs: tabId 1042"
-        else:
-            assert args["tabId"] == 1042
-            result = self.page
-        if tool == "computer":
-            action, text = args["action"], args.get("text")
-            self.events.append((action, text))
-            if action == "left_click":
-                assert args["coordinate"] == [600, 800]
-            if action == "type":
-                assert "\n" not in text and "\r" not in text
-                self.draft += text
-            if action == "key" and text == "shift+Return":
-                self.draft += "\n"
-            if action == "key" and text == "Return" and self.deliver:
-                self.page += "\n" + self.draft + "\n5:32 PM"
-                self.draft = ""
-        return {"result": {"content": [{"type": "text", "text": result}]}}
+    def add(self, *texts):
+        for text in texts:
+            self.rows.append({"id": str(len(self.rows)), "text": text})
+
+    def __call__(self):
+        return {"self_chat": self.self_chat, "messages": self.rows.copy()}
+
+    def send(self, text):
+        self.sent.append(text)
+        if self.deliver:
+            self.add(text)
+            return {"ok": True, "verified": True}
+        return {"ok": False, "error": "unconfirmed"}
 
 
 class Chat:
     def __init__(self):
         self.prompts = []
 
-    def __call__(self, conv, text):
+    def __call__(self, conv, text, *, request_id=None):
         assert conv == "wa-conv"
         self.prompts.append(text)
         return "  Yes.\n\nAll done.  "
 
 
-def test_parse_chat():
-    page = ("Message yourself\nold copy\n" + HEADER +
-            "Tuesday\nReport.pdf\n14 pages•PDF•146 kB\n05:30\n"
-            "MG: Ready.\nYesterday\n12/3/2026\nDecember 4, 2026\n"
-            "Hello\n5:31 pm\nAnother line")
-    assert parse_chat(page) == [
-        "Report.pdf", "14 pages•PDF•146 kB", FIRST, "Hello", "Another line"
-    ]
-
-
-@pytest.mark.parametrize(("lines", "sent", "expected"), [
-    ([FIRST, "Hello"], [], "Hello"),
-    ([FIRST, "MG: Again"], [], ""),
-    ([FIRST, "Hello", "Second line"], [], "Hello\nSecond line"),
-    ([FIRST, "Hello", "Former reply", "Last paragraph", "Next"],
-     ["Former reply\n\nLast paragraph"], "Next"),
-    ([FIRST, "MG: Multiline", "Continued"], ["MG: Multiline\nContinued"], ""),
-])
-def test_new_user_text(lines, sent, expected):
-    assert new_user_text(lines, sent) == expected
-
-
 @pytest.fixture
-def setup(tmp_path, monkeypatch):
-    monkeypatch.delenv("MGD_WA_COMPOSER", raising=False)
+def setup(tmp_path):
     return Bridge(), Chat(), State(tmp_path)
 
 
 def test_settling_and_multiline_send(setup):
     bridge, chat, state = setup
-    watcher = Watcher(bridge, chat, lambda: 100, state, settle_polls=2)
+    watcher = Watcher(bridge, chat, lambda: 100, state, settle_polls=2, native_send=bridge.send)
     assert watcher.poll() == "settling"
-    bridge.page += "\nSecond line"
+    bridge.rows[-1]["text"] += "\nSecond line"
     assert watcher.poll() == "settling"
     assert chat.prompts == []
     assert watcher.poll() == "sent"
     assert chat.prompts[0].endswith("Hello\nSecond line")
-    assert bridge.events == [
-        ("left_click", None), ("type", "MG: Yes."),
-        ("key", "shift+Return"), ("key", "shift+Return"),
-        ("type", "All done."), ("key", "Return"),
-    ]
+    assert bridge.sent == ["MG: Yes.\n\nAll done."]
     assert state.sent_texts == ["MG: Yes.\n\nAll done."]
     assert stat.S_IMODE(state.path.stat().st_mode) == 0o600
     assert json.loads((state.directory / "audit.jsonl").read_text()) == {
@@ -102,19 +64,19 @@ def test_settling_and_multiline_send(setup):
 
 def test_restart_does_not_answer_same_text(setup):
     bridge, chat, state = setup
-    old_page = bridge.page
-    assert Watcher(bridge, chat, lambda: 100, state).poll() == "sent"
-    bridge.page = old_page
-    restarted = Watcher(bridge, chat, lambda: 120, State(state.home))
+    old_rows = bridge.rows.copy()
+    assert Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll() == "sent"
+    bridge.rows = old_rows
+    restarted = Watcher(bridge, chat, lambda: 120, State(state.home), native_send=bridge.send)
     assert restarted.poll() == "idle"
     assert len(chat.prompts) == 1
 
 
 def test_wrong_chat(setup):
     bridge, chat, state = setup
-    bridge.page = "Other chat\nMessage yourself\nHello"
-    assert Watcher(bridge, chat, lambda: 100, state).poll() == "wrong-chat"
-    assert not chat.prompts and not bridge.events
+    bridge.self_chat = False
+    assert Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll() == "wrong-chat"
+    assert not chat.prompts and not bridge.sent
 
 
 def test_kill_switch(setup):
@@ -129,11 +91,11 @@ def test_kill_switch(setup):
 
 def test_rate_limit_persists_and_expires(setup):
     bridge, chat, state = setup
-    assert Watcher(bridge, chat, lambda: 100, state).poll() == "sent"
-    bridge.page += "\nAnother question"
+    assert Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll() == "sent"
+    bridge.add("Another question")
     clock = [200]
     watcher = Watcher(bridge, chat, lambda: clock[0], State(state.home),
-                      max_replies_per_hour=1)
+                      max_replies_per_hour=1, native_send=bridge.send)
     assert watcher.poll() == "rate-limited"
     assert len(chat.prompts) == 1
     clock[0] = 3700
@@ -143,14 +105,14 @@ def test_rate_limit_persists_and_expires(setup):
 def test_unconfirmed_send_is_checked_after_restart(setup):
     bridge, chat, state = setup
     bridge.deliver = False
-    assert Watcher(bridge, chat, lambda: 100, state).poll() == "unconfirmed"
+    assert Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll() == "unconfirmed"
     assert State(state.home).answered == []
-    restarted = Watcher(bridge, chat, lambda: 110, State(state.home))
+    restarted = Watcher(bridge, chat, lambda: 110, State(state.home), native_send=bridge.send)
     assert restarted.poll() == "unconfirmed"
-    bridge.page += "\n" + bridge.draft
+    bridge.add(bridge.sent[0])
     assert restarted.poll() == "sent"
     assert len(chat.prompts) == 1
-    assert bridge.events.count(("key", "Return")) == 1
+    assert len(bridge.sent) == 1
 
 
 def test_running_job_survives_restart(setup):
@@ -158,12 +120,12 @@ def test_running_job_survives_restart(setup):
     calls = []
     answers = iter([None, "Done."])
 
-    def chat(conv, text=None, *, job=None):
+    def chat(conv, text=None, *, job=None, request_id=None):
         calls.append((conv, job))
         return next(answers) if job else {"job": "abc"}
 
-    assert Watcher(bridge, chat, lambda: 100, state).poll() == "running"
-    watcher = Watcher(bridge, chat, lambda: 110, State(state.home))
+    assert Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll() == "running"
+    watcher = Watcher(bridge, chat, lambda: 110, State(state.home), native_send=bridge.send)
     assert watcher.poll() == "running"
     assert watcher.poll() == "sent"
     assert calls == [("wa-conv", None), ("wa-conv", "abc"), ("wa-conv", "abc")]
@@ -193,6 +155,234 @@ def test_chat_api_reads_repository_history_shape(monkeypatch):
     ]
 
 
-def test_composer_placeholder_is_not_a_user_message():
-    page = "x\n+43 676 4378932\n(You)\nMessage yourself\nToday\nMG: Hallo\n18:48\n\n\n\nType a message"
-    assert new_user_text(parse_chat(page), []) == ""
+class JobChat:
+    def __init__(self):
+        self.prompts = []
+        self.answers = {}
+        self.cancelled = []
+        self.progress = {}
+
+    def __call__(self, conv, text=None, *, job=None, after=0, request_id=None):
+        if job:
+            if job in self.answers:
+                return self.answers[job]
+            cursor = self.progress.get(job, 0)
+            return {"events": ["progress"] * (cursor - after), "next": cursor}
+        self.prompts.append(text)
+        return {"job": str(len(self.prompts))}
+
+    def cancel(self, job):
+        self.cancelled.append(job)
+
+
+@pytest.fixture
+def inbox(tmp_path):
+    bridge, chat, state = Bridge(), JobChat(), State(tmp_path)
+    clock, sent = [100], []
+
+    def send(text):
+        sent.append(text)
+        bridge.add(text)
+        return {"ok": True, "verified": True}
+
+    def watcher():
+        return Watcher(bridge, chat, lambda: clock[0], State(state.home),
+                       native_send=send, cancel=chat.cancel)
+
+    return bridge, chat, clock, sent, watcher
+
+
+def test_fifo_keeps_reading_and_survives_restart(inbox):
+    bridge, chat, clock, sent, watcher = inbox
+    first = watcher()
+    assert first.poll_s == 3
+    assert first.poll() == "running"
+    bridge.add("Second")
+    clock[0] += 3
+    assert first.poll() == "running"
+    assert [item["text"] for item in first.state.queue] == ["Hello", "Second"]
+    assert len(chat.prompts) == 1
+
+    restarted = watcher()
+    chat.answers["1"] = "First done."
+    assert restarted.poll() == "sent"
+    assert restarted.poll() == "running"
+    chat.answers["2"] = "Second done."
+    assert restarted.poll() == "sent"
+    assert watcher().poll() == "idle"
+    assert sent == ["MG: First done.", "MG: Second done."]
+    assert len(chat.prompts) == 2
+
+
+def test_ack_once_after_eight_seconds_and_for_queued_message(inbox):
+    bridge, chat, clock, sent, watcher = inbox
+    bridge.add("Second")
+    current = watcher()
+    current.poll()
+    clock[0] += 8
+    current.poll()
+    assert sent == []
+    clock[0] += 1
+    current.poll()
+    current = watcher()
+    current.poll()
+    assert sent == ["MG: gesehen, bin dran.",
+                    "MG: gesehen, in der Warteschlange (1 vor mir)."]
+    assert current.state.replies == []
+
+
+def test_watchdog_counts_events_and_retries_once(inbox):
+    _, chat, clock, sent, watcher = inbox
+    current = watcher()
+    current.poll()
+    clock[0] += 299
+    chat.progress["1"] = 1
+    current.poll()
+    clock[0] += 299
+    current.poll()
+    assert chat.cancelled == []
+    clock[0] += 1
+    current.poll()
+    assert chat.cancelled == ["1"]
+    assert chat.prompts[1].endswith("Hello\nprevious attempt hung, do the smallest next step first")
+    clock[0] += 300
+    current.poll()
+    assert chat.cancelled == ["1", "2"]
+    assert sent[-1].startswith("MG: Auftrag hing zweimal und wurde abgebrochen:")
+    assert current.poll() == "idle"
+
+
+def test_bridge_timeout_updates_heartbeat_and_recovers(inbox):
+    bridge, _, clock, _, watcher = inbox
+    current = watcher()
+
+    def timeout(*args):
+        raise TimeoutError
+
+    current.read_inbox = timeout
+    current.cycle()
+    heartbeat = current.state.directory / "heartbeat.json"
+    assert json.loads(heartbeat.read_text())["last_error"] == "TimeoutError"
+    current.read_inbox = bridge
+    clock[0] += 3
+    current.cycle()
+    assert json.loads(heartbeat.read_text()) == {
+        "ts": 103, "queue_len": 1, "running_job": "1", "last_error": None
+    }
+
+
+def test_own_lines_do_not_start_jobs(inbox):
+    bridge, chat, _, _, watcher = inbox
+    bridge.rows.clear()
+    bridge.add("MG: Seen.", "MG: Done.\nDetails.")
+    assert watcher().poll() == "idle"
+    assert not chat.prompts
+
+
+def test_polls_inbox_while_native_send_waits(inbox):
+    from concurrent.futures import Future
+
+    bridge, chat, _, sent, watcher = inbox
+    current = watcher()
+    future = Future()
+
+    class Sender:
+        def submit(self, send, text):
+            assert text == "MG: Done."
+            return future
+
+    current.sender = Sender()
+    current.poll()
+    chat.answers["1"] = "Done."
+    assert current.poll() == "sending"
+    bridge.add("Arrived during send")
+    assert current.poll() == "running"
+    assert [item["text"] for item in current.state.queue] == ["Hello", "Arrived during send"]
+    future.set_result({"ok": True, "verified": True})
+    assert current.poll() == "sent"
+    assert current.poll() == "running"
+    assert sent == []
+
+
+def test_retry_reuses_job_request_after_timeout(tmp_path):
+    bridge = Bridge()
+    calls = []
+
+    def chat(conv, text=None, *, request_id=None, job=None):
+        if job:
+            return "Done."
+        calls.append(request_id)
+        if len(calls) == 1:
+            raise TimeoutError
+        return {"job": request_id}
+
+    def watcher():
+        return Watcher(bridge, chat, lambda: 100, State(tmp_path), native_send=bridge.send)
+
+    assert watcher().cycle() == "TimeoutError"
+    current = watcher()
+    assert current.poll() == "running"
+    assert current.poll() == "sent"
+    assert calls[0] and calls[0] == calls[1]
+
+
+def test_read_whatsapp_uses_one_tab_and_returns_message_bubbles(monkeypatch):
+    import mgd_wasend
+
+    tabs = [{"type": "page", "url": "https://web.whatsapp.com/", "webSocketDebuggerUrl": "fake"}]
+    snapshot = {"header": "Owner (You)", "self_chat": True, "messages": [
+        {"id": "1", "text": "One\nmultiline message"},
+        {"id": "2", "text": "Another message"},
+    ]}
+    closed = []
+
+    class Page:
+        def __init__(self, url, timeout):
+            assert (url, timeout) == ("fake", 1)
+            self.s = self
+
+        def ev(self, script):
+            assert script == mgd_wasend.INBOX_JS
+            return snapshot
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(mgd_wasend, "_whatsapp_tabs", lambda timeout: tabs)
+    monkeypatch.setattr(mgd_wasend, "_Page", Page)
+    assert mgd_wasend.read_whatsapp() == snapshot
+    tabs.append(tabs[0])
+    assert not mgd_wasend.read_whatsapp()["self_chat"]
+    assert closed == [True]
+
+
+def test_watchdog_also_caps_total_runtime(inbox):
+    _, chat, clock, _, watcher = inbox
+    current = watcher()
+    current.poll()
+    for seconds in (240, 240, 240, 180):
+        clock[0] += seconds
+        chat.progress["1"] = chat.progress.get("1", 0) + 1
+        current.poll()
+    assert chat.cancelled == ["1"]
+    assert current.state.queue[0]["job"] == "2"
+
+
+def test_status_uses_heartbeat_freshness(tmp_path, monkeypatch, capsys):
+    import mgd_wasend
+
+    state = State(tmp_path)
+    state.write(state.directory / "heartbeat.json", {
+        "ts": 100, "queue_len": 2, "running_job": "abc", "last_error": None
+    })
+    monkeypatch.setattr(mgd_wachat, "request_json", lambda port, path: {"ok": path == "/health"})
+    monkeypatch.setattr(mgd_wasend, "read_whatsapp",
+                        lambda: {"header": "Owner (You)", "self_chat": True})
+    monkeypatch.setattr(mgd_wachat.time, "time", lambda: 129)
+    assert mgd_wachat.status(tmp_path) == 0
+    output = capsys.readouterr().out
+    assert "29.0 s, queue length 2" in output
+    assert "Bridge reachable" in output
+    assert "Owner (You) (self chat yes)" in output
+    monkeypatch.setattr(mgd_wachat.time, "time", lambda: 130)
+    assert mgd_wachat.status(tmp_path) == 1

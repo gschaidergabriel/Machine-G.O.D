@@ -8,7 +8,7 @@ PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PO
 MAILPORT=${MGD_MAIL_PORT:-8866}
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
-usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link" >&2; exit 1; }
+usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status" >&2; exit 1; }
 
 vm_pid() {  # prints the pid if our eos-vm QEMU runs
   local p; [ -s "$PIDF" ] || return 1; p="$(cat "$PIDF")"
@@ -84,8 +84,16 @@ phone_down() {
   rm -f "$RUN/phone.pid"
 }
 
+user_unit_exists() {
+  [ "$(systemctl --user show -p LoadState --value "$1" 2>/dev/null)" = loaded ]
+}
+
 # host side of the browser bridge: 127.0.0.1:$BROWSERPORT, the guest reaches it at 10.0.2.100:$BROWSERPORT (consent per site, see mgd-browser)
 browser_up() {
+  if user_unit_exists mgd-bridge.service; then
+    systemctl --user start mgd-bridge.service
+    return
+  fi
   curl -sf -m 2 "http://127.0.0.1:$BROWSERPORT/health" >/dev/null 2>&1 && return 0
   mkdir -p "$RUN"
   setsid nohup "$ROOT/bin/mgd-browser" serve "$BROWSERPORT" >"$RUN/browser.log" 2>&1 9>&- &
@@ -93,6 +101,9 @@ browser_up() {
 }
 
 browser_down() {
+  if user_unit_exists mgd-bridge.service; then
+    systemctl --user stop mgd-bridge.service
+  fi
   local p; [ -s "$RUN/browser.pid" ] && p="$(cat "$RUN/browser.pid")" && grep -qa mgd_browser "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
   rm -f "$RUN/browser.pid"
 }
@@ -109,35 +120,64 @@ mail_down() {
   rm -f "$RUN/mail.pid"
 }
 
-wachat_running() {
-  local p
-  [ -s "$RUN/wachat.pid" ] && p="$(cat "$RUN/wachat.pid")" &&
-    [[ "$p" =~ ^[1-9][0-9]*$ ]] &&
-    grep -Fzqx -- "$ROOT/guest/opt/mgd/mgd_wachat.py" "/proc/$p/cmdline" 2>/dev/null
+wachat_pid() {
+  local file p
+  for file in "$MGD_HOME/wachat/watcher.lock" "$RUN/wachat.pid"; do
+    if [ -s "$file" ] && read -r p <"$file" && [[ "$p" =~ ^[1-9][0-9]*$ ]] &&
+      grep -zEq '(^|/)mgd_wachat[.]py$' "/proc/$p/cmdline" 2>/dev/null; then
+      echo "$p"
+      return 0
+    fi
+  done
+  return 1
 }
 
 wachat_up() {
   [ -f "$MGD_HOME/wachat.on" ] || return 0
-  wachat_running && return 0
+  if user_unit_exists mgd-wachat.service; then
+    systemctl --user start mgd-wachat.service
+    return
+  fi
+  wachat_pid >/dev/null && return 0
   mkdir -p "$RUN"
   MGD_BROWSER_PORT="$BROWSERPORT" MGD_GUI_PORT="$PORT" setsid nohup python3 "$ROOT/guest/opt/mgd/mgd_wachat.py" >"$RUN/wachat.log" 2>&1 9>&- &
   echo $! >"$RUN/wachat.pid"
 }
 
 wachat_down() {
-  if wachat_running; then
-    kill -TERM "$(cat "$RUN/wachat.pid")" 2>/dev/null || true
+  if user_unit_exists mgd-wachat.service; then
+    systemctl --user stop mgd-wachat.service
+  fi
+  local p
+  if p="$(wachat_pid)"; then
+    kill -TERM "$p" 2>/dev/null || true
   fi
   rm -f "$RUN/wachat.pid"
 }
 
 cmd_wa_link() {   # one command: reset MG's WhatsApp session, QR popup, verified confirmation line, then the conversation watcher
-  wachat_down; touch "$MGD_HOME/wachat.off"
+  touch "$MGD_HOME/wachat.off"; wachat_down
   if python3 "$ROOT/guest/opt/mgd/mgd_walink.py" --clear --confirm; then
     rm -f "$MGD_HOME/wachat.off"; touch "$MGD_HOME/wachat.on"; wachat_up
   else
     echo "WhatsApp link not completed; watcher stays off" >&2; return 1
   fi
+}
+
+cmd_wa_status() {
+  local pid=0
+  if user_unit_exists mgd-wachat.service; then
+    pid="$(systemctl --user show -p MainPID --value mgd-wachat.service)" || pid=0
+  fi
+  if [[ "$pid" == 0 || -z "$pid" ]]; then
+    pid="$(wachat_pid)" || pid=0
+  fi
+  if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null; then
+    echo "Watcher PID $pid alive"
+  else
+    echo "Watcher PID unavailable or dead"
+  fi
+  MGD_BROWSER_PORT="$BROWSERPORT" python3 "$ROOT/guest/opt/mgd/mgd_wachat.py" status
 }
 
 cmd_down() {
@@ -246,6 +286,6 @@ EOF
 
 case "${1:-}" in
   build) cmd_build ;; sync) exec "$ROOT/sync/mgd-sync" ;; up) cmd_up ;; down) cmd_down ;; status) cmd_status ;;
-  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;;
+  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-status) cmd_wa_status ;;
   *) usage ;;
 esac

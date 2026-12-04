@@ -23,7 +23,8 @@ class Page:
         if expr == ws.COMPOSER_JS:
             return self.draft
         if expr == ws.ROWS_JS:
-            return self.rows[-3:]
+            return [{"id": str(index), "text": row.removesuffix("\n18:50").removesuffix("\n18:49")}
+                    for index, row in enumerate(self.rows)]
         raise AssertionError("unexpected script")
 
     def call(self, method, params=None):
@@ -159,3 +160,9 @@ def test_named_chat_unconfirmed_send_is_never_retried_and_returns_to_self():
     p = NamedPage(deliver=False)
     assert ws.send_chat(p, "Andreas", "Hello", *clock()) == {"ok": False, "error": "unconfirmed"}
     assert p.sent == 1 and p.header == "Gabriel (You)"
+
+
+def test_existing_identical_text_does_not_verify_a_new_send():
+    p = Page(deliver=False, rows=["MG: Already there\n18:49"])
+    assert send(p, "MG: Already there") == {"ok": False, "error": "unconfirmed"}
+    assert p.sent == 1

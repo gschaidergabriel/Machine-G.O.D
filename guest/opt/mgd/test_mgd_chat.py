@@ -77,6 +77,14 @@ class T(unittest.TestCase):
         self.assertEqual(mgd_chat.parse_line(json.dumps({"type": "assistant", "message": {"content": "plain"}}))[0][0]["text"], "plain")
         self.assertEqual(mgd_chat.user_text({"type": "user", "message": {"content": [{"type": "text", "text": "a"}, {"type": "tool_result"}]}}), "a")
 
+    def test_send_reuses_request_id(self):
+        key = "a" * 32
+        first = self.c.send("hello", request_id=key)
+        self.assertEqual(self.c.send("hello", request_id=key)["job"], first["job"])
+        self.assertIn("error", self.c.send("different", request_id=key))
+        wait(self.c, key)
+        self.assertEqual(len(self.c.history()["jobs"]), 1)
+
     def test_send_poll_and_resume(self):
         r = self.c.send("hello")
         self.assertFalse(r["queued"])

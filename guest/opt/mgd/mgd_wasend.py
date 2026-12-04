@@ -36,8 +36,40 @@ FOCUS_JS = """(() => {
     return document.activeElement === el;
 })()"""
 COMPOSER_JS = """document.querySelector('#main footer [contenteditable=true]')?.innerText ?? ''"""
-ROWS_JS = """Array.from(document.querySelectorAll('#main [role=row]'))
-    .slice(-3).map(row => row.innerText)"""
+ROWS_JS = """(() => {
+    const messages = [];
+    for (const row of document.querySelectorAll('#main [data-id]')) {
+        const body = row.querySelector('[data-pre-plain-text]');
+        if (!body || body.closest('[data-id]') !== row) continue;
+        const text = body.querySelector('.selectable-text')?.innerText;
+        if (text?.trim()) messages.push({id: row.dataset.id, text: text.trim()});
+    }
+    return messages;
+})()"""
+INBOX_JS = r"""(() => {
+    const header = document.querySelector('#main header')?.innerText ?? '';
+    const self_chat = header.includes('Message yourself') && header.includes('(You)');
+    const messages = self_chat ? """ + ROWS_JS + r""" : [];
+    return {header: header.split(/\r?\n/, 1)[0], self_chat, messages};
+})()"""
+
+
+def _whatsapp_tabs(timeout=5):
+    return [tab for tab in mgd_chrome.http("/json/list", timeout=timeout)
+            if tab.get("type") == "page"
+            and urlsplit(tab.get("url", "")).hostname == "web.whatsapp.com"]
+
+
+def read_whatsapp():
+    """Read message bubbles with their DOM IDs without switching tabs or chats."""
+    tabs = _whatsapp_tabs(timeout=1)
+    if len(tabs) != 1:
+        return {"header": "multiple tabs" if tabs else "no tab", "self_chat": False}
+    page = _Page(tabs[0]["webSocketDebuggerUrl"], timeout=1)
+    try:
+        return page.ev(INBOX_JS)
+    finally:
+        page.s.close()
 
 
 def clip(text):
@@ -109,10 +141,14 @@ def _send(page, text, now, sleep, timeout, name=None):
         return {"ok": False, "error": "draft mismatch"}
     if name is not None and page.ev(HEADER_JS) != name:
         return {"ok": False, "error": "chat not open"}
+    existing = {row["id"] for row in page.ev(ROWS_JS)}
+    if name is None and not page.ev(STATE_JS)["self_chat"]:
+        return {"ok": False, "error": "not in self chat"}
     _enter(page, modifiers=0)
     deadline = now() + timeout
     while now() < deadline:
-        if any(row.startswith(text[:60]) for row in page.ev(ROWS_JS)):
+        if any(row["id"] not in existing and row["text"].split() == text.split()
+               for row in page.ev(ROWS_JS)):
             if not page.ev(COMPOSER_JS).strip() and (name is None or page.ev(HEADER_JS) == name):
                 return {"ok": True, "verified": True}
         sleep(0.5)
@@ -132,20 +168,17 @@ def send_whatsapp(text):
 def send_chat_whatsapp(name, text):
     with _SEND_LOCK:
         return _send_whatsapp(
-            lambda page: send_chat(page, name, text, time.time, time.sleep), single_tab=True)
+            lambda page: send_chat(page, name, text, time.time, time.sleep))
 
 
-def _send_whatsapp(sender, single_tab=False):
+def _send_whatsapp(sender):
     try:
-        tabs = (tab for tab in mgd_chrome.http("/json/list")
-                if tab.get("type") == "page"
-                and urlsplit(tab.get("url", "")).hostname == "web.whatsapp.com")
-        tab = next(tabs, None)
-        if tab is None:
+        tabs = _whatsapp_tabs()
+        if not tabs:
             return {"ok": False, "error": "no WhatsApp tab"}
-        if single_tab and next(tabs, None) is not None:
+        if len(tabs) != 1:
             return {"ok": False, "error": "multiple WhatsApp tabs"}
-        page = _Page(tab["webSocketDebuggerUrl"])
+        page = _Page(tabs[0]["webSocketDebuggerUrl"])
         try:
             return sender(page)
         finally:
