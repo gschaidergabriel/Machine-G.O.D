@@ -593,11 +593,32 @@ class Watcher:
         if answer and answer.get("next", cursor) > cursor:
             item.update(progress_ts=ts, cursor=answer["next"])
             self.state.save()
+            self._ping(item, answer.get("events") or [], ts)
         reason = self._hung(item, ts)
         if reason:
             item.update(cancel_reason=reason, cancel_started=ts)
             self.state.save()
             self._cancel_stalled(item)
+
+    def _ping(self, item, events, ts):
+        """A long job tells the owner it is alive (every 2 min, with the last step) so silence never looks like a hang."""
+        if item.get("talk") or self.native_send is None or self.sending or self._off():
+            return
+        if ts - item.get("ping_ts", item.get("started", ts)) < 120:
+            return
+        last = ""
+        for event in reversed(events):
+            match = re.search(r'"description": "([^"]{1,90})', str(event.get("text", "") if isinstance(event, dict) else event))
+            if match:
+                last = match.group(1)
+                break
+        item["ping_ts"] = ts
+        self.state.save()
+        text = f"MG: noch dran ({int(ts - item.get('started', ts))} s)" + (f", zuletzt: {last}" if last else "")
+        if self.sender is None:
+            self.native_send(text)
+        else:
+            self.sending = (None, self.sender.submit(self.native_send, text))
 
     def _cancel_stalled(self, item):
         try:
