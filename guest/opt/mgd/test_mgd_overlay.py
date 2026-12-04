@@ -1,5 +1,5 @@
 """Acceptance tests (controller-written) for Machine God's own visual layer in its Chrome: an arrow pointer that glides and ripples on click, and a pulsing glow along the
-window edges while the agent works. Same behaviour class as the documented Claude-in-Chrome overlay, but BLUE for Machine God. Own code, nothing copied from any extension.
+window edges while the agent works. Same behaviour class as the documented Claude-in-Chrome overlay, in the red of the Machine God UI (#ef5359). Own code, nothing copied from any extension.
 Run: python3 -m pytest -q -p no:cacheprovider guest/opt/mgd/test_mgd_overlay.py"""
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -25,13 +25,14 @@ def hexrgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def test_the_colour_is_blue_not_orange():
+def test_the_colour_is_the_red_of_the_machine_god_ui_not_orange():
+    assert o.GLOW_COLOR.lower() == "#ef5359"              # the GUI's --red / --ac accent
     r, g, b = hexrgb(o.GLOW_COLOR)
-    assert b > 180 and b > r + 60 and b > g + 30
+    assert r > 200 and r > g + 80 and r > b + 80
     js = o.overlay_js(10, 20)
     assert o.GLOW_COLOR.lower() in js.lower()
-    for orange in ("#e8590c", "#d97757", "#ff7a00", "orange"):
-        assert orange not in js.lower()
+    for other in ("#e8590c", "#d97757", "#ff7a00", "orange", "#2f6bff"):
+        assert other not in js.lower()
 
 
 def test_overlay_is_one_closed_shadow_host_that_never_touches_the_page_or_the_mouse():
