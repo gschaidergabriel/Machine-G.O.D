@@ -776,3 +776,16 @@ def test_talk_reply_uses_reasoning_model_for_a_deep_question_and_says_so(setup):
                       send_mention=lambda name, text: sent.append(text) or {"ok": True}, quick_reply=quick, pause=lambda: None)
     watcher._poll_talk()
     assert calls == [True] and sent == ["Antwort."] and any("Reasoning-Modell" in text for text in bridge.sent)
+
+
+def test_talk_reply_carries_the_persona_brief(setup, monkeypatch):
+    bridge, chat, state = setup
+    monkeypatch.setattr(mgd_wachat, "mgd_persona", type("P", (), {"brief": staticmethod(lambda: "WHO YOU ARE RIGHT NOW: test-worldview\n")}))
+    (state.home / "wa_talk.json").write_text('["Lena"]', encoding="utf-8")
+    prompts = []
+    rows = [dict(name="Lena", preview="x", unread=1, time="", is_group=False, is_self=False)]
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
+                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Lena: hi"]},
+                      send_mention=lambda name, text: {"ok": True}, quick_reply=lambda p, deep=False: prompts.append(p) or "yo", pause=lambda: None)
+    watcher._poll_talk()
+    assert prompts and prompts[0].startswith("WHO YOU ARE RIGHT NOW: test-worldview")
