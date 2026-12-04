@@ -160,6 +160,31 @@ class _Page(mgd_chrome.WS):
         return mgd_chrome.ev(self, expr)
 
 
+def open_self(page, now, sleep, timeout=20):
+    """Bring the WhatsApp tab back to the self chat: click the self row, else open /send?phone=<own number>."""
+    def wait(secs):
+        end = now() + secs
+        while now() < end:
+            if page.ev(STATE_JS)["self_chat"]:
+                return True
+            sleep(0.5)
+        return False
+    if page.ev(STATE_JS)["self_chat"]:
+        return {"ok": True}
+    if not page.ev(f"{CHAT_CLICK_JS}(null)") and wait(4):
+        return {"ok": True}
+    wid = page.ev("(localStorage.getItem('last-wid-md')||'').split(/[:@]/)[0].replace(/\\D/g,'')")
+    if not wid:
+        return {"ok": False, "error": "own number unknown"}
+    page.call("Page.navigate", {"url": "https://web.whatsapp.com/send?phone=" + wid})
+    return {"ok": True} if wait(timeout) else {"ok": False, "error": "self chat not open"}
+
+
+def open_self_whatsapp():
+    with _SEND_LOCK:
+        return _send_whatsapp(lambda page: open_self(page, time.time, time.sleep))
+
+
 def send_whatsapp(text):
     with _SEND_LOCK:
         return _send_whatsapp(lambda page: send(page, text))

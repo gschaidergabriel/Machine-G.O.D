@@ -386,3 +386,34 @@ def test_status_uses_heartbeat_freshness(tmp_path, monkeypatch, capsys):
     assert "Owner (You) (self chat yes)" in output
     monkeypatch.setattr(mgd_wachat.time, "time", lambda: 130)
     assert mgd_wachat.status(tmp_path) == 1
+
+
+def test_wrong_chat_triggers_heal_after_three_polls_and_at_most_once_a_minute(setup):
+    bridge, chat, state = setup
+    bridge.self_chat = False
+    calls, clock = [], [100]
+    watcher = Watcher(bridge, chat, lambda: clock[0], state, native_send=bridge.send, heal=lambda: calls.append(clock[0]))
+    for _ in range(2):
+        watcher.cycle()
+    assert calls == []                      # not yet: two wrong polls could be a page reload
+    watcher.cycle()
+    assert calls == [100]
+    clock[0] = 130
+    watcher.cycle()
+    assert calls == [100]                   # rate limited to one attempt per minute
+    clock[0] = 170
+    watcher.cycle()
+    assert calls == [100, 170]
+    bridge.self_chat = True
+    watcher.cycle()
+    assert watcher.wrong_polls == 0
+
+
+def test_heal_failure_never_kills_the_loop(setup):
+    bridge, chat, state = setup
+    bridge.self_chat = False
+    def boom():
+        raise OSError("tab gone")
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, heal=boom)
+    for _ in range(3):
+        assert watcher.cycle() == "wrong-chat"
