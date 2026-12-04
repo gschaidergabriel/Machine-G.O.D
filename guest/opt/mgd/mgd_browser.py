@@ -180,8 +180,9 @@ PORT = [8865]
 def open_popup(a):
     """Animated terminal-style window (Chrome --app, own profile) + a desktop notification as backup."""
     url = "http://127.0.0.1:%d/popup/%s?t=%s" % (PORT[0], a["id"], a["token"])
+    size = "560,720" if a.get("qr") else "560,460"
     try:
-        subprocess.Popen(["google-chrome", "--app=" + url, "--window-size=560,460", "--user-data-dir=" + os.path.join(MGD_HOME, "popup-profile"),
+        subprocess.Popen(["google-chrome", "--app=" + url, "--window-size=" + size, "--user-data-dir=" + os.path.join(MGD_HOME, "popup-profile"),
                           "--no-first-run", "--no-default-browser-check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         pass
@@ -199,6 +200,8 @@ def ask_user(args, opener=open_popup):
         return 400, {"error": "ask_user needs question and at least two options"}
     a = {"id": "a%d" % int(time.time() * 1000), "token": os.urandom(12).hex(), "question": q, "options": opts,
          "kind": str(args.get("kind", "question"))[:20], "why": str(args.get("why", ""))[:300], "answer": None}
+    if args.get("show") == "qr":
+        a["qr"] = True
     asks[a["id"]] = a
     audit(tool="ask_user", id=a["id"], question=q[:200], options=opts)
     opener(a)
@@ -356,14 +359,44 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Origin"):   # a web page in the host browser must never drive this
             return self._send(403, {"error": "forbidden"})
         path, qs = urlparse(self.path).path, parse_qs(urlparse(self.path).query)
-        m = re.fullmatch(r"/popup/(a\d+)", path)
+        m = re.fullmatch(r"/popup/(a\d+)(?:/(qr\.png|status))?", path)
         if m:
             a = asks.get(m.group(1))
             if not a or qs.get("t", [""])[0] != a["token"]:
                 return self._send(403, {"error": "forbidden"})
-            b = mgd_popup.render(a).encode()
+            resource = m.group(2)
+            if resource == "qr.png":
+                if not a.get("qr"):
+                    return self._send(404, {"error": "not found"})
+                capture = a.get("qr_png")
+                try:
+                    if callable(capture):
+                        b = capture()
+                    else:
+                        with open(os.path.join(MGD_HOME, "walink", "qr.png"), "rb") as f:
+                            b = f.read()
+                except Exception:
+                    b = None
+                if not b:
+                    return self._send(404, {"error": "QR unavailable"})
+                content_type = "image/png"
+            elif resource == "status":
+                answered = a["answer"] is not None
+                if a.get("qr") and not answered:
+                    try:
+                        with open(os.path.join(MGD_HOME, "walink", "result.json")) as f:
+                            if os.fstat(f.fileno()).st_mtime > int(a["id"][1:]) / 1000:
+                                result = json.load(f)
+                                answered = isinstance(result, dict) and result.get("ok") is True
+                    except (OSError, ValueError):
+                        pass
+                b = json.dumps({"answered": answered}).encode()
+                content_type = "application/json"
+            else:
+                b = mgd_popup.render(a).encode()
+                content_type = "text/html; charset=utf-8"
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(b)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()

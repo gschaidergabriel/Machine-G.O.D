@@ -50,13 +50,40 @@ document.addEventListener('keydown',e=>{const n=parseInt(e.key,10);if(n>=1&&n<=D
 """
 
 
+QR_CSS = """
+#qr{align-self:center;flex:none;width:300px;max-width:100%;height:300px;object-fit:contain;padding:12px;background:#fff;border-radius:4px;position:relative;z-index:9}
+"""
+
+QR_JS = """
+const qr=document.getElementById('qr'),path='/popup/'+D.id,token='?t='+encodeURIComponent(D.t);
+let counter=0;
+function refreshQR(){qr.src=path+'/qr.png'+token+'&n='+counter++}
+refreshQR();
+const images=setInterval(refreshQR,2000);
+const statusPoll=setInterval(async()=>{
+    try{
+        const response=await fetch(path+'/status'+token,{cache:'no-store'});
+        if(response.ok&&(await response.json()).answered){
+            clearInterval(images);
+            clearInterval(statusPoll);
+            document.getElementById('done').classList.add('on');
+            setTimeout(()=>window.close(),1400);
+        }
+    }catch{}
+},2000);
+"""
+
+
 def render(ask):
     data = json.dumps({"id": ask["id"], "t": ask["token"], "question": ask["question"], "options": ask["options"]}).replace("</", "<\\/")
     kind = html.escape(ask.get("kind", "question")).upper()
     why = '<div class="why">%s</div>' % html.escape(ask["why"]) if ask.get("why") else ""
+    qr = ask.get("qr")
+    image = '<img id="qr" alt="WhatsApp linking QR code">' if qr else ""
     return ('<!doctype html><html><head><meta charset="utf-8"><title>Machine God needs you</title><style>%s</style></head><body>'
             '<div id="win"><div id="hd">%s<b data-t="MACHINE GOD">MACHINE GOD <i>needs you</i></b><span class="tag">%s</span></div>'
-            '<div id="bd"><div class="k">request %s</div><div id="q"></div>%s<div id="opts"></div></div>'
+            '<div id="bd"><div class="k">request %s</div><div id="q"></div>%s%s<div id="opts"></div></div>'
             '<div id="ft"><span>press 1-%d, Esc = last option</span><div id="bar"><i></i></div><span id="tm">waiting 00:00</span></div>'
             '<div id="done">&gt;_ ANSWER SENT<small>Machine God continues</small></div></div><script>%s</script></body></html>'
-            % (CSS, LOGO, kind, html.escape(ask["id"]), why, max(1, len(ask["options"])), JS % data))
+            % (CSS + (QR_CSS if qr else ""), LOGO, kind, html.escape(ask["id"]), why, image,
+               max(1, len(ask["options"])), (JS % data) + (QR_JS if qr else "")))
