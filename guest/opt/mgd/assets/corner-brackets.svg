@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" role="img" aria-labelledby="title">
+  <title id="title">HUD corner brackets</title>
+  <style>
+.light { animation: chase 4.8s linear infinite; }
+    @keyframes chase { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+<g fill="none" stroke-linejoin="round">
+    <path d="M6 46V10L10 6H46M154 6H190L194 10V46M194 154V190L190 194H154M46 194H10L6 190V154" stroke="#6b7078" stroke-width="2"/>
+    <path d="M12 32V14L14 12H32M168 12H186L188 14V32M188 168V186L186 188H168M32 188H14L12 186V168" stroke="#1b1e24"/>
+    <path d="M5 51H9M51 5V9M149 5V9M191 51H195M191 149H195M149 191V195M51 191V195M5 149H9" stroke="#c81e28"/>
+    <g stroke="#ff2d37" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 97" stroke-dashoffset="-2">
+      <path class="light" d="M6 46V10L10 6H46" pathLength="25"/>
+      <path class="light" d="M154 6H190L194 10V46" pathLength="25" style="animation-delay:-3.6s"/>
+      <path class="light" d="M194 154V190L190 194H154" pathLength="25" style="animation-delay:-2.4s"/>
+      <path class="light" d="M46 194H10L6 190V154" pathLength="25" style="animation-delay:-1.2s"/>
+    </g>
+  </g>
+</svg>
