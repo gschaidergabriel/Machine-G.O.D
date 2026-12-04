@@ -199,10 +199,10 @@ PORT = [8865]
 def open_popup(a):
     """Animated terminal-style window (Chrome --app, own profile) + a desktop notification as backup."""
     url = "http://127.0.0.1:%d/popup/%s?t=%s" % (PORT[0], a["id"], a["token"])
-    size = "900,1000" if a.get("qr") else "560,460"
+    size = "900,1000" if a.get("qr") else "620,780"
     try:
         subprocess.Popen(["google-chrome", "--app=" + url, "--window-size=" + size, "--user-data-dir=" + os.path.join(MGD_HOME, "popup-profile"),
-                          "--no-first-run", "--no-default-browser-check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                          "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         pass
     msg = (a["question"][:200] + " (popup window: " + url.split("?")[0] + ")")
@@ -234,6 +234,71 @@ def ask_result(args):
     if not a:
         return 404, {"error": "unknown ask id"}
     return 200, {"answered": a["answer"] is not None, "answer": a["answer"]}
+
+
+MAX_CHAT = 2000
+VOICE_BLOCKED = os.path.join(MGD_HOME, "voice_blocked")      # owner kill switch (docs/VOICE-DESIGN.md section 16): the GUI creates/removes it through /voice/block
+POPUP_SPEAK = os.path.join(MGD_HOME, "popup_speak")          # setting: speak the question aloud when a popup appears (off by default)
+
+
+def voice_state():
+    return {"blocked": os.path.exists(VOICE_BLOCKED), "popup_speak": os.path.exists(POPUP_SPEAK), "live": "stub"}
+
+
+def voice_set(which, on):
+    """create/remove one of the two owner flags; only the GUI origin reaches this (checked in the handler), never the guest"""
+    path = {"block": VOICE_BLOCKED, "popup-speak": POPUP_SPEAK}.get(which)
+    if not path:
+        return 404, {"error": "unknown switch"}
+    if on:
+        open(path, "a").close()
+    elif os.path.exists(path):
+        os.remove(path)
+    audit(tool="voice_switch", switch=which, on=bool(on))
+    return 200, voice_state()
+
+
+def gui_forward(aid, timeout=150):
+    """Default forwarder of the popup chat: one Machine God chat conversation per popup (the GUI's own /api/chat job channel)."""
+    import urllib.request
+
+    def call(path, body=None):
+        req = urllib.request.Request("http://127.0.0.1:%d%s" % (GUI_PORT, path), data=None if body is None else json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read() or b"{}")
+
+    def forward(text):
+        r = call("/api/chat/send", {"text": text, "conv": "popup-" + aid})
+        job, after, out, end = r.get("job"), 0, [], time.time() + timeout
+        if not job:
+            return {"reply": "(chat unavailable: %s)" % str(r.get("error", "no job"))[:120]}
+        while time.time() < end:
+            p = call("/api/chat/poll?job=%s&after=%d" % (job, after))
+            out += [e.get("text", "") for e in p.get("events", []) if e.get("kind") == "text"]
+            after = p.get("next", after)
+            if p.get("done"):
+                break
+            time.sleep(1)
+        return {"reply": "\n".join(t for t in out if t).strip() or "(no answer yet)"}
+    return forward
+
+
+def popup_chat(aid, token, text, forward=None):
+    """POST /popup/<id>/chat: the human talks to Machine God from inside the popup. Token-bound to one open ask; text is capped; returns (status, json)."""
+    a = asks.get(str(aid))
+    if not a or not token or token != a.get("token"):
+        return 403, {"error": "forbidden"}
+    text = " ".join(str(text or "").split()) if "\n" not in str(text or "") else str(text).strip()
+    if not text:
+        return 400, {"error": "empty message"}
+    if len(text) > MAX_CHAT:
+        return 400, {"error": "message too long (max %d)" % MAX_CHAT}
+    audit(tool="popup_chat", id=aid, chars=len(text))
+    try:
+        return 200, (forward or gui_forward(aid))(text)
+    except Exception as e:
+        return 502, {"error": "chat failed: " + str(e)[:120]}
 
 
 def handle_call(body):
@@ -392,6 +457,8 @@ class H(BaseHTTPRequestHandler):
         path0 = urlparse(self.path).path
         if path0 in ("/view/tabs", "/view/stream") and self.gui():
             return self.view_get(path0, parse_qs(urlparse(self.path).query))
+        if path0 == "/voice/state" and self.gui():
+            return self._voice(path0)
         if self.headers.get("Origin"):   # a web page in the host browser must never drive this
             return self._send(403, {"error": "forbidden"})
         path, qs = urlparse(self.path).path, parse_qs(urlparse(self.path).query)
@@ -429,7 +496,7 @@ class H(BaseHTTPRequestHandler):
                 b = json.dumps({"answered": answered}).encode()
                 content_type = "application/json"
             else:
-                b = mgd_popup.render(a).encode()
+                b = mgd_popup.render(dict(a, **{k: voice_state()[k] for k in ("blocked", "popup_speak")})).encode()
                 content_type = "text/html; charset=utf-8"
             self.send_response(200)
             self.send_header("Content-Type", content_type)
@@ -442,6 +509,32 @@ class H(BaseHTTPRequestHandler):
         if path == "/consent":
             return self._send(200, {"hosts": consent(), "tabs": tabs})
         self._send(404, {"error": "not found"})
+
+    def _chat(self, aid):
+        """The popup page chats with a same-origin POST (token-bound); the guest never sends Origin."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 16384)) or b"{}")
+        except ValueError:
+            body = {}
+        if self.headers.get("Origin") != "http://127.0.0.1:%d" % PORT[0]:
+            return self._send(403, {"error": "forbidden"})
+        self._send(*popup_chat(aid, body.get("t"), body.get("text")))
+
+    def _voice(self, path, body=None):
+        """Voice switches for the GUI (and only the GUI origin): state, block, popup-speak, live (stub until the voice backend lands)."""
+        if path == "/voice/state":
+            code, r = 200, voice_state()
+        elif path in ("/voice/block", "/voice/popup-speak"):
+            code, r = voice_set(path.rsplit("/", 1)[1], bool((body or {}).get("on")))
+        else:   # /voice/live
+            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (501, {"error": "live voice backend not ready"})
+        b = json.dumps(r).encode()
+        self.send_response(code)
+        self.cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
 
     def _answer(self, aid):
         """The popup page answers with a same-origin POST; the guest never sends Origin, so the two paths cannot be confused."""
@@ -472,6 +565,15 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/popup/(a\d+)/answer", urlparse(self.path).path)
         if m:
             return self._answer(m.group(1))
+        m = re.fullmatch(r"/popup/(a\d+)/chat", urlparse(self.path).path)
+        if m:
+            return self._chat(m.group(1))
+        if urlparse(self.path).path in ("/voice/block", "/voice/popup-speak", "/voice/live") and self.gui() and self.headers.get("X-MGD") == "1":
+            try:
+                vb = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1000)) or b"{}")
+            except ValueError:
+                vb = {}
+            return self._voice(urlparse(self.path).path, vb)
         if self.headers.get("Origin") or self.headers.get("X-MGD") != "1" or urlparse(self.path).path != "/call":
             return self._send(403, {"error": "forbidden"})
         try:

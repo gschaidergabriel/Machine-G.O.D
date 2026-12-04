@@ -1368,7 +1368,7 @@ body.ns #mp{right:8px}#mp h4{margin:8px 0 3px;color:var(--red);font-weight:400}#
 html,body{background:var(--bg)}
 body{font-size:13px;line-height:1.45}
 #hd{position:relative;isolation:isolate;display:flex;align-items:center;gap:16px;height:112px;padding:0 28px;background:#06070a;border-bottom:1px solid var(--deep);overflow:hidden;flex:none}
-#hdbg{position:absolute;inset:-3% -2%;z-index:-3;background:url(/assets/hero-banner-v2.svg) no-repeat 74% 50%/cover;animation:hdpan 28s ease-in-out infinite alternate;will-change:transform}
+#hdbg{position:absolute;inset:-3% -2%;z-index:-3;background:url(/assets/hero-banner-v2.svg) no-repeat 74% 50%/cover;animation:hdpan 28s ease-in-out infinite alternate;will-change:transform;translate:var(--px,0) var(--py,0);transition:translate .4s ease-out}
 @keyframes hdpan{from{transform:scale(1.02) translateX(0)}to{transform:scale(1.07) translateX(-1.6%)}}
 #hd::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#06070a 0,rgba(6,7,10,.92) 26%,rgba(6,7,10,.35) 52%,rgba(6,7,10,0) 78%)}
 #hd::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;z-index:1;pointer-events:none;background:linear-gradient(90deg,transparent 0,var(--mg-hot,#ff2d37) 50%,transparent 100%) 0 0/60% 100% no-repeat;animation:hdline 6s linear infinite}
@@ -1442,10 +1442,24 @@ body.noqs #qs{display:none}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:162px;bottom:0;width:min(300px,86vw);z-index:8;box-shadow:-16px 0 40px rgba(0,0,0,.6)}body.so #side{display:flex}#panes{margin:8px 8px 8px 8px}#mp{right:8px;top:162px}#ssp{top:162px}}
 @media(max-width:800px){#hd{height:92px;padding:0 14px;gap:11px}#hd>img{width:40px;height:40px}#hd .ttl b{font-size:21px;letter-spacing:3px}#hd .ttl .sub{font-size:9px;letter-spacing:2.2px;margin-top:4px}#hl{padding:5px 9px;font-size:10px}#bar{height:46px;padding:0 10px 0 4px;gap:6px}#bar .tab{padding:0 10px;font-size:11px}#bar button{padding:.45em .7em;letter-spacing:.06em}#ssb{display:none}#qs{padding:7px 8px}#side,body.ns #side{top:138px}#mp,#ssp{top:138px}}
 @media(max-width:480px){#hd .ttl .sub{display:none}#hd{height:80px}#hl{font-size:0;gap:0;padding:8px}#hl::before{width:10px;height:10px}#bar .tab::before{display:none}#bar #sb{display:none}#msg{display:none}#side,body.ns #side{top:126px}#mp,#ssp{top:126px}#qs .ql{display:none}}
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+.pane#p-mg::after{content:"";position:absolute;inset:0;border-radius:8px;padding:1px;pointer-events:none;z-index:3;background:conic-gradient(from var(--ang),transparent 0 72%,rgba(255,45,55,.85) 88%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:angspin 8s linear infinite}
+@keyframes angspin{to{--ang:360deg}}
+.pane.on{animation:panein .38s cubic-bezier(.2,.74,.24,1)}
+@keyframes panein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(min-width:801px){.pane#p-mg.on{animation:none}}
+#main::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(40% 50% at 18% 30%,rgba(200,30,40,.07),transparent 70%),radial-gradient(35% 45% at 82% 70%,rgba(200,30,40,.06),transparent 70%);animation:aurora 22s ease-in-out infinite alternate}
+@keyframes aurora{from{transform:translate3d(-2%,0,0) scale(1)}to{transform:translate3d(3%,-2%,0) scale(1.08)}}
+#main{position:relative}#panes,#side{position:relative;z-index:1}#panes{position:relative}
+.tab{animation:mgrise .6s cubic-bezier(.2,.74,.24,1) both}.tab:nth-child(2){animation-delay:.07s}.tab:nth-child(3){animation-delay:.14s}.tab:nth-child(4){animation-delay:.21s}.tab:nth-child(5){animation-delay:.28s}.tab:nth-child(6){animation-delay:.35s}.tab:nth-child(7){animation-delay:.42s}
+#hd .ttl,#hl{animation:mgrise .9s cubic-bezier(.2,.74,.24,1) .1s both}
+@keyframes mgrise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.term-sec,.stream-line.bub{background-image:radial-gradient(240px circle at var(--sx,-999px) var(--sy,-999px),rgba(255,45,55,.11),transparent 70%)}
+@media(prefers-reduced-motion:reduce){.pane#p-mg::after,#main::before,.tab,#hd .ttl,#hl,.pane.on{animation:none!important}#hdbg{translate:none}}
 @media(prefers-reduced-motion:reduce){#hdbg,#hd::after,#hd>img,#hd .ttl b,#hl::before{animation:none!important}#qs .chip{transition:none}}
-</style><link rel="stylesheet" href="/assets/animations.css"></head><body><div id="hd"><div id="hdbg"></div><canvas id="embers" aria-hidden="true"></canvas><img src="/assets/skull-logo.svg" width="44" height="44" alt="" style="flex:none;margin-right:6px"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
+</style><link rel="stylesheet" href="/assets/animations.css"><link rel="stylesheet" href="/assets/metal.css"></head><body><div id="hd"><div id="hdbg"></div><canvas id="embers" aria-hidden="true"></canvas><img src="/assets/skull-logo.svg" width="44" height="44" alt="" style="flex:none;margin-right:6px"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab-wrap" role="tablist"><div class="tab tab-underline on" data-t="mg">Console</div><div class="tab tab-underline" data-t="omni">Omni Brain</div><div class="tab tab-underline" data-t="roles">Free API</div><div class="tab tab-underline" data-t="stream">Consciousness Stream</div><div class="tab tab-underline" data-t="settings">Settings</div></div>
-<button id="sb" class="btn-ghost" title="show or hide the connections panel">Connections</button><button id="re" class="btn-primary" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
+<button id="sb" title="show or hide the connections panel">Connections</button><button id="re" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
 <div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="qs" role="toolbar" aria-label="quick start"><span class="ql">Quick start</span><button class="chip" data-q="Analyze this codebase: structure and relationships" type="button"><i>&lt;/&gt;</i>Analyze code <kbd>Alt+1</kbd></button><button class="chip" data-q="Help me isolate a bug: cause before symptoms" type="button"><i>[!]</i>Isolate a bug <kbd>Alt+2</kbd></button><button class="chip" data-q="Review the architecture: from design to proof" type="button"><i>{ }</i>Review architecture <kbd>Alt+3</kbd></button><button class="chip" data-s="/help" type="button"><i>/</i>Commands</button><button class="chip" data-s="/model" type="button"><i>◈</i>Model</button><button class="qx" id="qx" type="button" title="hide quick start" aria-label="hide quick start">hide</button></div><div id="mgt"></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
 <aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
 <h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
@@ -1718,9 +1732,9 @@ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
  const hide=v=>{document.body.classList.toggle("noqs",v);try{localStorage.setItem("mgd.noqs",v?"1":"")}catch(e){}setTimeout(()=>S.mg&&S.mg.send&&S.mg.send(),60)};
  document.getElementById("qx").onclick=()=>hide(true);hide(!!localStorage.getItem("mgd.noqs"));
  window.MGCMDS=(window.MGCMDS||[]).concat([{n:"Show or hide quick start",k:"",f:()=>hide(!document.body.classList.contains("noqs"))}]);
- const tw=document.querySelector(".tab-wrap");const bb=document.getElementById("bar");new MutationObserver(()=>{const x=document.getElementById("ssb");if(x&&!x.classList.contains("btn-ghost")){x.classList.remove("term-btn");x.classList.add("btn-ghost")}}).observe(bb,{childList:true});new MutationObserver(()=>tw.querySelectorAll(".tab:not(.tab-underline)").forEach(t=>t.classList.add("tab-underline"))).observe(tw,{childList:true});
+ const tw=document.querySelector(".tab-wrap");const bb=document.getElementById("bar");new MutationObserver(()=>{}).observe(bb,{childList:true});new MutationObserver(()=>tw.querySelectorAll(".tab:not(.tab-underline)").forEach(t=>t.classList.add("tab-underline"))).observe(tw,{childList:true});
 })();
-</script><script src="/assets/particles.js"></script><script>window.MGParticles&&MGParticles.start(document.getElementById('embers'))</script></body></html>"""
+</script><script src="/assets/particles.js"></script><script src="/assets/fx.js"></script><script>window.MGParticles&&MGParticles.start(document.getElementById('embers'))</script></body></html>"""
 
 
 def recv_exact(sock, n):
@@ -1976,9 +1990,13 @@ class Handler(BaseHTTPRequestHandler):
                 ext = os.path.splitext(name)[1].lower()
                 ctype = {".svg": "image/svg+xml", ".gif": "image/gif", ".png": "image/png", ".js": "application/javascript", ".css": "text/css"}.get(ext, "application/octet-stream")
                 try:
+                    st = os.stat(asset_path); etag = '"%x-%x"' % (st.st_mtime_ns, st.st_size)
+                    if self.headers.get("If-None-Match") == etag:   # css/js revalidate on every load (an edited asset must show at once), images stay cached
+                        self.send_response(304); self.send_header("ETag", etag); self.send_header("Cache-Control", "no-cache"); self.end_headers(); return
                     self.send_response(200)
                     self.send_header("Content-Type", ctype)
-                    self.send_header("Cache-Control", "max-age=3600")
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-cache" if ext in (".css", ".js") else "max-age=3600")
                     self.send_header("Content-Length", str(os.path.getsize(asset_path)))
                     self.end_headers()
                     with open(asset_path, "rb") as f:
