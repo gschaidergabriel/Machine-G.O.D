@@ -99,6 +99,8 @@ def host_of(url):
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
+    if tool in ("see", "see_screen"):
+        return "", None
     if tool in ("navigate", "tabs_create_mcp"):
         if tool == "tabs_create_mcp" and not args.get("url"):
             return "", None
@@ -188,6 +190,12 @@ def handle_call(body):
     if why:
         audit(tool=tool, args=short, denied=why)
         return 403, {"error": why}
+    if tool == "see":
+        audit(tool="see", host="", args=short)
+        return 200, _handle_see()
+    if tool == "see_screen":
+        audit(tool="see_screen", host="", args=short)
+        return 200, _handle_see_screen()
     r = ext_call(tool, args)
     audit(tool=tool, host=host, args=short, ok="error" not in r)
     if tool in ("navigate", "tabs_create_mcp") and host and "error" not in r:
@@ -195,6 +203,57 @@ def handle_call(body):
         for tid in ids - {""}:
             tabs[tid] = host
     return 200, r
+
+
+def _handle_see():
+    """Return mgd_see.view for consented tabs: tabs, page text, OCR of active consented tab."""
+    import mgd_chromeview
+    import mgd_chrome
+    import mgd_see
+    hosts = consent()
+    all_tabs = mgd_chromeview.tabs()
+    # page text for consented tabs
+    def text_fn(tid):
+        try:
+            mc, x = mgd_chrome._page(tid)
+            w = mc.WS(x["webSocketDebuggerUrl"])
+            try:
+                return (w.call("Runtime.evaluate", {"expression": "document.body.innerText", "returnByValue": True})["result"].get("value") or "")[:50000]
+            finally:
+                w.s.close()
+        except Exception:
+            return ""
+    # OCR of active consented tab screenshot
+    def ocr_fn(tid):
+        try:
+            mc, x = mgd_chrome._page(tid)
+            w = mc.WS(x["webSocketDebuggerUrl"])
+            try:
+                png_b64 = w.call("Page.captureScreenshot", {"format": "png"})["data"]
+                import base64
+                png_bytes = base64.b64decode(png_b64)
+                return mgd_see.ocr_png(png_bytes, lambda b: _run_tesseract(b))
+            finally:
+                w.s.close()
+        except Exception:
+            return ""
+    return mgd_see.view(all_tabs, hosts, text_fn, ocr_fn, limit=3000)
+
+
+def _handle_see_screen():
+    """Return mgd_see.screen_view using the retina unix socket."""
+    import mgd_see
+    return mgd_see.screen_view(mgd_see.read_retina_text)
+
+
+def _run_tesseract(png_bytes):
+    import subprocess
+    try:
+        p = subprocess.Popen(["tesseract", "stdin", "stdout", "-l", "deu+eng"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        out, _ = p.communicate(png_bytes, timeout=10)
+        return out.decode("utf-8", errors="replace").strip()
+    except Exception:
+        return ""
 
 
 GUI_PORT = int(os.environ.get("MGD_GUI_PORT", "8861"))
