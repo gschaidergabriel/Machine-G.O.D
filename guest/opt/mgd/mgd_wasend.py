@@ -1,16 +1,61 @@
 #!/usr/bin/env python3
 """Send one WhatsApp message and verify it in the page."""
 import argparse
+import fcntl
 import json
+import os
 import threading
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import mgd_chrome
 
 
 MAX_CHARS = 1000
-_SEND_LOCK = threading.Lock()
+
+
+class _SendLock:
+    def __init__(self):
+        self.thread = threading.Lock()
+
+    def acquire(self, blocking=True):
+        if not self.thread.acquire(blocking):
+            return False
+        try:
+            home = Path(os.environ.get("MGD_HOME", str(Path.home() / "mgd")))
+            home.mkdir(mode=0o700, parents=True, exist_ok=True)
+            fd = os.open(home / "wa_send.lock", os.O_WRONLY | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+            except BaseException:
+                os.close(fd)
+                raise
+        except BlockingIOError:
+            self.thread.release()
+            if not blocking:
+                return False
+            raise
+        except BaseException:
+            self.thread.release()
+            raise
+        self.fd = fd
+        return True
+
+    def release(self):
+        try:
+            os.close(self.fd)
+        finally:
+            self.thread.release()
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+_SEND_LOCK = _SendLock()
 HEADER_JS = r"""(() => {
     const lines = (document.querySelector('#main header')?.innerText ?? '').split(/\r?\n/).filter(Boolean);
     return lines.length > 1 && lines[0].length === 1 ? lines[1] : (lines[0] ?? '');    // a one-letter first line is the avatar initial
@@ -55,6 +100,29 @@ INBOX_JS = r"""(() => {
     const messages = self_chat ? """ + ROWS_JS + r""" : [];
     return {header: header.split(/\r?\n/, 1)[0], self_chat, messages};
 })()"""
+CHAT_LIST_JS = r"""(() => {
+    const rows = [];
+    for (const row of document.querySelectorAll('#pane-side [role="row"]')) {
+        const title = row.querySelector('[data-testid="cell-frame-title"] span[title]')
+            ?? row.querySelector('span[title]');
+        const name = title?.textContent.trim();
+        if (!name) continue;
+        const nameLine = title.parentElement?.parentElement;
+        const previewLine = row.querySelector('[data-testid="cell-frame-secondary"]')
+            ?? nameLine?.nextElementSibling;
+        const preview = (previewLine?.firstElementChild?.innerText
+            || previewLine?.innerText || '').trim();
+        const time = Array.from(nameLine?.children ?? [])
+            .filter(cell => !cell.contains(title)).map(cell => cell.innerText.trim()).join(' ');
+        const badge = Array.from(row.querySelectorAll('[aria-label]'))
+            .map(el => el.getAttribute('aria-label').match(/^(\d+) unread messages?$/i))
+            .find(Boolean);
+        rows.push({name, preview, unread: badge ? Number(badge[1]) : 0, time,
+            is_group: /^[^:\n]{1,40}: /.test(preview),
+            is_self: row.innerText.includes('(You)')});
+    }
+    return rows;
+})()"""
 
 
 def _whatsapp_tabs(timeout=5):
@@ -73,6 +141,27 @@ def read_whatsapp():
         return page.ev(INBOX_JS)
     finally:
         page.s.close()
+
+
+def read_chat_list(page):
+    return page.ev(CHAT_LIST_JS)
+
+
+def read_chat_list_whatsapp():
+    """Take a read-only snapshot when the WhatsApp tab is available."""
+    if not _SEND_LOCK.acquire(blocking=False):
+        return []
+    try:
+        tabs = _whatsapp_tabs(timeout=1)
+        if len(tabs) != 1:
+            return []
+        page = _Page(tabs[0]["webSocketDebuggerUrl"], timeout=1)
+        try:
+            return read_chat_list(page)
+        finally:
+            page.s.close()
+    finally:
+        _SEND_LOCK.release()
 
 
 def clip(text):

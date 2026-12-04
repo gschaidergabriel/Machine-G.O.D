@@ -205,3 +205,75 @@ def test_header_js_skips_the_avatar_initial():
     assert name("L\nLena\nBusiness Account") == "Lena"
     assert name("Andreas\nBusiness Account") == "Andreas"
     assert name("+43 676 4378932\n(You)\nMessage yourself") == "+43 676 4378932"
+
+
+def test_send_lock_excludes_independent_file_holder(tmp_path, monkeypatch):
+    import fcntl
+    import pytest
+
+    monkeypatch.setenv("MGD_HOME", str(tmp_path))
+    with ws._SEND_LOCK, (tmp_path / "wa_send.lock").open("a") as contender:
+        with pytest.raises(BlockingIOError):
+            fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (tmp_path / "wa_send.lock").open("a") as contender:
+        fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_heal_waits_for_send_and_chat_list_does_not_block(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    monkeypatch.setenv("MGD_HOME", str(tmp_path))
+    send_entered, release_send, heal_started, heal_entered = (Event() for _ in range(4))
+
+    def send(*args):
+        send_entered.set()
+        assert release_send.wait(3)
+
+    def heal(*args):
+        heal_entered.set()
+
+    def call_heal():
+        heal_started.set()
+        ws.open_self_whatsapp()
+
+    monkeypatch.setattr(ws, "_send_whatsapp", lambda fn: fn(None))
+    monkeypatch.setattr(ws, "send_chat", send)
+    monkeypatch.setattr(ws, "open_self", heal)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        sending = pool.submit(ws.send_chat_whatsapp, "Andreas", "hello")
+        try:
+            assert send_entered.wait(1)
+            healing = pool.submit(call_heal)
+            assert heal_started.wait(1)
+            assert pool.submit(ws.read_chat_list_whatsapp).result(timeout=1) == []
+            assert not heal_entered.wait(0.05)
+        finally:
+            release_send.set()
+        sending.result(timeout=1)
+        healing.result(timeout=1)
+        assert heal_entered.is_set()
+
+
+def test_chat_list_reads_the_single_tab_and_closes_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("MGD_HOME", str(tmp_path))
+    rows = [{"name": "Andreas", "preview": "frank!", "unread": 2,
+             "time": "10:00", "is_group": False, "is_self": False}]
+    closed = []
+
+    class ChatListPage:
+        def __init__(self, url, timeout):
+            assert (url, timeout) == ("fake", 1)
+            self.s = self
+
+        def ev(self, expr):
+            assert expr == ws.CHAT_LIST_JS
+            return rows
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(ws, "_whatsapp_tabs", lambda timeout: [{"webSocketDebuggerUrl": "fake"}])
+    monkeypatch.setattr(ws, "_Page", ChatListPage)
+    assert ws.read_chat_list_whatsapp() == rows
+    assert closed == [True]
