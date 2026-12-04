@@ -297,3 +297,16 @@ def test_row_and_composer_text_keep_emoji_that_innertext_drops():
             "console.log((%s)(el))" % ws.TEXT_JS)
     out = subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
     assert out == "Hallo Mama! \U0001F44B ok"
+
+
+def test_same_ignores_whatsapp_markup_and_text_js_keeps_paragraph_breaks():
+    assert ws._same("Done: sent `wa_send_chat` ok", "**Done:** sent `wa_send_chat` ok")
+    import shutil, subprocess
+    if shutil.which("node") is None:
+        return
+    stub = ("const t=s=>({nodeType:3,nodeValue:s,childNodes:[]});"
+            "const p=s=>({nodeType:1,tagName:'P',childNodes:[t(s)]});"
+            "const el={nodeType:1,tagName:'DIV',childNodes:[p('Hello'),p('World')]};"
+            "console.log(JSON.stringify((%s)(el)))" % ws.TEXT_JS)
+    out = subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
+    assert out.strip('"').replace("\\n", " ").split() == ["Hello", "World"]
