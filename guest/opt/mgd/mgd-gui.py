@@ -1708,8 +1708,8 @@ def chat():
     """the one mgd_chat.Chat of this GUI process: headless harness runs for the extension's chat dock (argv and env are read fresh for every run)"""
     if not _CHAT:
         import mgd_chat
-        # nobody can click "allow" in a headless chat run, so shell commands are pre-approved here: the VM is the sandbox (host powers stay behind the browser bridge's consent). MGD_CHAT_PERMS overrides.
-        perms = shlex.split(os.environ["MGD_CHAT_PERMS"]) if os.environ.get("MGD_CHAT_PERMS") else ["--permission-mode", "acceptEdits", "--settings", json.dumps({"permissions": {"allow": ["Bash"]}})]
+        # nobody can click "allow" in a headless chat run (a Read/Write outside the cwd hung the job forever, measured 2026-12-04), so shell and file tools are pre-approved here: the VM is the sandbox (host powers stay behind the browser bridge's consent). MGD_CHAT_PERMS overrides.
+        perms = shlex.split(os.environ["MGD_CHAT_PERMS"]) if os.environ.get("MGD_CHAT_PERMS") else ["--permission-mode", "acceptEdits", "--settings", json.dumps({"permissions": {"allow": ["Bash", "Read", "Write", "Edit", "Glob", "Grep"]}})]
         _CHAT.append(mgd_chat.Chat(lambda: term_cmd("mg"), os.path.join(HOME, "workspace"), child_env, os.path.join(HOME, ".machine-god", "chat.jsonl"), perms,
                                    sessions()[1]._transcript_dir, int(os.environ.get("MGD_CHAT_TIMEOUT", "900"))))
     return _CHAT[0]
