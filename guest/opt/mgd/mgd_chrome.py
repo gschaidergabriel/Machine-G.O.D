@@ -154,9 +154,27 @@ KEYS = {"enter": ("Enter", 13), "tab": ("Tab", 9), "escape": ("Escape", 27), "es
         "arrowdown": ("ArrowDown", 40), "arrowup": ("ArrowUp", 38), "arrowleft": ("ArrowLeft", 37), "arrowright": ("ArrowRight", 39), "space": (" ", 32)}
 
 
+CURSOR_JS = """((x,y)=>{let c=document.getElementById('__mgd_cursor');if(!c){c=document.createElement('div');c.id='__mgd_cursor';c.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;margin:-3px 0 0 -3px;border-radius:50%%;background:#e8590c;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.6);transition:left .25s ease,top .25s ease;left:'+x+'px;top:'+y+'px';document.documentElement.appendChild(c)}c.style.left=x+'px';c.style.top=y+'px'})(%s,%s)"""
+LAST_POS = {}
+
+
+def glide(w, x, y):
+    """Machine God's own pointer: events go straight into the page over DevTools (the desktop mouse is never touched, no focus is taken). The pointer travels in a few
+    steps and an orange dot shows where it is, so hover menus fire like for a person and the owner can watch."""
+    x0, y0 = LAST_POS.get("p", (x, y))
+    for i in range(1, 5):
+        w.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x0 + (x - x0) * i / 4, "y": y0 + (y - y0) * i / 4})
+    try:
+        ev(w, CURSOR_JS % (float(x), float(y)))
+    except Exception:
+        pass
+    LAST_POS["p"] = (x, y)
+
+
 def mouse(w, x, y, kind="click", n=1):
+    glide(w, x, y)
     if kind == "hover":
-        return w.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+        return
     for t in ("mousePressed", "mouseReleased"):
         w.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": "left", "clickCount": n})
 
