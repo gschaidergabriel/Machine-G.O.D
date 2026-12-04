@@ -495,6 +495,28 @@ class Store:
         with self._db() as c:
             c.execute("create table if not exists mgd_gwt_kv(k text primary key, v text not null)")
 
+    def _bio_get(self):
+        """Lazy bio state (docs/BIO_GWT_SPEC.md). None when MGD_BIO=off or the module cannot load: the Store then behaves exactly as before."""
+        if os.environ.get("MGD_BIO", "").strip().lower() == "off":
+            return None
+        if getattr(self, "_bio", None) is None:
+            try:
+                import mgd_bio
+                b = mgd_bio.Bio()
+                snap = self._get("bio")
+                if snap:
+                    b.restore(snap)
+                self._bio = b
+            except Exception:
+                self._bio = False
+        return self._bio or None
+
+    def _bio_save(self, b):
+        try:
+            self._put("bio", b.snapshot())
+        except Exception:
+            pass
+
     def _db(self):
         c = sqlite3.connect(self.path, timeout=5)
         c.execute("pragma busy_timeout=5000")
@@ -623,6 +645,17 @@ class Store:
                     verdicts.append((c["id"], True, used, 0.0))
             any_known = any(v[1] for v in verdicts)
             if any_known:
+                q, bio = p, self._bio_get()
+                if bio is not None:  # neuromodulated learning rate (shadow: observe only; on: scale alpha); see docs/BIO_GWT_SPEC.md
+                    try:
+                        kn = [v for v in verdicts if v[1]]
+                        pred = sum(sum(st["boosts"].get(boost_key(w, v[0]), {"boost": 0.0})["boost"] for w in words) / len(words) for v in kn) / len(kn)
+                        sc = bio.alpha_scale()
+                        if sc != 1.0:
+                            q = dict(p, alpha_up=min(1.0, p["alpha_up"] * sc), alpha_down=min(1.0, p["alpha_down"] * sc))
+                        bio.after_learn(pred, sum((v[3] if soft else (1.0 if v[2] else 0.0)) for v in kn) / len(kn), len(kn))
+                    except Exception:
+                        q = p
                 for e in st["boosts"].values():
                     e["boost"] *= p["decay"]
                 now = _now()
@@ -630,7 +663,7 @@ class Store:
                     if not known:
                         continue
                     res["cited" if used else "uncited"].append(cid)
-                    (apply_credit(p, st, words, cid, cr, now) if soft else apply_reward(p, st, words, cid, used, now))
+                    (apply_credit(q, st, words, cid, cr, now) if soft else apply_reward(q, st, words, cid, used, now))
                 keep = p["credit_keep_min"] if soft else p["learn_min"]
                 st["boosts"] = {k: e for k, e in st["boosts"].items() if e["boost"] >= keep}
             ag = st.setdefault("attribution", {"turns": 0, "admitted": 0, "used_att": 0, "used_id": 0, "unknown": 0, "sources": {}, "recent": []})
@@ -663,6 +696,15 @@ class Store:
                 self.null_keys.append(k)
             self.null_ring, self.null_keys = self.null_ring[-ATTR_RING_MAX:], self.null_keys[-ATTR_RING_MAX:]
             _cap_boosts(st["boosts"], ATTR_BOOSTS_MAX)
+            bio = self._bio_get()
+            if bio is not None and st["boosts"]:
+                try:
+                    sc = bio.homeo({k: e["boost"] for k, e in st["boosts"].items()})
+                    if sc is not None:
+                        st["boosts"] = {k: dict(st["boosts"][k], boost=v) for k, v in sc.items() if k in st["boosts"]}
+                    self._bio_save(bio)
+                except Exception:
+                    pass
             self._save(st)
         return res
 
@@ -698,8 +740,21 @@ class Store:
             ev = GapEvidence(st["boosts"], st["broadcast"], int(p["novelty_window"]), dict(self.surprise))
             self.last_gap = {"measured": [0, 0, 0], "unknown": [0, 0, 0]}
             prior = gap_prior(p, ev, content_words(prompt), self.last_gap)
+        bio = self._bio_get()
+        if bio is not None:
+            try:
+                hp = bio.habit_prior()
+                if hp is not None:
+                    prior = (lambda c, _p=prior: (1 + (_p(c) if _p else 0.0)) * (1 + hp(c)) - 1)
+            except Exception:
+                pass
         scored = compete(pool, prompt, recent, boosts, prior)
         out["scored"] = scored
+        if bio is not None:
+            try:
+                out["bio"] = bio.after_scoring(scored)
+            except Exception as e:
+                out["bio"] = {"error": str(e)[:80]}
         used = 0
         for s in scored:
             if not s["admitted"]:
@@ -709,6 +764,12 @@ class Store:
                 break
             used += cost
             out["selected"].append(s["cand"])
+        if bio is not None and out["selected"]:
+            try:
+                out["selected"] = bio.select(out["selected"])
+                self._bio_save(bio)
+            except Exception:
+                pass
         if out["selected"]:
             self.record_broadcast([c["id"] for c in out["selected"]])
             if mode == "active":
