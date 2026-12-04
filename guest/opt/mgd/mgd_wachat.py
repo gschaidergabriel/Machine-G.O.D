@@ -328,10 +328,10 @@ class Watcher:
         """PROMPT plus the owner's known contacts ($MGD_HOME/wa_contacts.json: {"Name": "who they are"})"""
         try:
             contacts = json.loads((self.state.home / "wa_contacts.json").read_text(encoding="utf-8"))
-            lines = [f"- {name} = {who}" for name, who in contacts.items() if isinstance(name, str) and isinstance(who, str)]
+            lines = [f'- chat name "{name}" (use exactly this string as "chat"): {who}' for name, who in contacts.items() if isinstance(name, str) and isinstance(who, str)]
         except (OSError, ValueError, AttributeError):
             lines = []
-        return PROMPT + ("Known contacts (the chat name is the exact name for wa_send_chat):\n" + "\n".join(lines) + "\n\n" if lines else "")
+        return PROMPT + ("Known contacts. Write to them ONLY with wa_send_chat; never navigate or open another WhatsApp tab:\n" + "\n".join(lines) + "\n\n" if lines else "")
 
     def _start(self, item):
         if "request_id" not in item:

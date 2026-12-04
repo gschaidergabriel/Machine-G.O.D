@@ -595,4 +595,4 @@ def test_each_job_gets_a_fresh_conversation_and_the_known_contacts(setup):
     bridge, chat, state = setup
     (state.home / "wa_contacts.json").write_text('{"Eva Gschaider": "Gabriels Mutter"}', encoding="utf-8")
     Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll()
-    assert "Eva Gschaider = Gabriels Mutter" in chat.prompts[0]
+    assert "chat name \"Eva Gschaider\" (use exactly this string as \"chat\"): Gabriels Mutter" in chat.prompts[0]
