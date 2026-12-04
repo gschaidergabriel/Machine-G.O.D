@@ -38,7 +38,8 @@ PROMPT = (
 
 def _message_lines(lines):
     return [line for raw in lines if (line := raw.strip())
-            and not TIME_LINE.fullmatch(line) and not DATE_LINE.fullmatch(line)]
+            and not TIME_LINE.fullmatch(line) and not DATE_LINE.fullmatch(line)
+            and line.lower() not in ('type a message', 'today', 'yesterday')]
 
 
 def parse_chat(text):

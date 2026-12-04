@@ -191,3 +191,8 @@ def test_chat_api_reads_repository_history_shape(monkeypatch):
         ("/api/chat/poll?job=abc&conv=wa-conv", None),
         ("/api/chat/history?conv=wa-conv", None),
     ]
+
+
+def test_composer_placeholder_is_not_a_user_message():
+    page = "x\n+43 676 4378932\n(You)\nMessage yourself\nToday\nMG: Hallo\n18:48\n\n\n\nType a message"
+    assert new_user_text(parse_chat(page), []) == ""
