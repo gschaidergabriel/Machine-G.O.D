@@ -51,7 +51,7 @@ document.addEventListener('keydown',e=>{const n=parseInt(e.key,10);if(n>=1&&n<=D
 
 
 QR_CSS = """
-#qr{align-self:center;flex:none;width:300px;max-width:100%;height:300px;object-fit:contain;padding:12px;background:#fff;border-radius:4px;position:relative;z-index:9}
+#qr{align-self:center;flex:none;width:min(100%,62vh,560px);aspect-ratio:1/1;height:auto;object-fit:contain;image-rendering:pixelated;padding:22px;background:#fff;border-radius:6px;position:relative;z-index:9}#q{min-height:0}
 """
 
 QR_JS = """

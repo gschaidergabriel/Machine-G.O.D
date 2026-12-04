@@ -94,7 +94,7 @@ def main():
                 if(!box?.width || !box.height) return null;
                 const left=box.left+scrollX, top=box.top+scrollY;
                 const x=Math.max(0,left-20), y=Math.max(0,top-20);
-                return {x,y,width:left+box.width+20-x,height:top+box.height+20-y,scale:1};
+                return {x,y,width:left+box.width+20-x,height:top+box.height+20-y,scale:3};
             })()""")
             if clip:
                 screenshot = capture.call("Page.captureScreenshot", {"format": "png", "clip": clip})

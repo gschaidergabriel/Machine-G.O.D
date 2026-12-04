@@ -180,7 +180,7 @@ PORT = [8865]
 def open_popup(a):
     """Animated terminal-style window (Chrome --app, own profile) + a desktop notification as backup."""
     url = "http://127.0.0.1:%d/popup/%s?t=%s" % (PORT[0], a["id"], a["token"])
-    size = "560,720" if a.get("qr") else "560,460"
+    size = "900,1000" if a.get("qr") else "560,460"
     try:
         subprocess.Popen(["google-chrome", "--app=" + url, "--window-size=" + size, "--user-data-dir=" + os.path.join(MGD_HOME, "popup-profile"),
                           "--no-first-run", "--no-default-browser-check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
