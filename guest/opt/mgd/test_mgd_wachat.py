@@ -1,4 +1,5 @@
 import json
+import sys
 import stat
 
 import pytest
@@ -417,3 +418,28 @@ def test_heal_failure_never_kills_the_loop(setup):
     watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, heal=boom)
     for _ in range(3):
         assert watcher.cycle() == "wrong-chat"
+
+
+def test_main_wiring_names_resolve(monkeypatch, tmp_path):
+    """main() builds the Watcher with its real callables; a NameError there once crash-looped the service."""
+    import mgd_wachat, mgd_wasend
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    class W:
+        poll_s = 0
+        def __init__(self, *a, **k):
+            seen.update(k)
+        def cycle(self):
+            raise Stop
+
+    monkeypatch.setattr(mgd_wachat, "Watcher", W)
+    monkeypatch.setenv("MGD_HOME", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["mgd_wachat.py"])
+    try:
+        mgd_wachat.main()
+    except Stop:
+        pass
+    assert seen["heal"] is mgd_wasend.open_self_whatsapp and callable(seen["native_send"])
