@@ -169,7 +169,15 @@ def read_chat_whatsapp(name, limit=8):
             if not opened["ok"]:
                 return opened
             try:
-                return {"ok": True, "messages": page.ev(RECENT_JS)[-limit:]}
+                messages, stable = [], 0
+                for _ in range(10):    # the history renders a moment after the header: wait until the row count settles
+                    time.sleep(0.4)
+                    current = page.ev(RECENT_JS)
+                    stable = stable + 1 if len(current) == len(messages) and current else 0
+                    messages = current
+                    if stable >= 2:
+                        break
+                return {"ok": True, "messages": messages[-limit:]}
             finally:
                 try:
                     page.ev(f"{CHAT_CLICK_JS}(null)")
