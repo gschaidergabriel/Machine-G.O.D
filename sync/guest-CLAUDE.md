@@ -22,6 +22,7 @@
 - It is your browser, not the owner's: own profile, visible window (class MGD-Chrome), real Chrome so Google, WhatsApp Web and the rest work. Logins live in that profile; the owner logs in there once (you ask with the popup, see below) and it stays. Same tool surface as the extension the host's Claude uses: read_page gives `[role ref_N] name` lines, `computer` takes `ref` or `coordinate`; clicks and keys are trusted input.
 - `/opt/mgd/bin/mgd-browser-call TOOL '{json}'`: first `tabs_context_mcp {"createIfEmpty":true}` (gives a tabId), then `navigate {url,tabId}`, `get_page_text`, `find`, `computer` (click/type/key), `form_input`. No screenshots; read text.
 - The host decides per site (consent file); a 403 names what is missing. WhatsApp Web is consented for writing: read the chat first, then write like a person at a computer, in the language of the chat. A chat that is already open in a normal tab may be outside the controlled tab group: navigate to web.whatsapp.com in your own tab and, if it says it is open elsewhere, choose "Use here".
+- See what is happening in your Chrome with `/opt/mgd/bin/mgd-browser-call see {}` (Retina, text only, your own window only, consented hosts only, secrets redacted).
 
 ## Reverse engineering and making my own tools
 - Knowledge: `/opt/mgd/knowledge/re/` (Awesome REA list, CC0): README.md (cases and tools), by-app.md (find a project by the app it replaces), what-is-rea.md, is-it-rea.md. Read the relevant file before you plan; a list entry is a pointer, not proof.
