@@ -1282,7 +1282,7 @@ def okulus_log_get(q):
         return 200, {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06070a"><title>FranKenstein (EntityOS)</title>
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06070a"><title>FranKenstein (EntityOS)</title>
 <link rel="stylesheet" href="/static/xterm.css"><style>
 :root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) var(--bg)}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
@@ -1298,7 +1298,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 #vc{margin-left:auto;display:flex;align-items:center;gap:14px;flex:none}#vc+#hl{margin-left:0}#vb{display:inline-flex;align-items:center;gap:9px;padding:4px 12px 4px 4px;border:1px solid rgba(200,30,40,.45);border-radius:999px;background:rgba(6,7,10,.74);backdrop-filter:blur(5px);color:var(--muted);font:inherit;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;transition:border-color .2s,color .2s}#vb:hover,#vb:focus-visible{border-color:var(--red);color:var(--text);outline:none}#vb[aria-checked=true]{color:#ff8a90;border-color:var(--red)}#vb .toggle-orb{width:1.7rem;height:1.7rem}#vk[disabled]{filter:grayscale(1) brightness(.55);cursor:not-allowed}#vk{width:40px;height:40px;font-size:16px}
 #hl{margin-left:auto;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis}#msg{color:var(--red);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 #bar{display:flex;align-items:stretch;gap:26px;height:44px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto;white-space:nowrap}
-.tab{display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;padding-top:2px}.tab:hover{color:var(--text)}
+.tab{display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;padding-top:2px}.tab:focus-visible{outline:2px solid #ff2d37;outline-offset:-3px}.tab:hover{color:var(--text)}
 .tab.on{color:var(--text);border-bottom-color:var(--red)}.tab.on::before{content:">_";color:var(--red);margin-right:9px;font-weight:700}
 button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:3px;cursor:pointer;padding:5px 10px}button:hover{border-color:var(--deep)}button:focus-visible{outline:1px solid var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
 #sb{margin-left:auto;align-self:center}#re{align-self:center;border-color:var(--deep);background:var(--wash)}
@@ -1448,11 +1448,24 @@ body.noqs #qs{display:none}
 .term-sec{border-radius:0;padding:14px 16px;margin:14px 0;background:var(--surface);border:1px solid var(--line);position:relative}
 .term-btn,#side button,.stream-head button{border-radius:3px;transition:border-color .2s,background .2s,transform .15s}.term-btn:hover{background:var(--wash)}.term-btn:active{transform:translateY(1px)}
 .stream-log{border-radius:8px;background:#06070a;padding:10px 14px}
+body .stream-line.bub{margin:9px 0;padding:11px 15px 12px 16px;border-radius:12px 12px 12px 3px;border:1px solid #20242b;border-left:3px solid var(--red);background-color:#0c0e12;line-height:1.65;box-shadow:0 8px 20px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.04);transition:border-color .2s,transform .2s}
+body .stream-line.bub:hover{border-color:#3a1c20;border-left-color:var(--red);transform:translateX(2px)}
+body .stream-line.bub.dim{background-color:#0a0c0f;border-left-color:#3a3f48}
+body .stream-line.bub .bh{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+body .stream-line.bub .bh .stream-kind{color:#ff8a90;font-weight:600}body .stream-line.bub.dim .bh .stream-kind{color:var(--muted)}
+body .stream-line.bub .bh .av{animation:orbp 3.4s ease-in-out infinite}
+body .stream-line.bub .stream-text{margin-top:6px;color:#dfe2e8;font-size:12.5px}
+body .stream-line.bub .more{letter-spacing:.06em;margin-top:2px}body .stream-line.bub .more:hover{text-decoration:underline}
+body .stream-log{padding:8px 16px 14px}
+@media(prefers-reduced-motion:reduce){body .stream-line.bub .bh .av{animation:none}body .stream-line.bub:hover{transform:none}}
 #mp{top:112px;right:290px}
 #ssp{top:112px}
 @media(max-width:1100px){#hd .ttl b{font-size:26px;letter-spacing:4px}#side{width:244px}#bar .tab{padding:0 11px;letter-spacing:1px}}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:162px;bottom:0;width:min(300px,86vw);z-index:8;box-shadow:-16px 0 40px rgba(0,0,0,.6)}body.so #side{display:flex}#panes{margin:8px 8px 8px 8px}#mp{right:8px;top:162px}#ssp{top:162px}}
 @media(max-width:800px){#hd{height:92px;padding:0 14px;gap:11px}#hd>img{width:40px;height:40px}#hd .ttl b{font-size:21px;letter-spacing:3px}#hd .ttl .sub{font-size:9px;letter-spacing:2.2px;margin-top:4px}#hl{padding:5px 9px;font-size:10px}#bar{height:46px;padding:0 10px 0 4px;gap:6px}#bar .tab{padding:0 10px;font-size:11px}#bar button{padding:.45em .7em;letter-spacing:.06em}#ssb{display:none}#qs{padding:7px 8px}#side,body.ns #side{top:138px}#mp,#ssp{top:138px}}
+#bar .tab-wrap{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+#qs .qx{position:sticky;right:0;z-index:2;padding:6px 8px 6px 22px;background:linear-gradient(90deg,transparent,#0a0b0e 40%)}
+@media(max-width:1100px){#bar{gap:6px;padding-right:12px}#bar .tab{padding:0 9px;font-size:11px;letter-spacing:.8px;gap:6px}#bar button{padding:.45em .7em;letter-spacing:.06em;font-size:.64rem}#ssb{display:none}}
 @media(max-width:800px){#vc{gap:8px}#vk{width:34px;height:34px;font-size:14px}#vbt{display:none}#vb{padding:4px}}
 @media(max-width:480px){#cb{display:none}#vc{margin-left:auto}#hd .ttl .sub{display:none}#hd{height:80px}#hl{font-size:0;gap:0;padding:8px}#hl::before{width:10px;height:10px}#bar .tab::before{display:none}#bar #sb{display:none}#msg{display:none}#side,body.ns #side{top:126px}#mp,#ssp{top:126px}#qs .ql{display:none}}
 @property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
@@ -1470,6 +1483,10 @@ body.noqs #qs{display:none}
 .term-sec,.stream-line.bub{background-image:radial-gradient(240px circle at var(--sx,-999px) var(--sy,-999px),rgba(255,45,55,.11),transparent 70%)}
 @media(prefers-reduced-motion:reduce){.pane#p-mg::after,#main::before,.tab,#hd .ttl,#hl,.pane.on{animation:none!important}#hdbg{translate:none}}
 @media(prefers-reduced-motion:reduce){#hdbg,#hd::after,#hd>img,#hd .ttl b,#hl::before{animation:none!important}#qs .chip{transition:none}}
+@media(min-width:481px) and (max-width:900px){#bar{flex-wrap:wrap;height:auto;row-gap:4px;padding:0 10px 8px}#bar .tab-wrap{order:-1;flex:1 1 100%;height:44px}#bar button{margin:0}#bar #sb{margin-left:auto}#mp,#ssp{top:208px;right:8px}}
+@media(max-width:900px){body #side,body.ns #side{position:absolute;top:0;bottom:0;right:0}}
+@media(max-width:1100px){body #bar #ssb{display:none}}
+@media(max-width:480px){body #bar #cb,body #bar #sb{display:none}body #hd .ttl b{font-size:17px;letter-spacing:2px}body #hd{gap:8px}body #hd>img{width:34px;height:34px}body #vc{gap:6px}body #vk{width:30px;height:30px;font-size:12px}body #vb .toggle-orb{width:1.4rem;height:1.4rem}body #vb{padding:3px}body #bar #re{padding:.4em .6em}}
 </style><link rel="stylesheet" href="/assets/animations.css"><link rel="stylesheet" href="/assets/metal.css"></head><body><div id="hd"><div id="hdbg"></div><canvas id="embers" aria-hidden="true"></canvas><img src="/assets/skull-logo.svg" width="44" height="44" alt="" style="flex:none;margin-right:6px"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab-wrap" role="tablist"><div class="tab tab-underline on" data-t="mg">Console</div><div class="tab tab-underline" data-t="search">OmniSearch</div><div class="tab tab-underline" data-t="omni">Omni Brain</div><div class="tab tab-underline" data-t="roles">Free API</div><div class="tab tab-underline" data-t="stream">Consciousness Stream</div><div class="tab tab-underline" data-t="settings">Settings</div></div>
 <button id="cb" type="button" title="open your own Chrome window">My Chrome</button><button id="sb" title="show or hide the connections panel">Connections</button><button id="re" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
@@ -1712,7 +1729,7 @@ function renderStream(){const box=document.getElementById("p-stream");box.innerH
 box.appendChild(RC("h3","page-h","Consciousness Stream"));const head=RC("div","stream-head");
 const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
 const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
-const log=RC("div","stream-log");log.id="stream-log";log.appendChild(RC("div","stream-empty","no thoughts yet: the daemon thinks one thought every three minutes"));box.appendChild(log);
+const log=RC("div","stream-log");log.id="stream-log";log.setAttribute("role","log");log.setAttribute("aria-live","polite");log.setAttribute("aria-label","Consciousness stream");log.appendChild(RC("div","stream-empty","no thoughts yet: the daemon thinks one thought every three minutes"));box.appendChild(log);
 STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
 function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
 function act(t){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t))}
@@ -1762,6 +1779,10 @@ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
  window.MGCMDS=(window.MGCMDS||[]).concat([{n:"Show or hide quick start",k:"",f:()=>hide(!document.body.classList.contains("noqs"))}]);
  const tw=document.querySelector(".tab-wrap");const bb=document.getElementById("bar");new MutationObserver(()=>{}).observe(bb,{childList:true});new MutationObserver(()=>tw.querySelectorAll(".tab:not(.tab-underline)").forEach(t=>t.classList.add("tab-underline"))).observe(tw,{childList:true});
 })();
+
+(function(){const bar=document.getElementById("bar");function prep(){bar.querySelectorAll(".tab").forEach(t=>{if(!t.hasAttribute("tabindex")){t.setAttribute("tabindex","0");t.setAttribute("role","tab")}t.setAttribute("aria-selected",String(t.classList.contains("on")))})}
+prep();new MutationObserver(prep).observe(bar,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+bar.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t)return;if(e.key==="Enter"||e.key===" "){e.preventDefault();t.click()}else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const all=[...bar.querySelectorAll(".tab")],i=all.indexOf(t),n=all[(i+(e.key==="ArrowRight"?1:all.length-1))%all.length];n.focus()}})})();
 </script><script src="/assets/particles.js"></script><script src="/assets/fx.js"></script><script>window.MGParticles&&MGParticles.start(document.getElementById('embers'))</script></body></html>"""
 
 
