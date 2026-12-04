@@ -22,4 +22,15 @@ for n in ("machine-god-pulse.gif", "hero.gif"):
     p = os.path.join(A, n)
     if not os.path.isfile(p) or os.path.getsize(p) > 600000: bad.append(f"{n} missing or >600KB")
 if sum(len(re.findall(n, src)) for n in want) < 4: bad.append("assets not referenced by the page")
+# every inline <script> must parse (a stray quote once killed the whole page and nothing noticed)
+import ast, shutil, subprocess, tempfile
+try:
+    page = next(n.value.value for n in ast.parse(src).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "PAGE")
+    node = shutil.which("node")
+    for i, js in enumerate(re.findall(r"<script>(.*?)</script>", page, re.S)):
+        if not node: break
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f: f.write(js)
+        r = subprocess.run([node, "--check", f.name], capture_output=True, text=True); os.unlink(f.name)
+        if r.returncode: bad.append(f"inline script {i} syntax: " + next((l for l in r.stderr.splitlines() if "Error" in l), r.stderr[-160:])[:160])
+except Exception as e: bad.append(f"page parse: {e}")
 print("\n".join(bad) if bad else "UI-CHECK-PASS"); sys.exit(1 if bad else 0)
