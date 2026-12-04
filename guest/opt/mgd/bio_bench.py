@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Pre-registered bench for the bio-gwt mechanisms (docs/BIO_GWT_SPEC.md). Synthetic tasks with known truth, fixed seeds.
+Prints JSON {B1..B5 (+B2b = confirmatory rerun of B2 with a=0.6 on fresh seeds 1000+, chosen AFTER the exploratory sweep showed an effect: a forking path, stated): {verdict: PASS|NULL|HARM, ...metrics}}. --quick = fewer episodes (same code path). Criteria are copied from the spec, not tuned."""
+import json, math, random, statistics, sys
+import mgd_gwt as G
+import mgd_bio_ignition as I
+import mgd_bio_habit as H
+import mgd_bio_neuromod as N
+import mgd_bio_homeo as HO
+import mgd_bio_allostat as A
+
+QUICK = "--quick" in sys.argv
+
+
+def n_(full, quick):
+    return quick if QUICK else full
+
+
+def b1():
+    rng, n = random.Random(101), n_(500, 150)
+    acc_i = acc_b = fl_i = fl_b = acc_e = fl_e = 0
+    for sd in range(n):
+        seq = [{"a": max(0.0, 0.35 + rng.gauss(0, 0.25)), "b": max(0.0, 0.20 + rng.gauss(0, 0.25))} for _ in range(30)]
+        ig = I.Ignition(seed=sd)
+        tops = []
+        for s in seq:
+            x = ig.step(s)["x"]
+            tops.append(x.get("a", 0.0) > x.get("b", 0.0))
+        base = [s["a"] > s["b"] for s in seq]
+        ea = eb = 0.0; em = []
+        for s_ in seq:
+            ea += 0.2 * (s_['a'] - ea); eb += 0.2 * (s_['b'] - eb); em.append(ea > eb)
+        acc_e += em[-1]; fl_e += sum(em[i] != em[i - 1] for i in range(1, 30))
+        acc_i += tops[-1]; acc_b += base[-1]
+        fl_i += sum(tops[i] != tops[i - 1] for i in range(1, 30)); fl_b += sum(base[i] != base[i - 1] for i in range(1, 30))
+    ai, ab, fi, fb = acc_i / n, acc_b / n, fl_i / n, fl_b / n
+    v = "PASS" if ai >= ab + 0.05 and fi <= 0.5 * fb else "HARM" if ai < ab - 0.02 else "NULL"
+    return {"verdict": v, "acc_ignition": ai, "acc_baseline": ab, "flicker_ignition": fi, "flicker_baseline": fb, "exploratory_acc_ema_baseline": acc_e / n, "exploratory_flicker_ema_baseline": fl_e / n, "n": n}
+
+
+def b2(a_bio=0.35, seed0=0):
+    n_turns = n_(400, 300)
+    prompt = "build pipeline status runner health report"
+    amb = {"id": "amb", "payload": "pipeline status nominal runner healthy nothing changed overnight deployment queue empty"}
+    rare = {"id": "rare", "payload": "runner health degraded pipeline build failing disk quota exceeded urgent investigate cache volume"}
+    crit = {"id": "crit", "payload": "build pipeline status report failure production runner health critical outage rollback required now"}
+
+    def arm(bio, seed, a=0.35):
+        rng = random.Random(seed); recent = []; hab = H.Habituation(a=a)
+        slots = {"amb": 0, "rare": 0, "crit": 0}; present = {"rare": 0, "crit": 0}
+        for t in range(n_turns):
+            c = [amb]
+            if rng.random() < 0.05: c.append(rare); present["rare"] += 1
+            if t % 10 == 9: c.append(crit); present["crit"] += 1
+            rc = {}
+            for i in recent[-50:]: rc[i] = rc.get(i, 0) + 1
+            prior = None
+            if bio:
+                prior = lambda cd, t=t: hab.gain(cd["id"], float(t)) - 1.0
+            sc = G.compete(c, prompt, rc or None, None, prior)
+            adm = [s for s in sc if s["admitted"]]
+            if adm:
+                top = adm[0]["cand"]["id"]; slots[top] += 1; recent.append(top)
+            for cd in c:  # every present stimulus is perceived (and habituates), also if not broadcast
+                hab.present(cd["id"], float(t), 1.0)
+        return slots, present
+    seeds = n_(30, 10); res = {False: [0, 0, 0], True: [0, 0, 0]}; tot = [0, 0]
+    for bio in (False, True):
+        for sd in range(seeds):
+            s, p = arm(bio, sd + seed0, a_bio)
+            res[bio][0] += s["amb"]; res[bio][1] += s["rare"]; res[bio][2] += s["crit"]
+            if not bio: tot[0] += p["rare"]; tot[1] += p["crit"]
+    amb_b, amb_o = res[False][0] / (seeds * n_turns), res[True][0] / (seeds * n_turns)
+    rare_b, rare_o = res[False][1] / max(1, tot[0]), res[True][1] / max(1, tot[0])
+    crit_b, crit_o = res[False][2] / max(1, tot[1]), res[True][2] / max(1, tot[1])
+    drop = (amb_b - amb_o) / amb_b if amb_b > 0 else 0.0
+    v = "PASS" if drop >= 0.20 and rare_o >= rare_b - 0.01 else "HARM" if rare_o < rare_b - 0.05 else "NULL"
+    sweep = {}
+    for a_ in (0.6, 0.9):
+        sh = [0, 0, 0]
+        for sd in range(seeds):
+            sl, _ = arm(True, sd, a_); sh[0] += sl["amb"]; sh[1] += sl["rare"]; sh[2] += sl["crit"]
+        sweep[str(a_)] = {"ambient_share": sh[0] / (seeds * n_turns), "rare_hit": sh[1] / max(1, tot[0]), "crit_hit": sh[2] / max(1, tot[1])}
+    return {"verdict": v, "a_bio": a_bio, "seed0": seed0, "exploratory_sweep_a_not_for_verdict": sweep if a_bio == 0.35 else {}, "ambient_share_base": amb_b, "ambient_share_bio": amb_o, "ambient_drop_rel": drop,
+            "rare_hit_base": rare_b, "rare_hit_bio": rare_o, "exploratory_crit_hit_base": crit_b, "exploratory_crit_hit_bio": crit_o}
+
+
+def _bandit(bio, swap, seed, turns=400):
+    rng = random.Random(seed); p = dict(G.PARAMS); st = {"boosts": {}}; words = ["alpha", "beta", "gamma"]
+    nm = N.Neuromod(); acc = []
+    for t in range(turns):
+        useful = "A" if (not swap or t < turns // 2) else "B"
+        for k in st["boosts"].values(): k["boost"] *= p["decay"]
+        score = {c: sum(st["boosts"].get(G.boost_key(w, c), {"boost": 0.0})["boost"] for w in words) / 3 for c in ("A", "B")}
+        pick = rng.choice("AB") if rng.random() < 0.1 or abs(score["A"] - score["B"]) < 1e-9 else max(score, key=score.get)
+        if swap and turns // 2 <= t < turns // 2 + 60: acc.append(pick == useful)
+        if not swap and turns // 2 <= t < turns // 2 + 60: acc.append(pick == useful)
+        for c in ("A", "B"):  # both admitted (cap 3): both observed
+            cited = rng.random() < (0.9 if c == useful else 0.1)
+            q = dict(p)
+            if bio:
+                pred = score[c]; o = nm.observe(min(1.0, max(0.0, pred)), 1.0 if cited else 0.0) if c == pick else None
+                s = nm.alpha_scale()
+                q["alpha_up"], q["alpha_down"] = min(1.0, p["alpha_up"] * s), min(1.0, p["alpha_down"] * s)
+            G.apply_reward(q, st, words, c, cited, "t")
+        st["boosts"] = {k: e for k, e in st["boosts"].items() if e["boost"] >= p["learn_min"]}
+    return statistics.mean(acc)
+
+
+def b3():
+    seeds = n_(200, 40)
+    sw_b = statistics.mean(_bandit(False, True, s) for s in range(seeds)); sw_o = statistics.mean(_bandit(True, True, s) for s in range(seeds))
+    st_b = statistics.mean(_bandit(False, False, s) for s in range(seeds)); st_o = statistics.mean(_bandit(True, False, s) for s in range(seeds))
+    v = "PASS" if sw_o - sw_b >= 0.05 and st_b - st_o <= 0.01 else "HARM" if (sw_o < sw_b - 0.02 or st_b - st_o > 0.03) else "NULL"
+    return {"verdict": v, "swap_base": sw_b, "swap_bio": sw_o, "stationary_base": st_b, "stationary_bio": st_o, "seeds": seeds}
+
+
+def _spearman(a, b):
+    def rk(x):
+        o = sorted(range(len(x)), key=lambda i: x[i]); r = [0.0] * len(x)
+        for k, i in enumerate(o): r[i] = k
+        return r
+    ra, rb = rk(a), rk(b); ma, mb = statistics.mean(ra), statistics.mean(rb)
+    num = sum((x - ma) * (y - mb) for x, y in zip(ra, rb)); den = math.sqrt(sum((x - ma) ** 2 for x in ra) * sum((y - mb) ** 2 for y in rb))
+    return num / den if den else 0.0
+
+
+def _homeo(bio, seed, turns=600):
+    rng = random.Random(seed); p = dict(G.PARAMS); st = {"boosts": {}}; ids = ["c%02d" % i for i in range(30)]
+    util = {c: (0.8 if i < 5 else 0.1) for i, c in enumerate(ids)}; eps = []; sp = HO.SleepPressure()
+    for t in range(turns):
+        if t == turns // 2: util = {c: (0.8 if i >= 25 else 0.1) for i, c in enumerate(ids)}  # drift: useful set changes
+        words = rng.sample(["w%d" % i for i in range(12)], 3)
+        for e in st["boosts"].values(): e["boost"] *= p["decay"]
+        for c in rng.sample(ids, 6):
+            cited = rng.random() < util[c]
+            pred = sum(st["boosts"].get(G.boost_key(w, c), {"boost": 0.0})["boost"] for w in words) / 3
+            eps.append({"id": len(eps), "words": words, "cid": c, "cited": cited, "rpe": abs((1.0 if cited else 0.0) - pred)})
+            G.apply_reward(p, st, words, c, cited, "t")
+        st["boosts"] = {k: e for k, e in st["boosts"].items() if e["boost"] >= p["learn_min"]}
+        if bio:
+            m = {k: e["boost"] for k, e in st["boosts"].items()}
+            for k, v in HO.synaptic_scale(m, target_mean=0.35, rate=0.1).items(): st["boosts"][k]["boost"] = v
+            sp.add_activity(6)
+            if sp.due():
+                for _ in range(6):
+                    for ep in HO.replay_schedule(eps[-200:], 8, rng):
+                        G.apply_reward(p, st, ep["words"], ep["cid"], ep["cited"], "t")
+                m = HO.shy_downscale({k: e["boost"] for k, e in st["boosts"].items()}, factor=0.85, prune_below=p["learn_min"])
+                st["boosts"] = {k: dict(st["boosts"][k], boost=v) for k, v in m.items()}
+                for _ in range(100): sp.sleep_step()
+    per = {c: [] for c in ids}
+    for k, e in st["boosts"].items(): per[k.split("\x00")[1]].append(e["boost"])
+    score = [sum(per[c]) for c in ids]; tot = sum(score) or 1.0
+    return len(st["boosts"]), max(score) / tot, _spearman(score, [util[c] for c in ids])
+
+
+def b4():
+    seeds = n_(40, 10); r = {False: [], True: []}
+    for bio in (False, True):
+        for sd in range(seeds): r[bio].append(_homeo(bio, sd))
+    mean = lambda bio, i: statistics.mean(x[i] for x in r[bio])
+    size_b, size_o, lock_b, lock_o, cor_b, cor_o = mean(False, 0), mean(True, 0), mean(False, 1), mean(True, 1), mean(False, 2), mean(True, 2)
+    v = "PASS" if lock_o < lock_b and cor_o >= cor_b - 0.02 and size_o < size_b else "HARM" if cor_o < cor_b - 0.1 else "NULL"
+    return {"verdict": v, "table_size_base": size_b, "table_size_bio": size_o, "lockin_top1_base": lock_b, "lockin_top1_bio": lock_o, "spearman_base": cor_b, "spearman_bio": cor_o}
+
+
+def b5_real(limit=0.6, horizon=8):
+    """Exploratory: recorded 1-min body series (agentzero unified.db f2_koerperpflege, ram used = 1 - ram_frei_anteil, read-only). Limit fixed before looking at alerts."""
+    import os, sqlite3
+    p = os.path.expanduser("~/.local/share/agentzero/unified.db")
+    if not os.path.exists(p):
+        return {"verdict": "NULL", "note": "series not available"}
+    c = sqlite3.connect("file:" + p + "?mode=ro", uri=True, timeout=5)
+    xs = [r[0] for r in c.execute("select 1-ram_frei_anteil from f2_koerperpflege where ram_frei_anteil is not null order by ts")]
+    a = A.Allostat(limit=limit, horizon=horizon); alerts = []; cross = []; below = 99
+    for t, x in enumerate(xs):
+        r = a.observe(x)
+        if r["alert"] and x < limit and (not alerts or t - alerts[-1] > horizon): alerts.append(t)  # only pre-breach alerts count (alerts while already above the limit are reactive)
+        if x >= limit and below >= 30: cross.append(t)
+        below = below + 1 if x < limit else 0
+    leads = []
+    for ct in cross:
+        prior = [t for t in alerts if ct - horizon - 2 <= t <= ct]
+        leads.append(ct - min(prior) if prior else None)
+    tp = sum(1 for t in alerts if any(0 <= ct - t <= horizon + 2 for ct in cross))
+    hit = [l for l in leads if l is not None]
+    return {"samples": len(xs), "crossings": len(cross), "alert_episodes": len(alerts), "alerts_followed_by_crossing": tp,
+            "precision": tp / max(1, len(alerts)), "crossings_with_prior_alert": len(hit), "median_lead_steps_when_alerted": statistics.median(hit) if hit else None,
+            "note": "exploratory, not part of the B5 verdict; 1 step = 1 minute"}
+
+
+def b5():
+    n = n_(200, 80); rng = random.Random(505); leads = []; fa = nfa = 0
+    for ep in range(n):
+        breach = ep % 2 == 0; a = A.Allostat(limit=1.0, horizon=8); x = 0.3; first = cross = None
+        for t in range(150):
+            x = 0.3 + (0.01 * (t - 40) if (breach and t > 40) else 0.0) + rng.gauss(0, 0.04)
+            r = a.observe(x)
+            if r["alert"] and first is None: first = t
+            if breach and x >= 1.0 and cross is None: cross = t; break
+        if breach and cross is not None and first is not None: leads.append(cross - first)
+        if breach and cross is not None and first is None: leads.append(0)
+        if not breach: nfa += 1; fa += first is not None
+    med = statistics.median(leads) if leads else 0; far = fa / max(1, nfa)
+    v = "PASS" if med >= 3 and far <= 0.02 else "HARM" if far > 0.10 else "NULL"
+    return {"verdict": v, "median_lead_steps": med, "false_alert_rate": far, "breach_episodes": len(leads), "real_series_exploratory": b5_real()}
+
+
+if __name__ == "__main__":
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B5", b5))}
+    print(json.dumps(out, indent=1, default=float))
