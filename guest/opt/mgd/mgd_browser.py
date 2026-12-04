@@ -208,14 +208,13 @@ def handle_call(body):
 def _handle_see():
     """Return mgd_see.view for consented tabs: tabs, page text, OCR of active consented tab."""
     import mgd_chromeview
-    import mgd_chrome
     import mgd_see
     hosts = consent()
     all_tabs = mgd_chromeview.tabs()
     # page text for consented tabs
     def text_fn(tid):
         try:
-            mc, x = mgd_chrome._page(tid)
+            mc, x = mgd_chromeview._page(tid)
             w = mc.WS(x["webSocketDebuggerUrl"])
             try:
                 return (w.call("Runtime.evaluate", {"expression": "document.body.innerText", "returnByValue": True})["result"].get("value") or "")[:50000]
@@ -226,7 +225,7 @@ def _handle_see():
     # OCR of active consented tab screenshot
     def ocr_fn(tid):
         try:
-            mc, x = mgd_chrome._page(tid)
+            mc, x = mgd_chromeview._page(tid)
             w = mc.WS(x["webSocketDebuggerUrl"])
             try:
                 png_b64 = w.call("Page.captureScreenshot", {"format": "png"})["data"]
