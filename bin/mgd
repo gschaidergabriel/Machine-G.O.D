@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
+MAILPORT=${MGD_MAIL_PORT:-8866}
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
 usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop" >&2; exit 1; }
@@ -41,7 +42,7 @@ cmd_up() {
     -object rng-builtin,id=rng0 -device virtio-rng-pci,rng=rng0 \
     -device virtio-serial-pci -chardev "socket,id=js,path=$RUN/jspace.sock,server=on,wait=off" \
     -device virtserialport,chardev=js,name=jspace \
-    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851" \
+    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851" \
     -device virtio-net-pci,netdev=net0 \
     -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
 }
@@ -96,8 +97,21 @@ browser_down() {
   rm -f "$RUN/browser.pid"
 }
 
+mail_up() {
+  curl -sf -m 2 "http://127.0.0.1:$MAILPORT/health" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN"
+  MGD_MAIL_PORT="$MAILPORT" setsid nohup python3 "$ROOT/guest/opt/mgd/mgd_mailsrv.py" >"$RUN/mail.log" 2>&1 9>&- &
+  echo $! >"$RUN/mail.pid"
+}
+
+mail_down() {
+  local p; [ -s "$RUN/mail.pid" ] && p="$(cat "$RUN/mail.pid")" && grep -qa mgd_mailsrv.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/mail.pid"
+}
+
 cmd_down() {
   browser_down
+  mail_down
   phone_down
   mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
@@ -131,6 +145,7 @@ cmd_open() {
   mb_up
   phone_up
   browser_up
+  mail_up
   gui_open && return 0
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
   setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
