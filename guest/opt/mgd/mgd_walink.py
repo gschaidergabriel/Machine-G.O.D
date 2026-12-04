@@ -137,7 +137,7 @@ def main():
             page.call("Storage.clearDataForOrigin", {"origin": ORIGIN, "storageTypes": "all"})
             page.call("Page.reload")
         page.call("Page.bringToFront")
-        return 0 if link(page_text, show, done)["ok"] else 1
+        return 0 if link(page_text, show, done, timeout=1800)["ok"] else 1
     finally:
         stop.set()
         if worker is not None:
