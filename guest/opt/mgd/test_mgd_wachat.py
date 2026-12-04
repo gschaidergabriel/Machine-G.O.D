@@ -5,7 +5,7 @@ import stat
 import pytest
 
 import mgd_wachat
-from mgd_wachat import State, Watcher
+from mgd_wachat import State, Watcher, is_deep
 
 
 class Bridge:
@@ -751,3 +751,28 @@ def test_long_job_pings_the_owner_every_two_minutes_with_the_last_step(setup):
     assert bridge.sent[-1] == "MG: noch dran (130 s), zuletzt: Read the product page"
     watcher._ping(item, events, 1200)
     assert len(bridge.sent) == 1
+
+
+def test_depth_picks_a_reasoning_model_only_for_hard_questions():
+    ask = lambda text: is_deep([f"[10:00, 4/12/2026] Lena: {text}"])
+    assert ask("Warum ist der Himmel blau und wie funktioniert das genau?")
+    assert ask("Soll ich den Job wechseln oder bleiben? Ich bin unsicher")
+    assert ask("Explain the difference between TCP and UDP")
+    assert ask("what is this? and that? and why?")
+    assert ask("x" * 300)
+    assert not ask("hallo") and not ask("ok danke") and not ask("kannst du mir die Uhrzeit sagen")
+
+
+def test_talk_reply_uses_reasoning_model_for_a_deep_question_and_says_so(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_talk.json").write_text('["Lena"]', encoding="utf-8")
+    rows = [dict(name="Lena", preview="x", unread=1, time="", is_group=False, is_self=False)]
+    calls, sent = [], []
+    def quick(prompt, deep=False):
+        calls.append(deep)
+        return "Antwort."
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
+                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Lena: Warum funktioniert das eigentlich so, erklaer es mir bitte?"]},
+                      send_mention=lambda name, text: sent.append(text) or {"ok": True}, quick_reply=quick, pause=lambda: None)
+    watcher._poll_talk()
+    assert calls == [True] and sent == ["Antwort."] and any("Reasoning-Modell" in text for text in bridge.sent)
