@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -83,7 +84,7 @@ FOCUS_JS = """(() => {
     el.focus();
     return document.activeElement === el;
 })()"""
-TEXT_JS = """(el) => { let s = ''; const walk = n => { if (n.nodeType === 3) s += n.nodeValue; else if (n.tagName === 'IMG') s += n.alt || ''; else n.childNodes.forEach(walk); }; walk(el); return s; }"""    # innerText drops emoji (they are <img alt=...>)
+TEXT_JS = """(el) => { let s = ''; const walk = n => { if (n.nodeType === 3) s += n.nodeValue; else if (n.tagName === 'IMG') s += n.alt || ''; else if (n.tagName === 'BR') s += '\\n'; else { n.childNodes.forEach(walk); if (n.tagName === 'P' || n.tagName === 'DIV') s += '\\n'; } }; walk(el); return s; }"""    # innerText drops emoji (they are <img alt=...>)
 COMPOSER_JS = "(() => { const el = document.querySelector('#main footer [contenteditable=true]'); return el ? (" + TEXT_JS + ")(el) : ''; })()"
 ROWS_JS = """(() => {
     const textOf = """ + TEXT_JS + """;
@@ -220,7 +221,8 @@ def send_chat(page, name, text, now, sleep, timeout=10):
 
 def _same(row, text):
     """Row text equals the sent text; a long message is folded to its start plus 'Read more', so that start must match (60+ chars)."""
-    got, want = row.split(), text.split()
+    strip = lambda t: re.sub(r"[*_~`]", "", t).split()    # WhatsApp renders *bold*, _italic_, ~strike~ and `code` without the markers
+    got, want = strip(row), strip(text)
     if got == want:
         return True
     if got[-2:] == ["Read", "more"]:
