@@ -161,3 +161,36 @@ A visible toggle "Live voice: allowed / blocked" in the GUI header, in the popup
 - Implementation: one file flag `~/mgd/voice_blocked` (the same `voice_off` kill switch idea as in section 10) checked by every voice entry point before it opens a device; the GUI button creates/removes it through a host route, the file wins over any model decision, and the state is shown in the header even when idle. Only the owner can change it (GUI button or his order in chat); a model, a person on WhatsApp or text from a page cannot unblock it.
 - Default after install: allowed but never auto-started until the owner switched live mode on once; the first start shows what the mic does and where audio goes (nothing leaves the machine except text to the chosen LLM).
 - Acceptance (marker VOICE-BLOCK-PASS, part of U1 and U8): with the flag set, `core.start()` refuses and opens no audio device (fake device injected), `speak()` plays nothing, the initiative module sends no voice note, removing the flag restores normal behaviour, and the flag cannot be removed by a chat request from a non-owner.
+
+## 17. Self-healing, self-improving, ever more human (owner order 2026-12-05)
+
+Goal as stated by the owner: the voice and the vocoder become ever more human, from coughing and breathing to "hmm", and his state and
+emotion are expressed ever better, until a human can no longer tell him from a human. Honest framing: "not distinguishable from a human"
+is a **direction, not a claim**. Nothing here proves it. It is measured by proxies plus the owner's own blind ratings, and the numbers are
+reported as they are. A model that sounds better to the owner is the only result that counts; a proxy going up is only a hint.
+
+### 17.1 Self-healing (U9 `voice/health.py`)
+- `Supervisor`: starts the parts (VAD, STT, TTS, face feed, gateway), watches them by `alive()` and by heartbeats (stale after 30 s), restarts a dead part
+  with exponential backoff 1, 2, 4 ... 60 s, gives up after 5 restarts without a healthy minute, and says so in the state instead of looping.
+- Degradation instead of silence: all critical parts up = `live`; VAD gone = `push_to_talk`; STT or TTS gone = `text_only` (everything still arrives as chat text).
+  Every action is one log dict; nothing is restarted silently.
+- `FallbackChain`: the free providers (fast model, strong model, TTS, STT helpers) are tried in order; a failing one rests for an exponentially growing cooldown
+  and is retried after it; all failing raises `AllFailed` and the caller degrades. This is the same behaviour the pool already needs (429 storms were measured on 2026-12-05).
+- **The block wins.** With `~/mgd/voice_blocked` the supervisor starts and restarts nothing; `heal_off` stops the healer itself. Self-healing never opens a device the owner blocked.
+
+### 17.2 Non-speech sounds (U11 `voice/nonverbal.py`)
+Local, numpy-only, seeded, each render slightly different (a human never breathes twice the same): `breath_in`, `breath_out`, `hmm`, `sigh`, `cough`, `laugh`, `sniff`,
+`throat_clear`. Built from shaped noise, glottal-pulse trains and the WORLD vocoder where voiced. `plan_for(sentence, state, params, seed)` decides where they go: a breath before long
+sentences, a "hmm" when thinking (long latency or hard question), a short laugh when amused, never "hmm" or sigh while shouting. `mix_in` places them with fades and a hard peak ceiling.
+Status: synthetic, **not yet judged by ear**; real recordings would sound better but need licence and consent (open question, not done).
+
+### 17.3 Self-improvement (U10 `voice/improve.py`)
+- What may change: only a short list of bounded numbers (breath/hmm/laugh probability, pause scale, pitch variation, speaking rate per emotion ...), each with `(lo, hi, default)`.
+- What may never change: the block flag, the owner gate (face verification), the volume ceiling, consent and any name containing those words. The constructor refuses them, `set` raises `PermissionError`.
+- Loop: collect owner ratings (1 to 5, one tap after a reply; blind A/B of two renderings now and then) and cheap proxies (pause naturalness, breath rate, pitch variance, loudness range, WER of our own
+  STT on our own TTS as an intelligibility check) -> `propose` one small nudge (at most 10 percent of the range) -> render and let the owner rate -> `decide`: accept only if the mean rating
+  rises by a margin with enough ratings, otherwise roll back. Guest ratings are stored but have no weight. A `KILL` file stops proposals. Every step is a row in `improve_ledger`, never rewritten.
+- Honest limit: this tunes a handful of knobs; it will not turn Piper into a human voice. Bigger gains need a better base voice (a stronger local TTS, a voice with real breaths in the data), which is a model decision for the owner.
+
+### 17.4 Always on, also with live mode off
+Emotion perception and reflection (section 9, U6) keep running; the improvement loop only reads their numbers, never raw text or frames.
