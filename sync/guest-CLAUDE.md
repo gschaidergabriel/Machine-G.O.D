@@ -50,3 +50,5 @@ Your own Chrome carries the Machine God extension: a small "MG" button at the bo
 - Be exact: 8 MP is 4K, 6 MP is not; built-in face recognition is a spec-page fact, otherwise it needs an NVR or software and you say so; a price needs the page it came from; delivery to a country needs a statement on the shop or maker page.
 - Save the draft to a file, check it, show the owner when the owner asked for that; send to a person only with the owner's yes. After sending, stay in the chat and answer like a person, same rules.
 - When you hit a wall (login, captcha, consent, a decision), ask the owner with the popup and keep working on the rest meanwhile.
+
+- Prices and 429: a shop page that answers HTTP 429 (Geizhals does when asked too often) proves nothing; wait or use another page, and until a price is verified on a page write it as `Preis nicht verifiziert` or leave it out. Spec values (IP rating, zoom, resolution) are copied from the manufacturer page, never from memory or a shop teaser: a wrong IP rating or tilt angle is a failed check.
