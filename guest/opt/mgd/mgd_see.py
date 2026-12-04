@@ -71,7 +71,7 @@ def view(tabs, consent, text_fn, ocr_fn, limit=3000):
         parts.append(f"Tab {t['id']}{active_mark}: {t.get('title', '')} {t.get('url', '')}")
         if t.get("consent"):
             visible = redact(text_fn(t["id"]))
-            ocr_text = redact(ocr_fn(t["id"]))
+            ocr_text = redact(ocr_fn(t["id"])) if t.get("active") else ""     # OCR only the tab the owner/agent is looking at
             if visible:
                 if len(visible) > per_tab_limit:
                     visible = visible[:per_tab_limit]
@@ -102,7 +102,7 @@ class Watcher:
 
 def read_retina_text():
     """Connect to /run/user/1000/retina-text.sock and return decoded text."""
-    sock_path = "/run/user/1000/retina-text.sock"
+    sock_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(), "retina-text.sock")
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(5)
     s.connect(sock_path)
@@ -112,6 +112,8 @@ def read_retina_text():
         if not chunk:
             break
         data += chunk
+        if len(data) > 400000:       # a screen is a few KB; never let one read grow without bound
+            break
     s.close()
     return data.decode("utf-8", errors="replace")
 

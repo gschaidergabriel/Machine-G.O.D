@@ -211,6 +211,8 @@ def _handle_see():
     import mgd_see
     hosts = consent()
     all_tabs = mgd_chromeview.tabs()
+    if all_tabs and not any(t.get("active") for t in all_tabs):
+        all_tabs[0]["active"] = True          # Chrome's /json/list puts the most recently used page first
     # page text for consented tabs
     def text_fn(tid):
         try:

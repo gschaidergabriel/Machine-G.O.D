@@ -55,3 +55,10 @@ def test_bridge_allows_see_without_a_tab_id_and_docs_mention_it():
     here = os.path.dirname(os.path.abspath(__file__))
     doc = open(os.path.join(here, "..", "..", "..", "sync", "guest-CLAUDE.md")).read()
     assert "mgd-browser-call see" in doc and "Retina" in doc
+
+
+def test_ocr_runs_only_for_the_active_tab():
+    calls = []
+    tabs = [{"id": "t1", "url": "https://web.whatsapp.com/", "title": "A", "active": False}, {"id": "t3", "url": "https://web.whatsapp.com/x", "title": "B", "active": True}]
+    mgd_see.view(tabs, CONSENT, text_fn=lambda tid: "txt", ocr_fn=lambda tid: calls.append(tid) or "o", limit=500)
+    assert calls == ["t3"]
