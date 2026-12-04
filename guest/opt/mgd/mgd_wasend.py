@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import mgd_chrome
 
 
-MAX_CHARS = 1000
+MAX_CHARS = 4000
 
 
 class _SendLock:
@@ -83,13 +83,16 @@ FOCUS_JS = """(() => {
     el.focus();
     return document.activeElement === el;
 })()"""
-COMPOSER_JS = """document.querySelector('#main footer [contenteditable=true]')?.innerText ?? ''"""
+TEXT_JS = """(el) => { let s = ''; const walk = n => { if (n.nodeType === 3) s += n.nodeValue; else if (n.tagName === 'IMG') s += n.alt || ''; else n.childNodes.forEach(walk); }; walk(el); return s; }"""    # innerText drops emoji (they are <img alt=...>)
+COMPOSER_JS = "(() => { const el = document.querySelector('#main footer [contenteditable=true]'); return el ? (" + TEXT_JS + ")(el) : ''; })()"
 ROWS_JS = """(() => {
+    const textOf = """ + TEXT_JS + """;
     const messages = [];
     for (const row of document.querySelectorAll('#main [data-id]')) {
         const body = row.querySelector('[data-pre-plain-text]');
         if (!body || body.closest('[data-id]') !== row) continue;
-        const text = body.querySelector('.selectable-text')?.innerText;
+        const node = body.querySelector('.selectable-text');
+        const text = node ? textOf(node) : undefined;
         if (text?.trim()) messages.push({id: row.dataset.id, text: text.trim()});
     }
     return messages;
@@ -215,6 +218,17 @@ def send_chat(page, name, text, now, sleep, timeout=10):
             pass  # A failed return to self must not hide the send result.
 
 
+def _same(row, text):
+    """Row text equals the sent text; a long message is folded to its start plus 'Read more', so that start must match (60+ chars)."""
+    got, want = row.split(), text.split()
+    if got == want:
+        return True
+    if got[-2:] == ["Read", "more"]:
+        got = got[:-2]
+    folded = " ".join(got).rstrip("…").rstrip(".").rstrip()
+    return len(folded) >= 60 and " ".join(want).startswith(folded)
+
+
 def _send(page, text, now, sleep, timeout, name=None):
     if name is not None and page.ev(HEADER_JS) != name:
         return {"ok": False, "error": "chat not open"}
@@ -239,8 +253,7 @@ def _send(page, text, now, sleep, timeout, name=None):
     _enter(page, modifiers=0)
     deadline = now() + timeout
     while now() < deadline:
-        if any(row["id"] not in existing and row["text"].split() == text.split()
-               for row in page.ev(ROWS_JS)):
+        if any(row["id"] not in existing and _same(row["text"], text) for row in page.ev(ROWS_JS)):
             if not page.ev(COMPOSER_JS).strip() and (name is None or page.ev(HEADER_JS) == name):
                 return {"ok": True, "verified": True}
         sleep(0.5)
