@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mgd_chrome
 import mgd_chromeview
 import mgd_popup
+import mgd_wasend
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -136,6 +137,11 @@ def normalize(tool, args):
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
+    if tool == "wa_send_self":
+        h = "web.whatsapp.com"
+        if hosts.get(h) != "write":
+            return None, "host %r requires write consent (mgd_browser.py allow HOST write)" % h
+        return h, None
     if tool in ("see", "see_screen"):
         return "", None
     if tool in ("navigate", "tabs_create_mcp"):
@@ -227,10 +233,19 @@ def handle_call(body):
         return ask_result(args)
     args = normalize(tool, args)
     host, why = check(tool, args)
-    short = {k: str(v)[:160] for k, v in args.items()}
+    if tool == "wa_send_self":
+        text = args.get("text")
+        text = text if isinstance(text, str) else ""
+        short = {"chars": len(mgd_wasend.clip(text))}
+    else:
+        short = {k: str(v)[:160] for k, v in args.items()}
     if why:
         audit(tool=tool, args=short, denied=why)
         return 403, {"error": why}
+    if tool == "wa_send_self":
+        result = mgd_wasend.send_whatsapp(text) if short["chars"] else {"ok": False, "error": "empty"}
+        audit(tool=tool, host=host, args=short, ok=result["ok"])
+        return 200, result
     if tool == "see":
         audit(tool="see", host="", args=short)
         return 200, _handle_see()

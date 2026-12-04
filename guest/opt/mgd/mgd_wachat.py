@@ -101,7 +101,7 @@ class BridgeError(RuntimeError):
 
 class Watcher:
     def __init__(self, call, chat, now, state, poll_s=15, settle_polls=1,
-                 max_replies_per_hour=20, max_reply_chars=600):
+                 max_replies_per_hour=20, max_reply_chars=600, native_send=None):
         self.call = call
         self.chat = chat
         self.now = now
@@ -110,6 +110,7 @@ class Watcher:
         self.settle_polls = settle_polls
         self.max_replies_per_hour = max_replies_per_hour
         self.max_reply_chars = max_reply_chars
+        self.native_send = native_send
         self.tab_id = None
         self.candidate = ""
         self.stable = 0
@@ -164,13 +165,14 @@ class Watcher:
         self._call("computer", tabId=self.tab_id, action=action, **args)
 
     def send_text(self, text, pending):
-        coordinate = json.loads(os.getenv("MGD_WA_COMPOSER", "[600,800]"))
-        self._computer("left_click", coordinate=coordinate)
-        for index, line in enumerate(text.split("\n")):
-            if index:
-                self._computer("key", text="shift+Return")
-            if line:
-                self._computer("type", text=line)
+        if self.native_send is None:
+            coordinate = json.loads(os.getenv("MGD_WA_COMPOSER", "[600,800]"))
+            self._computer("left_click", coordinate=coordinate)
+            for index, line in enumerate(text.split("\n")):
+                if index:
+                    self._computer("key", text="shift+Return")
+                if line:
+                    self._computer("type", text=line)
         if not self._self_chat(self._page()):
             self.stable = 0
             return "wrong-chat"
@@ -179,7 +181,10 @@ class Watcher:
         # Persist the attempt before Return so an uncertain delivery is never resent.
         pending["submitted"] = True
         self.state.save()
-        self._computer("key", text="Return")
+        if self.native_send is None:
+            self._computer("key", text="Return")
+        elif not self.native_send(text).get("ok"):
+            return "unconfirmed"
         return self._confirm(self._page(), pending)
 
     def _confirm(self, page, pending):
@@ -307,7 +312,8 @@ def chat_call(conv, text=None, *, job=None):
 
 def main():
     home = os.environ.get("MGD_HOME", str(Path.home() / "mgd"))
-    watcher = Watcher(bridge_call, chat_call, time.time, State(home))
+    watcher = Watcher(bridge_call, chat_call, time.time, State(home),
+                      native_send=lambda t: bridge_call("wa_send_self", {"text": t}))
     delay = watcher.poll_s
     while True:
         try:
