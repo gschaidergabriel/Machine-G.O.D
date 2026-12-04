@@ -185,7 +185,7 @@ cmd_wa_selftest() {
 }
 
 cmd_wa_pair() {  # default WhatsApp link after install: pairing code, no QR scan. usage: mgd wa-pair +<number>
-  local ph="${1:-}"; ph="${ph//[^0-9]/}" D="$MGD_HOME/baileys" p
+  local ph D="$MGD_HOME/baileys" p; ph="${1:-}"; ph="${ph//[^0-9]/}"
   [ -n "$ph" ] || { echo "usage: mgd wa-pair +<number>"; return 2; }
   mkdir -p "$D/auth" && chmod 700 "$D/auth" && cp "$ROOT"/host/baileys/{wa_baileys.mjs,package.json,start.sh} "$D"/ && { [ -f "$D/allow.json" ] || echo '[]' >"$D/allow.json"; }
   grep -qs '"registered": *true' "$D/auth/creds.json" && { echo "already linked (delete $D/auth to link again)"; return 0; }
