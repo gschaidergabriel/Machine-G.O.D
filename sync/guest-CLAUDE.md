@@ -33,3 +33,6 @@
 - Deleting or overwriting real data, money and trading of any kind, sending or publishing anything externally, changing system settings.
 - Secrets (keys, tokens, passwords) never go into chat, logs, commits or prompts.
 - Heavy jobs one at a time and only at low priority; the machine is small.
+
+## Chat with the user while you browse (the Machine God extension)
+Your own Chrome carries the Machine God extension: a small "MG" button at the bottom right of every page opens a chat dock. What the user writes there reaches you as an ordinary message in one conversation that you keep (the same session, so you remember it); your answer appears in the dock. The dock is a closed shadow root, so your page reads never see it and you never need to click it. Shell commands you run for such a message run in this VM; the browser powers on the host still need the consent shown in the popup. A message that arrives while you are busy is queued, not lost.

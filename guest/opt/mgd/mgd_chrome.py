@@ -84,16 +84,35 @@ def ensure():
         pass
     os.makedirs(PROFILE, exist_ok=True)
     subprocess.Popen(["google-chrome", "--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1",
-                      "--remote-allow-origins=http://127.0.0.1", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
+                      "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(40):
         time.sleep(0.5)
         try:
             http("/json/version", timeout=1.5)
+            load_extension()      # a fresh process: unpacked extensions do not survive a restart, so load ours every time Chrome starts
             return
         except OSError:
             pass
     raise RuntimeError("Machine God's Chrome did not start")
+
+
+EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
+EXT = {"id": None, "error": None}
+
+
+def load_extension():
+    """Load the Machine God extension (chat dock) into this Chrome over the browser websocket (Chrome 157 ignores --load-extension; Extensions.loadUnpacked needs
+    --enable-unsafe-extension-debugging, set in ensure()). Never raises: the browser works without it, the reason stays in EXT['error']."""
+    try:
+        w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=10)
+        try:
+            EXT["id"], EXT["error"] = w.call("Extensions.loadUnpacked", {"path": EXT_DIR}).get("id"), None
+        finally:
+            w.s.close()
+    except (OSError, RuntimeError, KeyError, EOFError) as e:
+        EXT["id"], EXT["error"] = None, "%s: %s" % (type(e).__name__, e)
+    return dict(EXT)
 
 
 def target(tab):

@@ -1701,7 +1701,39 @@ def omni_proxy(h, method):
     h.reply(code, data, ct)
 
 
-JSON_POSTS = {"/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
+_CHAT = []
+
+
+def chat():
+    """the one mgd_chat.Chat of this GUI process: headless harness runs for the extension's chat dock (argv and env are read fresh for every run)"""
+    if not _CHAT:
+        import mgd_chat
+        # nobody can click "allow" in a headless chat run, so shell commands are pre-approved here: the VM is the sandbox (host powers stay behind the browser bridge's consent). MGD_CHAT_PERMS overrides.
+        perms = shlex.split(os.environ["MGD_CHAT_PERMS"]) if os.environ.get("MGD_CHAT_PERMS") else ["--permission-mode", "acceptEdits", "--settings", json.dumps({"permissions": {"allow": ["Bash"]}})]
+        _CHAT.append(mgd_chat.Chat(lambda: term_cmd("mg"), os.path.join(HOME, "workspace"), child_env, os.path.join(HOME, ".machine-god", "chat.jsonl"), perms,
+                                   sessions()[1]._transcript_dir, int(os.environ.get("MGD_CHAT_TIMEOUT", "900"))))
+    return _CHAT[0]
+
+
+def chat_post(path, body):
+    r = chat().send(body.get("text"), body.get("conv") or "main") if path == "/api/chat/send" else chat().cancel(str(body.get("job", "")))
+    return (400 if "error" in r else 200), r
+
+
+def chat_get(path, q):
+    c = chat()
+    if path == "/api/chat/poll":
+        try:
+            after = max(0, int(q.get("after", ["0"])[0]))
+        except ValueError:
+            after = 0
+        r = c.poll(q.get("job", [""])[0], after)
+    else:
+        r = c.history(q.get("conv", ["main"])[0]) if path == "/api/chat/history" else c.status()
+    return (404 if "error" in r else 200), r
+
+
+JSON_POSTS = {"/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1790,6 +1822,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, status_check())
             elif u.path == "/api/profile":
                 self.reply(200, profile_get())
+            elif u.path in ("/api/chat/poll", "/api/chat/history", "/api/chat/status"):
+                self.reply(*chat_get(u.path, parse_qs(u.query)))
             elif u.path == "/api/sessions":
                 self.reply(*sessions()[0].handle(sessions()[1], "GET", u.path, None))
             elif u.path == "/api/retina/devices":
