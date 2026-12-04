@@ -596,3 +596,26 @@ def test_each_job_gets_a_fresh_conversation_and_the_known_contacts(setup):
     (state.home / "wa_contacts.json").write_text('{"Eva Gschaider": "Gabriels Mutter"}', encoding="utf-8")
     Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll()
     assert "chat name \"Eva Gschaider\" (use exactly this string as \"chat\"): Gabriels Mutter" in chat.prompts[0]
+
+
+def test_talk_chat_with_new_unread_messages_queues_one_reply_job_up_front(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_talk.json").write_text('["Lena"]', encoding="utf-8")
+    rows = [dict(name="Lena", preview="I want to know more", unread=3, time="", is_group=False, is_self=False),
+            dict(name="Stranger", preview="hi", unread=1, time="", is_group=False, is_self=False)]
+    read = []
+    def read_chat(name):
+        read.append(name)
+        return {"ok": True, "messages": ["[20:51, 12/4/2026] Lena: Gabi friend", "[20:52, 12/4/2026] Lena: I want to know more"]}
+    state.queue.append(dict(id="x", text="owner job", digest="d", seen_ts=0, acked=True, job="running"))
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send,
+                      read_chat_list=lambda: rows, read_chat=read_chat)
+    watcher._poll_talk()
+    watcher._poll_talk()    # same unread state again: no second job
+    talk = [item for item in state.queue if item.get("talk")]
+    assert read == ["Lena"] and len(talk) == 1 and state.queue[1] is talk[0]
+    assert "I want to know more" in talk[0]["text"] and '"Lena"' in talk[0]["text"] and talk[0]["acked"]
+    rows[0]["preview"] = "and another"
+    state.queue.remove(talk[0])
+    watcher._poll_talk()
+    assert len([item for item in state.queue if item.get("talk")]) == 1

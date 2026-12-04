@@ -129,6 +129,20 @@ CHAT_LIST_JS = r"""(() => {
 })()"""
 
 
+RECENT_JS = """(() => {
+    const textOf = """ + TEXT_JS + """;
+    const out = [];
+    for (const row of document.querySelectorAll('#main [data-id]')) {
+        const body = row.querySelector('[data-pre-plain-text]');
+        if (!body || body.closest('[data-id]') !== row) continue;
+        const node = body.querySelector('.selectable-text');
+        const text = node ? textOf(node).trim() : '';
+        if (text) out.push(body.getAttribute('data-pre-plain-text').trim() + ' ' + text);
+    }
+    return out;
+})()"""
+
+
 def _whatsapp_tabs(timeout=5):
     return [tab for tab in mgd_chrome.http("/json/list", timeout=timeout)
             if tab.get("type") == "page"
@@ -145,6 +159,23 @@ def read_whatsapp():
         return page.ev(INBOX_JS)
     finally:
         page.s.close()
+
+
+def read_chat_whatsapp(name, limit=8):
+    """The last `limit` messages of one chat as '[time, date] Sender: text' lines, then back to the self chat."""
+    with _SEND_LOCK:
+        def read(page):
+            opened = open_chat(page, name, time.time, time.sleep)
+            if not opened["ok"]:
+                return opened
+            try:
+                return {"ok": True, "messages": page.ev(RECENT_JS)[-limit:]}
+            finally:
+                try:
+                    page.ev(f"{CHAT_CLICK_JS}(null)")
+                except Exception:
+                    pass
+        return _send_whatsapp(read)
 
 
 def read_chat_list(page):
