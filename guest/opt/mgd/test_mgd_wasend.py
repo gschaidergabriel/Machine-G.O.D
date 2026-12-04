@@ -277,3 +277,23 @@ def test_chat_list_reads_the_single_tab_and_closes_it(tmp_path, monkeypatch):
     monkeypatch.setattr(ws, "_Page", ChatListPage)
     assert ws.read_chat_list_whatsapp() == rows
     assert closed == [True]
+
+
+def test_same_accepts_a_folded_long_message_but_not_a_different_one():
+    long = "Hallo Mama! " + "Ich bin FranKenstein und helfe gern. " * 40
+    assert ws._same(long, long)
+    assert ws._same(long[:300] + "… Read more", long)
+    assert not ws._same("Etwas ganz anderes, das lang genug ist um mehr als sechzig Zeichen zu haben, ja." + "… Read more", long)
+    assert not ws._same("Hallo Mama!… Read more", long)    # too short to prove anything
+
+
+def test_row_and_composer_text_keep_emoji_that_innertext_drops():
+    import shutil, subprocess
+    if shutil.which("node") is None:
+        return
+    stub = ("const img={tagName:'IMG',alt:'\U0001F44B',childNodes:[]};"
+            "const t=s=>({nodeType:3,nodeValue:s,childNodes:[]});"
+            "const el={nodeType:1,tagName:'SPAN',childNodes:[t('Hallo Mama! '),img,t(' ok')]};"
+            "console.log((%s)(el))" % ws.TEXT_JS)
+    out = subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
+    assert out == "Hallo Mama! \U0001F44B ok"
