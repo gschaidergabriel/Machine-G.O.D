@@ -435,7 +435,7 @@ def chat_call(conv, text=None, *, job=None, after=0, request_id=None):
 
 
 def status(home):
-    from mgd_wasend import open_self_whatsapp, read_whatsapp
+    from mgd_wasend import read_whatsapp
 
     try:
         heartbeat = json.loads((Path(home) / "wachat/heartbeat.json").read_text())
@@ -463,7 +463,7 @@ def status(home):
 
 
 def main():
-    from mgd_wasend import read_whatsapp
+    from mgd_wasend import open_self_whatsapp, read_whatsapp
 
     home = os.environ.get("MGD_HOME", str(Path.home() / "mgd"))
     if sys.argv[1:] == ["status"]:
