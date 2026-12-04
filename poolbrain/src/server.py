@@ -245,13 +245,20 @@ def _beschaffe(c, cands, body, stream, app, klasse):
     return None, fehler
 
 
-def waehle_kandidaten(c, body, klasse):
+def waehle_kandidaten(c, body, klasse, schwer=None):
     ex = str(body.get("model", ""))
     cands = gehirn.kandidaten(c, klasse, 6)
     if "/" in ex and not ex.startswith("omnipool-"):
         p, m = ex.split("/", 1)
         if core.chat_url(p):
             cands = [(p, m)] + [x for x in cands if x != (p, m)]
+
+    # capability-tier reorder: smallH gets its difficulty, others get mindest_tier
+    if smallh_router.ist_modell(ex):
+        min_tier = smallh_router.tier_fuer(body, klasse, schwer)
+    else:
+        min_tier = gehirn.mindest_tier(klasse, body)
+    cands = gehirn.nach_faehigkeit(cands, min_tier)
     return cands
 
 
@@ -651,6 +658,8 @@ class H(BaseHTTPRequestHandler):
             return self.senden(200, web.lesen(str(d.get("url", ""))[:1000], str(d.get("format", "markdown")), int(d.get("n", 20000))))
         if p == "web/suche":
             return self.senden(200, web.suche(str(d.get("q", ""))[:200], int(d.get("n", 8)), int(d.get("tiefe", 0))))
+        if p == "web/pruefe":
+            return self.senden(200, web.pruefe_link(str(d.get("url", ""))[:1000], [str(t)[:200] for t in (d.get("terms") if isinstance(d.get("terms"), list) else [])][:20]))
         if p == "radar/pruefe":
             return self.senden(200, radar.urteile(c, [str(d.get("url", ""))[:500]], 12))
         if p == "radar/aktualisiere":
@@ -757,9 +766,9 @@ class H(BaseHTTPRequestHandler):
             return self.chatgpt_model(ob, b, anth, bool(b.get("stream")))
         stream = bool(b.get("stream"))
         klasse, _why = gehirn.klassifiziere(ob, hs.get("klasse", "auto"))
-        sh_role = None
+        sh_role, sh_schwer = None, None
         if smallh_router.ist_modell(ob.get("model")):
-            klasse, _why, sh_role = smallh_router.entscheide(c, ob, lambda cs, bd: beschaffe(c, cs, bd, False, "smallh", "json"))
+            klasse, _why, sh_role, sh_schwer = smallh_router.entscheide(c, ob, lambda cs, bd: beschaffe(c, cs, bd, False, "smallh", "json"))
         sy = None
         if switchyard.ist_modell(ob.get("model")):
             def judge(prompt, js_cands):
@@ -768,7 +777,7 @@ class H(BaseHTTPRequestHandler):
             sy = switchyard.plane(c, ob, app, klasse, self.headers.get("X-Switchyard-Session") or self.headers.get("X-Session-Id") or "", judge)
             cands = sy["cands"]
         else:
-            cands = waehle_kandidaten(c, ob, klasse)
+            cands = waehle_kandidaten(c, ob, klasse, sh_schwer)
         if not cands:
             return self.senden(503, {"error": {"type": "overloaded_error", "message": 'Catalog empty: initial run still in progress or no key (see API-OMNI-BRAIN)'}})
         body2 = {k: v for k, v in ob.items() if k != "stream"} if anth else ob
