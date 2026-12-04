@@ -265,7 +265,7 @@ class Watcher:
         who = self._who(name)
         prompt = ("You are FranKenstein, Gabriel's AI assistant, chatting on WhatsApp with " + name +
                   (f" ({who})" if who else "") + ". Read the whole conversation, understand what the person really wants and how they feel, "
-                  "and answer like a thoughtful person: concrete, correct, warm, plain, short (at most 4 sentences), in their language and register. "
+                  "and answer like a thoughtful person: concrete, correct, warm, plain, short (at most 4 sentences; for a hard or deep question think it through first, then give the clear answer, not the reasoning), in their language and register. "
                   "Introduce yourself as FranKenstein in one short sentence only if the conversation shows you have not. Be honest about being an AI; "
                   "never invent facts, prices or links: if you do not know, say so. If they ask you to DO something (search, buy, write to someone, "
                   "any task), do not start or promise it yourself: say warmly that you will pass it on to Gabriel and come back to them (never claim you cannot do it), and set job_request true. No secrets, no private facts about Gabriel. "
@@ -273,7 +273,8 @@ class Watcher:
                   'Output ONLY JSON: {"reply": "<message text>", "job_request": false, "job": "<one line, empty if none>"}\n\n'
                   "Conversation:\n" + "\n".join(messages))
         try:
-            raw = (self.quick_reply(prompt) or "").strip()
+            deep = is_deep(messages)
+            raw = ((self.quick_reply(prompt, deep=True) if deep else self.quick_reply(prompt)) or "").strip()
         except Exception:
             return False
         reply, job = raw, ""
@@ -295,7 +296,7 @@ class Watcher:
         if not (result or {}).get("ok"):
             return False
         if self.native_send is not None:
-            note = f"MG: an {name} geantwortet: {reply}"
+            note = f"MG: an {name} geantwortet{' (Reasoning-Modell)' if deep else ''}: {reply}"
             if job:
                 note += f' | {name} will einen Auftrag: "{" ".join(redact(job).split())[:150]}". Sag \'ja {" ".join(name.split())}\' wenn ich ihn ausfuehren soll.'
                 if self._mentions_enabled():
@@ -779,18 +780,43 @@ def notify_owner(message):
     request_json(os.getenv("MGD_BROWSER_PORT", "8865"), "/call", {"tool": "notify_user", "args": {"message": message}}, timeout=10)
 
 
-def quick_reply(prompt):
-    """One free-model answer through the local omnipool (OpenAI-compatible, no tools, no memory); empty string when it fails."""
+DEEP_WORDS = re.compile(
+    r"\b(warum|wieso|weshalb|erkl[aä]r\w*|wie funktioniert|unterschied|vergleich\w*|vor- und nachteile|soll ich|sollte ich|empfiehl\w*|"
+    r"strategie|berechne|rechne|beweis\w*|bedeutung|entscheid\w*|dilemma|ethik|bewusstsein|analysier\w*|"
+    r"why|explain|how does|how do|difference|compare|should i|recommend\w*|pros and cons|strategy|calculate|prove|"
+    r"meaning|decide|ethic\w*|conscious\w*|analy[sz]e|trade-?off|philosoph\w*)\b", re.IGNORECASE)
+
+
+def is_deep(messages):
+    """Does the last stretch of a chat need a reasoning model? Long, multi-part or 'why / explain / compare / should I' questions do."""
+    text = " ".join(re.sub(r"^\[[^\]]*\]\s*[^:]*:\s", "", line) for line in (messages or [])[-3:])
+    last = re.sub(r"^\[[^\]]*\]\s*[^:]*:\s", "", (messages or [""])[-1])
+    if len(last) > 280 or last.count("?") >= 2:
+        return True
+    return len(last) > 20 and bool(DEEP_WORDS.search(last)) or (len(text) > 700 and "?" in last)
+
+
+def quick_reply(prompt, deep=False):
+    """One free-model answer through the local omnipool (OpenAI-compatible, no tools, no memory); empty string when it fails.
+    deep=True asks the reasoning model (omnipool-reason) with room to think and falls back to the fast one."""
     try:
         key = (Path.home() / ".config/frank_vault/omnipool.key").read_text().strip()
-        body = json.dumps({"model": "omnipool-auto", "max_tokens": 400,
-                           "messages": [{"role": "user", "content": prompt}]}).encode()
-        request = Request(os.getenv("OMNIPOOL_URL", "http://127.0.0.1:8799") + "/v1/chat/completions", data=body,
-                          headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        with urlopen(request, timeout=40) as response:
-            return json.load(response)["choices"][0]["message"]["content"].strip()
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
+    except OSError:
         return ""
+    attempts = (("omnipool-reason", 1500, 75), ("omnipool-auto", 400, 40)) if deep else (("omnipool-auto", 400, 40),)
+    for model, limit, timeout in attempts:
+        try:
+            body = json.dumps({"model": model, "max_tokens": limit,
+                               "messages": [{"role": "user", "content": prompt}]}).encode()
+            request = Request(os.getenv("OMNIPOOL_URL", "http://127.0.0.1:8799") + "/v1/chat/completions", data=body,
+                              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+            with urlopen(request, timeout=timeout) as response:
+                text = (json.load(response)["choices"][0]["message"]["content"] or "").strip()
+            if text:
+                return text
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            continue
+    return ""
 
 
 def native_send(text):
