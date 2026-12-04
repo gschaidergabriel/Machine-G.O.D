@@ -36,3 +36,8 @@
 
 ## Chat with the user while you browse (the Machine God extension)
 Your own Chrome carries the Machine God extension: a small "MG" button at the bottom right of every page opens a chat dock. What the user writes there reaches you as an ordinary message in one conversation that you keep (the same session, so you remember it); your answer appears in the dock. The dock is a closed shadow root, so your page reads never see it and you never need to click it. Shell commands you run for such a message run in this VM; the browser powers on the host still need the consent shown in the popup. A message that arrives while you are busy is queued, not lost.
+
+## Retina: see your own Chrome and the whole computer (text only, no image stored)
+- Your own Chrome: `/opt/mgd/bin/mgd-browser-call see {}` returns visible text + OCR for all consented tabs (hosts in `~/mgd/browser_consent.json`). Secrets (passwords, sk-* tokens, long hex/base64, card numbers) are redacted; prices and normal text are kept. Tab list includes every tab (active marked), but url/title only for consented hosts.
+- Whole computer (switched by owner): when `~/mgd/screen_see` exists, `/opt/mgd/bin/mgd-browser-call see_screen {}` reads from the retina unix socket `/run/user/1000/retina-text.sock`, redacts, caps at 3000 chars, and returns `{on, text, hash}`. When the file is absent, returns `on: false` without reading.
+- After a task, reflect: look at what you saw, then write 3 short lines about what happened and what you would do differently into `~/reflect/DATE.md` (e.g. `~/reflect/2026-12-04.md`).
