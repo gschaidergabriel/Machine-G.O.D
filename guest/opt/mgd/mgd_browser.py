@@ -43,6 +43,17 @@ def consent():
         return {}
 
 
+def wa_chat_allowed(name):
+    if not isinstance(name, str) or not name:
+        return False
+    try:
+        with open(os.path.join(MGD_HOME, "wa_chats.json"), encoding="utf-8") as f:
+            names = json.load(f)
+    except (OSError, ValueError):
+        return False
+    return isinstance(names, list) and name in names
+
+
 def save_consent(hosts):
     os.makedirs(os.path.dirname(CONSENT), exist_ok=True)
     json.dump({"hosts": hosts}, open(CONSENT, "w"), indent=1)
@@ -137,10 +148,12 @@ def normalize(tool, args):
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
-    if tool == "wa_send_self":
+    if tool in ("wa_send_self", "wa_send_chat"):
         h = "web.whatsapp.com"
         if hosts.get(h) != "write":
             return None, "host %r requires write consent (mgd_browser.py allow HOST write)" % h
+        if tool == "wa_send_chat" and not wa_chat_allowed(args.get("chat")):
+            return None, "chat requires an exact match in wa_chats.json"
         return h, None
     if tool in ("see", "see_screen"):
         return "", None
@@ -233,17 +246,25 @@ def handle_call(body):
         return ask_result(args)
     args = normalize(tool, args)
     host, why = check(tool, args)
-    if tool == "wa_send_self":
+    if tool in ("wa_send_self", "wa_send_chat"):
         text = args.get("text")
         text = text if isinstance(text, str) else ""
         short = {"chars": len(mgd_wasend.clip(text))}
+        if tool == "wa_send_chat":
+            chat = args.get("chat")
+            short["chat"] = chat if isinstance(chat, str) else ""
     else:
         short = {k: str(v)[:160] for k, v in args.items()}
     if why:
         audit(tool=tool, args=short, denied=why)
         return 403, {"error": why}
-    if tool == "wa_send_self":
-        result = mgd_wasend.send_whatsapp(text) if short["chars"] else {"ok": False, "error": "empty"}
+    if tool in ("wa_send_self", "wa_send_chat"):
+        if not short["chars"]:
+            result = {"ok": False, "error": "empty"}
+        elif tool == "wa_send_chat":
+            result = mgd_wasend.send_chat_whatsapp(chat, text)
+        else:
+            result = mgd_wasend.send_whatsapp(text)
         audit(tool=tool, host=host, args=short, ok=result["ok"])
         return 200, result
     if tool == "see":

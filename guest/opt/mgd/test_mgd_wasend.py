@@ -1,6 +1,7 @@
 """Acceptance tests (controller-written) for the robust WhatsApp self-chat sender: finds the composer through the page (no screen coordinates), types
 through CDP, sends once, and proves delivery by reading the chat rows back. Never types outside the self chat and never resends on doubt.
 Run: python3 -m pytest -q -p no:cacheprovider guest/opt/mgd/test_mgd_wasend.py"""
+import json
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -94,3 +95,67 @@ def test_leftover_draft_is_cleared_and_not_sent_together_with_the_new_text():
     p.draft = "old unsent draft"
     r = send(p, "MG: fresh")
     assert r["ok"] is True and p.sent == 1 and "old unsent" not in p.rows[-1] and p.rows[-1].startswith("MG: fresh")
+
+
+class NamedPage(Page):
+    def __init__(self, names=("Lena", "Andreas", "Gabriel (You)"), opens=True, **kwargs):
+        super().__init__(**kwargs)
+        self.names, self.opens = names, opens
+        self.header = "Gabriel (You)"
+        self.clicked = []
+
+    def ev(self, expr):
+        if expr == ws.HEADER_JS:
+            return self.header
+        if expr.startswith(ws.CHAT_CLICK_JS):
+            name = json.loads(expr[len(ws.CHAT_CLICK_JS) + 1:-1])
+            matches = [title for title in self.names
+                       if (title == name if name is not None else "(You)" in title)]
+            if len(matches) != 1:
+                return "ambiguous" if matches else "not found"
+            self.clicked.append(matches[0])
+            if self.opens or name is None:
+                self.header = matches[0]
+            return None
+        return super().ev(expr)
+
+
+def clock():
+    t = [0.0]
+    return lambda: t[0], lambda seconds: t.__setitem__(0, t[0] + seconds)
+
+
+def test_open_chat_matches_exact_name():
+    p = NamedPage(names=("andreas", "Andreas 2", "Andreas"))
+    assert ws.open_chat(p, "Andreas", *clock()) == {"ok": True}
+    assert p.clicked == ["Andreas"]
+
+
+def test_open_chat_rejects_ambiguous_and_missing_names():
+    p = NamedPage(names=("Andreas", "Andreas", "Lena"))
+    assert ws.open_chat(p, "Andreas", *clock()) == {"ok": False, "error": "ambiguous"}
+    assert ws.open_chat(p, "lena", *clock()) == {"ok": False, "error": "not found"}
+    assert p.clicked == []
+
+
+def test_named_chat_sends_once_verifies_and_returns_to_self():
+    p = NamedPage()
+    p.draft = "leftover draft"
+    assert ws.send_chat(p, "Andreas", "First\nSecond", *clock()) == {"ok": True, "verified": True}
+    assert p.sent == 1 and p.rows[-1] == "First\nSecond\n18:50"
+    assert p.clicked == ["Andreas", "Gabriel (You)"]
+    assert p.header == "Gabriel (You)"
+
+
+def test_named_chat_never_types_if_header_is_another_chat():
+    p = NamedPage(opens=False)
+    p.header = "Lena"
+    assert ws.send_chat(p, "Andreas", "Hello", *clock()) == {"ok": False, "error": "chat not open"}
+    assert p.calls == []
+    assert p.header == "Gabriel (You)"
+
+
+def test_named_chat_unconfirmed_send_is_never_retried_and_returns_to_self():
+    p = NamedPage(deliver=False)
+    assert ws.send_chat(p, "Andreas", "Hello", *clock()) == {"ok": False, "error": "unconfirmed"}
+    assert p.sent == 1 and p.header == "Gabriel (You)"
