@@ -10,6 +10,8 @@ import copy, json, os, re, sqlite3, subprocess, time, urllib.request
 DIAG_PER_DAY = 6
 REFLECT_PER_DAY = 12
 POLL_S = 15
+REFIRE_BASE_S = 1800   # an unresolved state is looked at again after 30 min, then 1 h, 2 h ... (doubling)
+REFIRE_CAP_S = 21600   # ... never rarer than every 6 h
 DB = os.environ.get("MG_INITIATIVE_DB", os.path.expanduser("~/.local/share/agentzero/unified.db"))
 KILL = os.path.expanduser("~/.local/share/machine-god/INITIATIVE_OFF")
 STATE = os.path.expanduser("~/.local/share/machine-god/initiative.json")
@@ -19,7 +21,14 @@ MG = os.environ.get("MG_ROOT", os.path.expanduser("~/mgd-stage/from-vps/machine-
 
 
 def fresh_state():
-    return {"verdict": None, "failing": [], "day": None, "diag": 0, "reflect": 0}
+    return {"verdict": None, "failing": [], "day": None, "diag": 0, "reflect": 0, "next_at": None, "refires": 0}
+
+
+def load_state(raw):
+    """Old state files lack the newer keys: keep their values, fill the rest with defaults."""
+    if not isinstance(raw, dict) or not {"verdict", "failing", "day", "diag", "reflect"} <= set(raw):
+        return fresh_state()
+    return {**fresh_state(), **raw}
 
 
 def decide(state, status, now):
@@ -32,8 +41,10 @@ def decide(state, status, now):
         s.update(day=day, diag=0, reflect=0)
     verdict = status["eca"]["verdict"]
     failing = sorted(status["world"].get("failing") or [])
-    if verdict not in TERMINAL or (verdict, failing) == (s["verdict"], s["failing"]):
+    if verdict not in TERMINAL:
         return [], s
+    if (verdict, failing) == (s["verdict"], s["failing"]):
+        return _refire(s, verdict, failing, now)
     acts = []
     for t in failing:
         if t not in s["failing"] and s["diag"] < DIAG_PER_DAY:
@@ -42,6 +53,23 @@ def decide(state, status, now):
     if s["reflect"] < REFLECT_PER_DAY:
         acts.append(("reflect", verdict)); s["reflect"] += 1
     s["verdict"], s["failing"] = verdict, failing
+    s["next_at"], s["refires"] = now + REFIRE_BASE_S, 0
+    return acts, s
+
+
+def _refire(s, verdict, failing, now):
+    """Same state as last time. A state that is still unresolved (not STABLE, or checks still failing)
+    is not allowed to be forgotten: it is looked at again on a doubling backoff, inside the daily caps."""
+    unresolved = verdict != "STABLE" or bool(failing)
+    if not unresolved or s.get("next_at") is None or now < s["next_at"]:
+        return [], s
+    acts = []
+    if failing and s["diag"] < DIAG_PER_DAY:
+        acts.append(("diagnose", failing[s["refires"] % len(failing)])); s["diag"] += 1
+    if s["reflect"] < REFLECT_PER_DAY:
+        acts.append(("reflect", verdict)); s["reflect"] += 1
+    s["refires"] += 1
+    s["next_at"] = now + min(REFIRE_BASE_S * 2 ** s["refires"], REFIRE_CAP_S)
     return acts, s
 
 
@@ -146,8 +174,7 @@ def fetch_status():
 
 def main():
     try:
-        s = json.load(open(STATE))
-        assert isinstance(s, dict) and set(fresh_state()) <= set(s)
+        s = load_state(json.load(open(STATE)))
     except Exception:
         s = fresh_state()
     while True:
