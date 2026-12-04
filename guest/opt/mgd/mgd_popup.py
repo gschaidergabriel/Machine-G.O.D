@@ -5,6 +5,29 @@ Served by mgd_browser.py at /popup/<id>?t=<token>; the answer goes back with POS
 import html
 import json
 
+import os
+
+
+def _asset(name):
+    """Shared metal button CSS, inlined because the host bridge serves no /assets. Missing file = old look, never a crash."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", name), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+POP_STONE = """
+#win{background:radial-gradient(120% 60% at 50% 0,rgba(120,18,26,.22),transparent 60%),var(--stone,none) 0 0/256px 256px,#0a0b0e;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 0 0 1px rgba(0,0,0,.8),inset 0 -30px 50px rgba(0,0,0,.45),0 18px 50px rgba(0,0,0,.7)}
+#chat{background:var(--stone,none) 0 0/256px 256px,#06070a;box-shadow:inset 0 2px 8px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,255,255,.03)}
+.bubble{background-image:var(--stone,none);background-size:256px 256px}
+#mute{width:32px;height:32px}
+@media(prefers-reduced-motion:reduce){.mb::before,.mb::after{display:none}}
+"""
+POP_JS = """
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.addEventListener('pointermove',e=>{const b=e.target.closest&&e.target.closest('.mb,.knob');if(!b||b.disabled)return;const r=b.getBoundingClientRect();b.style.setProperty('--hx',(e.clientX-r.left)+'px');b.style.setProperty('--hy',(e.clientY-r.top)+'px')},true);
+"""
+
 CSS = """
 :root{--bg:#07080a;--surface:#0d0f12;--el:#12151a;--line:#1f232a;--text:#f0f1f4;--muted:#aab0ba;--dim:#8a909c;--red:#ff4d55;--deep:#a3202a;--wash:#1a0d10;--ok:#4fdc8a}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace;overflow:hidden}
@@ -129,7 +152,7 @@ def render(ask):
             '<form id="cf" autocomplete="off"><input id="cin" maxlength="2000" placeholder="Type to Machine God..." aria-label="message"><button class="mb red" type="submit" style="opacity:1;animation:none">Send</button></form></div></div>'
             '<div id="ft"><span>press 1-@@N@@, Esc = last option, / = chat</span><div id="bar"><i></i></div><span id="tm">waiting 00:00</span></div>'
             '<div id="done">&gt;_ ANSWER SENT<small>Machine God continues</small></div></div><script>@@JS@@</script></body></html>')
-    for k, v in (("@@CSS@@", CSS + (QR_CSS if qr else "")), ("@@LOGO@@", LOGO), ("@@KIND@@", kind), ("@@BLOCKED@@", blocked), ("@@ID@@", html.escape(ask["id"])),
-                 ("@@WHY@@", why), ("@@IMG@@", image), ("@@N@@", str(max(1, len(ask["options"])))), ("@@JS@@", JS.replace("@@DATA@@", data) + (QR_JS if qr else ""))):
+    for k, v in (("@@CSS@@", CSS + _asset("metal.css") + POP_STONE + (QR_CSS if qr else "")), ("@@LOGO@@", LOGO), ("@@KIND@@", kind), ("@@BLOCKED@@", blocked), ("@@ID@@", html.escape(ask["id"])),
+                 ("@@WHY@@", why), ("@@IMG@@", image), ("@@N@@", str(max(1, len(ask["options"])))), ("@@JS@@", JS.replace("@@DATA@@", data) + POP_JS + (QR_JS if qr else ""))):
         page = page.replace(k, v)
     return page

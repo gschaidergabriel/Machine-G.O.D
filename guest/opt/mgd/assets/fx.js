@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var calm = matchMedia("(prefers-reduced-motion: reduce)");
-  var BTN = ".mtl,.term-btn,#bar button,#qs .chip,#side button,.stream-head button,#mp .m,.btn-metal,.knob";
+  var BTN = ".mtl,.term-btn,#bar button,#qs .chip,#side button,.stream-head button,#mp .m,.btn-metal,.mb,#vb,#go,.knob";
   var ac = null;
   function soundOn() { try { return localStorage.getItem("mg.sound") !== "0"; } catch (e) { return true; } }
   function tick(freq, gain) {
@@ -28,6 +28,13 @@
     b.style.setProperty("--my", (e.clientY - r.top) + "px");
     if (!calm.matches) { b.classList.remove("fire"); void b.offsetWidth; b.classList.add("fire"); setTimeout(function () { b.classList.remove("fire"); }, 560); }
     tick(1500, 0.022);
+  }, true);
+  document.addEventListener("pointermove", function (e) {
+    var b = e.target.closest && e.target.closest(BTN);
+    if (!b || b.disabled || calm.matches) return;
+    var r = b.getBoundingClientRect();
+    b.style.setProperty("--hx", (e.clientX - r.left) + "px");
+    b.style.setProperty("--hy", (e.clientY - r.top) + "px");
   }, true);
   document.addEventListener("pointerup", function (e) {
     var b = e.target.closest && e.target.closest(BTN);
