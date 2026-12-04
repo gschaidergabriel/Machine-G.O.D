@@ -1,0 +1,21 @@
+/* Machine God materials: black stone (panels) and brushed gunmetal (rails), terminal character kept (mono type, cut corners, red LED accents).
+   Textures come from metal.css (:root --stone, --brush): procedural SVG, fixed tile size, no external src. The xterm area stays a calm dark surface. */
+body :is(.term-sec,.stream-line.bub,#cn,#epq,.r,#chat,#mp){
+  background-color:#0b0d10;
+  background-image:radial-gradient(240px circle at var(--sx,-999px) var(--sy,-999px),rgba(255,45,55,.10),transparent 70%),linear-gradient(155deg,rgba(255,255,255,.05),rgba(255,255,255,0) 36%,rgba(0,0,0,.28)),var(--stone);
+  background-size:auto,auto,256px 256px;
+  border-color:#262a31;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 0 0 1px rgba(0,0,0,.55),inset 0 -12px 20px -14px rgba(0,0,0,.85)}
+body .stream-line.bub{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(0,0,0,.5),0 8px 20px -10px rgba(0,0,0,.8)}
+body :is(.term-sec,#cn,#epq){clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+body #side{background-color:#090a0d;background-image:linear-gradient(180deg,rgba(255,255,255,.025),rgba(0,0,0,.3)),var(--stone);background-size:auto,256px 256px;box-shadow:inset 1px 0 0 rgba(255,255,255,.05)}
+body #bar{background-color:#0d0f13;background-image:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 22%,rgba(0,0,0,.35)),var(--brush),linear-gradient(90deg,#171a1f,#0e1014 40%,#181b21);background-size:auto,200px 64px,auto;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 #000,0 6px 14px -8px rgba(0,0,0,.9);border-bottom:1px solid #000}
+body #qs{background-color:#0b0d10;background-image:linear-gradient(180deg,rgba(255,255,255,.06),rgba(0,0,0,.25)),var(--brush);background-size:auto,200px 64px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+body #hd{box-shadow:inset 0 -1px 0 rgba(255,255,255,.07),0 1px 0 #000}
+/* console bezel: gunmetal frame around a calm black terminal; faint scanlines only */
+body .pane#p-mg{background:#050608;box-shadow:0 0 0 1px #000,0 0 0 4px #1b1e24,0 0 0 5px #000,0 0 0 6px rgba(255,255,255,.06),0 16px 44px rgba(0,0,0,.65),inset 0 0 40px rgba(0,0,0,.6)}
+body #mgt::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px)}
+body .pane.page{background-image:radial-gradient(ellipse at 50% 0,rgba(255,255,255,.025),transparent 60%)}
+body :is(.term-in,#cin,#q){background-color:#07080a;box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.05)}
+body .stream-log{background-color:#06070a;box-shadow:inset 0 3px 10px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.05)}
