@@ -109,7 +109,30 @@ mail_down() {
   rm -f "$RUN/mail.pid"
 }
 
+wachat_running() {
+  local p
+  [ -s "$RUN/wachat.pid" ] && p="$(cat "$RUN/wachat.pid")" &&
+    [[ "$p" =~ ^[1-9][0-9]*$ ]] &&
+    grep -Fzqx -- "$ROOT/guest/opt/mgd/mgd_wachat.py" "/proc/$p/cmdline" 2>/dev/null
+}
+
+wachat_up() {
+  [ -f "$MGD_HOME/wachat.on" ] || return 0
+  wachat_running && return 0
+  mkdir -p "$RUN"
+  MGD_BROWSER_PORT="$BROWSERPORT" MGD_GUI_PORT="$PORT" setsid nohup python3 "$ROOT/guest/opt/mgd/mgd_wachat.py" >"$RUN/wachat.log" 2>&1 9>&- &
+  echo $! >"$RUN/wachat.pid"
+}
+
+wachat_down() {
+  if wachat_running; then
+    kill -TERM "$(cat "$RUN/wachat.pid")" 2>/dev/null || true
+  fi
+  rm -f "$RUN/wachat.pid"
+}
+
 cmd_down() {
+  wachat_down
   browser_down
   mail_down
   phone_down
@@ -136,7 +159,7 @@ cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
   # one instance only: a second click while the first is booting or open starts nothing
   flock -n 9 || { note "Machine God is already starting" "The window opens by itself, no second one is started."; return 0; }
-  gui_open && { note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
+  gui_open && { wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
   trap 'rc=$?; [ "$rc" -ne 0 ] && note "Machine God could not start" "Run: mgd open (log: $RUN/console.log)"; exit "$rc"' EXIT
   vm_pid >/dev/null || note "Machine God is starting" "The VM boots in up to 2 minutes, the window opens by itself."
   cmd_up
@@ -146,6 +169,7 @@ cmd_open() {
   phone_up
   browser_up
   mail_up
+  wachat_up
   gui_open && return 0
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
   setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
