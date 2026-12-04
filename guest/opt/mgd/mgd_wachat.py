@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import uuid
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError
@@ -540,7 +541,8 @@ class Watcher:
             lines = [f'- chat name "{name}" (use exactly this string as "chat"): {who}' for name, who in contacts.items() if isinstance(name, str) and isinstance(who, str)]
         except (OSError, ValueError, AttributeError):
             lines = []
-        return PROMPT + ("Known contacts. Write to them ONLY with wa_send_chat; never navigate or open another WhatsApp tab:\n" + "\n".join(lines) + "\n\n" if lines else "")
+        now = datetime.now().astimezone().strftime("%A %d.%m.%Y %H:%M (UTC%z)")
+        return PROMPT + f"The owner's local time (the host computer) is now {now}; the VM clock runs in UTC, never use it for the owner's time.\n\n" + ("Known contacts. Write to them ONLY with wa_send_chat; never navigate or open another WhatsApp tab:\n" + "\n".join(lines) + "\n\n" if lines else "")
 
     def _start(self, item):
         if "request_id" not in item:
