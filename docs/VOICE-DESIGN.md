@@ -6,14 +6,16 @@ that lip-syncs and looks at the person it talks to, and always-on perception and
 Status legend: VERIFIED = read or measured here; UNVERIFIED = plan or claim from a free-pool read.
 
 ## 1. Reuse (VERIFIED by grep unless marked)
-- `gschaidergabriel/frankenstein-voice` (cloned: ~/repos/github_all/gabriel/frankenstein-voice): `vocoder.py` = WORLD via pyworld (MIT),
-  profiles shift F0 and the spectral envelope; `stimme.py`; `piper_run.py` (Piper de_DE-thorsten-high); `hoeren.py` (faster-whisper);
-  `gespraech_loop.py` barge-in: UNTERBRECH_RMS=1400 (line 2473), UNTERBRECH_MS=220 (2475), `_LLM_ABBRUCH` event stops the LLM stream.
-- `~/.claude/star/frank_voice_lite.py`: Silero VAD (ONNX, CPU) + faster-whisper base int8. UNVERIFIED: quality in a noisy room.
-- agentforge `engine/audio/` (kokoro, piper, silero, whisper): candidate streaming TTS. UNVERIFIED: not read in detail.
-- digital-retina `face_emotion.py`, frankenstein-v7 `hooks/gefuehl/emotionen.py`: emotion inputs. UNVERIFIED.
+- `gschaidergabriel/frankenstein-voice` (cloned: ~/repos/github_all/gabriel/frankenstein-voice, no LICENSE file in the clone: the owner's own repo, reuse is by the owner; the pyworld wrapper it uses is MIT, WORLD itself is Morise's BSD-style code):
+  `vocoder.py` = WORLD via pyworld, `PROFILE` dict (normal, trocken, wuetend, fluestert, duester, belustigt, bitter) with numeric knobs f0, trakt (envelope stretch), spreiz, neigung (semitone slope), rauh, hauch (breathiness); no shout/sing profile exists yet (VERIFIED, lines 116-124);
+  `stimme.py`; `piper_run.py` (Piper, model path `/opt/entityos/voice/models/piper/piper.onnx`; its json says dataset thorsten, quality high: VERIFIED); `hoeren.py` (faster-whisper);
+  `gespraech_loop.py` barge-in: UNTERBRECH_RMS=1400 (line 2473), UNTERBRECH_MS=220 (2475), `_LLM_ABBRUCH` event stops the LLM stream (VERIFIED).
+- `~/.claude/star/frank_voice_lite.py`: Silero VAD (ONNX, CPU) + faster-whisper base int8. VERIFIED on this machine: the Silero file it expects under `~/.cache/torch/hub/snakers4_silero-vad_master/...` does NOT exist here, and the multilingual `base` model is not cached (only `small` and `base.en`). Usable today: `silero_vad_v6.onnx` bundled inside the faster-whisper package. UNVERIFIED: quality in a noisy room.
+- agentforge `engine/audio/` read in part (VERIFIED): `voice_kokoro.py` says Kokoro does NOT support German (English only); `voice_silero.py` is Silero **TTS** v3_de via torch, not the VAD (licence of those Silero TTS models is non-commercial, UNVERIFIED from memory: do not use); `voice_piper.py` uses Thorsten-emotional. So German TTS = Piper only; Kokoro only if English is ever wanted.
+- frankenstein-v7 `hooks/gefuehl/emotionen.py` exists (VERIFIED, file listed); its content as emotion input is UNVERIFIED.
 - Existing here: popup (`mgd_popup.py`, `mgd_browser.py` port 8865), chat API `/api/chat/*` in `mgd-gui.py`, omnipool/smallH routing, Retina.
-- Today's `frank-voice` = Vosk wake word + ChatGPT cloud voice: no local TTS/vocoder (VERIFIED). Not reused except the wake idea.
+- Today's `frank-voice` (`frank_voice_lite.py` header, VERIFIED): wake word without a trained model, speech output through the OpenAI TTS API ("not local, user wish"), so no local TTS/vocoder. The word "Vosk" is NOT found in `frank_voice_lite.py` or `voice_loop_core.py` (VERIFIED by grep): that earlier claim was wrong or refers to another file. Not reused except the wake idea.
+- digital-retina `face_emotion.py` (VERIFIED): FER+ 8-class ONNX (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt) on Haar face boxes, claims ~5 ms per face; its model file is expected under `/var/lib/digital-retina/models/vision/` and is NOT present on this machine (VERIFIED). Frontal faces only.
 
 ## 2. Architecture
 ```
@@ -26,9 +28,25 @@ text transcript (popup chat + normal chat, always) <- every heard and spoken sen
 ```
 Everything spoken and heard is written as chat text first or at the same time; voice never exists without its transcript.
 
-## 3. Latency budget (target, UNVERIFIED until measured)
-VAD end -> STT final 400 ms; router 50 ms; first LLM tokens 600 ms (fast free model); first sentence TTS+vocoder 300 ms;
-total about 1.4 s to first audio. Barge-in: mute playback within 150 ms of 220 ms of speech over threshold.
+## 3. Latency budget (target and MEASURED, 2026-12-05)
+Target: VAD end -> STT final 400 ms; router 50 ms; first LLM tokens 600 ms (fast free model); first sentence TTS+vocoder 300 ms;
+total about 1.4 s to first audio (plus the 700 ms end-of-turn silence the room model waits for). Barge-in: mute playback within 150 ms of 220 ms of speech over threshold.
+
+Measured on this laptop (i5-13420H, 12 threads, 31 GB RAM, about 15 GB free; Python 3.14 venv `~/omega-voice/venv`; script `tests/voice_bench.py`).
+**Caveat: every run happened while the machine was busy (load average 15 to 38 on 12 threads, other sessions, OCR, builds), so these are upper bounds, not idle numbers. Idle numbers are UNVERIFIED; rerun `voice_bench.py` in a quiet window.**
+
+| Piece | Result under load | Against target |
+|---|---|---|
+| Piper `thorsten-high` (22.05 kHz) | first sentence 1.2 to 2.1 s, RTF 1.2 to 1.65 (18.6 s of audio took 30.6 s), load 2.5 s | FAIL: slower than real time. Do not use as the live voice. |
+| Piper `thorsten_emotional-medium` (22.05 kHz, 8 speakers) | first sentence 0.60 s, RTF 0.20 to 0.59 | OK for sentence streaming |
+| Piper `karlsson-low` (16 kHz) | first sentence 0.44 s, RTF 0.39 | OK, lower quality |
+| WORLD pass (dio+stonemask, cheaptrick, d4c, synth) | RTF 0.14 to 0.34 (2.6 s for 18.6 s of audio); `harvest` is 7.3 s for the same audio (RTF 0.39): do not use harvest live | adds about 0.3 to 0.7 s per 2 s sentence, needs the whole sentence (not streaming) |
+| WORLD output level | peak 1.019 after an F0 shift on an unclipped input | needs the ceiling/limiter, as designed |
+| faster-whisper `small` int8, German, beam 1 | 2.9 s utterance: 3.3 s best, 5 to 9 s later runs; 7.9 s of audio: 7.9 s to 57 s as load rose | FAIL against 400 ms. Needs chunked decoding while the person is still speaking and/or the `base` model (not cached here, a download needs the owner's OK) |
+| Silero VAD v6 ONNX (bundled in faster-whisper) | 10 s of audio in 0.105 s (about 1 percent of real time) | OK |
+| Memory | one process with Piper high + WORLD buffers: 415 MB peak RSS; Whisper small adds more (not separately measured) | fits |
+
+Consequences: (1) default TTS = `thorsten_emotional-medium`, whose 8 built-in speakers (amused, angry, disgusted, drunk, neutral, sleepy, surprised, whisper) are a free emotion palette before WORLD is even applied; (2) STT is the bottleneck: start decoding at the first 1.5 s chunk and only decode the tail after the end of the turn; (3) 1.4 s to first audio is NOT reached under load, expect 3 to 5 s until STT is fixed; (4) the barge-in path (VAD + mute) costs about 0.1 s of CPU per 10 s of audio and is fine.
 
 ## 4. Routing
 Fast tier answers chat, acknowledgements and simple questions. Escalate to a strong tier when the request has tools, code, maths,
@@ -44,7 +62,7 @@ While a strong model works he says a short filler ("moment, ich schaue nach") an
   A singing-capable model (for example a free singing-voice model) is a later upgrade; do not claim singing until the experiment passes.
 
 ## 6. Face in the banner (lip sync, teeth, eyes)
-- Lip sync: derive visemes from TTS phoneme timings (Piper gives phonemes with durations) mapped to about 8 mouth shapes with teeth/tongue states; fallback = amplitude envelope.
+- Lip sync: **Piper does NOT give phoneme durations here (VERIFIED: the ONNX models expose only the `output` tensor, and `synthesize(include_alignments=True)` returned `phoneme_alignments = None` for thorsten-high and thorsten_emotional-medium; the chunk only carries the phoneme symbols).** So the working method is the amplitude envelope of the final audio at a 20 ms hop mapped to about 8 mouth shapes with teeth/tongue states (`viseme_track` in U2); the phoneme string may later refine the shape (rounded vowels, f/v teeth, m/b/p closed) by spreading it over the voiced stretch, UNVERIFIED.
   Mouth is an SVG with open/wide/round/teeth layers animated in the page; sync tolerance under 80 ms; `prefers-reduced-motion` reduces to a subtle jaw.
 - Eyes: pupils follow the addressee. Retina supplies face positions; the room model chooses the target; eased gaze, blinks, saccades; idle look-around when nobody is addressed.
 
@@ -75,16 +93,20 @@ volume ceiling, mute plop sound. Kill switch file `~/mgd/voice_off`.
 ## 11. Build units (disjoint OWNS) and acceptance markers
 | Unit | OWNS | Check marker |
 |---|---|---|
-| U1 audio core (VAD, STT, turn manager, barge-in) | guest/opt/mgd/voice/core.py | VOICE-CORE-PASS (synthetic audio: speech/silence/barge-in timing) |
-| U2 speech out (sentence splitter, TTS, WORLD emotion profiles, phoneme timings) | guest/opt/mgd/voice/speak.py | VOICE-SPEAK-PASS (profile changes F0/energy measurably; no clipping) |
-| U3 router + persona (fast/strong, fillers, escalation, owner gate) | guest/opt/mgd/voice/brain.py | VOICE-BRAIN-PASS (injected fake models: routing and gate decisions) |
-| U4 room model (addressee, turn taking, self-initiation limits) | guest/opt/mgd/voice/room.py | VOICE-ROOM-PASS (scripted scenes) |
-| U5 face (mouth visemes, eyes) | guest/opt/mgd/assets/face.js + face.css | VOICE-FACE-PASS (viseme table complete, no external URLs, reduced motion) |
-| U6 reflection loop | guest/opt/mgd/voice/reflect.py | VOICE-REFLECT-PASS (writes lines to a temp db, numbers only) |
-Wiring (GUI button, routes, transcripts) comes after the UI run is applied because it edits the same file `mgd-gui.py`.
+| U1 audio core (VAD, turn manager, barge-in, block switch) | guest/opt/mgd/voice/core.py | `python3 tests/voice_core_check.py` -> VOICE-CORE-PASS + VOICE-BLOCK-PASS (synthetic audio: speech/silence/barge-in timing, flag) |
+| U2 speech out (sentence splitter, WORLD emotion profiles, visemes from the envelope, singing helpers) | guest/opt/mgd/voice/speak.py | `~/omega-voice/venv/bin/python tests/voice_speak_check.py` -> VOICE-SPEAK-PASS (profile changes F0/energy measurably; no clipping) |
+| U3 router + persona (fast/strong, fillers, escalation, owner gate) | guest/opt/mgd/voice/brain.py | `python3 tests/voice_brain_check.py` -> VOICE-BRAIN-PASS (injected fake models: routing and gate decisions) |
+| U4 room model (addressee, turn taking, self-initiation limits) | guest/opt/mgd/voice/room.py | `python3 tests/voice_room_check.py` -> VOICE-ROOM-PASS (scripted scenes) |
+| U5 face (mouth visemes, eyes) | guest/opt/mgd/assets/face.js + face.css | `python3 tests/voice_face_check.py` -> VOICE-FACE-PASS (viseme table complete, no external URLs, reduced motion; runs the JS in node) |
+| U6 reflection loop | guest/opt/mgd/voice/reflect.py | `python3 tests/voice_reflect_check.py` -> VOICE-REFLECT-PASS (writes lines to a temp db, numbers only) |
+| U7 people profiles + task ledger | host/people/people.py | `python3 tests/voice_people_check.py` -> PEOPLE-PASS |
+| U8 self-initiated contact | host/people/initiative.py | `python3 tests/voice_initiative_check.py` -> INITIATIVE-PASS + VOICE-BLOCK-PASS |
+The eight checks were written first and fail while the unit is missing (a missing unit file is a FAIL, never a skip); `tests/voice_common.py` is their shared helper. Status and run verdicts: `docs/VOICE-STATUS.md`.
+Wiring (GUI button, routes, transcripts) comes after the UI run is applied because it edits the same file `mgd-gui.py`; the list of wiring steps is in `docs/VOICE-STATUS.md`.
 
 ## 12. Risks and honest limits
-- CPU-only machine: STT small + Piper + WORLD must stay under about 60% of one core per stream; measure before promising speed.
+- CPU-only machine: STT small + Piper + WORLD must stay under about 60% of one core per stream; measured today only under heavy load (see section 3): STT small and Piper thorsten-high are too slow there, so promise nothing until an idle rerun.
+- Licences (local package metadata VERIFIED, rest from memory and UNVERIFIED): `piper-tts` 1.8.0 is **GPL-3.0-or-later** (VERIFIED in its metadata; it bundles espeak-ng phonemisation), so ship it as a separate process or accept GPL for that part; `faster-whisper` 1.2.1 MIT, `ctranslate2` 4.8.2 MIT, `onnxruntime` 1.30 MIT, `pyworld` 0.3.5 MIT (VERIFIED metadata and LICENSE file; the WORLD C++ code inside is Morise's BSD-style licence, UNVERIFIED); Silero VAD MIT (bundled in faster-whisper, UNVERIFIED upstream); Whisper model weights MIT (UNVERIFIED); Kokoro Apache-2.0 but English only; the Piper voice licences (Thorsten CC0, Karlsson, Pavoque) were NOT checked: no MODEL_CARD files exist next to the local `.onnx` files, check before any redistribution.
 - Emotion recognition from face and voice is noisy: it informs tone, it never gates safety rules.
 - Singing and screaming quality are experiments; report measured pitch error and listening notes, not claims.
 - Free-pool rate limits (429) can stall builders; fall back to Claude and log it.
