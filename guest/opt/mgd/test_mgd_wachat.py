@@ -648,3 +648,49 @@ def test_failed_quick_reply_falls_back_to_a_queued_job(setup):
                       send_mention=lambda name, text: {"ok": False}, quick_reply=lambda p: "ok text", pause=lambda: None)
     watcher._poll_talk()
     assert [item.get("talk") for item in state.queue] == ["Andreas"]
+
+
+def _talk_watcher(bridge, chat, state, quick, rows, sent):
+    return Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
+                   read_chat=lambda name: {"ok": True, "messages": [f"[20:59, 12/4/2026] {name}: hallo frank"]},
+                   send_mention=lambda name, text: sent.append((name, text)) or {"ok": True, "verified": True},
+                   quick_reply=quick, pause=lambda: None)
+
+
+def test_job_request_in_a_talk_chat_is_answered_and_waits_for_the_owner(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_talk.json").write_text('["Andreas"]', encoding="utf-8")
+    (state.home / "wamention.on").write_text("")
+    rows = [dict(name="Andreas", preview="such mir bitte eine dritte Kamera", unread=1, time="", is_group=False, is_self=False)]
+    sent = []
+    quick = lambda p: '{"reply": "Ich frage Gabriel.", "job_request": true, "job": "dritte Kamera suchen"}'
+    _talk_watcher(bridge, chat, state, quick, rows, sent)._poll_talk()
+    assert sent == [("Andreas", "Ich frage Gabriel.")]
+    assert "ja Andreas" in bridge.sent[-1] and "dritte Kamera suchen" in bridge.sent[-1]
+    assert state.data["mention_pending"]["Andreas"]["preview"] == "dritte Kamera suchen"
+
+
+def test_active_conversation_from_the_audit_counts_as_talk_chat(setup):
+    bridge, chat, state = setup
+    audit = state.home / "eos" / "run"
+    audit.mkdir(parents=True)
+    (audit / "browser-audit.jsonl").write_text(
+        json.dumps({"tool": "wa_send_chat", "args": {"chat": "Lena"}, "ok": True, "ts": 50}) + "\n" +
+        json.dumps({"tool": "wa_send_chat", "args": {"chat": "Old"}, "ok": True, "ts": -100000}) + "\n" +
+        json.dumps({"tool": "wa_send_chat", "args": {"chat": "Failed"}, "ok": False, "ts": 50}) + "\n")
+    watcher = _talk_watcher(bridge, chat, state, lambda p: "x", [], [])
+    assert watcher._talk_names() == ["Lena"]
+
+
+def test_name_match_that_the_model_calls_not_for_me_is_ignored_and_chat_kind_is_answered(setup):
+    bridge, chat, state = setup
+    (state.home / "wamention.on").write_text("")
+    rows = [dict(name="Peter", preview="der frank kommt morgen", unread=1, time="", is_group=False, is_self=False)]
+    sent = []
+    watcher = _talk_watcher(bridge, chat, state, lambda p: '{"kind": "none"}', rows, sent)
+    watcher._poll_mentions()
+    assert not sent and not watcher.mention_sends
+    rows[0].update(name="Eva", preview="hey frank wie gehts")
+    watcher.quick_reply = lambda p: '{"kind": "chat"}' if "kind" in p and "Decide" in p else '{"reply": "Gut, danke!", "job_request": false, "job": ""}'
+    watcher._poll_mentions()
+    assert sent == [("Eva", "Gut, danke!")] and not watcher.mention_sends
