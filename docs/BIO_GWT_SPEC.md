@@ -59,3 +59,13 @@ the engineering function, not any claim about brains.
   reactive threshold crossing, false alert rate on non-breaching episodes. PASS if median lead >= 3 steps and false alert rate <= 2%.
 
 Verdict per mechanism: PASS / NULL (no difference within noise) / HARM. Only PASS may be proposed for `on`; NULL and HARM stay `shadow`/`off`.
+
+## Pre-registered B6 (added 2026-12-05 after the parent session reported the live ECA latch; written BEFORE the B6 run)
+
+Toy of the latch dynamics only, not the real `fas/eca.py` (owned by another session). A += 0.3*(2.5*drive - A); fire when armed and A >= 1.0; refractory 3 steps; baseline re-arms at A <= 0.25 (hysteresis).
+Persistent failure = channel `f` strength 1 for 200 steps; at t=100 a second failure `g` (strength 1) starts. Noisy TV = 200 steps of bursts (p=0.3) on a fresh channel id each time.
+Variants: V0 hysteresis only (baseline). V1 spike-frequency-adaptation-like decaying post-fire threshold penalty (theta = 1 + pen; pen += 3 per fire; tau 15; no armed flag; Benda & Herz 2003, PMID 14577853, per the parent's note, not re-verified here).
+V2 habituation of the repeated channel (`mgd_bio_habit`, a=0.6, tau_rec 30, strength 1, dishabituation by new channels) feeding the same hysteresis.
+Metrics: F = fires on `f` in 100 steps before `g`; L = steps from `g` onset to a fire attributed to `g` (None = never in 100); N = fires in the noisy-TV run.
+PASS(variant) iff 2 <= F <= 12 AND L <= 5 AND N <= N(V0) + 2. Else NULL; HARM iff N > N(V0) + 5.
+Clarifications made after the first B6 look (a toy artifact, criteria numbers unchanged): attribution is by SET (a fire counts for every channel with contribution >= 0.5 x the largest; the first version broke ties to `f`), and the re-arm threshold sits exactly on V2's asymptote (A -> 2.5 x 0.1 = 0.25), so a sensitivity run with re-arm 0.3 is reported next to the pre-registered 0.25.

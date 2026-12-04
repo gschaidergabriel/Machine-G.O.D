@@ -207,6 +207,48 @@ def b5():
     return {"verdict": v, "median_lead_steps": med, "false_alert_rate": far, "breach_episodes": len(leads), "real_series_exploratory": b5_real()}
 
 
+def b6(rearm=0.25, _sens=True):
+    """Toy latch (pre-registered in docs/BIO_GWT_SPEC.md, B6). Variants V0 hysteresis, V1 decaying post-fire threshold penalty, V2 habituation."""
+    def run(variant, schedule, steps=200, seed=0, rearm=0.25):
+        rng = random.Random(seed); A = 0.0; armed = True; refr = 0; pen = 0.0; hab = H.Habituation(a=0.6, tau_rec=30.0); fires = []
+        for t in range(steps):
+            inp = schedule(t, rng)  # {channel: strength}
+            drive = 0.0; contrib = {}
+            for ch, st in inp.items():
+                g = hab.gain(ch, float(t)) if variant == "V2" else 1.0
+                contrib[ch] = st * g; drive += st * g
+                if variant == "V2": hab.present(ch, float(t), st)
+            A += 0.3 * (2.5 * min(1.0, drive) - A)
+            if variant == "V1": pen *= math.exp(-1 / 15.0)
+            theta = 1.0 + (pen if variant == "V1" else 0.0)
+            refr = max(0, refr - 1)
+            if variant != "V1" and not armed and A <= rearm: armed = True
+            if refr == 0 and A >= theta and (armed or variant == "V1"):
+                mx = max(contrib.values()) if contrib else 0.0; fires.append((t, {c for c, v in contrib.items() if v >= 0.5 * mx})); refr = 3
+                if variant == "V1": pen += 3.0
+                else: armed = False
+        return fires
+    sched_pf = lambda t, r: {"f": 1.0} | ({"g": 1.0} if t >= 100 else {})
+    def tv(t, r): return {"n%d" % t: 1.0} if r.random() < 0.3 else {}
+    out, N0 = {}, None
+    for v in ("V0", "V1", "V2"):
+        fr = run(v, sched_pf, rearm=rearm)
+        F = sum(1 for t, c in fr if t < 100)
+        lg = [t - 100 for t, c in fr if t >= 100 and "g" in c]
+        L = lg[0] if lg else None
+        N = statistics.mean(len(run(v, tv, seed=s, rearm=rearm)) for s in range(n_(30, 10)))
+        if v == "V0": N0 = N
+        out[v] = {"F_persistent_fires": F, "L_new_failure_latency": L, "N_noisy_tv_fires": N}
+    for v in ("V1", "V2"):
+        o = out[v]
+        o["verdict"] = "PASS" if 2 <= o["F_persistent_fires"] <= 12 and o["L_new_failure_latency"] is not None and o["L_new_failure_latency"] <= 5 and o["N_noisy_tv_fires"] <= N0 + 2 else "HARM" if o["N_noisy_tv_fires"] > N0 + 5 else "NULL"
+    out["V0"]["verdict"] = "BASELINE"
+    out["verdict"] = "PASS" if any(out[v]["verdict"] == "PASS" for v in ("V1", "V2")) else "NULL"
+    if _sens:
+        out["exploratory_rearm_0.3"] = b6(0.3, False)
+    return out
+
+
 if __name__ == "__main__":
-    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B5", b5))}
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6))}
     print(json.dumps(out, indent=1, default=float))
