@@ -104,9 +104,9 @@ function start() {
         else if (m.message.extendedTextMessage?.text) text = m.message.extendedTextMessage.text;
         else if (m.message.imageMessage?.caption) text = m.message.imageMessage.caption;
         else if (m.message.audioMessage) {
-          text = '[voice note]';
           try {
             const buffer = await sock.downloadMediaMessage(m.message);
+            text = '[voice note]';
             voicePath = saveVoiceNote(buffer, m.key.id);
           } catch {}
         }
@@ -225,7 +225,10 @@ const server = http.createServer(async (req, res) => {
       try {
         const { id } = JSON.parse(body);
         if (!id) throw new Error('Missing id');
-        const file = path.join(MEDIA_DIR, `${id}.ogg`);
+        const mediaDir = MEDIA_DIR;
+        const files = fs.readdirSync(mediaDir).filter(f => f.startsWith(`${id}.`));
+        if (!files.length) throw new Error('Media not found');
+        const file = path.join(mediaDir, files[0]);
         if (!fs.existsSync(file)) throw new Error('Media not found');
         res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
         res.end(fs.readFileSync(file));
@@ -288,8 +291,22 @@ const server = http.createServer(async (req, res) => {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ error: 'key required for delete' }));
         }
+        if (kind === 'reaction' && (!args?.key || !args?.emoji)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'key and emoji required for reaction' }));
+        }
+        if (kind === 'poll' && (!args?.name || !args?.values)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'name and values required for poll' }));
+        }
+        if (kind === 'location' && (!args?.lat || args?.lon === undefined)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'lat and lon required for location' }));
+        }
 
-        const jid = to.includes('@') ? to : `${to.replace(/\D/g, '')}@s.whatsapp.net`;
+        const cleaned = to.replace(/\D/g, '');
+        const isGroup = cleaned.length >= 10 || to.includes('-') || to.includes('@g.us');
+        const jid = to.includes('@') ? to : `${cleaned}${isGroup ? '@g.us' : '@s.whatsapp.net'}`;
         const allowlist = loadAllowlist();
         if (!checkAllowed(jid, allowlist)) {
           res.writeHead(403, { 'Content-Type': 'application/json' });

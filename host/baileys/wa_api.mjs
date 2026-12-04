@@ -11,7 +11,7 @@ function buildMessage(kind, args) {
     case 'document': return { document: args.buffer, fileName: args.fileName, mimetype: args.mimetype };
     case 'poll': return { poll: { name: args.name, values: args.values } };
     case 'location': return { location: { degreesLatitude: args.lat, degreesLongitude: args.lon } };
-    case 'edit': return { text: args.text, edit: args.key };
+    case 'edit': return { edit: { key: args.key, text: args.text } };
     case 'delete': return { delete: args.key };
     default: return {};
   }
