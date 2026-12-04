@@ -28,6 +28,8 @@ class Page:
     def call(self, method, params=None):
         params = params or {}
         self.calls.append((method, params))
+        if method == "Input.dispatchKeyEvent" and params.get("key") == "Backspace" and params.get("type") == "keyDown":
+            self.draft = ""
         if method == "Input.insertText":
             self.draft += params["text"]
         if method == "Input.dispatchKeyEvent" and params.get("key") == "Enter" and params.get("type") == "keyDown":
@@ -85,3 +87,10 @@ def test_draft_mismatch_aborts_before_pressing_enter():
     p.ev = lambda e: "something else" if e == ws.COMPOSER_JS else orig(e)
     r = send(p, "MG: hi")
     assert r["ok"] is False and p.sent == 0
+
+
+def test_leftover_draft_is_cleared_and_not_sent_together_with_the_new_text():
+    p = Page()
+    p.draft = "old unsent draft"
+    r = send(p, "MG: fresh")
+    assert r["ok"] is True and p.sent == 1 and "old unsent" not in p.rows[-1] and p.rows[-1].startswith("MG: fresh")
