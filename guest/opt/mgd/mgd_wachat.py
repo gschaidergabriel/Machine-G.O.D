@@ -92,7 +92,7 @@ class State:
 class Watcher:
     def __init__(self, read_inbox, chat, now, state, poll_s=3, settle_polls=1,
                  max_replies_per_hour=60, max_reply_chars=600, native_send=None, heal=None,
-                 cancel=None, sender=None, read_chat_list=None, send_mention=None, read_chat=None, quick_reply=None, pause=None):
+                 cancel=None, sender=None, read_chat_list=None, send_mention=None, read_chat=None, quick_reply=None, pause=None, health=None):
         self.chat = chat
         self.now = now
         self.state = state
@@ -108,6 +108,10 @@ class Watcher:
         self.sending = None
         self.read_chat_list = read_chat_list
         self.read_chat = read_chat
+        self.health = health    # dict of callables: state, recover, dedupe, selftest, notify
+        self.health_ts = self.selftest_ts = 0
+        self.bad_states = 0
+        self.wa_state = None
         self.quick_reply = quick_reply    # text -> free model reply, no tools: answers a talk chat in seconds
         self.pause = pause or (lambda: time.sleep(random.uniform(2, 4)))    # a short human-like beat before sending
         self.send_mention = send_mention
@@ -163,6 +167,50 @@ class Watcher:
                         del pending[old_name]
                 pending[name] = {"preview": preview, "ts": ts}
             self.state.save()
+
+    def _warn_owner(self, key, message, quiet=1800):
+        """A popup on the desktop for what only the owner can fix (QR scan, offline phone); at most one per `quiet` seconds per problem."""
+        warned = self.state.data.setdefault("health_warned", {})
+        if key in warned and self.now() - warned[key] < quiet:
+            return
+        warned[key] = self.now()
+        self.state.save()
+        try:
+            self.health["notify"](message)
+        except Exception:
+            pass
+
+    def _check_health(self):
+        """Look at the WhatsApp page like a person would: logged in? other window? two tabs? Then fix what is safe, warn about the rest. Calibration: selectors self-test every 15 min."""
+        if not self.health or self._off():
+            return
+        ts = self.now()
+        if ts - self.health_ts < 120:
+            return
+        self.health_ts = ts
+        info = self.health["state"]()
+        state = self.wa_state = info["state"]
+        if state == "ready":
+            self.bad_states = 0
+        else:
+            self.bad_states += 1
+            if state == "elsewhere":
+                self.health["recover"](state)
+            elif state == "multiple tabs":
+                self.health["dedupe"]()
+            elif self.bad_states >= 3:
+                texts = {"qr": "WhatsApp in Machine Gods Chrome ist abgemeldet. Bitte den QR-Code scannen (nur du kannst das).",
+                         "offline": "WhatsApp in Machine Gods Chrome meldet: Telefon nicht verbunden. Bitte Handy online bringen."}
+                self._warn_owner("state-" + state, texts.get(state, f"WhatsApp-Seite im Zustand '{state}' seit mehreren Minuten."))
+            return
+        if ts - self.selftest_ts >= 900:
+            self.selftest_ts = ts
+            result = self.health["selftest"]()
+            self.state.data["selftest"] = {"ts": ts, **result}
+            self.state.save()
+            broken = sorted(name for name, ok in result["checks"].items() if not ok)
+            if broken:
+                self._warn_owner("selftest-" + ",".join(broken), "WhatsApp hat sich geaendert, diese Pruefungen schlagen fehl: " + ", ".join(broken), quiet=21600)
 
     def _active_chats(self):
         """Chats Machine God wrote to in the last 24 h (bridge audit): the conversation is on, so their next message gets an answer."""
@@ -642,6 +690,10 @@ class Watcher:
         try:
             if not self._off():
                 self._finish_mentions()
+                try:
+                    self._check_health()
+                except Exception as exc:
+                    print(f"wachat health failed ({type(exc).__name__})", file=sys.stderr, flush=True)
             try:
                 result = self.poll()
             finally:
@@ -667,6 +719,7 @@ class Watcher:
         finally:
             queue = self.state.queue
             self.state.write(self.state.directory / "heartbeat.json", {
+                **({"wa_state": self.wa_state} if self.wa_state else {}),
                 "ts": self.now(), "queue_len": len(queue),
                 "running_job": queue[0].get("job") if queue else None, "last_error": error,
             })
@@ -690,6 +743,10 @@ def request_json(port, path, body=None, *, timeout=2):
     except HTTPError as error:
         with error:
             return json.load(error)
+
+
+def notify_owner(message):
+    request_json(os.getenv("MGD_BROWSER_PORT", "8865"), "/call", {"tool": "notify_user", "args": {"message": message}}, timeout=10)
 
 
 def quick_reply(prompt):
@@ -756,6 +813,8 @@ def status(home):
         print(f"Heartbeat age {age:.1f} s, queue length {queue_len}")
         if heartbeat.get("last_error"):
             print(f"Last error {heartbeat['last_error']}")
+        if heartbeat.get("wa_state"):
+            print(f"WhatsApp page state {heartbeat['wa_state']}")
     except (OSError, KeyError, ValueError, TypeError):
         print("Heartbeat age unknown, queue length unknown")
         fresh = False
@@ -774,12 +833,18 @@ def status(home):
 
 
 def main():
-    from mgd_wasend import (open_self_whatsapp, read_chat_list_whatsapp, read_chat_whatsapp,
-                           read_whatsapp, send_chat_whatsapp)
+    from mgd_wasend import (dedupe_tabs_whatsapp, open_self_whatsapp, page_state_whatsapp,
+                           read_chat_list_whatsapp, read_chat_whatsapp, read_whatsapp,
+                           recover_whatsapp, selftest_whatsapp, send_chat_whatsapp)
 
     home = os.environ.get("MGD_HOME", str(Path.home() / "mgd"))
     if sys.argv[1:] == ["status"]:
         return status(home)
+    if sys.argv[1:] == ["selftest"]:
+        from mgd_wasend import page_state_whatsapp, selftest_whatsapp
+        result = selftest_whatsapp()
+        print(json.dumps({"page": page_state_whatsapp(), **result}, indent=1))
+        return 0 if result["ok"] else 1
     directory = Path(home) / "wachat"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (directory / "watcher.lock").open("a") as lock, ThreadPoolExecutor(max_workers=1) as sender:
@@ -794,7 +859,9 @@ def main():
         watcher = Watcher(read_whatsapp, chat_call, time.time, State(home), native_send=native_send,
                           cancel=cancel_job, sender=sender, heal=open_self_whatsapp,
                           read_chat_list=read_chat_list_whatsapp, send_mention=send_chat_whatsapp,
-                          read_chat=read_chat_whatsapp, quick_reply=quick_reply)
+                          read_chat=read_chat_whatsapp, quick_reply=quick_reply,
+                          health=dict(state=page_state_whatsapp, recover=recover_whatsapp, dedupe=dedupe_tabs_whatsapp,
+                                      selftest=selftest_whatsapp, notify=notify_owner))
         delay = watcher.poll_s
         while True:
             started = time.monotonic()
