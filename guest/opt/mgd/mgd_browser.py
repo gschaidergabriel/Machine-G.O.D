@@ -96,6 +96,28 @@ def host_of(url):
     return (urlparse(url if "://" in url else "https://" + url).hostname or "").lower()
 
 
+ACTION_ALIASES = {"click": "left_click", "leftclick": "left_click", "left-click": "left_click", "doubleclick": "double_click", "double-click": "double_click", "tripleclick": "triple_click", "keypress": "key", "press": "key", "typing": "type"}
+
+
+def normalize(tool, args):
+    """The model guesses names; map the common ones to the real Chrome tool names (the allow-list still applies to the result)."""
+    if tool == "computer":
+        a = str(args.get("action", "")).strip().lower()
+        args["action"] = ACTION_ALIASES.get(a, a)
+        c = args.get("coordinate")
+        if isinstance(c, str):
+            try:
+                v = json.loads(c.replace("'", '"'))
+                args["coordinate"] = [v["x"], v["y"]] if isinstance(v, dict) else v
+            except (ValueError, KeyError, TypeError):
+                pass
+        elif isinstance(c, dict) and "x" in c and "y" in c:
+            args["coordinate"] = [c["x"], c["y"]]
+    if tool == "find" and "query" not in args and "text" in args:
+        args["query"] = args.pop("text")
+    return args
+
+
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
@@ -185,6 +207,7 @@ def handle_call(body):
         return ask_user(args)
     if tool == "ask_result":
         return ask_result(args)
+    args = normalize(tool, args)
     host, why = check(tool, args)
     short = {k: str(v)[:160] for k, v in args.items()}
     if why:

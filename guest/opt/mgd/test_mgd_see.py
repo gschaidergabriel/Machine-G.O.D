@@ -62,3 +62,11 @@ def test_ocr_runs_only_for_the_active_tab():
     tabs = [{"id": "t1", "url": "https://web.whatsapp.com/", "title": "A", "active": False}, {"id": "t3", "url": "https://web.whatsapp.com/x", "title": "B", "active": True}]
     mgd_see.view(tabs, CONSENT, text_fn=lambda tid: "txt", ocr_fn=lambda tid: calls.append(tid) or "o", limit=500)
     assert calls == ["t3"]
+
+
+def test_model_guessed_action_names_are_normalised_but_still_gated():
+    a = mgd_browser.normalize("computer", {"action": "click", "coordinate": "{'x': 5, 'y': 6}", "tabId": "1"})
+    assert a["action"] == "left_click" and a["coordinate"] == [5, 6]
+    assert mgd_browser.normalize("find", {"text": "Andreas"}) == {"query": "Andreas"}
+    mgd_browser.tabs["77"] = "example.org"
+    assert mgd_browser.check("computer", mgd_browser.normalize("computer", {"action": "click", "tabId": "77"}))[1]
