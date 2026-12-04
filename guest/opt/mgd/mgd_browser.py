@@ -9,6 +9,7 @@ Rules (all enforced here, on the host, not by the guest):
 - every call is logged (host, tool, short args) to ~/mgd/eos/run/browser-audit.jsonl
 - ask_user {question, options[], kind, why} opens the animated popup window; ask_result {id, wait<=25} returns the human's choice
 - notify_user {message}: desktop popup for the human (log in, captcha); the guest never types passwords\nCLI: mgd_browser.py status | allow HOST read|write | deny HOST | serve [PORT]"""
+import base64
 import glob
 import json
 import os
@@ -22,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mgd_chrome
 import mgd_chromeview
 import mgd_popup
+import mgd_see
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -99,6 +101,8 @@ def host_of(url):
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
+    if tool == "see":
+        return "", None
     if tool in ("navigate", "tabs_create_mcp"):
         if tool == "tabs_create_mcp" and not args.get("url"):
             return "", None
@@ -175,6 +179,54 @@ def ask_result(args):
     return 200, {"answered": a["answer"] is not None, "answer": a["answer"]}
 
 
+def _capture_screenshot_png(tid):
+    """Capture screenshot of a tab as PNG bytes via CDP."""
+    mc, x = mgd_chromeview._page(tid)
+    w = mc.WS(x["webSocketDebuggerUrl"], timeout=15)
+    try:
+        result = w.call("Page.captureScreenshot", {"format": "png"})
+        data = result.get("data", "")
+        return base64.b64decode(data) if data else b""
+    finally:
+        w.s.close()
+
+
+def handle_see():
+    """Retina: text-only view of Machine God's own Chrome window."""
+    hosts = consent()
+    all_tabs = mgd_chromeview.tabs()
+    # Scope tabs to consented hosts
+    scoped = mgd_see.scope(all_tabs, hosts)
+    consented_tabs = [t for t in scoped if t.get("consent")]
+    active_consented = next((t for t in consented_tabs if t.get("active")), None)
+
+    # Get page text for consented tabs
+    page_texts = {}
+    for t in consented_tabs:
+        try:
+            r = ext_call("get_page_text", {"tabId": t["id"], "max_chars": 50000})
+            page_texts[t["id"]] = r.get("result", {}).get("content", [{}])[0].get("text", "") if "error" not in r else ""
+        except Exception:
+            page_texts[t["id"]] = ""
+
+    # OCR screenshot of active consented tab
+    ocr_text = ""
+    if active_consented:
+        png = _capture_screenshot_png(active_consented["id"])
+        if png:
+            ocr_text = mgd_see.ocr_png(png, mgd_see._tesseract_runner)
+
+    def text_fn(tid):
+        return page_texts.get(tid, "")
+
+    def ocr_fn(tid):
+        return ocr_text if tid == (active_consented["id"] if active_consented else None) else ""
+
+    v = mgd_see.view(all_tabs, hosts, text_fn, ocr_fn, limit=50000)
+    audit(tool="see", tabs=len(all_tabs), consented=len(consented_tabs), hash=v["hash"][:16])
+    return 200, {"result": {"content": [{"type": "text", "text": v["text"]}], "hash": v["hash"], "tabs": v["tabs"]}}
+
+
 def handle_call(body):
     tool, args = body.get("tool", ""), dict(body.get("args") or {})
     if tool == "notify_user":
@@ -183,6 +235,8 @@ def handle_call(body):
         return ask_user(args)
     if tool == "ask_result":
         return ask_result(args)
+    if tool == "see":
+        return handle_see()
     host, why = check(tool, args)
     short = {k: str(v)[:160] for k, v in args.items()}
     if why:
