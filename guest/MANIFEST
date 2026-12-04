@@ -74,3 +74,6 @@ opt/mgd/knowledge/re/rea-vs-craft-anything.md	/opt/mgd/knowledge/re/rea-vs-craft
 opt/mgd/knowledge/re/what-is-rea.md	/opt/mgd/knowledge/re/what-is-rea.md	0644
 opt/mgd/mgd_chromeview.py	/opt/mgd/mgd_chromeview.py	0755
 opt/mgd/mgd_chat.py	/opt/mgd/mgd_chat.py	0755
+opt/mgd/mgd_see.py	/opt/mgd/mgd_see.py	0755
+opt/mgd/test_mgd_see.py	/opt/mgd/test_mgd_see.py	0755
+opt/mgd/test_mgd_see_screen.py	/opt/mgd/test_mgd_see_screen.py	0755
