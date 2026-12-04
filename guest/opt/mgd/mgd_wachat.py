@@ -85,7 +85,7 @@ class State:
 
 class Watcher:
     def __init__(self, read_inbox, chat, now, state, poll_s=3, settle_polls=1,
-                 max_replies_per_hour=60, max_reply_chars=600, native_send=None,
+                 max_replies_per_hour=60, max_reply_chars=600, native_send=None, heal=None,
                  cancel=None, sender=None):
         self.chat = chat
         self.now = now
@@ -95,6 +95,7 @@ class Watcher:
         self.max_replies_per_hour = max_replies_per_hour
         self.max_reply_chars = max_reply_chars
         self.native_send = native_send
+        self.heal, self.wrong_polls, self.last_heal = heal, 0, 0
         self.cancel = cancel
         self.read_inbox = read_inbox
         self.sender = sender
@@ -358,8 +359,17 @@ class Watcher:
             result = self.poll()
             if result == "wrong-chat":
                 error = result
+                self.wrong_polls += 1
+                if self.heal and self.wrong_polls >= 3 and self.now() - self.last_heal >= 60:
+                    self.last_heal = self.now()
+                    try:
+                        self.heal()
+                    except Exception as exc:
+                        print(f"wachat heal failed ({type(exc).__name__})", file=sys.stderr, flush=True)
             elif self.state.unconfirmed or result == "unconfirmed":
                 error = "unconfirmed delivery"
+            if result != "wrong-chat":
+                self.wrong_polls = 0
         except Exception as exc:
             self.stable = 0
             error = type(exc).__name__
@@ -425,7 +435,7 @@ def chat_call(conv, text=None, *, job=None, after=0, request_id=None):
 
 
 def status(home):
-    from mgd_wasend import read_whatsapp
+    from mgd_wasend import open_self_whatsapp, read_whatsapp
 
     try:
         heartbeat = json.loads((Path(home) / "wachat/heartbeat.json").read_text())
@@ -470,7 +480,7 @@ def main():
         lock.write(f"{os.getpid()}\n")
         lock.flush()
         watcher = Watcher(read_whatsapp, chat_call, time.time, State(home), native_send=native_send,
-                          cancel=cancel_job, sender=sender)
+                          cancel=cancel_job, sender=sender, heal=open_self_whatsapp)
         delay = watcher.poll_s
         while True:
             started = time.monotonic()

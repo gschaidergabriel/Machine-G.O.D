@@ -142,7 +142,7 @@ def main():
         if not link(page_text, show, done, timeout=1800)["ok"]:
             return 1
         if args.confirm:    # own account, one line, delivery proven by mgd_wasend before it says ok
-            wid = mgd_chrome.ev(page, "(localStorage.getItem('last-wid-md')||'').replace(/\\D/g,'').slice(0,15)")
+            wid = mgd_chrome.ev(page, "(localStorage.getItem('last-wid-md')||'').split(/[:@]/)[0].replace(/\\D/g,'')")
             page.call("Page.navigate", {"url": ORIGIN + "/send?phone=" + wid})
             time.sleep(12)
             sender = mgd_wasend._Page(url, timeout=5)

@@ -166,3 +166,30 @@ def test_existing_identical_text_does_not_verify_a_new_send():
     p = Page(deliver=False, rows=["MG: Already there\n18:49"])
     assert send(p, "MG: Already there") == {"ok": False, "error": "unconfirmed"}
     assert p.sent == 1
+
+
+def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_missing():
+    t = [0.0]
+    now, sleep = (lambda: t[0]), (lambda s: t.__setitem__(0, t[0] + s))
+
+    class P:
+        def __init__(self, in_self, row_found, wid="4360000000000"):
+            self.in_self, self.row_found, self.wid, self.nav = in_self, row_found, wid, []
+
+        def ev(self, expr):
+            if expr == ws.STATE_JS:
+                return {"self_chat": self.in_self, "composer": self.in_self}
+            if "last-wid-md" in expr:
+                return self.wid
+            return "" if self.row_found else "not found"
+
+        def call(self, method, params=None):
+            if method == "Page.navigate":
+                self.nav.append(params["url"])
+                self.in_self = True
+            return {}
+    assert ws.open_self(P(True, False), now, sleep) == {"ok": True}
+    p = P(False, False)
+    assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=4360000000000"]
+    p = P(False, False, wid="")
+    assert ws.open_self(p, now, sleep) == {"ok": False, "error": "own number unknown"} and not p.nav
