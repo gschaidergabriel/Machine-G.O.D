@@ -737,3 +737,17 @@ def test_no_reply_when_the_last_message_in_the_chat_is_ours(setup):
     assert watcher._talk_fast("Lena", ["[20:51, 04/12/2026] Lena: hi", "[21:01, 04/12/2026] Gabby: Hi Lena, I'm FranKenstein"]) is True
     assert not sent
     assert watcher._talk_fast("Lena", ["[21:02, 04/12/2026] Lena: thanks"]) is True and len(sent) == 1
+
+
+def test_long_job_pings_the_owner_every_two_minutes_with_the_last_step(setup):
+    bridge, chat, state = setup
+    item = dict(id="x", text="job", digest="d", seen_ts=0, acked=True, job="j", started=1000)
+    state.queue.append(item)
+    watcher = Watcher(bridge, chat, lambda: 1000, state, native_send=bridge.send)
+    events = [{"kind": "tool", "text": 'Bash {"command": "x", "description": "Read the product page"}'}]
+    watcher._ping(item, events, 1060)
+    assert not bridge.sent
+    watcher._ping(item, events, 1130)
+    assert bridge.sent[-1] == "MG: noch dran (130 s), zuletzt: Read the product page"
+    watcher._ping(item, events, 1200)
+    assert len(bridge.sent) == 1
