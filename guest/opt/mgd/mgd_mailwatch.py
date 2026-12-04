@@ -191,7 +191,7 @@ class Watcher:
         account: str = "frank",
         max_per_poll: int = 10,
         max_per_sender_hour: int = 3,
-        scan: Callable[[str, Callable[[str], str] | None], bool] | None = None,
+        scan: Callable[[str], str] | None = None,
     ):
         self.handle = handle
         self.state = state
@@ -202,7 +202,7 @@ class Watcher:
         self.account = account
         self.max_per_poll = max_per_poll
         self.max_per_sender_hour = max_per_sender_hour
-        self.scan = scan or scan_injection
+        self.scan = scan
 
         # Initialize state
         if "handled" not in self.state:
@@ -281,10 +281,7 @@ class Watcher:
                 continue
 
             # Scan for injection
-            if self.scan is scan_injection:
-                is_suspicious = self.scan(text)
-            else:
-                is_suspicious = self.scan(text, ask=self.scan)
+            is_suspicious = scan_injection(text, ask=self.scan)
             if is_suspicious:
                 # Notify HELD but don't forward content
                 self.notify(f"HELD: Injection detected from {mail_data.get('from', '')} subject: {subject}")
