@@ -619,3 +619,32 @@ def test_talk_chat_with_new_unread_messages_queues_one_reply_job_up_front(setup)
     state.queue.remove(talk[0])
     watcher._poll_talk()
     assert len([item for item in state.queue if item.get("talk")]) == 1
+
+
+def test_talk_chat_is_answered_straight_from_the_free_model_and_owner_is_told(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_talk.json").write_text('["Andreas"]', encoding="utf-8")
+    rows = [dict(name="Andreas", preview="und die dritte?", unread=1, time="", is_group=False, is_self=False)]
+    sent, prompts = [], []
+    def quick(prompt):
+        prompts.append(prompt)
+        return "Hallo Andreas, ich bin FranKenstein."
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
+                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Andreas: und die dritte?"]},
+                      send_mention=lambda name, text: sent.append((name, text)) or {"ok": True},
+                      quick_reply=quick, pause=lambda: None)
+    watcher._poll_talk()
+    assert sent == [("Andreas", "Hallo Andreas, ich bin FranKenstein.")] and not state.queue
+    assert "und die dritte?" in prompts[0] and "FranKenstein" in prompts[0]
+    assert any("an Andreas geantwortet" in text for text in bridge.sent)
+
+
+def test_failed_quick_reply_falls_back_to_a_queued_job(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_talk.json").write_text('["Andreas"]', encoding="utf-8")
+    rows = [dict(name="Andreas", preview="hi", unread=1, time="", is_group=False, is_self=False)]
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
+                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Andreas: hi"]},
+                      send_mention=lambda name, text: {"ok": False}, quick_reply=lambda p: "ok text", pause=lambda: None)
+    watcher._poll_talk()
+    assert [item.get("talk") for item in state.queue] == ["Andreas"]
