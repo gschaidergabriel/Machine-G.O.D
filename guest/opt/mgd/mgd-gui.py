@@ -1716,7 +1716,11 @@ def chat():
 
 
 def chat_post(path, body):
-    r = chat().send(body.get("text"), body.get("conv") or "main") if path == "/api/chat/send" else chat().cancel(str(body.get("job", "")))
+    if path == "/api/chat/send":
+        r = chat().send(body.get("text"), body.get("conv") or "main",
+                        request_id=body.get("request_id"))
+    else:
+        r = chat().cancel(str(body.get("job", "")))
     return (400 if "error" in r else 200), r
 
 

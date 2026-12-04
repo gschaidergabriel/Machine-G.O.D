@@ -65,16 +65,24 @@ class Chat:
         self.conv = {}                # conv id -> {"sid": harness session id or None, "queue": [job ids], "running": job id or None}
 
     # ---- public -----------------------------------------------------------------------------------------------------------------
-    def send(self, text, conv="main"):
+    def send(self, text, conv="main", *, request_id=None):
         text = (text or "").strip()
         if not text:
             return {"error": "empty message"}
         if len(text) > MAX_TEXT:
             return {"error": "message too long (max %d)" % MAX_TEXT}
         conv = str(conv or "main")[:40]
+        if request_id is not None and (not isinstance(request_id, str) or
+                                       not re.fullmatch(r"[0-9a-f]{32}", request_id)):
+            return {"error": "invalid request id"}
         with self.lock:
+            existing = self.jobs.get(request_id)
+            if existing:
+                if existing["conv"] != conv or existing["text"] != text:
+                    return {"error": "request id already used"}
+                return {"job": request_id, "conv": conv, "queued": existing["state"] == "queued"}
             c = self.conv.setdefault(conv, {"sid": None, "queue": [], "running": None})
-            jid = uuid.uuid4().hex[:12]
+            jid = request_id or uuid.uuid4().hex[:12]
             self.jobs[jid] = {"id": jid, "conv": conv, "text": text, "state": "queued", "events": [], "t0": time.time(), "t1": None, "proc": None}
             self.order.append(jid)
             while len(self.order) > MAX_JOBS:

@@ -32,16 +32,16 @@ def test_native_send_preserves_multiline_and_confirms(tmp_path):
     calls = []
 
     def native_send(text):
-        assert State(tmp_path).data["pending"]["submitted"] is True
+        assert State(tmp_path).queue[0]["submitted"] is True
         calls.append(text)
-        bridge.page += "\n" + text + "\n5:32 PM"
+        bridge.add(text)
         return {"ok": True, "verified": True}
 
     watcher = Watcher(bridge, Chat(), lambda: 100, state, native_send=native_send)
     assert watcher.poll() == "sent"
     assert calls == ["MG: Yes.\n\nAll done."]
     assert state.sent_texts == calls
-    assert bridge.events == []
+    assert bridge.sent == []
 
 
 def test_failed_native_send_is_unconfirmed_and_never_retried(tmp_path):
@@ -55,11 +55,11 @@ def test_failed_native_send_is_unconfirmed_and_never_retried(tmp_path):
     watcher = Watcher(bridge, chat, lambda: 100, State(tmp_path), native_send=native_send)
     assert watcher.poll() == "unconfirmed"
     state = State(tmp_path)
-    assert state.data["pending"]["submitted"] is True
+    assert state.unconfirmed[0]["submitted"] is True
     restarted = Watcher(bridge, chat, lambda: 110, state, native_send=native_send)
     assert restarted.poll() == "unconfirmed"
     assert calls == ["MG: Yes.\n\nAll done."]
-    assert bridge.events == []
+    assert bridge.sent == []
 
 
 @pytest.mark.parametrize("allowlist, consent, expected", [
