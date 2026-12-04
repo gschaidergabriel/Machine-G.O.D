@@ -443,3 +443,149 @@ def test_main_wiring_names_resolve(monkeypatch, tmp_path):
     except Stop:
         pass
     assert seen["heal"] is mgd_wasend.open_self_whatsapp and callable(seen["native_send"])
+
+
+@pytest.fixture
+def mentions(setup):
+    from concurrent.futures import Future
+
+    bridge, chat, state = setup
+    bridge.rows.pop()
+    rows, replies, clock = [], [], [100]
+    (state.home / "wamention.on").touch()
+
+    class Sender:
+        def submit(self, fn, *args):
+            future = Future()
+            future.set_result(fn(*args))
+            return future
+
+    def send(name, text):
+        assert State(state.home).data["mention_seen"]
+        replies.append((name, text))
+        return {"verified": name != "Unverified"}
+
+    def make():
+        return Watcher(bridge, chat, lambda: clock[0], State(state.home),
+                       native_send=bridge.send, sender=Sender(),
+                       read_chat_list=lambda: rows, send_mention=send)
+
+    return make, rows, replies, bridge, chat, clock, state.home
+
+
+def mention(name="Andreas", preview="FRanK, bitte Preise suchen", **changes):
+    return dict(name=name, preview=preview, time="10:00", unread=1,
+                is_group=False, is_self=False) | changes
+
+
+def test_mention_filters_deduplicates_and_notifies(mentions):
+    make, rows, replies, bridge, chat, _, _ = mentions
+    rows.extend([mention(), mention("City", "frankfurt"), mention("Self", is_self=True),
+                 mention("Group", "Alice: machine god", is_group=True),
+                 mention("Read", unread=0), mention("Other", "hello MGd!"),
+                 mention("Unverified", "Frankenstein, hallo", time="10:01")])
+    watcher = make()
+    watcher.cycle()
+    watcher.cycle()
+    restarted = make()
+    restarted.cycle()
+    restarted.cycle()
+    template = ("FranKenstein (Gabriels KI): gesehen, ich kuemmere mich, das dauert ein "
+                "bisschen. Auftraege fuehre ich auf Gabriels Ansage aus.")
+    assert replies == [(name, template) for name in ("Andreas", "Other", "Unverified")]
+    assert len(bridge.sent) == 4
+    assert "Ich habe kurz geantwortet." in bridge.sent[0]
+    assert "Gruppe" in bridge.sent[1]
+    assert "nicht bestaetigen" in bridge.sent[3]
+    assert not chat.prompts
+
+
+def test_mention_budgets_persist_and_roll_over(mentions):
+    make, rows, replies, bridge, _, clock, _ = mentions
+    rows.extend(mention(time=str(i)) for i in range(4))
+    rows.extend(mention(f"Chat {i}") for i in range(30))
+    watcher = make()
+    watcher.cycle()
+    watcher.cycle()
+    assert len(replies) == 30
+    assert sum(name == "Andreas" for name, _ in replies) == 3
+    assert sum("Limit" in line for line in bridge.sent) == 4
+    restarted = make()
+    rows[:] = [mention("New"), mention(time="later")]
+    restarted.cycle()
+    assert len(replies) == 30
+    clock[0] += 3600
+    rows[:] = [mention("New", time="later still")]
+    restarted.cycle()
+    assert len(replies) == 31
+
+
+@pytest.mark.parametrize("switch", ["wachat.off", "wamention.off", "missing-opt-in"])
+def test_mention_kill_switches(mentions, switch):
+    make, rows, replies, bridge, _, _, home = mentions
+    rows.append(mention())
+    if switch == "missing-opt-in":
+        (home / "wamention.on").unlink()
+    else:
+        (home / switch).touch()
+    watcher = make()
+    watcher.cycle()
+    watcher.cycle()
+    assert not replies and not bridge.sent
+
+
+def test_owner_approval_starts_one_job_with_the_original_preview(mentions):
+    make, rows, replies, bridge, chat, _, _ = mentions
+    rows.append(mention(preview="frank, suche Preise\n" + "a" * 150))
+    watcher = make()
+    watcher.cycle()
+    watcher.cycle()
+    assert len(bridge.sent) == 1
+    assert "a" * 120 not in bridge.sent[0] and "\n" not in bridge.sent[0]
+    bridge.add("ja Andre", "JA aNdReAs", "ja Andreas")
+    make().cycle()
+    make().cycle()
+    assert len(chat.prompts) == 1
+    assert all(value in chat.prompts[0] for value in
+               ["frank, suche Preise", "a" * 150, "JA aNdReAs", "Andreas", "wa_send_chat"])
+
+
+def test_expired_approval_does_not_start_a_job(mentions):
+    make, rows, _, bridge, chat, clock, _ = mentions
+    rows.append(mention())
+    watcher = make()
+    watcher.cycle()
+    watcher.cycle()
+    clock[0] += 86401
+    bridge.add("ja Andreas")
+    watcher.cycle()
+    assert not chat.prompts
+
+
+def test_mention_send_leaves_polling_free_and_redacts_notice(mentions):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    make, rows, _, bridge, chat, _, _ = mentions
+    rows.append(mention(preview="frank, password: hide-this"))
+    entered, release = Event(), Event()
+
+    def send(name, text):
+        entered.set()
+        assert release.wait(3)
+        return {"verified": True}
+
+    with ThreadPoolExecutor(max_workers=1) as sender:
+        watcher = make()
+        watcher.sender = sender
+        watcher.send_mention = send
+        watcher.cycle()
+        try:
+            assert entered.wait(1)
+            watcher.cycle()
+            assert not bridge.sent and not chat.prompts
+        finally:
+            release.set()
+    watcher.cycle()
+    assert len(bridge.sent) == 1
+    assert '[REDACTED]' in bridge.sent[0] and 'hide-this' not in bridge.sent[0]
