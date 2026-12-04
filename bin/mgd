@@ -8,7 +8,7 @@ PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PO
 MAILPORT=${MGD_MAIL_PORT:-8866}
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
-usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status" >&2; exit 1; }
+usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest" >&2; exit 1; }
 
 vm_pid() {  # prints the pid if our eos-vm QEMU runs
   local p; [ -s "$PIDF" ] || return 1; p="$(cat "$PIDF")"
@@ -180,6 +180,10 @@ cmd_wa_status() {
   MGD_BROWSER_PORT="$BROWSERPORT" python3 "$ROOT/guest/opt/mgd/mgd_wachat.py" status
 }
 
+cmd_wa_selftest() {
+  MGD_BROWSER_PORT="$BROWSERPORT" python3 "$ROOT/guest/opt/mgd/mgd_wachat.py" selftest
+}
+
 cmd_down() {
   wachat_down
   browser_down
@@ -286,6 +290,6 @@ EOF
 
 case "${1:-}" in
   build) cmd_build ;; sync) exec "$ROOT/sync/mgd-sync" ;; up) cmd_up ;; down) cmd_down ;; status) cmd_status ;;
-  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-status) cmd_wa_status ;;
+  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-status) cmd_wa_status ;; wa-selftest) cmd_wa_selftest ;;
   *) usage ;;
 esac

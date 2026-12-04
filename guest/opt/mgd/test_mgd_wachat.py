@@ -694,3 +694,36 @@ def test_name_match_that_the_model_calls_not_for_me_is_ignored_and_chat_kind_is_
     watcher.quick_reply = lambda p: '{"kind": "chat"}' if "kind" in p and "Decide" in p else '{"reply": "Gut, danke!", "job_request": false, "job": ""}'
     watcher._poll_mentions()
     assert sent == [("Eva", "Gut, danke!")] and not watcher.mention_sends
+
+
+def _health_watcher(bridge, chat, state, states, selftests, calls, clock):
+    health = dict(state=lambda: {"state": states.pop(0), "dialog": ""},
+                  recover=lambda s: calls.append(("recover", s)), dedupe=lambda: calls.append(("dedupe",)),
+                  selftest=lambda: selftests.pop(0), notify=lambda m: calls.append(("notify", m)))
+    return Watcher(bridge, chat, lambda: clock[0], state, native_send=bridge.send, health=health)
+
+
+def test_health_fixes_what_is_safe_and_warns_about_a_logged_out_page_once(setup):
+    bridge, chat, state = setup
+    calls, clock = [], [1000]
+    watcher = _health_watcher(bridge, chat, state, ["elsewhere", "multiple tabs", "qr", "qr", "qr", "qr"],
+                              [{"ok": True, "checks": {}}], calls, clock)
+    for _ in range(6):
+        clock[0] += 130
+        watcher._check_health()
+    assert calls[:2] == [("recover", "elsewhere"), ("dedupe",)]
+    notes = [call for call in calls if call[0] == "notify"]
+    assert len(notes) == 1 and "QR" in notes[0][1]
+
+
+def test_selftest_runs_every_15_minutes_and_warns_when_a_selector_breaks(setup):
+    bridge, chat, state = setup
+    calls, clock = [], [1000]
+    watcher = _health_watcher(bridge, chat, state, ["ready"] * 10,
+                              [{"ok": False, "checks": {"composer": False, "header": True}}, {"ok": True, "checks": {}}], calls, clock)
+    for _ in range(10):
+        clock[0] += 130
+        watcher._check_health()
+    notes = [call[1] for call in calls if call[0] == "notify"]
+    assert len(notes) == 1 and "composer" in notes[0] and "header" not in notes[0]
+    assert state.data["selftest"]["ok"] is True

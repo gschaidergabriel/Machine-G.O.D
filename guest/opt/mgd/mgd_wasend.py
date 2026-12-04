@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -143,6 +144,116 @@ RECENT_JS = """(() => {
 })()"""
 
 
+PAGE_STATE_JS = r"""(() => {
+    const text = document.body ? document.body.innerText : '';
+    return {
+        pane: !!document.querySelector('#pane-side'), main: !!document.querySelector('#main'),
+        elsewhere: /open in another window/i.test(text), offline: /(computer|phone) not connected|trying to reconnect/i.test(text),
+        qr: !document.querySelector('#pane-side') && /scan.*(qr|code)|link with phone number|use whatsapp on your phone/i.test(text),
+        loading: !document.querySelector('#pane-side') && /loading your chats|downloading|end-to-end encrypted/i.test(text),
+        dialog: (document.querySelector('[role=dialog]')?.innerText ?? '').slice(0, 160)
+    };
+})()"""
+USE_HERE_JS = """(() => {
+    const button = Array.from(document.querySelectorAll('button, [role=button]')).find(el => /^use here$/i.test(el.innerText.trim()));
+    if (!button) return false;
+    button.click();
+    return true;
+})()"""
+
+
+def classify(state):
+    """One word for the WhatsApp page: ready | elsewhere | qr | loading | offline | unknown (a dialog is reported next to it)."""
+    if state.get("elsewhere"):
+        return "elsewhere"
+    if state.get("qr"):
+        return "qr"
+    if state.get("pane"):
+        return "offline" if state.get("offline") else "ready"
+    return "loading" if state.get("loading") else "unknown"
+
+
+def page_state_whatsapp():
+    """Read-only look at the single WhatsApp tab: {"state": word, "dialog": text} or {"state": "no tab"}."""
+    tabs = _whatsapp_tabs(timeout=2)
+    if len(tabs) != 1:
+        return {"state": "multiple tabs" if tabs else "no tab", "dialog": ""}
+    page = _Page(tabs[0]["webSocketDebuggerUrl"], timeout=3)
+    try:
+        raw = page.ev(PAGE_STATE_JS)
+        return {"state": classify(raw), "dialog": raw.get("dialog", "")}
+    finally:
+        page.s.close()
+
+
+def recover_whatsapp(state):
+    """Fix what is safe to fix alone: 'WhatsApp is open in another window' -> Use here (MG's own Chrome profile). Never scans a QR code or accepts terms."""
+    if state != "elsewhere":
+        return False
+    with _SEND_LOCK:
+        return bool(_send_whatsapp(lambda page: {"ok": bool(page.ev(USE_HERE_JS))})["ok"])
+
+
+def dedupe_tabs_whatsapp():
+    """Two WhatsApp tabs break every send: keep the first tab that is ready (else the first one) and close the rest."""
+    tabs = _whatsapp_tabs(timeout=2)
+    if len(tabs) < 2:
+        return 0
+    ready = None
+    for tab in tabs:
+        page = _Page(tab["webSocketDebuggerUrl"], timeout=3)
+        try:
+            if classify(page.ev(PAGE_STATE_JS)) == "ready":
+                ready = tab
+                break
+        except (OSError, ValueError, RuntimeError):
+            pass
+        finally:
+            page.s.close()
+    keep = ready or tabs[0]
+    closed = 0
+    for tab in tabs:
+        if tab["id"] != keep["id"]:
+            try:
+                mgd_chrome.http("/json/close/" + tab["id"], timeout=3)
+            except (OSError, ValueError):
+                pass    # Chrome answers with plain text, not JSON
+            closed += 1
+    return closed
+
+
+def selftest(page):
+    """Calibration: does every selector this module relies on still work on the live page? Read-only, no navigation."""
+    checks = {}
+
+    def check(name, fn):
+        try:
+            checks[name] = bool(fn())
+        except Exception:
+            checks[name] = False
+    check("pane_side", lambda: page.ev("!!document.querySelector('#pane-side')"))
+    check("chat_titles", lambda: page.ev("document.querySelectorAll('#pane-side span[title]').length > 0"))
+    check("chat_list_rows", lambda: all(row.get("name") for row in page.ev(CHAT_LIST_JS)) and page.ev(CHAT_LIST_JS))
+    check("text_walker", lambda: page.ev("(" + TEXT_JS + ")({nodeType:1,tagName:'P',childNodes:[{nodeType:3,nodeValue:'ok',childNodes:[]},{tagName:'IMG',alt:'x',nodeType:1,childNodes:[]}]}) === 'ok" + "x\\n'"))
+    if page.ev("!!document.querySelector('#main')"):
+        check("header", lambda: page.ev(HEADER_JS))
+        check("composer", lambda: page.ev("!!document.querySelector('#main footer [contenteditable=true]')"))
+        check("message_rows", lambda: page.ev("document.querySelectorAll('#main [data-id]').length === 0 || document.querySelectorAll('#main [data-pre-plain-text]').length > 0"))
+        check("rows_parse", lambda: isinstance(page.ev(ROWS_JS), list))
+    return {"ok": all(checks.values()), "checks": checks}
+
+
+def selftest_whatsapp():
+    tabs = _whatsapp_tabs(timeout=2)
+    if len(tabs) != 1:
+        return {"ok": False, "checks": {"single_tab": False}}
+    page = _Page(tabs[0]["webSocketDebuggerUrl"], timeout=3)
+    try:
+        return selftest(page)
+    finally:
+        page.s.close()
+
+
 def _whatsapp_tabs(timeout=5):
     return [tab for tab in mgd_chrome.http("/json/list", timeout=timeout)
             if tab.get("type") == "page"
@@ -258,6 +369,19 @@ def send_chat(page, name, text, now, sleep, timeout=10):
             pass  # A failed return to self must not hide the send result.
 
 
+def _chunks(paragraph, size=90):
+    """Split at spaces into pieces of about `size` characters; the pieces join back to the exact paragraph."""
+    if len(paragraph) <= 160:
+        return [paragraph]
+    pieces, current = [], ""
+    for word in re.split(r"(?<= )", paragraph):
+        if len(current) + len(word) > size and current:
+            pieces.append(current)
+            current = ""
+        current += word
+    return pieces + [current] if current else pieces
+
+
 def _same(row, text):
     """Row text equals the sent text; a long message is folded to its start plus 'Read more', so that start must match (60+ chars)."""
     strip = lambda t: re.sub(r"[*_~`]", "", t).split()    # WhatsApp renders *bold*, _italic_, ~strike~ and `code` without the markers
@@ -283,7 +407,10 @@ def _send(page, text, now, sleep, timeout, name=None):
     for index, paragraph in enumerate(text.split("\n")):
         if index:
             _enter(page, modifiers=8)
-        page.call("Input.insertText", {"text": paragraph})
+        for chunk in _chunks(paragraph):
+            page.call("Input.insertText", {"text": chunk})
+            if len(paragraph) > 160:
+                sleep(random.uniform(0.15, 0.45))    # a person does not paste a whole paragraph in one instant
     if page.ev(COMPOSER_JS).split() != text.split():
         return {"ok": False, "error": "draft mismatch"}
     if name is not None and page.ev(HEADER_JS) != name:
