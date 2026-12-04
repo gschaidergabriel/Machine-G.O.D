@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OMNISEARCH</title>
+<style>
+:root{--bg:#07080a;--surface:#0d0f12;--line:#1f232a;--text:#f0f1f4;--muted:#aab0ba;--dim:#8a909c;--red:#ff4d55;--deep:#a3202a;--ok:#4fdc8a;--warn:#e7b341}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
+#wrap{max-width:900px;margin:0 auto;padding:22px 20px 40px}
+h1{margin:0 0 4px;font-size:13px;letter-spacing:5px;font-weight:600;color:var(--red)}h1 small{color:var(--dim);letter-spacing:2px;font-weight:400;margin-left:10px}
+form{display:flex;gap:10px;margin:14px 0 10px}
+#q{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#0a0b0e;color:var(--text);font:inherit;font-size:14px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);transition:border-color .2s,box-shadow .2s}
+#q:focus{outline:none;border-color:var(--red);box-shadow:inset 0 2px 6px rgba(0,0,0,.6),0 0 0 3px rgba(255,45,55,.18)}
+#go{border:0;border-radius:8px;padding:0 22px;cursor:pointer;color:#fff;font:600 12px inherit;font-family:inherit;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 -1px 0 rgba(0,0,0,.7);
+background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.05) 46%,rgba(0,0,0,.3) 54%,rgba(0,0,0,.5)),linear-gradient(100deg,#8c141c,#c81e28 24%,#ff5a62 38%,#b0181f 54%,#5e0c12 78%,#a3202a);
+box-shadow:inset 0 1px 0 rgba(255,200,200,.7),inset 0 -2px 3px rgba(60,0,4,.6),0 0 0 1px #2a0306,0 6px 12px -3px rgba(0,0,0,.75);transition:transform .12s,filter .2s}
+#go:hover{filter:brightness(1.15)}#go:active{transform:translateY(2px);box-shadow:inset 0 3px 7px rgba(0,0,0,.85),0 0 0 1px #2a0306}
+#go:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#eng{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:0;list-style:none}
+#eng li{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:11px}
+#eng li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+#eng li.ok::before{background:var(--ok);box-shadow:0 0 7px var(--ok)}#eng li.bad::before{background:var(--red);box-shadow:0 0 7px var(--red)}#eng li.wait::before{animation:pulse 1s ease-in-out infinite}
+#eng li em{font-style:normal;color:var(--dim)}
+@keyframes pulse{50%{opacity:.25}}
+#st{color:var(--dim);min-height:18px;margin-bottom:10px;font-size:12px}
+#results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.r{position:relative;padding:12px 14px 12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);animation:rin .35s both;animation-delay:calc(var(--i,0)*30ms);transition:border-color .2s,transform .2s}
+.r:hover{border-color:var(--deep);transform:translateY(-1px)}.r.multi{border-left:3px solid var(--red)}.r.onion{border-left:3px solid var(--warn)}
+@keyframes rin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.r a.t{color:var(--text);font-size:14px;font-weight:600;text-decoration:none;word-break:break-word}.r a.t:hover,.r a.t:focus-visible{color:var(--red);text-decoration:underline;outline:none}
+.r .u{color:var(--dim);font-size:11px;margin:2px 0 4px;word-break:break-all}.r p{margin:0;color:var(--muted)}
+.tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.tag{font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:1px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+.tag.on{border-color:var(--warn);color:var(--warn)}.cp{margin-left:auto;font:inherit;font-size:10px;letter-spacing:1px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:3px;padding:1px 8px;cursor:pointer}.cp:hover,.cp:focus-visible{border-color:var(--red);color:var(--text);outline:none}
+#empty{padding:30px 6px;color:var(--dim);line-height:1.8}#empty b{color:var(--muted)}
+@media(max-width:520px){#wrap{padding:14px 12px}#go{padding:0 14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div id="wrap">
+<h1>OMNISEARCH<small>one query, many engines</small></h1>
+<form id="f" role="search"><input id="q" type="search" placeholder="Search the web, wiki and onion index ..." autocomplete="off" autofocus aria-label="search query"><button id="go" type="submit">Search</button></form>
+<ul id="eng" aria-label="engine status"></ul>
+<div id="st" role="status" aria-live="polite"></div>
+<ol id="results"></ol>
+<div id="empty"><b>Merged, de-duplicated, ranked.</b> Results found by more than one engine rank first. Tracking parameters are stripped. Hidden-service (onion) hits are flagged and shown as text only: they open in Tor Browser, never from here.</div>
+</div><script>
+(function(){
+var q=document.getElementById("q"),res=document.getElementById("results"),eng=document.getElementById("eng"),st=document.getElementById("st"),em=document.getElementById("empty"),seq=0;
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function host(u){try{return new URL(u).hostname}catch(e){return u}}
+function render(j){res.textContent="";eng.textContent="";var E=j.engines||{};
+ Object.keys(E).forEach(function(n){var l=el("li",E[n].ok?"ok":"bad",n);l.appendChild(el("em",null,E[n].ok?String(E[n].n):E[n].error));l.title=E[n].error||"ok";eng.appendChild(l)});
+ var R=j.results||[];em.style.display=R.length?"none":"block";
+ st.textContent=R.length?R.length+" results":"No results. Check the engine pills above.";
+ R.forEach(function(r,i){var li=el("li","r"+(r.engines.length>1?" multi":"")+(r.onion?" onion":""));li.style.setProperty("--i",Math.min(i,14));
+  if(r.onion){li.appendChild(el("span","t",r.title))}else{var a=el("a","t",r.title);a.href=r.url;a.target="_blank";a.rel="noopener noreferrer";li.appendChild(a)}
+  li.appendChild(el("div","u",r.url));if(r.snippet)li.appendChild(el("p",null,r.snippet));
+  var tg=el("div","tags");r.engines.forEach(function(n){tg.appendChild(el("span","tag",n))});
+  if(r.onion){tg.appendChild(el("span","tag on","onion: open in Tor Browser"));var b=el("button","cp","copy");b.type="button";b.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(r.url);b.textContent="copied"};tg.appendChild(b)}
+  li.appendChild(tg);res.appendChild(li)})}
+function run(v){v=v.trim();if(!v)return;var my=++seq;st.textContent="Searching ...";res.textContent="";eng.textContent="";
+ ["ddg","wikipedia","ahmia","brave","google"].forEach(function(n){eng.appendChild(el("li","wait",n))});
+ fetch("/api/search?q="+encodeURIComponent(v)).then(function(r){return r.json()}).then(function(j){if(my===seq)render(j)}).catch(function(e){if(my===seq){st.textContent="Search failed: "+e.message;eng.textContent=""}})}
+document.getElementById("f").onsubmit=function(e){e.preventDefault();run(q.value);try{history.replaceState(null,"","#"+encodeURIComponent(q.value))}catch(x){}};
+if(location.hash.length>1){q.value=decodeURIComponent(location.hash.slice(1));run(q.value)}
+})();
+</script></body></html>

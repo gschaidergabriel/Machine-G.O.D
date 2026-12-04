@@ -212,6 +212,18 @@ def open_popup(a):
         pass
 
 
+def open_own_chrome(url, runner=subprocess.Popen):
+    """The owner's own Chrome (default profile, new window); only http(s) URLs or the blank start page."""
+    u = (url or "").strip()
+    if u and not re.match(r"https?://[^\s]+$", u):
+        return 400, {"error": "only http(s) urls"}
+    try:
+        runner(["google-chrome", "--new-window"] + ([u] if u else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        return 500, {"error": "chrome not found: %s" % e}
+    return 200, {"ok": True}
+
+
 def ask_user(args, opener=open_popup):
     q = " ".join(str(args.get("question", "")).split())[:600]
     opts = [" ".join(str(o).split())[:80] for o in (args.get("options") or ["Allow", "Deny"])][:6]
@@ -568,12 +580,25 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/popup/(a\d+)/chat", urlparse(self.path).path)
         if m:
             return self._chat(m.group(1))
+        if urlparse(self.path).path == "/chrome/open" and self.gui() and self.headers.get("X-MGD") == "1":
+            try:
+                cb = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 3000)) or b"{}")
+            except ValueError:
+                cb = {}
+            return self._send(*open_own_chrome(cb.get("url")))
         if urlparse(self.path).path in ("/voice/block", "/voice/popup-speak", "/voice/live") and self.gui() and self.headers.get("X-MGD") == "1":
             try:
                 vb = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1000)) or b"{}")
             except ValueError:
                 vb = {}
             return self._voice(urlparse(self.path).path, vb)
+        if urlparse(self.path).path == "/search" and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+            try:
+                q = str(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 2000)) or b"{}").get("q", ""))
+                import mgd_omnisearch   # the guest has no DNS: the host runs the engines, the guest only asks
+                return self._send(200, mgd_omnisearch.search(q))
+            except Exception as e:
+                return self._send(500, {"error": str(e)[:200]})
         if self.headers.get("Origin") or self.headers.get("X-MGD") != "1" or urlparse(self.path).path != "/call":
             return self._send(403, {"error": "forbidden"})
         try:
