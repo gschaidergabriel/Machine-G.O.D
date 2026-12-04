@@ -1842,6 +1842,27 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(200, open(os.path.join(OPT, rel), "rb").read(), ctype)
                 except OSError:
                     self.reply(404, {"error": "missing asset"})
+            elif u.path.startswith("/assets/"):
+                name = u.path[len("/assets/"):]
+                if not name or "/" in name or ".." in name:
+                    self.reply(400, {"error": "bad asset name"})
+                    return
+                asset_path = os.path.join(OPT, "assets", name)
+                if not os.path.isfile(asset_path):
+                    self.reply(404, {"error": "asset not found"})
+                    return
+                ext = os.path.splitext(name)[1].lower()
+                ctype = {".svg": "image/svg+xml", ".gif": "image/gif", ".png": "image/png"}.get(ext, "application/octet-stream")
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "max-age=3600")
+                    self.send_header("Content-Length", str(os.path.getsize(asset_path)))
+                    self.end_headers()
+                    with open(asset_path, "rb") as f:
+                        shutil.copyfileobj(f, self.wfile, 65536)
+                except OSError:
+                    pass
             elif u.path == "/omni" or u.path.startswith("/omni/"):
                 omni_proxy(self, "GET")
             elif u.path == "/ws":
