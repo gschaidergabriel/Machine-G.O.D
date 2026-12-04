@@ -12,6 +12,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import mgd_chrome
+import mgd_wasend
 
 ORIGIN = "https://web.whatsapp.com"
 
@@ -53,6 +54,7 @@ def link(page_text, show, done, now=time.time, sleep=time.sleep, timeout=300, po
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clear", action="store_true", help="clear WhatsApp Web site data before linking")
+    parser.add_argument("--confirm", action="store_true", help="after linking, send one verified line into the owner's self chat")
     args = parser.parse_args()
     directory = Path(mgd_chrome.HOME) / "walink"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -137,7 +139,18 @@ def main():
             page.call("Storage.clearDataForOrigin", {"origin": ORIGIN, "storageTypes": "all"})
             page.call("Page.reload")
         page.call("Page.bringToFront")
-        return 0 if link(page_text, show, done, timeout=1800)["ok"] else 1
+        if not link(page_text, show, done, timeout=1800)["ok"]:
+            return 1
+        if args.confirm:    # own account, one line, delivery proven by mgd_wasend before it says ok
+            wid = mgd_chrome.ev(page, "(localStorage.getItem('last-wid-md')||'').replace(/\\D/g,'').slice(0,15)")
+            page.call("Page.navigate", {"url": ORIGIN + "/send?phone=" + wid})
+            time.sleep(12)
+            sender = mgd_wasend._Page(url, timeout=5)
+            r = mgd_wasend.send(sender, "MG: WhatsApp ist verbunden. Du kannst mir hier jederzeit schreiben, ich antworte.")
+            sender.s.close()
+            print("confirm:", r)
+            return 0 if r.get("ok") else 2
+        return 0
     finally:
         stop.set()
         if worker is not None:
