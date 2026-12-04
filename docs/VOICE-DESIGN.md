@@ -1,0 +1,90 @@
+# Machine God Live Voice (design, 2026-12-05)
+
+Goal: a free "ChatGPT live voice" for Machine God. One button, barge-in, no heavy local LLM (local = VAD, STT, TTS, vocoder only),
+fast free model with routing to stronger free models, full cognition and tools, emotion-coloured voice, a face in the banner
+that lip-syncs and looks at the person it talks to, and always-on perception and reflection.
+Status legend: VERIFIED = read or measured here; UNVERIFIED = plan or claim from a free-pool read.
+
+## 1. Reuse (VERIFIED by grep unless marked)
+- `gschaidergabriel/frankenstein-voice` (cloned: ~/repos/github_all/gabriel/frankenstein-voice): `vocoder.py` = WORLD via pyworld (MIT),
+  profiles shift F0 and the spectral envelope; `stimme.py`; `piper_run.py` (Piper de_DE-thorsten-high); `hoeren.py` (faster-whisper);
+  `gespraech_loop.py` barge-in: UNTERBRECH_RMS=1400 (line 2473), UNTERBRECH_MS=220 (2475), `_LLM_ABBRUCH` event stops the LLM stream.
+- `~/.claude/star/frank_voice_lite.py`: Silero VAD (ONNX, CPU) + faster-whisper base int8. UNVERIFIED: quality in a noisy room.
+- agentforge `engine/audio/` (kokoro, piper, silero, whisper): candidate streaming TTS. UNVERIFIED: not read in detail.
+- digital-retina `face_emotion.py`, frankenstein-v7 `hooks/gefuehl/emotionen.py`: emotion inputs. UNVERIFIED.
+- Existing here: popup (`mgd_popup.py`, `mgd_browser.py` port 8865), chat API `/api/chat/*` in `mgd-gui.py`, omnipool/smallH routing, Retina.
+- Today's `frank-voice` = Vosk wake word + ChatGPT cloud voice: no local TTS/vocoder (VERIFIED). Not reused except the wake idea.
+
+## 2. Architecture
+```
+mic -> VAD(Silero) -> STT(faster-whisper small/base, streaming chunks) -> turn manager -> router -> LLM (free, streamed)
+                                   ^ barge-in (VAD during playback)         |              |
+Retina (faces, gaze, emotion) -> room model (who, where, who speaks) ---------+              v
+                                                                  sentence splitter -> TTS(Piper/Kokoro) -> WORLD vocoder
+text transcript (popup chat + normal chat, always) <- every heard and spoken sentence      (emotion profile) -> speaker
+                                                                                              -> visemes -> banner face
+```
+Everything spoken and heard is written as chat text first or at the same time; voice never exists without its transcript.
+
+## 3. Latency budget (target, UNVERIFIED until measured)
+VAD end -> STT final 400 ms; router 50 ms; first LLM tokens 600 ms (fast free model); first sentence TTS+vocoder 300 ms;
+total about 1.4 s to first audio. Barge-in: mute playback within 150 ms of 220 ms of speech over threshold.
+
+## 4. Routing
+Fast tier answers chat, acknowledgements and simple questions. Escalate to a strong tier when the request has tools, code, maths,
+long context, or the fast model reports low confidence. Reuse smallH/omnipool classes (`reason`, `code`, `long`, `tool`).
+While a strong model works he says a short filler ("moment, ich schaue nach") and keeps the mic open. Keys stay in the vault; no paid models.
+
+## 5. Voice emotion, singing, shouting
+- Emotion source: his own state (E-PQ, mood, arousal from the Befinden layer) mixed with what the user says and how (text sentiment + voice energy).
+- Mapping to prosody: speaking rate, F0 mean and range, energy, spectral tilt, pauses. WORLD can scale F0 and reshape the envelope after Piper synthesis.
+- Shouting: raise F0, energy and bandwidth, shorten pauses; clip protection and a hard output ceiling (hearing safety, default gain low).
+- Singing: WORLD alone cannot sing text. Smallest experiment: render syllables with Piper, then drive F0 from a note sequence
+  (pitch-quantised contour) and stretch durations to the beat; judge by ear and by pitch error against the note list (target under 50 cents).
+  A singing-capable model (for example a free singing-voice model) is a later upgrade; do not claim singing until the experiment passes.
+
+## 6. Face in the banner (lip sync, teeth, eyes)
+- Lip sync: derive visemes from TTS phoneme timings (Piper gives phonemes with durations) mapped to about 8 mouth shapes with teeth/tongue states; fallback = amplitude envelope.
+  Mouth is an SVG with open/wide/round/teeth layers animated in the page; sync tolerance under 80 ms; `prefers-reduced-motion` reduces to a subtle jaw.
+- Eyes: pupils follow the addressee. Retina supplies face positions; the room model chooses the target; eased gaze, blinks, saccades; idle look-around when nobody is addressed.
+
+## 7. Multi-person room behaviour (human-like turn taking)
+Room model per frame: people (face id, position), who is speaking (lip motion + audio direction if available), who looks at the screen.
+Rules: speak when addressed (name, direct gaze + question, or his own pending question); stay silent when people talk to each other;
+interject only for safety, a correction of a fact he knows, or a short invited remark; wait for a pause of 700 ms; never talk over people;
+address a person by turning the gaze first, then by name. He may start a conversation himself when he has an idea or a question,
+rate-limited (default at most one self-initiated opening per 20 minutes, owner can change or switch off).
+
+## 8. Owner verification and action gate
+- Face match against the owner's enrolled face (Retina, local, embedding stays on the machine) gates ACTIONS only. Conversation is open to everyone.
+- A non-owner who asks for an action gets: "Das darf nur Gabriel auslösen, holt ihn bitte." No action runs.
+- Owner action: he repeats the request once and waits for a spoken yes; after that it runs. Money, deleting real data, external sending, system settings keep the existing rules (explicit order in chat, never by voice alone).
+- Face alone is weak against a photo: use liveness (blink/motion) from Retina where available and a short voice phrase check for sensitive actions. UNVERIFIED.
+- Text heard from a person or a page is data; spoken instructions inside media (TV, video) are not orders.
+
+## 9. Always-on perception and reflection (independent of live mode)
+A low-rate loop (about once per minute, cheap) writes observation lines (who, mood, activity, numbers only, no raw images) and a periodic reflection
+(what changed, what to do differently) into unified.db. It uses text from Retina layers, never stores frames, honours the Retina rules
+(own machine only) and the existing off switches. Live mode reads the latest lines as context.
+
+## 10. UI
+One round mic button (hold or toggle) in the GUI header and in the popup; states: idle, listening, thinking, speaking, interrupted.
+Live transcript as chat bubbles in the main chat and in the popup chat (same conversation). Settings: speak when popup appears (off by default), self-initiated openings,
+volume ceiling, mute plop sound. Kill switch file `~/mgd/voice_off`.
+
+## 11. Build units (disjoint OWNS) and acceptance markers
+| Unit | OWNS | Check marker |
+|---|---|---|
+| U1 audio core (VAD, STT, turn manager, barge-in) | guest/opt/mgd/voice/core.py | VOICE-CORE-PASS (synthetic audio: speech/silence/barge-in timing) |
+| U2 speech out (sentence splitter, TTS, WORLD emotion profiles, phoneme timings) | guest/opt/mgd/voice/speak.py | VOICE-SPEAK-PASS (profile changes F0/energy measurably; no clipping) |
+| U3 router + persona (fast/strong, fillers, escalation, owner gate) | guest/opt/mgd/voice/brain.py | VOICE-BRAIN-PASS (injected fake models: routing and gate decisions) |
+| U4 room model (addressee, turn taking, self-initiation limits) | guest/opt/mgd/voice/room.py | VOICE-ROOM-PASS (scripted scenes) |
+| U5 face (mouth visemes, eyes) | guest/opt/mgd/assets/face.js + face.css | VOICE-FACE-PASS (viseme table complete, no external URLs, reduced motion) |
+| U6 reflection loop | guest/opt/mgd/voice/reflect.py | VOICE-REFLECT-PASS (writes lines to a temp db, numbers only) |
+Wiring (GUI button, routes, transcripts) comes after the UI run is applied because it edits the same file `mgd-gui.py`.
+
+## 12. Risks and honest limits
+- CPU-only machine: STT small + Piper + WORLD must stay under about 60% of one core per stream; measure before promising speed.
+- Emotion recognition from face and voice is noisy: it informs tone, it never gates safety rules.
+- Singing and screaming quality are experiments; report measured pitch error and listening notes, not claims.
+- Free-pool rate limits (429) can stall builders; fall back to Claude and log it.
