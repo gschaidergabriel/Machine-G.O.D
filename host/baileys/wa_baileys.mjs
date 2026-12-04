@@ -9,7 +9,6 @@ import { buildMessage, checkAllowed, ROUTES } from './wa_api.mjs';
 
 const HOME = path.dirname(new URL(import.meta.url).pathname);
 const AUTH_DIR = path.join(HOME, 'auth');
-const INBOX_FILE = path.join(HOME, 'inbox.jsonl');
 const ALLOW_FILE = path.join(HOME, 'allow.json');
 const QR_FILE = path.join(HOME, 'qr.png');
 const MEDIA_DIR = path.join(HOME, 'media');
@@ -224,10 +223,12 @@ const server = http.createServer(async (req, res) => {
     req.on('data', chunk => body += chunk);
     req.on('end', async () => {
       try {
-        const { url: mediaUrl, mimetype } = JSON.parse(body);
-        const buffer = await sock.downloadMediaMessage({ url: mediaUrl, mimetype });
+        const { id } = JSON.parse(body);
+        if (!id) throw new Error('Missing id');
+        const file = path.join(MEDIA_DIR, `${id}.ogg`);
+        if (!fs.existsSync(file)) throw new Error('Media not found');
         res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
-        res.end(buffer);
+        res.end(fs.readFileSync(file));
       } catch (e) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: e.message }));
@@ -242,7 +243,6 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ error: 'Not connected' }));
     }
     try {
-      const contacts = await sock.fetchPrivacySettings(true);
       const list = Object.entries(sock.store.contacts || {}).map(([jid, c]) => ({
         jid,
         name: c.name || c.notify || jid
@@ -270,6 +270,23 @@ const server = http.createServer(async (req, res) => {
         if (!to || !kind) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ error: 'Missing to or kind' }));
+        }
+
+        if (['image', 'document', 'voice'].includes(kind) && !args?.buffer) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: `buffer required for ${kind}` }));
+        }
+        if (kind === 'text' && !args?.text) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'text required for text' }));
+        }
+        if (kind === 'edit' && (!args?.text || !args?.key)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'text and key required for edit' }));
+        }
+        if (kind === 'delete' && !args?.key) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'key required for delete' }));
         }
 
         const jid = to.includes('@') ? to : `${to.replace(/\D/g, '')}@s.whatsapp.net`;
