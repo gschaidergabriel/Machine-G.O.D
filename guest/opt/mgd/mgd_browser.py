@@ -10,7 +10,7 @@ Rules (all enforced here, on the host, not by the guest):
 - ask_user {question, options[], kind, why} opens the animated popup window; ask_result {id, wait<=25} returns the human's choice
 - notify_user {message}: desktop popup for the human (log in, captcha); the guest never types passwords\nCLI: mgd_browser.py status | allow HOST read|write | deny HOST | serve [PORT]"""
 import glob
-import json
+import json, random
 import os
 import re
 import socket
@@ -97,6 +97,21 @@ def host_of(url):
 
 
 ACTION_ALIASES = {"click": "left_click", "leftclick": "left_click", "left-click": "left_click", "doubleclick": "double_click", "double-click": "double_click", "tripleclick": "triple_click", "keypress": "key", "press": "key", "typing": "type"}
+
+
+PACE = {"min": 4.0, "jitter": 3.0, "now": time.time, "sleep": time.sleep, "last": {}}
+
+
+def pace_wait(tool, host):
+    """Polite browsing: a person opens one page at a time and reads it. Space page loads to the same host (min + jitter seconds); no identity faking."""
+    if tool not in ("navigate", "tabs_create_mcp") or not host:
+        return 0.0
+    gap = PACE["min"] + random.uniform(0, PACE["jitter"])
+    wait = max(0.0, PACE["last"].get(host, 0.0) + gap - PACE["now"]())
+    if wait:
+        PACE["sleep"](wait)
+    PACE["last"][host] = PACE["now"]()
+    return wait
 
 
 def normalize(tool, args):
@@ -219,6 +234,7 @@ def handle_call(body):
     if tool == "see_screen":
         audit(tool="see_screen", host="", args=short)
         return 200, _handle_see_screen()
+    pace_wait(tool, host)
     r = ext_call(tool, args)
     audit(tool=tool, host=host, args=short, ok="error" not in r)
     if tool in ("navigate", "tabs_create_mcp") and host and "error" not in r:
