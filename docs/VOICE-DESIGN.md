@@ -88,3 +88,11 @@ Wiring (GUI button, routes, transcripts) comes after the UI run is applied becau
 - Emotion recognition from face and voice is noisy: it informs tone, it never gates safety rules.
 - Singing and screaming quality are experiments; report measured pitch error and listening notes, not claims.
 - Free-pool rate limits (429) can stall builders; fall back to Claude and log it.
+
+## 13. WhatsApp voice messages and calls (added 2026-12-05, after the voice mode works)
+- Voice notes (VERIFIED possible): the Baileys gateway (host/baileys, linked via `mgd wa-pair`) has a `ptt` flag for audio messages (Types/Message.d.ts:138).
+  Pipeline: his reply text -> TTS + WORLD emotion profile -> ogg/opus (ffmpeg) -> send as PTT. Incoming voice notes -> STT -> normal chat handling. Same owner gate and `allow.json` as text.
+- Calls: Baileys 7.0.0-rc14 can only reject calls (`rejectCall`) and create call links (`createCallLink`); it cannot place or answer a call (VERIFIED by reading the type files).
+  Routes to evaluate, none built, all UNVERIFIED: (a) WhatsApp Web voice call in MG's own Chrome with a virtual audio device wired to the voice pipeline; (b) the Android phone via adb (handy-direkt) with USB/loopback audio; (c) the official WhatsApp Business Calling API (needs a business number and approval).
+  Smallest first experiment: route (a), one outbound call to the owner's own number, measure latency and audio path.
+- Rules: he calls or sends voice notes only to people the owner put on `allow.json`, only on the owner's spoken or written order, the first contact with a new person always as text; no recording of calls is stored except the transcript; the owner can switch it off (`~/mgd/wa_voice_off`).
