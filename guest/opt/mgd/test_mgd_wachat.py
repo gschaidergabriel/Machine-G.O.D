@@ -727,3 +727,13 @@ def test_selftest_runs_every_15_minutes_and_warns_when_a_selector_breaks(setup):
     notes = [call[1] for call in calls if call[0] == "notify"]
     assert len(notes) == 1 and "composer" in notes[0] and "header" not in notes[0]
     assert state.data["selftest"]["ok"] is True
+
+
+def test_no_reply_when_the_last_message_in_the_chat_is_ours(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_owner_label").write_text("Gabby\n")
+    sent = []
+    watcher = _talk_watcher(bridge, chat, state, lambda p: '{"reply": "x"}', [], sent)
+    assert watcher._talk_fast("Lena", ["[20:51, 04/12/2026] Lena: hi", "[21:01, 04/12/2026] Gabby: Hi Lena, I'm FranKenstein"]) is True
+    assert not sent
+    assert watcher._talk_fast("Lena", ["[21:02, 04/12/2026] Lena: thanks"]) is True and len(sent) == 1

@@ -254,6 +254,13 @@ class Watcher:
         """Reply to a talk chat straight from a free model (seconds). False = nothing was sent, fall back to a full job."""
         if self.quick_reply is None or self.send_mention is None:
             return False
+        try:
+            owner = (self.state.home / "wa_owner_label").read_text(encoding="utf-8").strip().casefold()
+        except OSError:
+            owner = ""
+        last = re.match(r"\[[^\]]*\]\s*(.*?):\s", messages[-1]) if messages else None
+        if owner and last and last.group(1).strip().casefold() == owner:
+            return True    # the last word was ours (owner or Machine God): nothing new to answer
         who = self._who(name)
         prompt = ("You are FranKenstein, Gabriel's AI assistant, chatting on WhatsApp with " + name +
                   (f" ({who})" if who else "") + ". Read the whole conversation, understand what the person really wants and how they feel, "
