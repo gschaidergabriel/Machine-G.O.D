@@ -24,6 +24,7 @@ opt/mgd/mgd_collectors.py	/opt/mgd/mgd_collectors.py	0755
 opt/mgd/test_mgd_collectors.py	/opt/mgd/test_mgd_collectors.py	0755
 opt/mgd/mgd_sessions.py	/opt/mgd/mgd_sessions.py	0755
 opt/mgd/test_mgd_sessions.py	/opt/mgd/test_mgd_sessions.py	0755
+opt/mgd/mgd_omnisearch.py	/opt/mgd/mgd_omnisearch.py	0755
 opt/mgd/mgd_minibrowser.py	/opt/mgd/mgd_minibrowser.py	0755
 opt/mgd/test_mgd_minibrowser.py	/opt/mgd/test_mgd_minibrowser.py	0755
 opt/mgd/mgd_cdaemon.py	/opt/mgd/mgd_cdaemon.py	0755

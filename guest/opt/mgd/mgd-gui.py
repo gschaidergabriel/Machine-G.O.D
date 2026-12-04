@@ -796,6 +796,19 @@ def profile_prompt(data):
     return out
 
 
+def omni_search(q):
+    """the guest has no DNS: ask the host bridge (QEMU guestfwd 10.0.2.100:8865) to run the engines; fall back to local engines (they report why they fail)"""
+    import urllib.request, mgd_omnisearch
+    try:
+        req = urllib.request.Request("http://10.0.2.100:8865/search", json.dumps({"q": q}).encode(), {"Content-Type": "application/json", "X-MGD": "1"})
+        with urllib.request.urlopen(req, timeout=9) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        out = mgd_omnisearch.search(q)
+        out["bridge_error"] = str(e)[:120]
+        return out
+
+
 _MB = []
 
 
@@ -1282,6 +1295,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 #hd{display:flex;align-items:center;gap:18px;height:52px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap;overflow:hidden}
 #hd svg{width:26px;height:26px;flex:none}#hd b{font-weight:700;font-size:16px;letter-spacing:1.5px}#hd b i{font-style:normal;font-weight:400;color:var(--muted)}
 #hd .sub{font-size:10px;letter-spacing:2px;line-height:1.5;color:var(--muted);border-left:1px solid var(--line);padding-left:14px}
+#vc{margin-left:auto;display:flex;align-items:center;gap:14px;flex:none}#vc+#hl{margin-left:0}#vb{display:inline-flex;align-items:center;gap:9px;padding:4px 12px 4px 4px;border:1px solid rgba(200,30,40,.45);border-radius:999px;background:rgba(6,7,10,.74);backdrop-filter:blur(5px);color:var(--muted);font:inherit;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;transition:border-color .2s,color .2s}#vb:hover,#vb:focus-visible{border-color:var(--red);color:var(--text);outline:none}#vb[aria-checked=true]{color:#ff8a90;border-color:var(--red)}#vb .toggle-orb{width:1.7rem;height:1.7rem}#vk[disabled]{filter:grayscale(1) brightness(.55);cursor:not-allowed}#vk{width:40px;height:40px;font-size:16px}
 #hl{margin-left:auto;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis}#msg{color:var(--red);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 #bar{display:flex;align-items:stretch;gap:26px;height:44px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto;white-space:nowrap}
 .tab{display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;padding-top:2px}.tab:hover{color:var(--text)}
@@ -1432,8 +1446,6 @@ body.noqs #qs{display:none}
 .pane.page{padding:18px 20px}.pane.page>*{max-width:920px}#p-stream.page>*{max-width:none}
 .page-h{font-size:13px;letter-spacing:2px;margin:0 0 14px}
 .term-sec{border-radius:0;padding:14px 16px;margin:14px 0;background:var(--surface);border:1px solid var(--line);position:relative}
-.term-sec::before,.term-sec::after{content:"";position:absolute;width:11px;height:11px;border:solid var(--mg-red,#c81e28);pointer-events:none}
-.term-sec::before{left:-1px;top:-1px;border-width:1px 0 0 1px}.term-sec::after{right:-1px;bottom:-1px;border-width:0 1px 1px 0}
 .term-btn,#side button,.stream-head button{border-radius:3px;transition:border-color .2s,background .2s,transform .15s}.term-btn:hover{background:var(--wash)}.term-btn:active{transform:translateY(1px)}
 .stream-log{border-radius:8px;background:#06070a;padding:10px 14px}
 #mp{top:112px;right:290px}
@@ -1441,7 +1453,8 @@ body.noqs #qs{display:none}
 @media(max-width:1100px){#hd .ttl b{font-size:26px;letter-spacing:4px}#side{width:244px}#bar .tab{padding:0 11px;letter-spacing:1px}}
 @media(max-width:900px){#side,body.ns #side{display:none;position:absolute;right:0;top:162px;bottom:0;width:min(300px,86vw);z-index:8;box-shadow:-16px 0 40px rgba(0,0,0,.6)}body.so #side{display:flex}#panes{margin:8px 8px 8px 8px}#mp{right:8px;top:162px}#ssp{top:162px}}
 @media(max-width:800px){#hd{height:92px;padding:0 14px;gap:11px}#hd>img{width:40px;height:40px}#hd .ttl b{font-size:21px;letter-spacing:3px}#hd .ttl .sub{font-size:9px;letter-spacing:2.2px;margin-top:4px}#hl{padding:5px 9px;font-size:10px}#bar{height:46px;padding:0 10px 0 4px;gap:6px}#bar .tab{padding:0 10px;font-size:11px}#bar button{padding:.45em .7em;letter-spacing:.06em}#ssb{display:none}#qs{padding:7px 8px}#side,body.ns #side{top:138px}#mp,#ssp{top:138px}}
-@media(max-width:480px){#hd .ttl .sub{display:none}#hd{height:80px}#hl{font-size:0;gap:0;padding:8px}#hl::before{width:10px;height:10px}#bar .tab::before{display:none}#bar #sb{display:none}#msg{display:none}#side,body.ns #side{top:126px}#mp,#ssp{top:126px}#qs .ql{display:none}}
+@media(max-width:800px){#vc{gap:8px}#vk{width:34px;height:34px;font-size:14px}#vbt{display:none}#vb{padding:4px}}
+@media(max-width:480px){#cb{display:none}#vc{margin-left:auto}#hd .ttl .sub{display:none}#hd{height:80px}#hl{font-size:0;gap:0;padding:8px}#hl::before{width:10px;height:10px}#bar .tab::before{display:none}#bar #sb{display:none}#msg{display:none}#side,body.ns #side{top:126px}#mp,#ssp{top:126px}#qs .ql{display:none}}
 @property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
 .pane#p-mg::after{content:"";position:absolute;inset:0;border-radius:8px;padding:1px;pointer-events:none;z-index:3;background:conic-gradient(from var(--ang),transparent 0 72%,rgba(255,45,55,.85) 88%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:angspin 8s linear infinite}
 @keyframes angspin{to{--ang:360deg}}
@@ -1457,11 +1470,11 @@ body.noqs #qs{display:none}
 .term-sec,.stream-line.bub{background-image:radial-gradient(240px circle at var(--sx,-999px) var(--sy,-999px),rgba(255,45,55,.11),transparent 70%)}
 @media(prefers-reduced-motion:reduce){.pane#p-mg::after,#main::before,.tab,#hd .ttl,#hl,.pane.on{animation:none!important}#hdbg{translate:none}}
 @media(prefers-reduced-motion:reduce){#hdbg,#hd::after,#hd>img,#hd .ttl b,#hl::before{animation:none!important}#qs .chip{transition:none}}
-</style><link rel="stylesheet" href="/assets/animations.css"><link rel="stylesheet" href="/assets/metal.css"></head><body><div id="hd"><div id="hdbg"></div><canvas id="embers" aria-hidden="true"></canvas><img src="/assets/skull-logo.svg" width="44" height="44" alt="" style="flex:none;margin-right:6px"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg"></span><span id="hl" title="live from /health">…</span></div>
-<div id="bar"><div class="tab-wrap" role="tablist"><div class="tab tab-underline on" data-t="mg">Console</div><div class="tab tab-underline" data-t="omni">Omni Brain</div><div class="tab tab-underline" data-t="roles">Free API</div><div class="tab tab-underline" data-t="stream">Consciousness Stream</div><div class="tab tab-underline" data-t="settings">Settings</div></div>
-<button id="sb" title="show or hide the connections panel">Connections</button><button id="re" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="qs" role="toolbar" aria-label="quick start"><span class="ql">Quick start</span><button class="chip" data-q="Analyze this codebase: structure and relationships" type="button"><i>&lt;/&gt;</i>Analyze code <kbd>Alt+1</kbd></button><button class="chip" data-q="Help me isolate a bug: cause before symptoms" type="button"><i>[!]</i>Isolate a bug <kbd>Alt+2</kbd></button><button class="chip" data-q="Review the architecture: from design to proof" type="button"><i>{ }</i>Review architecture <kbd>Alt+3</kbd></button><button class="chip" data-s="/help" type="button"><i>/</i>Commands</button><button class="chip" data-s="/model" type="button"><i>◈</i>Model</button><button class="qx" id="qx" type="button" title="hide quick start" aria-label="hide quick start">hide</button></div><div id="mgt"></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
-<aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn"></div><span id="epq" class="none" title="EPQ">EPQ: …</span>
+</style><link rel="stylesheet" href="/assets/animations.css"><link rel="stylesheet" href="/assets/metal.css"></head><body><div id="hd"><div id="hdbg"></div><canvas id="embers" aria-hidden="true"></canvas><img src="/assets/skull-logo.svg" width="44" height="44" alt="" style="flex:none;margin-right:6px"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
+<div id="bar"><div class="tab-wrap" role="tablist"><div class="tab tab-underline on" data-t="mg">Console</div><div class="tab tab-underline" data-t="search">OmniSearch</div><div class="tab tab-underline" data-t="omni">Omni Brain</div><div class="tab tab-underline" data-t="roles">Free API</div><div class="tab tab-underline" data-t="stream">Consciousness Stream</div><div class="tab tab-underline" data-t="settings">Settings</div></div>
+<button id="cb" type="button" title="open your own Chrome window">My Chrome</button><button id="sb" title="show or hide the connections panel">Connections</button><button id="re" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="qs" role="toolbar" aria-label="quick start"><span class="ql">Quick start</span><button class="chip" data-q="Analyze this codebase: structure and relationships" type="button"><i>&lt;/&gt;</i>Analyze code <kbd>Alt+1</kbd></button><button class="chip" data-q="Help me isolate a bug: cause before symptoms" type="button"><i>[!]</i>Isolate a bug <kbd>Alt+2</kbd></button><button class="chip" data-q="Review the architecture: from design to proof" type="button"><i>{ }</i>Review architecture <kbd>Alt+3</kbd></button><button class="chip" data-s="/help" type="button"><i>/</i>Commands</button><button class="chip" data-s="/model" type="button"><i>◈</i>Model</button><button class="qx" id="qx" type="button" title="hide quick start" aria-label="hide quick start">hide</button></div><div id="mgt"></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
+<aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn" class="card-hud"></div><span id="epq" class="card-hud none" title="EPQ">EPQ: …</span>
 <h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
 <div class="motto">Measure first.<br>Then believe.</div></aside></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
@@ -1568,11 +1581,15 @@ function renderSettings(){const box=document.getElementById("p-settings");if(!bo
 if(PROFILE_SUBPAGE)return renderProfile();
 if(DEVICES_SUBPAGE)return renderDevices();
 if(PHONE_SUBPAGE)return renderPhoneBridge();
-const nav=RC("div","term-sec");nav.appendChild(RC("h3",null,"SETTINGS"));
+const nav=RC("div","term-sec card-hud");nav.appendChild(RC("h3",null,"SETTINGS"));
 nav.appendChild(setRow("Profile","s-profile","Your name, language, bio, birth date, occupation, use cases and approvals",()=>{PROFILE_SUBPAGE=true;renderSettings()}));
 const bdev=setRow("Devices","s-devices","Retina device approvals (video, audio) and the live Okulus reflections",()=>{DEVICES_SUBPAGE=true;renderSettings()});nav.appendChild(bdev);
 const who=RC("div","term-note");who.id="s-summary";nav.appendChild(who);box.appendChild(nav);
-const data=RC("div","term-sec");data.appendChild(RC("h3",null,"DATA"));
+const vs=RC("div","term-sec card-hud");vs.appendChild(RC("h3",null,"VOICE AND SOUND"));
+function vrow(txt,note,get,set){const l=RC("label","chk");const c=RC("input");c.type="checkbox";c.checked=get();c.onchange=()=>{chkOn(c);set(c.checked)};l.appendChild(c);l.appendChild(RC("span",null,txt));vs.appendChild(l);chkOn(c);if(note)vs.appendChild(RC("div","term-note",note))}
+vget().then(()=>{vrow("Block live voice","Owner switch. While on, the microphone never starts and nothing is spoken. Same switch as in the header.",()=>VS.blocked,v=>vset("block",v));vrow("Speak directly when a popup appears","Off by default. The question is read aloud; ignored while voice is blocked.",()=>VS.popup_speak,v=>vset("popup-speak",v));vrow("UI sounds","Soft click on metal buttons.",()=>window.MGFX?MGFX.soundOn():false,v=>window.MGFX&&MGFX.setSound(v))});
+box.appendChild(vs);
+const data=RC("div","term-sec card-hud");data.appendChild(RC("h3",null,"DATA"));
 const fp=RC("div",null);fp.appendChild(RC("span",null,"Database: "));const ppath=RC("span",null);ppath.id="s-db-path";fp.appendChild(ppath);data.appendChild(fp);
 const fsz=RC("div",null);fsz.appendChild(RC("span",null,"Size: "));const psz=RC("span",null);psz.id="s-db-size";fsz.appendChild(psz);const pex=RC("span","side-note");pex.id="s-db-exists";fsz.appendChild(pex);data.appendChild(fsz);
 const fbtn=RC("div","sec-foot");const aexp=RC("a","term-btn","Export unified.db");aexp.href="/api/export/unified.db";fbtn.appendChild(aexp);data.appendChild(fbtn);
@@ -1587,23 +1604,23 @@ async function renderProfile(){const box=document.getElementById("p-settings");b
 const nav=RC("div","set-nav");const back=RC("button","term-btn","< Settings");back.id="s-back";back.onclick=()=>{PROFILE_SUBPAGE=false;renderSettings()};nav.appendChild(back);nav.appendChild(RC("span","term-note","Stored on this machine only, in profile.json (mode 600)."));box.appendChild(nav);
 let d;try{d=await J("/api/profile")}catch(e){box.appendChild(RC("div","term-msg err","profile unavailable: "+e.message));return}
 if(!PROFILE_SUBPAGE||!box.contains(nav))return;
-const id=RC("div","term-sec");id.appendChild(RC("h3",null,"PROFILE"));
+const id=RC("div","term-sec card-hud");id.appendChild(RC("h3",null,"PROFILE"));
 id.appendChild(pfld("Name",pin("s-name","text",60,"display name (required)")));
 id.appendChild(pfld("Language",pin("s-lang","text",20,"e.g. de, en-US")));
 const y=new Date(Date.now()-864e5),bd=pin("s-birth","date");bd.min="1900-01-01";bd.max=y.getFullYear()+"-"+p2(y.getMonth()+1)+"-"+p2(y.getDate());
 id.appendChild(pfld("Birth date",bd,"optional. Only the age in years is ever shared, and only with the approval below."));
 id.appendChild(pfld("Occupation",pin("s-occ","text",80,"e.g. carpenter, student, nurse")));box.appendChild(id);
-const ab=RC("div","term-sec");ab.appendChild(RC("h3",null,"ABOUT YOU"));const bio=pin("s-bio","textarea",1000,"A few lines about you: what you do, what matters to you, how you like answers.");bio.oninput=bioCount;ab.appendChild(bio);
+const ab=RC("div","term-sec card-hud");ab.appendChild(RC("h3",null,"ABOUT YOU"));const bio=pin("s-bio","textarea",1000,"A few lines about you: what you do, what matters to you, how you like answers.");bio.oninput=bioCount;ab.appendChild(bio);
 const bn=RC("div","term-note");bn.id="s-bio-n";ab.appendChild(bn);box.appendChild(ab);
-const uc=RC("div","term-sec");uc.appendChild(RC("h3",null,"USE CASES"));const g=RC("div","chk-grid");(d.use_case_choices||[]).forEach(u=>g.appendChild(pchk(u,{uc:u})));uc.appendChild(g);
+const uc=RC("div","term-sec card-hud");uc.appendChild(RC("h3",null,"USE CASES"));const g=RC("div","chk-grid");(d.use_case_choices||[]).forEach(u=>g.appendChild(pchk(u,{uc:u})));uc.appendChild(g);
 uc.appendChild(pfld("Other",pin("s-other","text",120,"anything else")));box.appendChild(uc);
-const ap=RC("div","term-sec");ap.id="s-approvals";ap.appendChild(RC("h3",null,"APPROVALS"));
+const ap=RC("div","term-sec card-hud");ap.id="s-approvals";ap.appendChild(RC("h3",null,"APPROVALS"));
 ap.appendChild(RC("div","term-note","All off until you switch them on. enforced: this app holds the gate. recorded only: saved for FranKenstein, nothing checks it yet."));
 (d.approval_info||[]).forEach(a=>{const t=RC("span","tag "+(a.enforced?"enf":"rec"),a.enforced?"enforced":"recorded only");t.title=a.how;const l=pchk(a.label,{ap:a.key},t);l.title=a.how;ap.appendChild(l)});
 const cam=RC("div","chk locked");cam.appendChild(RC("span",null,"Camera and microphone are approved per device on the Devices page."));const go=RC("button","term-btn","Devices >");go.id="s-goto-devices";go.onclick=()=>{PROFILE_SUBPAGE=false;DEVICES_SUBPAGE=true;renderSettings()};cam.appendChild(go);ap.appendChild(cam);
 ap.appendChild(RC("div","dev-group","ALWAYS ASKS FIRST"));["sending messages","deleting data","money","trading"].forEach(x=>ap.appendChild(plock("Always asks first: "+x)));
 box.appendChild(ap);
-const sv=RC("div","term-sec");const f=RC("div","sec-foot");const bsave=RC("button","term-btn","Save profile");bsave.id="s-save";bsave.onclick=saveProfile;f.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";f.appendChild(mprof);sv.appendChild(f);
+const sv=RC("div","term-sec card-hud");const f=RC("div","sec-foot");const bsave=RC("button","term-btn","Save profile");bsave.id="s-save";bsave.onclick=saveProfile;f.appendChild(bsave);const mprof=RC("span","term-msg");mprof.id="s-msg";f.appendChild(mprof);sv.appendChild(f);
 sv.appendChild(RC("div","term-note","The Console reads the profile when it starts: name and language always; occupation, use cases and bio only with 'use my profile'; the age only with 'use my age'. Reload this page to restart it with a changed profile."));
 box.appendChild(sv);fillProfile(d)}
 let DEVICES_SUBPAGE=false,OKULUS_TIMER=null,OKULUS_AFTER=0,PHONE_SUBPAGE=false,PHONE_TIMER=null;
@@ -1629,21 +1646,21 @@ d.items.forEach(it=>log.appendChild(okulusLine(it)));OKULUS_AFTER=d.last||OKULUS
 function renderDevices(){const box=document.getElementById("p-settings");box.innerHTML="";
 const nav=RC("div","set-nav");const back=RC("button","term-btn","< Settings");back.id="s-back";back.onclick=()=>{DEVICES_SUBPAGE=false;stopOkulusPoll();renderSettings()};nav.appendChild(back);
 const phoneBtn=RC("button","term-btn","Smartphone bridge");phoneBtn.id="phone-bridge";phoneBtn.onclick=()=>{DEVICES_SUBPAGE=false;stopOkulusPoll();PHONE_SUBPAGE=true;renderSettings()};nav.appendChild(phoneBtn);box.appendChild(nav);
-const rs=RC("div","term-sec");rs.appendChild(RC("h3",null,"RETINA DEVICES"));rs.appendChild(RC("div","term-note","Approve which devices may feed the Retina. Text only, never images. Click a line to approve or block it."));
+const rs=RC("div","term-sec card-hud");rs.appendChild(RC("h3",null,"RETINA DEVICES"));rs.appendChild(RC("div","term-note","Approve which devices may feed the Retina. Text only, never images. Click a line to approve or block it."));
 const list=RC("div");list.id="dev-list";rs.appendChild(list);
 const form=RC("div","dev-form");form.appendChild(RC("span","dev-group","ADD DEVICE"));const n=RC("input","term-in");n.id="dev-name";n.maxLength=40;n.placeholder="name";form.appendChild(n);
 const m=RC("select","term-in");m.id="dev-mod";["video","audio"].forEach(v=>{const o=RC("option",null,v);o.value=v;m.appendChild(o)});form.appendChild(m);
 const add=RC("button","term-btn","Add");add.onclick=addDevice;form.appendChild(add);rs.appendChild(form);
 const dm=RC("div","term-msg");dm.id="dev-msg";rs.appendChild(dm);const tk=RC("div","dev-token");tk.id="dev-token";rs.appendChild(tk);box.appendChild(rs);
-const os=RC("div","term-sec");os.appendChild(RC("h3",null,"OKULUS REFLECTIONS"));const st=RC("div","term-msg");st.id="okulus-status";os.appendChild(st);
+const os=RC("div","term-sec card-hud");os.appendChild(RC("h3",null,"OKULUS REFLECTIONS"));const st=RC("div","term-msg");st.id="okulus-status";os.appendChild(st);
 const log=RC("div","stream-log");log.id="okulus-log";log.appendChild(RC("div","stream-empty","no reflections yet"));os.appendChild(log);box.appendChild(os);
 loadRetinaDevices();stopOkulusPoll();OKULUS_AFTER=0;loadOkulus();OKULUS_TIMER=setInterval(loadOkulus,5000)}
 function stopPhonePoll(){if(PHONE_TIMER){clearInterval(PHONE_TIMER);PHONE_TIMER=null}}
 async function renderPhoneBridge(){const box=document.getElementById("p-settings");box.innerHTML="";
 const nav=RC("div","set-nav");const back=RC("button","term-btn","< Devices");back.id="s-back";back.onclick=()=>{PHONE_SUBPAGE=false;stopPhonePoll();DEVICES_SUBPAGE=true;renderSettings()};nav.appendChild(back);box.appendChild(nav);
-const statusBox=RC("div","term-sec");statusBox.appendChild(RC("h3",null,"SMARTPHONE BRIDGE"));const msg=RC("div","term-msg");msg.id="phone-msg";statusBox.appendChild(msg);box.appendChild(statusBox);
+const statusBox=RC("div","term-sec card-hud");statusBox.appendChild(RC("h3",null,"SMARTPHONE BRIDGE"));const msg=RC("div","term-msg");msg.id="phone-msg";statusBox.appendChild(msg);box.appendChild(statusBox);
 const tabs=RC("div","set-nav");const usbTab=RC("button","term-btn","USB");usbTab.id="phone-tab-usb";const wifiTab=RC("button","term-btn","Wi-Fi (Developer options)");wifiTab.id="phone-tab-wifi";tabs.appendChild(usbTab);tabs.appendChild(wifiTab);box.appendChild(tabs);
-const panel=RC("div","term-sec");panel.id="phone-panel";box.appendChild(panel);
+const panel=RC("div","term-sec card-hud");panel.id="phone-panel";box.appendChild(panel);
 let currentModus="usb";
 function setTab(m){currentModus=m;usbTab.classList.toggle("on",m==="usb");wifiTab.classList.toggle("on",m==="wifi");renderPanel()}
 usbTab.onclick=()=>setTab("usb");wifiTab.onclick=()=>setTab("wifi");
@@ -1654,11 +1671,11 @@ msg.textContent="";msg.className="term-msg";return d}
 async function renderSteps(schritt){const steps=await fetchPhone("/anleitung?schritt="+encodeURIComponent(schritt)+"&modus="+currentModus);const list=RC("div","chk-grid");if(steps.error||!steps.zeilen){list.appendChild(RC("div","term-msg err",steps.error||"no steps"));return list}
 steps.zeilen.forEach(s=>{const item=RC("div","chk");item.style.gridColumn="1/-1";item.textContent=s;list.appendChild(item)});return list}
 async function renderFragen(){const d=await fetchPhone("/fragen");if(d.error){return RC("div","term-msg err",d.error)}
-const sec=RC("div","term-sec");sec.appendChild(RC("h3",null,"USE CASES"));d.forEach(q=>{const g=RC("div","chk-grid");q.optionen.forEach(o=>{const l=RC("label","chk");const c=RC("input");c.type="radio";c.name="phone-q-"+q.id;c.value=o.id;c.dataset.q=q.id;c.onchange=saveUsecase;l.appendChild(c);l.appendChild(RC("span",null,o.text));g.appendChild(l)});sec.appendChild(g)});
+const sec=RC("div","term-sec card-hud");sec.appendChild(RC("h3",null,"USE CASES"));d.forEach(q=>{const g=RC("div","chk-grid");q.optionen.forEach(o=>{const l=RC("label","chk");const c=RC("input");c.type="radio";c.name="phone-q-"+q.id;c.value=o.id;c.dataset.q=q.id;c.onchange=saveUsecase;l.appendChild(c);l.appendChild(RC("span",null,o.text));g.appendChild(l)});sec.appendChild(g)});
 const saveBtn=RC("button","term-btn","Save");saveBtn.onclick=saveUsecase;sec.appendChild(saveBtn);return sec}
 async function saveUsecase(){const answers={};document.querySelectorAll("input[name^='phone-q-']:checked").forEach(c=>{answers[c.dataset.q]=c.value});const r=await postPhone("/usecase",{antworten:answers});if(r.error)msg.textContent=r.error;else msg.textContent="saved";setTimeout(()=>{if(msg.textContent==="saved")msg.textContent=""},3000)}
 async function renderKapazitaeten(){const d=await fetchPhone("/kapazitaeten");if(d.error){return RC("div","term-msg err",d.error)}
-const sec=RC("div","term-sec");sec.appendChild(RC("h3",null,"CAPABILITIES"));Object.entries(d).forEach(([cap,info])=>{const row=RC("div","chk");const c=RC("input");c.type="checkbox";c.checked=info.erlaubt===true;c.disabled=info.erlaubt===undefined;c.onchange=async()=>{const r=await postPhone("/zustimmung",{cap,ja:c.checked});if(r.error){c.checked=!c.checked;msg.textContent=r.error}else msg.textContent=c.checked?"allowed":"revoked";setTimeout(()=>{if(msg.textContent==="allowed"||msg.textContent==="revoked")msg.textContent=""},3000)};row.appendChild(c);row.appendChild(RC("span",null,cap+": "+info.text+(info.risiko==="hoch"?" (high risk)":"")));if(info.risiko==="hoch")row.style.color="#ef5359";sec.appendChild(row)});return sec}
+const sec=RC("div","term-sec card-hud");sec.appendChild(RC("h3",null,"CAPABILITIES"));Object.entries(d).forEach(([cap,info])=>{const row=RC("div","chk");const c=RC("input");c.type="checkbox";c.checked=info.erlaubt===true;c.disabled=info.erlaubt===undefined;c.onchange=async()=>{const r=await postPhone("/zustimmung",{cap,ja:c.checked});if(r.error){c.checked=!c.checked;msg.textContent=r.error}else msg.textContent=c.checked?"allowed":"revoked";setTimeout(()=>{if(msg.textContent==="allowed"||msg.textContent==="revoked")msg.textContent=""},3000)};row.appendChild(c);row.appendChild(RC("span",null,cap+": "+info.text+(info.risiko==="hoch"?" (high risk)":"")));if(info.risiko==="hoch")row.style.color="#ef5359";sec.appendChild(row)});return sec}
 async function renderPanel(){panel.innerHTML="";const status=await loadStatus();if(!status){panel.appendChild(RC("div","term-note","Start the phone helper on the host: bin/mgd-phone"));return}
 const stepDiv=RC("div");stepDiv.appendChild(await renderSteps(status.schritt));panel.appendChild(stepDiv);
 panel.appendChild(await renderFragen());panel.appendChild(await renderKapazitaeten())}
@@ -1701,14 +1718,25 @@ function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=
 function act(t){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.dataset.t==t));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("on",x.id=="p-"+t))}
 function show(t){cur=t;act(t);stopStream();stopOkulusPoll();
 if(t=="roles")return loadRoles();
+if(t=="search"){const f=document.getElementById("osf");if(!f.getAttribute("src"))f.setAttribute("src","/assets/omnisearch.html");setTimeout(()=>{try{f.contentDocument.getElementById("q").focus()}catch(e){}},300);return}
 if(t=="omni"){const f=document.getElementById("omf");if(!f.getAttribute("src"))f.setAttribute("src","/omni/");return}
 if(t=="settings")return renderSettings();
 if(t=="stream")return renderStream();
 open(t);setTimeout(()=>S[t].send(),50);}
 document.querySelectorAll(".tab").forEach(x=>x.onclick=()=>show(x.dataset.t));
-document.getElementById("re").onclick=()=>{if(cur=="omni"){document.getElementById("omf").contentWindow.location.reload();return}const s=S[cur];if(s&&s.ws)s.ws.close();setTimeout(()=>open(cur),100)};
+document.getElementById("re").onclick=()=>{if(cur=="search"){document.getElementById("osf").contentWindow.location.reload();return}if(cur=="omni"){document.getElementById("omf").contentWindow.location.reload();return}const s=S[cur];if(s&&s.ws)s.ws.close();setTimeout(()=>open(cur),100)};
 async function loadHealth(){const e=document.getElementById("hl");try{const d=await J("/health");e.className=d.vm?"ok":"bad";e.textContent="online";e.title=d.vm+" · "+d.harness+" · omnibrain "+(d.omnibrain?"up":"down");if(!d.omnibrain){e.className="bad";e.textContent="omnibrain down"}}catch(x){e.className="bad";e.textContent="vm unreachable"}}
 loadHealth();setInterval(loadHealth,20000);
+
+const BRG=location.protocol+"//"+location.hostname+":8865",VH={"X-MGD":"1"};let VS={blocked:false,popup_speak:false};
+function vmsg(t){const m=document.getElementById("msg");if(!m)return;m.textContent=t;clearTimeout(vmsg.t);vmsg.t=setTimeout(()=>{m.textContent=""},6000)}
+function vpaint(){const b=document.getElementById("vb"),k=document.getElementById("vk");if(!b)return;b.setAttribute("aria-checked",String(!!VS.blocked));b.querySelector(".toggle-orb").toggleAttribute("data-on",!!VS.blocked);document.getElementById("vbt").textContent=VS.blocked?"Voice blocked":"Voice allowed";k.disabled=!!VS.blocked;k.title=VS.blocked?"Live voice is blocked (switch on the right)":"Start live voice"}
+async function vget(){try{const r=await fetch(BRG+"/voice/state",{headers:VH});if(r.ok)VS=await r.json()}catch(e){}vpaint();return VS}
+async function vset(which,on){try{const r=await fetch(BRG+"/voice/"+which,{method:"POST",headers:Object.assign({"Content-Type":"application/json"},VH),body:JSON.stringify({on:on})});if(!r.ok)throw 0}catch(e){vmsg("host bridge unreachable: switch not changed");return vget()}return vget()}
+document.getElementById("vb").onclick=()=>vset("block",!VS.blocked).then(()=>vmsg(VS.blocked?"Live voice blocked":"Live voice allowed"));
+document.getElementById("vk").onclick=async()=>{const k=document.getElementById("vk");if(VS.blocked)return vmsg("Live voice is blocked");try{const r=await fetch(BRG+"/voice/live",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},VH),body:"{}"});const j=await r.json().catch(()=>({}));if(r.status==501)return vmsg("Live voice backend is not installed yet");if(!r.ok)return vmsg(j.error||"live voice refused");k.setAttribute("aria-pressed",String(k.getAttribute("aria-pressed")!="true"))}catch(e){vmsg("host bridge unreachable")}};
+vget();setInterval(vget,15000);
+document.getElementById("cb").onclick=async()=>{const b=document.getElementById("cb"),u=location.protocol+"//"+location.hostname+":8865/chrome/open";try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-MGD":"1"},body:"{}"});b.title=r.ok?"Chrome window opened":"bridge refused ("+r.status+")"}catch(e){b.title="host bridge unreachable (is Machine God open on the host?)"}};
 document.getElementById("sb").onclick=()=>{document.body.classList.toggle(innerWidth<=900?"so":"ns");setTimeout(()=>S[cur]&&S[cur].send&&S[cur].send(),50)};
 window.addEventListener("resize",()=>S[cur]&&S[cur].send&&S[cur].send());show("mg");
 document.querySelector(".tab-wrap").setAttribute("role","tablist");
@@ -1911,7 +1939,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             u = urlparse(self.path)
             if u.path == "/":
-                self.reply(200, __import__("mgd_chromeview").inject(minibrowser()[0].inject(sessions()[0].inject(PAGE))), "text/html; charset=utf-8")
+                self.reply(200, __import__("mgd_chromeview").inject(sessions()[0].inject(PAGE)), "text/html; charset=utf-8")
+            elif u.path == "/api/search":
+                self.reply(200, omni_search(parse_qs(u.query).get("q", [""])[0]))
             elif u.path == "/health":
                 self.reply(200, {"vm": "entityos", "harness": "machine-god " + HARNESS_VERSION, "omnibrain": OMNI["ok"]})
             elif u.path == "/api/selftest":
@@ -1988,7 +2018,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(404, {"error": "asset not found"})
                     return
                 ext = os.path.splitext(name)[1].lower()
-                ctype = {".svg": "image/svg+xml", ".gif": "image/gif", ".png": "image/png", ".js": "application/javascript", ".css": "text/css"}.get(ext, "application/octet-stream")
+                ctype = {".svg": "image/svg+xml", ".gif": "image/gif", ".png": "image/png", ".js": "application/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".json": "application/json", ".woff2": "font/woff2"}.get(ext, "application/octet-stream")
                 try:
                     st = os.stat(asset_path); etag = '"%x-%x"' % (st.st_mtime_ns, st.st_size)
                     if self.headers.get("If-None-Match") == etag:   # css/js revalidate on every load (an edited asset must show at once), images stay cached
