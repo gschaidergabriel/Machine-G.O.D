@@ -94,6 +94,8 @@ def overlay_js(x, y, click=False):
       pointer.style.left = {x} + 'px';
       pointer.style.top = {y} + 'px';
     }}
+    if (host._idleTimer) clearTimeout(host._idleTimer);
+    if (host._removeTimer) clearTimeout(host._removeTimer);
     host.style.opacity = '1';
   }}
   if ({click_flag}) {{
@@ -107,9 +109,10 @@ def overlay_js(x, y, click=False):
     }}
   }}
   if (host._idleTimer) clearTimeout(host._idleTimer);
+  if (host._removeTimer) clearTimeout(host._removeTimer);
   host._idleTimer = setTimeout(function() {{
     host.style.opacity = '0';
-    setTimeout(function() {{ host.remove(); }}, {IDLE_MS});
+    host._removeTimer = setTimeout(function() {{ host.remove(); }}, {IDLE_MS});
   }}, {IDLE_MS});
 }})();
 """.strip()
