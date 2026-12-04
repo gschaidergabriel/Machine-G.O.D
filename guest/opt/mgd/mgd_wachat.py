@@ -324,14 +324,24 @@ class Watcher:
         item.pop("job", None)
         self.state.save()
 
+    def prompt(self):
+        """PROMPT plus the owner's known contacts ($MGD_HOME/wa_contacts.json: {"Name": "who they are"})"""
+        try:
+            contacts = json.loads((self.state.home / "wa_contacts.json").read_text(encoding="utf-8"))
+            lines = [f"- {name} = {who}" for name, who in contacts.items() if isinstance(name, str) and isinstance(who, str)]
+        except (OSError, ValueError, AttributeError):
+            lines = []
+        return PROMPT + ("Known contacts (the chat name is the exact name for wa_send_chat):\n" + "\n".join(lines) + "\n\n" if lines else "")
+
     def _start(self, item):
         if "request_id" not in item:
             ts = self.now()
             item.update(started=ts, progress_ts=ts, cursor=0, request_id=uuid.uuid4().hex)
+            item["conv"] = "wa-" + item["request_id"][:10]   # a fresh conversation per job: a resumed, ever-growing one hung with zero events
             self.state.save()
         text = item["text"] + (RETRY if item.get("retried") else "")
         try:
-            response = self.chat(CONV, PROMPT + text, request_id=item["request_id"])
+            response = self.chat(item["conv"], self.prompt() + text, request_id=item["request_id"])
         except (OSError, ValueError):
             if self.now() - item["started"] < 300:
                 raise
@@ -359,9 +369,9 @@ class Watcher:
         cursor = item.get("cursor", 0)
         try:
             if cursor:
-                answer = self.chat(CONV, job=job, after=cursor)
+                answer = self.chat(item.get("conv", CONV), job=job, after=cursor)
             else:
-                answer = self.chat(CONV, job=job)
+                answer = self.chat(item.get("conv", CONV), job=job)
         except (OSError, RuntimeError):
             if not self._hung(item, ts):
                 raise

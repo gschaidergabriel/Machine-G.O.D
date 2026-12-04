@@ -36,7 +36,7 @@ class Chat:
         self.prompts = []
 
     def __call__(self, conv, text, *, request_id=None):
-        assert conv == "wa-conv"
+        assert conv.startswith("wa-") and conv != "wa-conv"
         self.prompts.append(text)
         return "  Yes.\n\nAll done.  "
 
@@ -129,7 +129,7 @@ def test_running_job_survives_restart(setup):
     watcher = Watcher(bridge, chat, lambda: 110, State(state.home), native_send=bridge.send)
     assert watcher.poll() == "running"
     assert watcher.poll() == "sent"
-    assert calls == [("wa-conv", None), ("wa-conv", "abc"), ("wa-conv", "abc")]
+    assert [job for _, job in calls] == [None, "abc", "abc"] and len({c for c, _ in calls}) == 1 and calls[0][0].startswith("wa-")
 
 
 def test_chat_api_reads_repository_history_shape(monkeypatch):
@@ -589,3 +589,10 @@ def test_mention_send_leaves_polling_free_and_redacts_notice(mentions):
     watcher.cycle()
     assert len(bridge.sent) == 1
     assert '[REDACTED]' in bridge.sent[0] and 'hide-this' not in bridge.sent[0]
+
+
+def test_each_job_gets_a_fresh_conversation_and_the_known_contacts(setup):
+    bridge, chat, state = setup
+    (state.home / "wa_contacts.json").write_text('{"Eva Gschaider": "Gabriels Mutter"}', encoding="utf-8")
+    Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send).poll()
+    assert "Eva Gschaider = Gabriels Mutter" in chat.prompts[0]
