@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Machine God</title>
+<style>
+:root{--bg:#1a1d21;--fg:#e8e8e8;--muted:#888;--accent:#00d4aa;--accent-dim:#00d4aa44;--danger:#ff4444;--steel:#2a2f36;--steel-light:#3a3f48;--border:#3a3f48}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px}
+h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
+#canvas-wrap{position:relative;width:280px;height:280px;margin-bottom:24px}
+#orb{display:block;width:100%;height:100%}
+#state{font-size:0.9rem;color:var(--muted);margin-bottom:16px;min-height:1.3em;text-align:center}
+#mic{width:120px;height:120px;border-radius:50%;border:none;background:radial-gradient(circle at 30% 30%,var(--steel-light),var(--steel) 60%,#1a1d21);box-shadow:0 0 0 2px var(--border),0 8px 24px #0008,inset 0 1px 0 #fff2;color:var(--fg);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform 0.1s,box-shadow 0.2s;position:relative;overflow:hidden}
+#mic:hover{transform:scale(1.02);box-shadow:0 0 0 2px var(--accent),0 8px 32px var(--accent-dim),inset 0 1px 0 #fff2}
+#mic:active{transform:scale(0.98)}
+#mic.listening{box-shadow:0 0 0 2px var(--accent),0 0 32px var(--accent-dim),inset 0 1px 0 #fff2;animation:pulse 1.5s ease-in-out infinite}
+#mic.speaking{box-shadow:0 0 0 2px var(--accent),0 0 24px var(--accent-dim),inset 0 1px 0 #fff2}
+#mic.blocked{background:radial-gradient(circle at 30% 30%,#3a2a2a,#2a1a1a 60%,#1a1d21);box-shadow:0 0 0 2px var(--danger),0 8px 24px #ff444444;color:var(--danger);cursor:not-allowed}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 2px var(--accent),0 0 24px var(--accent-dim),inset 0 1px 0 #fff2}50%{box-shadow:0 0 0 2px var(--accent),0 0 48px var(--accent-dim),inset 0 1px 0 #fff2}}
+#mic svg{width:48px;height:48px;stroke:currentColor;stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform 0.2s}
+#mic.listening svg{animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#block-wrap{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px 16px;background:var(--steel);border:1px solid var(--border);border-radius:8px;font-size:0.85rem}
+#block{width:44px;height:24px;appearance:none;background:var(--steel-light);border:1px solid var(--border);border-radius:12px;position:relative;cursor:pointer;transition:background 0.2s}
+#block:checked{background:var(--danger);border-color:var(--danger)}
+#block::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:left 0.2s;box-shadow:0 1px 3px #0008}
+#block:checked::after{left:24px}
+#block-label{color:var(--fg);user-select:none}
+#typed-wrap{display:flex;gap:8px;margin-top:16px;width:100%;max-width:480px}
+#typed{flex:1;padding:10px 14px;background:var(--steel);border:1px solid var(--border);border-radius:8px;color:var(--fg);font-size:0.9rem;outline:none}
+#typed:focus{border-color:var(--accent)}
+#send{padding:10px 20px;background:var(--accent);color:#0a0d0f;border:none;border-radius:8px;font-weight:600;font-size:0.9rem;cursor:pointer}
+#send:hover{filter:brightness(1.1)}
+#send:disabled{opacity:0.5;cursor:not-allowed}
+#log{list-style:none;padding:0;margin:16px 0 0;width:100%;max-width:480px;max-height:300px;overflow-y:auto}
+#log li{padding:8px 12px;margin-bottom:6px;background:var(--steel);border:1px solid var(--border);border-radius:8px;font-size:0.85rem;line-height:1.4;animation:fadeIn 0.2s ease}
+#log .heard{border-left:3px solid var(--accent)}
+#log .spoken{border-left:3px solid #888}
+#log .system{color:var(--muted);font-style:italic;border-left:3px solid var(--muted);background:transparent}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<h1>Machine God</h1>
+<div id="canvas-wrap"><canvas id="orb" width="280" height="280"></canvas></div>
+<div id="state">idle</div>
+<button id="mic" aria-label="Start live voice" type="button">
+<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+</button>
+<div id="block-wrap"><input type="checkbox" id="block" aria-label="Block mode"><span id="block-label">Block</span></div>
+<div id="typed-wrap"><input type="text" id="typed" placeholder="Type a message..." aria-label="Text fallback"><button id="send" type="button">Send</button></div>
+<ul id="log"></ul>
+<script>
+// VOICE-PAGE-PASS
+(() => {
+const stateEl = document.getElementById('state');
+const micBtn = document.getElementById('mic');
+const blockEl = document.getElementById('block');
+const typedEl = document.getElementById('typed');
+const sendBtn = document.getElementById('send');
+const logEl = document.getElementById('log');
+const canvas = document.getElementById('orb');
+const ctx = canvas.getContext('2d');
+const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let audioCtx = null;
+let mediaStream = null;
+let scriptProcessor = null;
+let analyser = null;
+let sourceNode = null;
+let isListening = false;
+let isSpeaking = false;
+let isBlocked = false;
+let buffers = [];
+let silenceFrames = 0;
+let speechFrames = 0;
+let preRollBuffers = [];
+const PRE_ROLL_MAX = 15; // ~300ms at 20ms frames
+const SILENCE_THRESHOLD_FRAMES = 35; // ~700ms at 20ms frames
+const BARGE_IN_FRAMES = 11; // ~220ms at 20ms frames
+let noiseFloor = 0.001;
+let noiseFloorSamples = 0;
+const NOISE_FLOOR_MAX_SAMPLES = 200;
+let bargeInCounter = 0;
+let playbackSource = null;
+let playbackGain = null;
+let animationId = null;
+let outputLevel = 0;
+let statePollTimer = null;
+let vadThreshold = 0.01;
+
+const STATES = {IDLE:'idle',LISTENING:'listening',THINKING:'thinking',SPEAKING:'speaking',BLOCKED:'blocked'};
+let currentState = STATES.IDLE;
+
+function setState(s) {
+currentState = s;
+stateEl.textContent = s;
+micBtn.className = '';
+if (s === STATES.LISTENING) micBtn.classList.add('listening');
+else if (s === STATES.SPEAKING) micBtn.classList.add('speaking');
+else if (s === STATES.BLOCKED) micBtn.classList.add('blocked');
+micBtn.setAttribute('aria-label', s === STATES.LISTENING ? 'Stop listening' : s === STATES.BLOCKED ? 'Blocked' : 'Start live voice');
+blockEl.disabled = s === STATES.BLOCKED;
+sendBtn.disabled = s === STATES.BLOCKED;
+typedEl.disabled = s === STATES.BLOCKED;
+}
+
+function log(msg, cls = 'system') {
+const li = document.createElement('li');
+li.className = cls;
+li.textContent = msg;
+logEl.prepend(li);
+while (logEl.children.length > 50) logEl.removeChild(logEl.lastChild);
+}
+
+function resampleTo16k(int16Array, fromRate) {
+if (fromRate === 16000) return int16Array;
+const ratio = 16000 / fromRate;
+const len = Math.round(int16Array.length * ratio);
+const out = new Int16Array(len);
+for (let i = 0; i < len; i++) {
+const srcIdx = i / ratio;
+const i0 = Math.floor(srcIdx);
+const i1 = Math.min(i0 + 1, int16Array.length - 1);
+const t = srcIdx - i0;
+out[i] = Math.round(int16Array[i0] * (1 - t) + int16Array[i1] * t);
+}
+return out;
+}
+
+function int16ToBase64Wav(int16, sampleRate = 16000) {
+const numChannels = 1;
+const bytesPerSample = 2;
+const dataLen = int16.length * bytesPerSample;
+const buffer = new ArrayBuffer(44 + dataLen);
+const view = new DataView(buffer);
+const writeString = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+writeString(0, 'RIFF');
+view.setUint32(4, 36 + dataLen, true);
+writeString(8, 'WAVE');
+writeString(12, 'fmt ');
+view.setUint32(16, 16, true);
+view.setUint16(20, 1, true);
+view.setUint16(22, numChannels, true);
+view.setUint32(24, sampleRate, true);
+view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+view.setUint16(32, numChannels * bytesPerSample, true);
+view.setUint16(34, 8 * bytesPerSample, true);
+writeString(36, 'data');
+view.setUint32(40, dataLen, true);
+for (let i = 0; i < int16.length; i++) view.setInt16(44 + i * 2, int16[i], true);
+const bytes = new Uint8Array(buffer);
+let binary = '';
+for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+return btoa(binary);
+}
+
+async function postTurn(audioB64) {
+try {
+const res = await fetch('/turn', {
+method: 'POST',
+headers: {'Content-Type': 'application/octet-stream', 'X-Sample-Rate': '16000'},
+body: audioB64
+});
+if (res.status === 403) {
+log('blocked', 'system');
+setState(STATES.BLOCKED);
+stopListening();
+return null;
+}
+if (!res.ok) throw new Error('HTTP ' + res.status);
+const data = await res.json();
+return data;
+} catch (e) {
+log('Error: ' + e.message, 'system');
+return null;
+}
+}
+
+async function postText(text) {
+try {
+const res = await fetch('/text', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text});
+if (!res.ok) throw new Error('HTTP ' + res.status);
+const data = await res.json();
+return data;
+} catch (e) {
+log('Error: ' + e.message, 'system');
+return null;
+}
+}
+
+async function postBlock(block) {
+try {
+await fetch('/block', {method: 'POST', headers: {'X-Actor': 'owner_gui', 'Content-Type': 'application/json'}, body: JSON.stringify({block})});
+} catch (e) { log('Block error: ' + e.message, 'system'); }
+}
+
+async function pollState() {
+try {
+const res = await fetch('/state');
+if (!res.ok) return;
+const data = await res.json();
+if (data.blocked && currentState !== STATES.BLOCKED) {
+setState(STATES.BLOCKED);
+stopListening();
+} else if (!data.blocked && currentState === STATES.BLOCKED) {
+setState(STATES.IDLE);
+}
+} catch (e) {}
+}
+
+function drawOrb() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+const cx = canvas.width / 2, cy = canvas.height / 2;
+const baseR = 80;
+const r = baseR + outputLevel * 60;
+const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+gradient.addColorStop(0, '#00d4aa22');
+gradient.addColorStop(0.5, '#00d4aa11');
+gradient.addColorStop(1, '#0000');
+ctx.beginPath();
+ctx.arc(cx, cy, r, 0, Math.PI * 2);
+ctx.fillStyle = gradient;
+ctx.fill();
+ctx.beginPath();
+ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+ctx.strokeStyle = '#00d4aa44';
+ctx.lineWidth = 2;
+ctx.stroke();
+if (currentState === STATES.SPEAKING || currentState === STATES.LISTENING) {
+const mouthOpen = Math.min(1, outputLevel * 3 + (currentState === STATES.SPEAKING ? 0.3 : 0));
+ctx.beginPath();
+ctx.arc(cx, cy + 10, 25, 0.2 * Math.PI, 0.8 * Math.PI);
+ctx.strokeStyle = '#00d4aa';
+ctx.lineWidth = Math.max(2, 4 * mouthOpen);
+ctx.stroke();
+}
+if (!prefersReduced) animationId = requestAnimationFrame(drawOrb);
+}
+
+function startOrb() { if (!animationId) drawOrb(); }
+function stopOrb() { if (animationId) { cancelAnimationFrame(animationId); animationId = null; } outputLevel = 0; drawOrb(); }
+
+function updateOutputLevel(level) { outputLevel = Math.min(1, level); }
+
+async function playAudio(base64Wav) {
+try {
+const binary = atob(base64Wav);
+const bytes = new Uint8Array(binary.length);
+for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+const arrayBuffer = bytes.buffer;
+const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+playbackSource = audioCtx.createBufferSource();
+playbackSource.buffer = audioBuffer;
+playbackGain = audioCtx.createGain();
+playbackSource.connect(playbackGain).connect(audioCtx.destination);
+playbackSource.onended = () => { playbackSource = null; playbackGain = null; if (isListening) setState(STATES.LISTENING); else setState(STATES.IDLE); stopOrb(); };
+playbackSource.start();
+setState(STATES.SPEAKING);
+startOrb();
+const analyser = audioCtx.createAnalyser();
+analyser.fftSize = 256;
+playbackGain.connect(analyser);
+const data = new Uint8Array(analyser.frequencyBinCount);
+const checkLevel = () => {
+if (!playbackSource) return;
+analyser.getByteFrequencyData(data);
+let sum = 0; for (let v of data) sum += v;
+updateOutputLevel(sum / data.length / 255);
+requestAnimationFrame(checkLevel);
+};
+checkLevel();
+} catch (e) { log('Playback error: ' + e.message, 'system'); }
+}
+
+function processAudio(e) {
+if (!isListening) return;
+const input = e.inputBuffer.getChannelData(0);
+let sum = 0;
+for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+const rms = Math.sqrt(sum / input.length);
+if (noiseFloorSamples < NOISE_FLOOR_MAX_SAMPLES) { noiseFloor = (noiseFloor * noiseFloorSamples + rms) / (noiseFloorSamples + 1); noiseFloorSamples++; }
+vadThreshold = Math.max(0.005, noiseFloor * 4);
+const isSpeech = rms > vadThreshold;
+if (isSpeech) {
+speechFrames++;
+silenceFrames = 0;
+bargeInCounter = Math.min(BARGE_IN_FRAMES, bargeInCounter + 1);
+if (preRollBuffers.length < PRE_ROLL_MAX) preRollBuffers.push(new Float32Array(input));
+else { preRollBuffers.shift(); preRollBuffers.push(new Float32Array(input)); }
+if (isSpeaking && bargeInCounter >= BARGE_IN_FRAMES) { if (playbackSource) { playbackSource.stop(); playbackSource = null; } bargeInCounter = 0; log('Barge-in', 'system'); }
+buffers.push(new Float32Array(input));
+} else {
+silenceFrames++;
+bargeInCounter = Math.max(0, bargeInCounter - 1);
+if (buffers.length > 0) buffers.push(new Float32Array(input));
+}
+if (silenceFrames >= SILENCE_THRESHOLD_FRAMES && buffers.length > 0) { stopListening(); sendUtterance(); }
+}
+
+function sendUtterance() {
+setState(STATES.THINKING);
+const allBuffers = [...preRollBuffers, ...buffers];
+let totalLen = 0; for (const b of allBuffers) totalLen += b.length;
+const merged = new Float32Array(totalLen);
+let offset = 0; for (const b of allBuffers) { merged.set(b, offset); offset += b.length; }
+const int16 = new Int16Array(merged.length);
+for (let i = 0; i < merged.length; i++) { const v = Math.max(-1, Math.min(1, merged[i])); int16[i] = v < 0 ? v * 32768 : v * 32767; }
+const resampled = resampleTo16k(int16, audioCtx.sampleRate);
+const wavB64 = int16ToBase64Wav(resampled);
+postTurn(wavB64).then(data => {
+if (!data) return;
+if (data.heard) log('You: ' + data.heard, 'heard');
+if (data.reply) log('Machine: ' + data.reply, 'spoken');
+if (data.audio_b64) playAudio(data.audio_b64); else { if (isListening) setState(STATES.LISTENING); else setState(STATES.IDLE); }
+});
+buffers = []; preRollBuffers = []; speechFrames = 0; silenceFrames = 0;
+}
+
+async function startListening() {
+if (isListening || isBlocked) return;
+try {
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+mediaStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: false, autoGainControl: false, sampleRate: 16000}});
+sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+scriptProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+scriptProcessor.onaudioprocess = processAudio;
+sourceNode.connect(scriptProcessor);
+scriptProcessor.connect(audioCtx.destination);
+isListening = true;
+setState(STATES.LISTENING);
+log('Listening...', 'system');
+} catch (e) { log('Mic error: ' + e.message, 'system'); setState(STATES.IDLE); }
+}
+
+function stopListening() {
+if (!isListening) return;
+isListening = false;
+if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor.onaudioprocess = null; scriptProcessor = null; }
+if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
+if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+if (audioCtx && audioCtx.state !== 'closed') { audioCtx.close().catch(()=>{}); audioCtx = null; }
+if (currentState !== STATES.SPEAKING && currentState !== STATES.BLOCKED) setState(STATES.IDLE);
+}
+
+function toggleListening() {
+if (isBlocked) return;
+if (isListening) stopListening(); else startListening();
+}
+
+micBtn.addEventListener('click', toggleListening);
+
+blockEl.addEventListener('change', async () => {
+isBlocked = blockEl.checked;
+await postBlock(isBlocked);
+if (isBlocked) { stopListening(); setState(STATES.BLOCKED); } else { setState(STATES.IDLE); }
+});
+
+sendBtn.addEventListener('click', async () => {
+const text = typedEl.value.trim();
+if (!text) return;
+typedEl.value = '';
+log('You: ' + text, 'heard');
+const data = await postText(text);
+if (data) {
+if (data.reply) log('Machine: ' + data.reply, 'spoken');
+if (data.audio_b64) playAudio(data.audio_b64);
+}
+});
+
+typedEl.addEventListener('keydown', e => { if (e.key === 'Enter') sendBtn.click(); });
+
+statePollTimer = setInterval(pollState, 2000);
+pollState();
+})();
+</script>
+</body>
+</html>
