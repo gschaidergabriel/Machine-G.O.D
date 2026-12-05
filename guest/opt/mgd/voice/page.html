@@ -236,15 +236,18 @@ function stopOrb() { if (animationId) { cancelAnimationFrame(animationId); anima
 
 function updateOutputLevel(level) { outputLevel = Math.min(1, level); }
 
+let pendingWav = null;
+document.addEventListener('click', () => { if (playCtx && playCtx.state !== 'running') playCtx.resume().catch(() => {}); if (pendingWav) { const w = pendingWav; pendingWav = null; playAudio(w); } });
 async function playAudio(base64Wav) {
 try {
-await fillerDone;
+await Promise.race([fillerDone, new Promise(r => setTimeout(r, 2500))]);   // a stuck filler must never swallow the answer
 const binary = atob(base64Wav);
 const bytes = new Uint8Array(binary.length);
 for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 const arrayBuffer = bytes.buffer;
 if (!playCtx || playCtx.state === 'closed') playCtx = new (window.AudioContext || window.webkitAudioContext)();
-await playCtx.resume();
+await Promise.race([playCtx.resume(), new Promise(r => setTimeout(r, 1500))]);
+if (playCtx.state !== 'running') { log('Ton ist vom Browser blockiert: einmal irgendwo auf die Seite klicken, dann spricht er.', 'system'); pendingWav = base64Wav; return; }
 const audioBuffer = await playCtx.decodeAudioData(arrayBuffer.slice(0));
 playbackSource = playCtx.createBufferSource();
 playbackSource.buffer = audioBuffer;
@@ -372,6 +375,8 @@ async function startListening() {
 if (isListening || isBlocked) return;
 try {
 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+if (!playCtx || playCtx.state === 'closed') playCtx = new (window.AudioContext || window.webkitAudioContext)();   // created inside the click = allowed to play
+playCtx.resume().catch(() => {});
 mediaStream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: false, autoGainControl: true, sampleRate: 16000}});
 sourceNode = audioCtx.createMediaStreamSource(mediaStream);
 scriptProcessor = audioCtx.createScriptProcessor(4096, 1, 1);

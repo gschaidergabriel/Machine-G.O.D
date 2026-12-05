@@ -126,6 +126,14 @@ instead of my flat one. Measured on the page with a fake mic: end of speech to t
 (`base` about 145 MB or `tiny` about 75 MB, Systran/faster-whisper on Hugging Face): needs the owner's OK to download.** Also seen: the small free model sometimes answers facts wrongly ("Fünf" Planeten once);
 factual questions could go to the strong tier.
 
+## 6e. Own formant voice, no neural speech model (owner's order 2026-12-05) and the "he does not talk" fix
+
+- `guest/opt/mgd/voice/ownvoice.py`: a Klatt-style formant synthesizer (numpy + scipy). German text, espeak-ng rule phonemes (bundled with piper), vowel/nasal/fricative/plosive segments, 5 ms frames, formant interpolation, glottal pulse train, pitch contour (stress, question rise, statement fall). No download. Gate `tests/voice_own_check.py`: 17 of 17 pass (mechanical: shape, F0 follows the request, question rises, vowels differ, /s/ is noise, deterministic, never raises).
+- Intelligibility is the open problem, measured with faster-whisper small as the listener (`MGD_OWN_WER=1 python tests/voice_own_check.py`): before calibration 46 of 46 words wrong on the check sentences. `calibrate_own.py` (coordinate descent, 100 evaluations, knobs fs/bw/afg/ahg/tilt/dv/dc/f0) lowered the tuned-set error from 0.386 to 0.190, but the untouched hold-out set got no better (1.05 to 1.20, Whisper hallucinated one repeated phrase). So the tuning overfit; its result was not shipped (it also broke the /s/ gate). Honest state: the voice is a working formant synthesizer, NOT yet understandable on new text. Nobody listened to it.
+- Wired as an option only: `MGD_VOICE_ENGINE=own` makes `Engines.tts` use it instead of Piper (the WORLD vocoder profile still applies). Default stays Piper.
+- Not done: a better source model (LF pulse with open quotient, nasal anti-resonances, consonant locus formants, diphone-like transitions), per-phoneme calibration on a larger sentence set, a listening test by the owner. STT is still faster-whisper small (a model); nothing was downloaded.
+- "He does not talk": the server was fine (the owner's real-mic turn "wie viele Planeten ..." was transcribed and answered, and the reply WAV is 4.7 s with normal level). Found client-side: the reply waited on the spoken filler (`await fillerDone`); a filler that never ended, or an audio context the browser kept suspended, swallowed the answer silently. Fixed in `page.html`: the wait is capped (2.5 s), the playback context is created and resumed inside the mic click, a still-suspended context shows a message and plays the answer on the next click. Needs a page reload (Ctrl+Shift+R); the real microphone path is still unverified by me.
+
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash

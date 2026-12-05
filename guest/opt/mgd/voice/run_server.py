@@ -228,9 +228,18 @@ class Engines:
                     self._voc = False
             return self._voc
 
+    def own(self):
+        with self._lock:
+            if getattr(self, "_own", None) is None:
+                sp = importlib.util.spec_from_file_location("mgd_ownvoice", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ownvoice.py"))
+                self._own = importlib.util.module_from_spec(sp)
+                sp.loader.exec_module(self._own)
+            return self._own
+
     def tts(self, text):
         from piper import SynthesisConfig
-        v = self.piper()
+        own = self.own() if os.environ.get("MGD_VOICE_ENGINE") == "own" else None
+        v = None if own else self.piper()
         cfg = SynthesisConfig(speaker_id=int(os.environ.get("MGD_VOICE_SID", "0")))
         parts, sr = [], 22050
         sents = split_sentences(text) or [text]
@@ -238,10 +247,13 @@ class Engines:
         profiles = marks if marks and len(marks) == len(sents) else ["normal"] * len(sents)
         voc = self.vocoder() if os.environ.get("MGD_VOICE_VOCODER", "1") != "0" else False
         for sent, prof in zip(sents, profiles):
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as w:
-                v.synthesize_wav(sent, w, syn_config=cfg)
-            raw = buf.getvalue()
+            if own:   # our own formant voice (no neural speech model); measured intelligibility is in docs/VOICE-STATUS.md
+                raw = wav_bytes(own.synth(sent), 22050)
+            else:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as w:
+                    v.synthesize_wav(sent, w, syn_config=cfg)
+                raw = buf.getvalue()
             if voc:   # WORLD vocoder: the monster voice plus the sentence's profile; fail-silent back to plain Piper
                 d = tempfile.mkdtemp(prefix="mgdvoc")
                 try:
