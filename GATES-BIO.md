@@ -43,3 +43,8 @@ Scope: biologically grounded mechanisms for the GWT/organs, shadow by default, e
   CHECK: bash -c 'cd guest/opt/mgd && python3 -m pytest -q -p no:cacheprovider test_mgd_bio_stdp.py 2>&1 | tail -1 | grep -q passed && python3 -c "import json;d=json.load(open(\"../../../docs/BIO_GWT_BENCH.json\"));print(\"B8_OK\" if d[\"B8\"][\"verdict\"] in (\"PASS\",\"NULL\",\"HARM\") else \"BAD\")"'
   EXPECT: B8_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=6867d876b55d0ecbc0f870e6da73b87068be6ea2b09dfd240813c64ed40b6ee0; exit=0; EXPECT=matched; output-sha256=39f3a598cb3b1ab8a7de96cf5f7b2ce032344d93919a246724677bcc31486504; output-bytes=6; shell=/bin/sh; cwd=/home/immortal369/mgd-bio-wt; path=29e613cdba52/17 entries
+
+- [x] B9: B9 and B10 are recorded with a verdict and the critical-module tests pass
+  CHECK: bash -c 'cd guest/opt/mgd && python3 -m pytest -q -p no:cacheprovider test_mgd_bio_critical.py 2>&1 | tail -1 | grep -q passed && python3 -c "import json;d=json.load(open(\"../../../docs/BIO_GWT_BENCH.json\"));print(\"B9_OK\" if all(d[k][\"verdict\"] in (\"PASS\",\"NULL\",\"HARM\") for k in (\"B9\",\"B10\")) else \"BAD\")"'
+  EXPECT: B9_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d7c45b9624645cdc50c0eb211e522d27de5942788dee2d699565db6cb985d2ad; exit=0; EXPECT=matched; output-sha256=242dc57f3c10fb3cb874103e4d2dad1608f867fee5efcfdbb79e8a1affbcf3a0; output-bytes=6; shell=/bin/sh; cwd=/home/immortal369/mgd-bio-wt; path=29e613cdba52/17 entries
