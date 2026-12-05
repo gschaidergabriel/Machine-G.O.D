@@ -76,16 +76,20 @@ let isListening = false;
 let isSpeaking = false;
 let isBlocked = false;
 let buffers = [];
-let silenceFrames = 0;
-let speechFrames = 0;
-let preRollBuffers = [];
-const PRE_ROLL_MAX = 15; // ~300ms at 20ms frames
-const SILENCE_THRESHOLD_FRAMES = 35; // ~700ms at 20ms frames
-const BARGE_IN_FRAMES = 11; // ~220ms at 20ms frames
-let noiseFloor = 0.001;
-let noiseFloorSamples = 0;
-const NOISE_FLOOR_MAX_SAMPLES = 200;
-let bargeInCounter = 0;
+let preRoll = [];
+let preRollMs = 0;
+let inSpeech = false;
+let speechMs = 0;
+let silenceMs = 0;
+let calibMs = 0;
+let playCtx = null;
+const PRE_ROLL_MS = 300;
+const END_SILENCE_MS = 700; // end of utterance after ~700 ms of silence
+const BARGE_IN_MS = 220; // barge-in: speech for ~220 ms while the reply plays stops playback
+const MIN_UTTERANCE_MS = 400;
+const CALIB_MS = 600;
+let noiseFloor = 0.002;
+let bargeMs = 0;
 let playbackSource = null;
 let playbackGain = null;
 let animationId = null;
@@ -104,7 +108,6 @@ if (s === STATES.LISTENING) micBtn.classList.add('listening');
 else if (s === STATES.SPEAKING) micBtn.classList.add('speaking');
 else if (s === STATES.BLOCKED) micBtn.classList.add('blocked');
 micBtn.setAttribute('aria-label', s === STATES.LISTENING ? 'Stop listening' : s === STATES.BLOCKED ? 'Blocked' : 'Start live voice');
-blockEl.disabled = s === STATES.BLOCKED;
 sendBtn.disabled = s === STATES.BLOCKED;
 typedEl.disabled = s === STATES.BLOCKED;
 }
@@ -119,52 +122,23 @@ while (logEl.children.length > 50) logEl.removeChild(logEl.lastChild);
 
 function resampleTo16k(int16Array, fromRate) {
 if (fromRate === 16000) return int16Array;
-const ratio = 16000 / fromRate;
-const len = Math.round(int16Array.length * ratio);
+const step = fromRate / 16000;
+const len = Math.floor(int16Array.length / step);
 const out = new Int16Array(len);
 for (let i = 0; i < len; i++) {
-const srcIdx = i / ratio;
-const i0 = Math.floor(srcIdx);
-const i1 = Math.min(i0 + 1, int16Array.length - 1);
-const t = srcIdx - i0;
-out[i] = Math.round(int16Array[i0] * (1 - t) + int16Array[i1] * t);
+const lo = Math.floor(i * step), hi = Math.max(lo + 1, Math.min(int16Array.length, Math.floor((i + 1) * step)));
+let acc = 0; for (let j = lo; j < hi; j++) acc += int16Array[j];
+out[i] = Math.round(acc / (hi - lo));
 }
 return out;
 }
 
-function int16ToBase64Wav(int16, sampleRate = 16000) {
-const numChannels = 1;
-const bytesPerSample = 2;
-const dataLen = int16.length * bytesPerSample;
-const buffer = new ArrayBuffer(44 + dataLen);
-const view = new DataView(buffer);
-const writeString = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
-writeString(0, 'RIFF');
-view.setUint32(4, 36 + dataLen, true);
-writeString(8, 'WAVE');
-writeString(12, 'fmt ');
-view.setUint32(16, 16, true);
-view.setUint16(20, 1, true);
-view.setUint16(22, numChannels, true);
-view.setUint32(24, sampleRate, true);
-view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
-view.setUint16(32, numChannels * bytesPerSample, true);
-view.setUint16(34, 8 * bytesPerSample, true);
-writeString(36, 'data');
-view.setUint32(40, dataLen, true);
-for (let i = 0; i < int16.length; i++) view.setInt16(44 + i * 2, int16[i], true);
-const bytes = new Uint8Array(buffer);
-let binary = '';
-for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-return btoa(binary);
-}
-
-async function postTurn(audioB64) {
+async function postTurn(int16) {
 try {
 const res = await fetch('/turn', {
 method: 'POST',
 headers: {'Content-Type': 'application/octet-stream', 'X-Sample-Rate': '16000'},
-body: audioB64
+body: new Uint8Array(int16.buffer, int16.byteOffset, int16.byteLength)
 });
 if (res.status === 403) {
 log('blocked', 'system');
@@ -183,7 +157,7 @@ return null;
 
 async function postText(text) {
 try {
-const res = await fetch('/text', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text});
+const res = await fetch('/text', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
 if (!res.ok) throw new Error('HTTP ' + res.status);
 const data = await res.json();
 return data;
@@ -195,7 +169,8 @@ return null;
 
 async function postBlock(block) {
 try {
-await fetch('/block', {method: 'POST', headers: {'X-Actor': 'owner_gui', 'Content-Type': 'application/json'}, body: JSON.stringify({block})});
+const res = await fetch('/block', {method: 'POST', headers: {'X-Actor': 'owner_gui', 'Content-Type': 'application/json'}, body: JSON.stringify({blocked: block})});
+if (!res.ok) throw new Error('HTTP ' + res.status);
 } catch (e) { log('Block error: ' + e.message, 'system'); }
 }
 
@@ -204,6 +179,7 @@ try {
 const res = await fetch('/state');
 if (!res.ok) return;
 const data = await res.json();
+isBlocked = !!data.blocked; blockEl.checked = isBlocked;
 if (data.blocked && currentState !== STATES.BLOCKED) {
 setState(STATES.BLOCKED);
 stopListening();
@@ -253,16 +229,18 @@ const binary = atob(base64Wav);
 const bytes = new Uint8Array(binary.length);
 for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 const arrayBuffer = bytes.buffer;
-const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
-playbackSource = audioCtx.createBufferSource();
+if (!playCtx || playCtx.state === 'closed') playCtx = new (window.AudioContext || window.webkitAudioContext)();
+await playCtx.resume();
+const audioBuffer = await playCtx.decodeAudioData(arrayBuffer.slice(0));
+playbackSource = playCtx.createBufferSource();
 playbackSource.buffer = audioBuffer;
-playbackGain = audioCtx.createGain();
-playbackSource.connect(playbackGain).connect(audioCtx.destination);
+playbackGain = playCtx.createGain();
+playbackSource.connect(playbackGain).connect(playCtx.destination);
 playbackSource.onended = () => { playbackSource = null; playbackGain = null; if (isListening) setState(STATES.LISTENING); else setState(STATES.IDLE); stopOrb(); };
 playbackSource.start();
 setState(STATES.SPEAKING);
 startOrb();
-const analyser = audioCtx.createAnalyser();
+const analyser = playCtx.createAnalyser();
 analyser.fftSize = 256;
 playbackGain.connect(analyser);
 const data = new Uint8Array(analyser.frequencyBinCount);
@@ -278,47 +256,55 @@ checkLevel();
 }
 
 function processAudio(e) {
-if (!isListening) return;
-const input = e.inputBuffer.getChannelData(0);
+if (!isListening || currentState === STATES.THINKING) return;
+const input = new Float32Array(e.inputBuffer.getChannelData(0));
+const rate = e.inputBuffer.sampleRate;
+const ms = input.length * 1000 / rate;
 let sum = 0;
 for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
 const rms = Math.sqrt(sum / input.length);
-if (noiseFloorSamples < NOISE_FLOOR_MAX_SAMPLES) { noiseFloor = (noiseFloor * noiseFloorSamples + rms) / (noiseFloorSamples + 1); noiseFloorSamples++; }
-vadThreshold = Math.max(0.005, noiseFloor * 4);
+if (calibMs < CALIB_MS) { noiseFloor = (noiseFloor * 0.5 + rms * 0.5); calibMs += ms; }
+vadThreshold = Math.max(0.01, noiseFloor * 3);
 const isSpeech = rms > vadThreshold;
-if (isSpeech) {
-speechFrames++;
-silenceFrames = 0;
-bargeInCounter = Math.min(BARGE_IN_FRAMES, bargeInCounter + 1);
-if (preRollBuffers.length < PRE_ROLL_MAX) preRollBuffers.push(new Float32Array(input));
-else { preRollBuffers.shift(); preRollBuffers.push(new Float32Array(input)); }
-if (isSpeaking && bargeInCounter >= BARGE_IN_FRAMES) { if (playbackSource) { playbackSource.stop(); playbackSource = null; } bargeInCounter = 0; log('Barge-in', 'system'); }
-buffers.push(new Float32Array(input));
-} else {
-silenceFrames++;
-bargeInCounter = Math.max(0, bargeInCounter - 1);
-if (buffers.length > 0) buffers.push(new Float32Array(input));
+if (!isSpeech && !inSpeech && calibMs >= CALIB_MS) noiseFloor = noiseFloor * 0.98 + rms * 0.02;
+if (!inSpeech) {
+preRoll.push(input); preRollMs += ms;
+while (preRollMs > PRE_ROLL_MS && preRoll.length > 1) preRollMs -= preRoll.shift().length * 1000 / rate;
+if (isSpeech) speechMs += ms; else { speechMs = 0; bargeMs = Math.max(0, bargeMs - ms); }
+if (currentState === STATES.SPEAKING) {
+if (isSpeech) bargeMs += ms;
+if (bargeMs >= BARGE_IN_MS) { // barge-in: stop playback at once, keep listening
+if (playbackSource) { try { playbackSource.stop(); } catch (_) {} playbackSource = null; }
+bargeMs = 0; log('Barge-in', 'system'); setState(STATES.LISTENING);
+inSpeech = true; buffers = preRoll; preRoll = []; preRollMs = 0; silenceMs = 0;
 }
-if (silenceFrames >= SILENCE_THRESHOLD_FRAMES && buffers.length > 0) { stopListening(); sendUtterance(); }
+} else if (speechMs >= 120) {
+inSpeech = true; buffers = preRoll; preRoll = []; preRollMs = 0; silenceMs = 0;
+}
+return;
+}
+buffers.push(input);
+if (isSpeech) silenceMs = 0; else silenceMs += ms;
+if (silenceMs >= END_SILENCE_MS) {
+const frames = buffers, total = frames.reduce((a, b) => a + b.length, 0) * 1000 / rate - silenceMs;
+buffers = []; inSpeech = false; silenceMs = 0; speechMs = 0; bargeMs = 0;
+if (total >= MIN_UTTERANCE_MS) sendUtterance(frames, rate);
+}
 }
 
-function sendUtterance() {
+function sendUtterance(frames, rate) {
 setState(STATES.THINKING);
-const allBuffers = [...preRollBuffers, ...buffers];
-let totalLen = 0; for (const b of allBuffers) totalLen += b.length;
-const merged = new Float32Array(totalLen);
-let offset = 0; for (const b of allBuffers) { merged.set(b, offset); offset += b.length; }
-const int16 = new Int16Array(merged.length);
-for (let i = 0; i < merged.length; i++) { const v = Math.max(-1, Math.min(1, merged[i])); int16[i] = v < 0 ? v * 32768 : v * 32767; }
-const resampled = resampleTo16k(int16, audioCtx.sampleRate);
-const wavB64 = int16ToBase64Wav(resampled);
-postTurn(wavB64).then(data => {
-if (!data) return;
-if (data.heard) log('You: ' + data.heard, 'heard');
-if (data.reply) log('Machine: ' + data.reply, 'spoken');
-if (data.audio_b64) playAudio(data.audio_b64); else { if (isListening) setState(STATES.LISTENING); else setState(STATES.IDLE); }
+let totalLen = 0; for (const b of frames) totalLen += b.length;
+const int16 = new Int16Array(totalLen);
+let o = 0;
+for (const b of frames) for (let i = 0; i < b.length; i++) { const v = Math.max(-1, Math.min(1, b[i])); int16[o++] = v < 0 ? v * 32768 : v * 32767; }
+const resampled = resampleTo16k(int16, rate);
+postTurn(resampled).then(data => {
+if (data && data.heard) log('You: ' + data.heard, 'heard');
+if (data && data.reply) log('Machine: ' + data.reply, 'spoken');
+if (data && data.audio_b64) playAudio(data.audio_b64);
+else if (currentState === STATES.THINKING) setState(isListening ? STATES.LISTENING : STATES.IDLE);
 });
-buffers = []; preRollBuffers = []; speechFrames = 0; silenceFrames = 0;
 }
 
 async function startListening() {
@@ -344,6 +330,7 @@ if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor.onaudioproc
 if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
 if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
 if (audioCtx && audioCtx.state !== 'closed') { audioCtx.close().catch(()=>{}); audioCtx = null; }
+buffers = []; preRoll = []; preRollMs = 0; inSpeech = false; speechMs = 0; silenceMs = 0; bargeMs = 0; calibMs = 0;
 if (currentState !== STATES.SPEAKING && currentState !== STATES.BLOCKED) setState(STATES.IDLE);
 }
 
