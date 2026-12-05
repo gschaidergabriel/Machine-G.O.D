@@ -241,7 +241,8 @@ cmd_open() {
   wachat_up
   gui_open && return 0
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
-  setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
+  # 16:9 by default: 1624x948 outer = exactly 1600x900 page area (measured; Chrome frame is 24x48). Override: MGD_WINDOW=W,H
+  setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --window-size="${MGD_WINDOW:-1624,948}" --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
 }
 
 cmd_selftest() {
