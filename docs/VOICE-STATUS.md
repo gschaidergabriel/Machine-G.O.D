@@ -166,3 +166,49 @@ If the process dies it stays dead: wrap it in a systemd unit with `Restart=alway
 10. Gateway (`host/baileys/wa_baileys.mjs`): only `/send` with text exists; add `/send_audio` (ptt, ogg/opus via ffmpeg), keep the allow-list check, wire incoming voice notes to STT, and call `people.note_reply` for incoming messages.
 11. Reflection loop: a systemd timer or the existing collector tick calls `reflect.run_once` (every 60 s) and `reflect.reflect_once` (every 15 min) with a Retina text source; independent of live mode.
 12. Acceptance of the wiring: extend `tests/ui_check.py` with the button, the toggle and the routes; extend `tests/run_all.sh` with the `tests/voice_*_check.py` (12 pass today).
+
+## 6g. Faster, more human, German + English (2026-12-05, owner order "schneller, menschlicher, vor allem die Stimme menschlicher")
+
+### Measured latency (end of user speech -> first audible sound), real /turn runs, test instance on :8873, `guest/opt/mgd/voice/latency_probe.py`
+Machine: 12 threads, load average 10-16 caused by other sessions (so every number is a loaded-machine number). Whisper small int8, free model via ask.sh with smallH, Piper.
+
+Baseline (VAD end 700 ms, vocoder voice), 10 runs: ASR median 3.98 s (3.41-6.23), brain 1.06 s (one 12.10 s outlier), TTS of the whole reply 0.83 s, transfer 0.00 s, **first sound median 6.65 s** (5.34-18.06).
+
+After this change (VAD end 500 ms, human voice, ASR language fixed to German), 10 runs:
+
+| # | heard | asr s | brain s | tts s | transfer s | first sound now s | first sound streamed (est.) s |
+|---|---|---|---|---|---|---|---|
+| 1 | Wie spät ist es? | 10.85 | 3.97 | 0.47 | 0.02 | 15.81 | 15.79 |
+| 2 | Wie geht es dir? | 5.06 | 4.07 | 0.08 | 0.01 | 9.72 | 9.71 |
+| 3 | Erzähl mir einen Witz. | 4.08 | 10.92 | 0.60 | 0.01 | 16.11 | 15.73 |
+| 4 | Das ist die Hauptstadt von Fankreich. | 4.42 | 4.39 | 0.76 | 0.00 | 10.07 | 10.07 |
+| 5 | Wie ist das Wetter heute? | 4.46 | 6.14 | 1.18 | 0.01 | 12.29 | 11.69 |
+| 6 | Was machst du gerade? | 5.40 | 0.99 | 0.42 | 0.01 | 7.32 | 7.31 |
+| 7 | Hallo Maschine! | 4.52 | 1.27 | 0.74 | 0.01 | 7.04 | 7.03 |
+| 8 | Wer hat dich gebaut? | 3.94 | 1.17 | 0.82 | 0.01 | 6.44 | 6.43 |
+| 9 | Wie viele Planeten hat unser Sonnensyste | 4.42 | 0.91 | 0.37 | 0.00 | 6.20 | 6.20 |
+| 10 | Kannst du mir helfen? | 4.50 | 1.28 | 0.53 | 0.02 | 6.83 | 6.81 |
+| median | | 4.48 | 2.62 | 0.56 | 0.01 | 8.52 | 8.51 |
+
+Target was first sound under about 1.2 s. **Not reached: median 8.5 s, best runs 6.2-6.4 s** (that second table ran at load 15, the brain column has 4-11 s outliers from the free model provider; the ASR column is the stable one).
+Causes, in order: (1) ASR 4-5 s: Whisper's encoder always processes a fixed 30 s window, on a loaded CPU that is the floor for `small`; the only fix that shortens it is a smaller or streaming ASR (not downloaded, no permission given; the local Qwen3-ASR-0.6B needs torch, which is not installed). (2) Brain 1 s when the free model is quick, 4-11 s when it is not. (3) VAD end 0.5 s (was 0.7, a constant). (4) TTS 0.4-0.8 s, not a bottleneck: replies are one or two sentences, so sentence streaming would save at most about 0.3 s and was NOT built (the page protocol would have to change for a small gain; the estimate column shows it).
+Language "auto" (Whisper detects per utterance) measured +3.5 s (detection runs the encoder a second time), so the default is German; English is one click away (see below).
+
+### Voices, measured on this machine (Piper, 3 test sentences, load 10)
+| voice | real-time factor | note |
+|---|---|---|
+| thorsten_emotional-medium | 0.14 | default German, first sentence 0.21 s |
+| thorsten-high | 1.07 for single sentences, 0.59 for a full reply | slower than real time on a loaded CPU: usable only for replies that are not needed instantly (mode human_hq) |
+| karlsson-low | 0.10 | |
+| pavoque-low | 0.15 | |
+| ryan-medium (English) | similar to medium | English voice for the language switch |
+Full 3-sentence reply, synthesis time / audio length: monster (vocoder) 2.69 s / 10.5 s, human 1.68 s / 12.4 s, human_hq 6.84 s / 11.6 s. Kokoro has no German voice. F5-TTS, Chatterbox, XTTS-v2, Orpheus, Parler need torch and multi-GB downloads: not installed, not measured, not claimed. A naturalness proxy (UTMOS/DNSMOS) is not installed either, so **"how human it sounds" is not measured here: only the owner can judge it by ear.**
+
+### What was built (all local, nothing external)
+- Voice modes, switchable while running: **monster** (the old WORLD vocoder voice, default and fallback), **human** (Piper thorsten_emotional without the vocoder, plus `humanize.py`), **human_hq** (thorsten-high), **own** (own formant voice, not intelligible). `GET/POST /voice` (POST needs Host 127.0.0.1 + X-Actor owner_gui), button "Stimme: ..." on the page cycles them; env MGD_VOICE_MODE sets the start mode. Any failure of a human mode falls back to the old path.
+- `humanize.py`: spoken-style wording (markdown, URLs, brackets, list marks, emoji removed; z. B./usw. spelled out; sentences over 130 characters cut at und/aber/weil), clause-wise rendering (every clause synthesized with its own speed, wobble +-4 %), pauses by punctuation (comma 0.16 s, period 0.42 s, question 0.46 s, +-25 % jitter, never uniform), an inhale (nonverbal.py breath_in, trimmed, quiet) after about 4.5 s of continuous speech, different every time. It does not turn Piper into a person; it removes the uniform rhythm.
+- German/English switch ("two neural vocoders behind a switch"): Piper voices are VITS models whose decoder is a neural vocoder; German thorsten and English ryan-medium. The reply language is detected per reply (stop words) and picks the voice in every mode (monster mode applies the vocoder to the English voice too); the ASR language is set by `POST /voice {"lang":"de"|"en"|"auto"}` (button "Sprache: ..."), default de. Tested: English questions "What time is it right now?" and "How are you feeling today?" are recognised exactly and answered by the English voice. Not tested: a real person speaking English or German into the microphone.
+- VAD end of speech 700 -> 500 ms (page.html, servermic.py); gates updated to the new value.
+- Barge-in already existed on the browser path (220 ms threshold); not re-measured here. Models stay warm (resident Whisper/Piper, cached smallH context).
+- Gates: voice_human_check 25, page 23, server 27, servermic 19, core 24, own 17 all PASS.
+- Bigger goal (own neural cognitive vocoder, German and English, trained on CPU, Rust, Claycode, 10-agent team): **docs/VOICE-NEURAL-PLAN.md** (plan with gates; blocked on three owner decisions and on access to the speechpilot study, which GitHub does not show to this login).

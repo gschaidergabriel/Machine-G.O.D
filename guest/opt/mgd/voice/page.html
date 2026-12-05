@@ -53,6 +53,8 @@ h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .hidden{display:none!important}
 #srvmic{margin:8px auto;display:block;padding:8px 14px;border-radius:8px;border:1px solid #888;background:transparent;color:inherit;cursor:pointer}
+#voicemode{margin:4px auto;display:block;padding:6px 12px;border-radius:8px;border:1px solid #888;background:transparent;color:inherit;cursor:pointer;font-size:.9em}
+#voicelang{margin:4px auto;display:block;padding:6px 12px;border-radius:8px;border:1px solid #888;background:transparent;color:inherit;cursor:pointer;font-size:.9em}
 #srvmic.on{border-color:#4c4;font-weight:600}
 #srvmic.attn{border-color:#fa0;box-shadow:0 0 0 2px #fa0}
 </style>
@@ -65,6 +67,8 @@ h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
 <button id="mic" aria-label="Start live voice" type="button">
 <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
 </button>
+<div id="voicemode-wrap"><button id="voicemode" type="button" aria-label="Choose the voice: monster, human, human hq, own">Stimme: …</button></div>
+<div id="voicelang-wrap"><button id="voicelang" type="button" aria-label="Spoken language: German, English or automatic">Sprache: …</button></div>
 <div id="srvmic-wrap"><button id="srvmic" type="button" aria-label="Listen with the computer microphone, no browser permission needed">Mikro am Rechner (ohne Browser)</button></div>
 <div id="block-wrap"><input type="checkbox" id="block" aria-label="Block mode"><span id="block-label">Block</span></div>
 <div id="typed-wrap"><input type="text" id="typed" placeholder="Type a message..." aria-label="Text fallback"><button id="send" type="button">Send</button></div>
@@ -100,7 +104,7 @@ let silenceMs = 0;
 let calibMs = 0;
 let playCtx = null;
 const PRE_ROLL_MS = 300;
-const END_SILENCE_MS = 700; // end of utterance after ~700 ms of silence
+const END_SILENCE_MS = 500; // end of utterance after ~500 ms of silence (was 700; measured: the wait is a constant part of the delay to the first sound)
 const BARGE_IN_MS = 220; // barge-in: speech for ~220 ms while the reply plays stops playback
 const MIN_UTTERANCE_MS = 400;
 const CALIB_MS = 600;
@@ -443,6 +447,31 @@ typedEl.addEventListener('keydown', e => { if (e.key === 'Enter') sendBtn.click(
 statePollTimer = setInterval(pollState, 2000);
 
 let srvTimer = null;   // server-side microphone: the server hears, the page only plays what comes back
+// voice A/B for the owner: monster (old) -> human -> human_hq -> own, one click each; the server keeps the choice until restart
+const vmBtn = document.getElementById('voicemode');
+let vmModes = [], vmMode = '', vlLangs = [], vlLang = '';
+const vlBtn = document.getElementById('voicelang');
+function vlShow() { vlBtn.textContent = 'Sprache: ' + ({de: 'Deutsch', en: 'English', auto: 'Auto (langsamer)'}[vlLang] || '…'); vlBtn.style.display = vlLangs.length ? '' : 'none'; }
+vlBtn.addEventListener('click', async () => {
+  if (!vlLangs.length) return;
+  const next = vlLangs[(vlLangs.indexOf(vlLang) + 1) % vlLangs.length];
+  try {
+    const r = await fetch('/voice', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Actor': 'owner_gui'}, body: JSON.stringify({lang: next})});
+    if (r.ok) vlLang = (await r.json()).lang;
+  } catch (e) {}
+  vlShow();
+});
+function vmShow() { vmBtn.textContent = 'Stimme: ' + (vmMode || '…') + (vmModes.length ? ' (klick = wechseln)' : ''); }
+fetch('/voice').then(r => r.ok ? r.json() : null).then(d => { if (d) { vmModes = d.modes; vmMode = d.mode; vlLangs = d.langs || []; vlLang = d.lang || ''; vlShow(); } else vmBtn.style.display = 'none'; vmShow(); }).catch(() => { vmBtn.style.display = 'none'; });
+vmBtn.addEventListener('click', async () => {
+  if (!vmModes.length) return;
+  const next = vmModes[(vmModes.indexOf(vmMode) + 1) % vmModes.length];
+  try {
+    const r = await fetch('/voice', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Actor': 'owner_gui'}, body: JSON.stringify({mode: next})});
+    if (r.ok) vmMode = (await r.json()).mode;
+  } catch (e) {}
+  vmShow();
+});
 const srvBtn = document.getElementById('srvmic');
 async function srvPoll() {
 try {

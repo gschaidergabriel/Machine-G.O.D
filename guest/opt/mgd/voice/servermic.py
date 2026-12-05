@@ -1,6 +1,6 @@
 """Server-side microphone for the live voice, for when the browser denies getUserMedia ("permission denied").
 arecord (ALSA/PipeWire default source) -> time-based energy VAD -> utterances as 16 kHz mono int16 PCM. Off by default; the server starts it only on the owner's click.
-The same VAD constants as page.html: 600 ms noise calibration, threshold max(0.003, 2.2 x floor) to start and 1.5 x floor to stay inside (this laptop mic has a noisy floor, about 0.03), 120 ms of speech starts, 700 ms of silence ends, >= 400 ms kept, 300 ms pre-roll.
+The same VAD constants as page.html: 600 ms noise calibration, threshold max(0.003, 2.2 x floor) to start and 1.5 x floor to stay inside (this laptop mic has a noisy floor, about 0.03), 120 ms of speech starts, 500 ms of silence ends, >= 400 ms kept, 300 ms pre-roll.
 """
 import subprocess
 import threading
@@ -46,7 +46,7 @@ class Segmenter:
             return None
         self.buf.append(pcm)
         self.silence_ms = 0.0 if speech else self.silence_ms + ms
-        if self.silence_ms < 700:
+        if self.silence_ms < 500:
             return None
         total = sum(len(b) for b in self.buf) / 2 * 1000.0 / self.rate - self.silence_ms
         keep = len(b"".join(self.buf)) - max(0, int((self.silence_ms - 200) * self.rate / 1000)) * 2   # keep 200 ms of the trailing silence

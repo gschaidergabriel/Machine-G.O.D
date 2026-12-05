@@ -143,6 +143,9 @@ class VoiceHandler(BaseHTTPRequestHandler):
         elif path == "/state":
             blocked = self._check_blocked()
             self._send_json(200, {"blocked": blocked, "ready": True, "turns": self._turns})
+        elif path == "/voice" and self.server._voice:   # which voice speaks (A/B for the owner)
+            v = self.server._voice
+            self._send_json(200, dict({"mode": v.mode, "modes": list(v.modes)}, **({"lang": v.lang, "langs": list(v.langs)} if hasattr(v, "langs") else {})))
         elif path == "/events":   # replies produced by the server-side microphone, picked up by the page
             ev, self.server._events[:] = list(self.server._events), []
             mic = self.server._mic
@@ -166,6 +169,30 @@ class VoiceHandler(BaseHTTPRequestHandler):
                 if blocked and self.server._mic:
                     self.server._mic.stop()
                 self._send_json(200, {"blocked": blocked})
+            except Exception as e:
+                self._send_error(502, str(e))
+        elif path == "/voice" and self.server._voice:
+            # the owner's choice of voice (monster = old, human = Piper without the vocoder + prosody + breaths, human_hq, own); same guards as /block
+            if not self._check_host_for_block() or not self._check_actor_owner_gui():
+                self._send_error(403)
+                return
+            try:
+                data = json.loads(self._read_body() or b"{}")
+                v = self.server._voice
+                lang = data.get("lang")
+                if lang is not None:   # spoken language of the ASR: de (fast), en, auto (slow); replies pick their voice by their own language
+                    if lang not in getattr(v, "langs", ()):
+                        self._send_error(400, "unknown_lang")
+                        return
+                    v.lang = lang
+                    self._send_json(200, {"lang": lang})
+                    return
+                mode = str(data.get("mode", ""))
+                if mode not in v.modes:
+                    self._send_error(400, "unknown_mode")
+                    return
+                v.mode = mode
+                self._send_json(200, {"mode": mode})
             except Exception as e:
                 self._send_error(502, str(e))
         elif path == "/servermic" and self.server._mic:
@@ -241,11 +268,11 @@ class VoiceHandler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None, fillers=None, mic_factory=None):
+def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None, fillers=None, mic_factory=None, voice_ctl=None):
     def handler(*args, **kwargs):
         VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, on_confirm=on_confirm, fillers=fillers, **kwargs)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    server._turns, server._events, server._mic = 0, [], None
+    server._turns, server._events, server._mic, server._voice = 0, [], None, voice_ctl
 
     def on_utterance(pcm):   # one finished utterance from the server-side microphone
         heard = stt(pcm, 16000)
