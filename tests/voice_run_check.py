@@ -10,6 +10,7 @@ Unit under test: guest/opt/mgd/voice/run_server.py. Contract (importing it must 
   default_speaker() -> {"id","role":"guest","face_verified":False,"source":"room"}   (no face verification is available here, so actions stay refused)
   split_marked(text) -> [(profile, sentence)]: a leading [marker] of each sentence is always removed (never spoken), no marker = "normal"
   ActionGate(clock, ttl, makeid): propose(text) -> id, take(id) -> the text once, None when unknown, used or older than ttl (a spoken action runs only after the owner's click)
+  GateCache(fetch, ttl, clock): .wrap(prompt) puts the cached smallH context block in front (bare prompt until the first fetch), refresh keeps the old block when fetch fails
   RUN_FLAG default path ends with "mgd/voice_blocked"
 Marker: VOICE-RUN-PASS
 """
@@ -62,4 +63,16 @@ check("gate_expires", g.take(i2) is None)
 i3 = g.propose("x")
 clk[0] += 30
 check("gate_valid_inside_ttl", g.take(i3) == "x")
-finish("VOICE-RUN-PASS", 17)
+gclk = [0.0]
+calls = []
+gc = rs.GateCache(lambda: calls.append(1) or "<FRANK-CONTEXT>ctx</FRANK-CONTEXT>", ttl=90.0, clock=lambda: gclk[0])
+check("gate_cache_bare_before_first_fetch", rs.GateCache(lambda: "").wrap("Hallo") == "Hallo" and gc.block == "")
+gc.refresh()
+check("gate_cache_wraps_prompt", gc.wrap("Hallo").startswith("<FRANK-CONTEXT>ctx</FRANK-CONTEXT>") and gc.wrap("Hallo").endswith("TASK:\nHallo"))
+n0 = len(calls); gc.context(); gclk[0] = 10.0; gc.context()
+check("gate_cache_no_refetch_inside_ttl", len(calls) == n0)
+gc2 = rs.GateCache(lambda: (_ for _ in ()).throw(RuntimeError("down")), ttl=1.0, clock=lambda: 0.0)
+gc2.block, gc2.stamp = "OLD", -5.0
+gc2.refresh()
+check("gate_cache_keeps_old_block_on_error", gc2.block == "OLD")
+finish("VOICE-RUN-PASS", 21)

@@ -14,6 +14,7 @@ Unit under test: guest/opt/mgd/voice/server.py (stdlib only at import time). Con
                     (else 403); writes/removes flag_path via the same rule as core.set_block
   While flag_path exists: /turn and /text answer 403 {"error": "voice_blocked"} and stt/brain/tts are NEVER called; /state still works and says blocked
   POST /confirm json {"id","approve"} (only when make_server got on_confirm): needs Host 127.0.0.1/localhost and header X-Actor owner_gui (else 403), 403 voice_blocked while blocked, answers like /turn with the handler's reply; /turn and /text pass a brain result's "action" dict through to the page
+  GET /filler?n=K -> 200 audio/wav of fillers[K % len] when make_server got a non-empty fillers list, else 404
   Any other route -> 404. Body larger than 20 MB -> 413. Exceptions in stt/brain/tts -> 502 json {"error": ...} and the server keeps running.
 Marker: VOICE-SERVER-PASS (also prints VOICE-BLOCK-PASS when the block cases hold)
 """
@@ -131,6 +132,16 @@ os.remove(flag + "2")
 check("no_confirm_route_without_handler", req("/confirm", json.dumps({"id": "k1", "approve": True}).encode(), {"X-Actor": "owner_gui"}, "POST")[0] == 404)
 srv2.shutdown()
 
+# filler audio for the thinking pause
+fl = [b"RIFFfiller0", b"RIFFfiller1"]
+srv3 = sv.make_server(0, stt, brain, tts, flag + "3", fillers=fl)
+threading.Thread(target=srv3.serve_forever, daemon=True).start()
+B3 = "http://127.0.0.1:%d" % srv3.server_address[1]
+with urllib.request.urlopen(B3 + "/filler?n=1", timeout=10) as fr:
+    check("filler_served", fr.status == 200 and fr.read() == b"RIFFfiller1" and "audio" in fr.headers.get("Content-Type", ""))
+check("filler_404_until_one_exists", req("/filler?n=0")[0] == 404)
+srv3.shutdown()
+
 # block switch (VOICE-BLOCK-PASS, server half)
 check("block_needs_owner_header", req("/block", json.dumps({"blocked": True}).encode(), {"Content-Type": "application/json"}, "POST")[0] == 403 and not os.path.exists(flag))
 check("block_wrong_actor_refused", req("/block", json.dumps({"blocked": True}).encode(), {"X-Actor": "model"}, "POST")[0] == 403 and not os.path.exists(flag))
@@ -147,4 +158,4 @@ check("works_again_after_unblock", req("/turn", pcm, {"X-Sample-Rate": "16000"},
 if not FAILS:
     print("VOICE-BLOCK-PASS")
 srv.shutdown()
-finish("VOICE-SERVER-PASS", 25)
+finish("VOICE-SERVER-PASS", 27)

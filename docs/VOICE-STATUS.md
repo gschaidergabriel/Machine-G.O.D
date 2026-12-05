@@ -115,6 +115,17 @@ Limits: the popup shows what was HEARD (a misheard word is visible there, that i
 without a sandbox of its own, so the popup text is the whole safety net; intent detection is a verb list (a missed verb is simply a chat answer, a false hit is a popup you can cancel).
 Checks added: run 13 to 17 (ActionGate), server 19 to 25 (/confirm), page 20 to 22 (popup), brain 39 to 40 (more verbs).
 
+## 6d. Why it felt worse than the old mode, and what was changed (2026-12-05)
+
+Measured under load average 17 to 19 on 12 threads (indexers and other sessions keep the CPU busy). Old mode: about 3 s per short turn, local LLM about 0.8 s. This one:
+STT 5.5 to 11 s (faster-whisper small encodes a fixed 30 s window, so a 0.9 s utterance takes 6.9 s, 3.3 s takes 5.5 s: more threads and shorter audio do not help), brain 3.5 to 4.5 s, TTS plus vocoder 1.5 s.
+Changes: (1) the smallH context is fetched in the background every 90 s and put in front of each prompt (`GateCache`; the gate alone costs 3.2 s per call): brain now about 1 s, still with
+identity, organ state and memory; `MGD_VOICE_GATE=turn` restores the per-turn gate. (2) Spoken filler ("Hm.", "Mhm.", "Moment.", "Lass mich kurz überlegen.", pre-rendered through the vocoder, `GET /filler?n=`)
+starts 600 ms after he stops hearing you, so the wait is not silent; the real answer waits until the filler has ended. (3) Persona is the project tone (sarcastic, dystopian, honest, witty, warm to Immortal)
+instead of my flat one. Measured on the page with a fake mic: end of speech to the answer being spoken about 10.6 s (STT about 8 s of that). **The remaining fix is a smaller multilingual STT model
+(`base` about 145 MB or `tiny` about 75 MB, Systran/faster-whisper on Hugging Face): needs the owner's OK to download.** Also seen: the small free model sometimes answers facts wrongly ("Fünf" Planeten once);
+factual questions could go to the strong tier.
+
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash
