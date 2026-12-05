@@ -253,6 +253,15 @@ VOICE_BLOCKED = os.path.join(MGD_HOME, "voice_blocked")      # owner kill switch
 POPUP_SPEAK = os.path.join(MGD_HOME, "popup_speak")          # setting: speak the question aloud when a popup appears (off by default)
 
 
+def _voice_up():
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", 8872), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def voice_state():
     return {"blocked": os.path.exists(VOICE_BLOCKED), "popup_speak": os.path.exists(POPUP_SPEAK), "live": "stub"}
 
@@ -539,7 +548,7 @@ class H(BaseHTTPRequestHandler):
         elif path in ("/voice/block", "/voice/popup-speak"):
             code, r = voice_set(path.rsplit("/", 1)[1], bool((body or {}).get("on")))
         else:   # /voice/live
-            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (501, {"error": "live voice backend not ready"})
+            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (200, {"url": "http://127.0.0.1:8872"}) if _voice_up() else (501, {"error": "live voice backend not ready"})
         b = json.dumps(r).encode()
         self.send_response(code)
         self.cors()
