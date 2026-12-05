@@ -3,8 +3,8 @@
 WER/CER evaluation using faster-whisper.
 
 Usage:
-    wer_eval.py --manifest M.tsv --dir DIR --lang de|en --suffix .wav [--split test]
-    wer_eval.py --self-test
+   wer_eval.py --manifest M.tsv --dir DIR --lang de|en --suffix .wav [--split test]
+   wer_eval.py --self-test
 
 M.tsv: tab-separated with header columns index,split,text
 Files: DIR/<index><suffix> (16kHz mono 16-bit wav)
@@ -15,12 +15,10 @@ Self-test: transcribes ~/voice-research/cognitive-vocoder/ext/reference.wav
 
 import argparse
 import csv
-import os
 import re
 import sys
 from pathlib import Path
 
-import numpy as np
 from faster_whisper import WhisperModel
 
 
@@ -49,11 +47,13 @@ def normalize(text: str) -> list[str]:
 def wer_cer(ref: str, hyp: str) -> tuple[float, float]:
     """Compute WER and CER between reference and hypothesis."""
     ref_w, hyp_w = normalize(ref), normalize(hyp)
-    ref_c, hyp_c = list(ref.lower()), list(hyp.lower())
+    ref_c, hyp_c = ref_w, hyp_w  # CER uses normalized tokens too
     if not ref_w:
+        if not hyp_w:
+            return 0.0, 0.0
         return float("inf"), float("inf")
     wer = levenshtein(ref_w, hyp_w) / len(ref_w)
-    cer = levenshtein(ref_c, hyp_c) / len(ref_c) if ref_c else 0.0
+    cer = levenshtein(ref_c, hyp_c) / len(ref_c) if ref_c else (float("inf") if hyp_c else 0.0)
     return wer, cer
 
 
@@ -71,11 +71,14 @@ def transcribe(model: WhisperModel, wav_path: Path, lang: str) -> str:
 def load_manifest(manifest_path: Path, split: str) -> list[tuple[str, str]]:
     """Load manifest TSV, return list of (index, text) for given split."""
     results = []
-    with manifest_path.open(newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f, delimiter="\t")
-        for row in reader:
-            if row.get("split") == split:
-                results.append((row["index"], row["text"]))
+    try:
+        with manifest_path.open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f, delimiter="\t")
+            for row in reader:
+                if row.get("split") == split:
+                    results.append((row["index"], row["text"]))
+    except FileNotFoundError:
+        pass  # spec: never raise on missing file
     return results
 
 
@@ -103,7 +106,8 @@ def main() -> int:
     )
 
     entries = load_manifest(args.manifest, args.split)
-    total_wer = total_cer = 0.0
+    total_wer_edits = total_cer_edits = 0
+    total_ref_words = total_ref_chars = 0
     n = skipped = 0
 
     for idx, ref_text in entries:
@@ -113,16 +117,25 @@ def main() -> int:
             continue
         try:
             hyp_text = transcribe(model, wav_path, args.lang)
-            wer, cer = wer_cer(ref_text, hyp_text)
+            ref_w, hyp_w = normalize(ref_text), normalize(hyp_text)
+            ref_c, hyp_c = ref_w, hyp_w  # CER uses normalized tokens
+            wer_edits = levenshtein(ref_w, hyp_w)
+            cer_edits = levenshtein(ref_c, hyp_c)
+            wer = wer_edits / len(ref_w) if ref_w else float("inf")
+            cer = cer_edits / len(ref_c) if ref_c else (float("inf") if hyp_c else 0.0)
             print(f"{idx}\twer={wer:.4f}\tcer={cer:.4f}")
-            total_wer += wer
-            total_cer += cer
+            total_wer_edits += wer_edits
+            total_cer_edits += cer_edits
+            total_ref_words += len(ref_w)
+            total_ref_chars += len(ref_c)
             n += 1
         except Exception:
             skipped += 1
 
-    if n:
-        print(f"POOLED wer={total_wer/n:.4f} cer={total_cer/n:.4f} n={n} skipped={skipped}")
+    if n and total_ref_words:
+        pooled_wer = total_wer_edits / total_ref_words
+        pooled_cer = total_cer_edits / total_ref_chars if total_ref_chars else float("inf")
+        print(f"POOLED wer={pooled_wer:.4f} cer={pooled_cer:.4f} n={n} skipped={skipped}")
     else:
         print(f"POOLED wer=nan cer=nan n=0 skipped={skipped}")
     return 0
