@@ -125,6 +125,7 @@ sv, cs, logs = rig()
 open(FL["voice_blocked"], "w").close()
 r = sv.tick()
 check("blocked_starts_nothing", all(c.starts == 0 for c in cs.values()) and {x["action"] for x in r} <= {"skip_blocked"}, str(r))
+os.remove(FL["voice_blocked"])
 sv2, cs2, _ = rig()
 sv2.tick()
 open(FL["voice_blocked"], "w").close()
@@ -197,4 +198,4 @@ T[0] += 6
 check("chain_recovers_after_cooldown", ch2.call("x") == ("f", "ok"))
 check("chain_success_resets_cooldown", ch2.call("x") == ("f", "ok"))
 
-finish("HEALTH-PASS", 28)
+finish("HEALTH-PASS", 25)

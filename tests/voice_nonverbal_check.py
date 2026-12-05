@@ -100,4 +100,4 @@ m = nv.mix_in(sp, SR, [{"kind": "breath_in", "where": "before", "at_char": None}
 check("mix_longer_and_safe", len(m) > len(sp) and np.abs(m).max() <= 0.85 + 1e-6 and np.all(np.isfinite(m)))
 check("mix_without_plan_is_identity", np.allclose(nv.mix_in(sp, SR, [], 3), sp))
 
-finish("VOICE-NONVERBAL-PASS", 60)
+finish("VOICE-NONVERBAL-PASS", 51)
