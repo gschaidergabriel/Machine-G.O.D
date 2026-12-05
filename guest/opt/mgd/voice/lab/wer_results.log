@@ -1,0 +1,12 @@
+== de reference
+POOLED wer=0.0548 cer=0.0341 n=48 skipped=0
+== de baseline
+POOLED wer=0.3310 cer=0.1566 n=48 skipped=0
+== de model
+POOLED wer=0.1976 cer=0.0887 n=48 skipped=0
+== en reference
+POOLED wer=0.0329 cer=0.0312 n=48 skipped=0
+== en baseline
+POOLED wer=0.0519 cer=0.0455 n=48 skipped=0
+== en model
+POOLED wer=0.0405 cer=0.0361 n=48 skipped=0
