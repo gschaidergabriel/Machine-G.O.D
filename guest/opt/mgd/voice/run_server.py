@@ -24,6 +24,7 @@ ASK = os.path.expanduser("~/.config/frank_vault/ask.sh")
 REFUSAL = "Aktionen brauchen die Gesichtsverifikation des Besitzers, die ist hier noch nicht angeschlossen."
 PERSONA = "Du bist Machine God (FranKenstein), ein ehrlicher, trockener Sprachassistent. Antworte kurz, hoechstens zwei Saetze, in gesprochenem Deutsch, ohne Markdown, ohne Aufzaehlung."
 HISTORY = []
+GREETING = "Hallo, ich bin da und höre zu. Sprich einfach los."
 
 
 def pcm16_to_float(pcm):
@@ -149,6 +150,8 @@ class Engines:
 
 
 def log_text(role, text):
+    if role == "user" and text == "[start]":
+        return
     os.makedirs(os.path.dirname(TRANSCRIPT), exist_ok=True)
     with open(TRANSCRIPT, "a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": time.time(), "role": role, "text": text}, ensure_ascii=False) + "\n")
@@ -177,6 +180,8 @@ def main():
     brain = brain_mod.Brain(fast, strong, lambda text: REFUSAL)
 
     def think(text, spk):
+        if text == "[start]":
+            return {"reply": GREETING, "status": "greeting"}
         r = brain.reply(text, speaker)
         reply = r.get("text") or ""
         HISTORY.append(("user", text))
