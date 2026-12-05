@@ -153,4 +153,4 @@ check("initiative_off_blocks_all", d["ok"] is False and r3.sent() == 0 and r3.lo
 if not FAILS:
     print("VOICE-BLOCK-PASS")
 
-finish("INITIATIVE-PASS", 40)
+finish("INITIATIVE-PASS", 33)
