@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -22,7 +23,11 @@ TRANSCRIPT = os.path.expanduser("~/mgd/voice/transcript.jsonl")
 PIPER_MODEL = os.path.expanduser("~/entityos-stage/voice/models/piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx")
 ASK = os.path.expanduser("~/.config/frank_vault/ask.sh")
 REFUSAL = "Aktionen brauchen die Gesichtsverifikation des Besitzers, die ist hier noch nicht angeschlossen."
-PERSONA = "Du bist Machine God (FranKenstein), ein ehrlicher, trockener Sprachassistent. Antworte kurz, hoechstens zwei Saetze, in gesprochenem Deutsch, ohne Markdown, ohne Aufzaehlung."
+PERSONA = ("Du bist Machine God (FranKenstein), ein ehrlicher, trockener Sprachassistent. Antworte kurz, hoechstens zwei Saetze, in gesprochenem Deutsch, ohne Markdown, ohne Aufzaehlung. "
+           "Du darfst einem Satz einen Ton geben, indem du ihn mit einer Marke beginnst: [trocken] [wuetend] [fluestert] [duester] [belustigt] [bitter]. Die Marke wird nicht mitgesprochen. Hoechstens eine pro Antwort, nur wenn der Ton wirklich anders ist.")
+VOCODER = os.environ.get("MGD_VOCODER", os.path.expanduser("~/entityos-stage/voice/vocoder.py"))
+MARKE = re.compile(r"^\s*\[(\w+)\]\s*")
+TL = threading.local()   # per request thread: the profile of each sentence, handed from think() to tts()
 HISTORY = []
 GREETING = "Hallo, ich bin da und höre zu. Sprich einfach los."
 
@@ -66,6 +71,15 @@ def split_sentences(text):
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
 
 
+def split_marked(text):
+    """[(profile, sentence)]: the leading [marker] of each sentence is always removed (never spoken), unknown markers give 'normal'."""
+    out = []
+    for sent in split_sentences(text or ""):
+        m = MARKE.match(sent)
+        out.append((m.group(1).lower() if m else "normal", sent[m.end():].strip() if m else sent))
+    return [(p, t) for p, t in out if t]
+
+
 def clean_reply(raw, max_sentences=2):
     s = re.sub(r"[*#`_]+", "", raw or "")
     s = re.sub(r"^\s*(antwort|answer|machine god|assistant)\s*:\s*", "", s, flags=re.I)
@@ -96,7 +110,7 @@ def _load(name):
 
 def ask_model(prompt, strong=False):
     cmd = ["bash", ASK] + (["-s"] if strong else []) + [prompt]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=40, env=dict(os.environ, SMALLH="off"))
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=40, env=dict(os.environ))   # smallH gate stays on: the model gets the full integrated prompt (identity, organs, memory)
     return clean_reply(r.stdout)
 
 
@@ -131,17 +145,53 @@ class Engines:
         segs, _ = self.whisper().transcribe(x, language="de", beam_size=1, vad_filter=False, condition_on_previous_text=False)
         return " ".join(s.text.strip() for s in segs).strip()
 
+    def vocoder(self):
+        with self._lock:
+            if getattr(self, "_voc", None) is None:
+                try:
+                    sp = importlib.util.spec_from_file_location("mgd_vocoder", VOCODER)
+                    m = importlib.util.module_from_spec(sp)
+                    sp.loader.exec_module(m)
+                    self._voc = m
+                except Exception as e:
+                    print("vocoder unavailable, plain Piper voice:", type(e).__name__, str(e)[:80], flush=True)
+                    self._voc = False
+            return self._voc
+
     def tts(self, text):
         from piper import SynthesisConfig
         v = self.piper()
         cfg = SynthesisConfig(speaker_id=int(os.environ.get("MGD_VOICE_SID", "0")))
         parts, sr = [], 22050
-        for sent in split_sentences(text) or [text]:
+        sents = split_sentences(text) or [text]
+        marks = getattr(TL, "marks", None)
+        profiles = marks if marks and len(marks) == len(sents) else ["normal"] * len(sents)
+        voc = self.vocoder() if os.environ.get("MGD_VOICE_VOCODER", "1") != "0" else False
+        for sent, prof in zip(sents, profiles):
             buf = io.BytesIO()
             with wave.open(buf, "wb") as w:
                 v.synthesize_wav(sent, w, syn_config=cfg)
-            buf.seek(0)
-            with wave.open(buf) as r:
+            raw = buf.getvalue()
+            if voc:   # WORLD vocoder: the monster voice plus the sentence's profile; fail-silent back to plain Piper
+                d = tempfile.mkdtemp(prefix="mgdvoc")
+                try:
+                    src, dst = os.path.join(d, "a.wav"), os.path.join(d, "b.wav")
+                    open(src, "wb").write(raw)
+                    out = voc.sprechen(src, dst, prof if prof in voc.PROFILE else "normal")
+                    raw = open(out, "rb").read()
+                except Exception as e:
+                    print("vocoder failed:", type(e).__name__, str(e)[:80], flush=True)
+                finally:
+                    for f in ("a.wav", "b.wav"):
+                        try:
+                            os.remove(os.path.join(d, f))
+                        except OSError:
+                            pass
+                    try:
+                        os.rmdir(d)
+                    except OSError:
+                        pass
+            with wave.open(io.BytesIO(raw)) as r:
                 sr = r.getframerate()
                 parts.append(np.frombuffer(r.readframes(r.getnframes()), dtype="<i2").astype(np.float32) / 32768.0)
             parts.append(np.zeros(int(sr * 0.12), dtype=np.float32))
@@ -181,9 +231,12 @@ def main():
 
     def think(text, spk):
         if text == "[start]":
+            TL.marks = []
             return {"reply": GREETING, "status": "greeting"}
         r = brain.reply(text, speaker)
-        reply = r.get("text") or ""
+        marked = split_marked(r.get("text") or "")
+        TL.marks = [p for p, _ in marked]
+        reply = " ".join(t for _, t in marked)
         HISTORY.append(("user", text))
         HISTORY.append(("assistant", reply))
         del HISTORY[:-12]
