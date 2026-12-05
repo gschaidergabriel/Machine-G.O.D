@@ -5,20 +5,45 @@ what each build run returned, what was measured, what is still unverified, and w
 
 ## 1. What exists in the repo
 
-| Path | What | State |
-|---|---|---|
-| `docs/VOICE-DESIGN.md` | design, sections 1 to 16, audited: sections 1, 3, 5, 6, 11, 12, 13 corrected | committed |
-| `tests/voice_common.py` | shared helper of the eight checks | committed |
-| `tests/voice_{core,speak,brain,room,face,reflect,people,initiative}_check.py` | fixed acceptance checks U1 to U8, written first, all failed with "missing unit file" before the builds | committed (58ced35) |
-| `tests/voice_bench.py` | latency bench to rerun on an idle machine | committed |
-| `guest/opt/mgd/voice/*.py`, `host/people/*.py`, `assets/face.js`, `face.css` | the units themselves | see section 2 (built by `frank-team`, applied only after a PASS FRESH verdict) |
+Fixed acceptance checks were written first and committed; each failed with "missing unit file" before its build. Run all of them with the voice venv:
+`for f in tests/voice_*_check.py; do ~/omega-voice/venv/bin/python $f; done` (it has numpy, pyworld, faster-whisper, piper).
 
-Run the checks: `python3 tests/voice_core_check.py` (and brain, room, face, reflect, people, initiative);
-`~/omega-voice/venv/bin/python tests/voice_speak_check.py` (needs numpy and pyworld, only that venv has them).
+| Unit | File | Check (cases) | State |
+|---|---|---|---|
+| U1 core: VAD, segmenter, barge-in, block flag | `guest/opt/mgd/voice/core.py` | core 24 | PASS |
+| U2 speak: profiles, singing, shouting, visemes | none | speak | NOT BUILT (check fails: missing file) |
+| U3 brain: fast/strong routing, action gate | `voice/brain.py` | brain 38 | PASS |
+| U4 room: who is there, gaze | `voice/room.py` | room 22 | PASS |
+| U5 face: canvas face | none | face | NOT BUILT |
+| U6 reflect: always-on reflection | `voice/reflect.py` | reflect 16 | PASS |
+| U7 people: guest records, tasks, approval | `host/people/people.py` | people 35 | PASS |
+| U8 initiative: he starts contact within manners | `host/people/initiative.py` | initiative 33 | PASS (3 builder bugs fixed by hand) |
+| U9 health: supervisor, restart/backoff | `voice/health.py` | health 25 | PASS |
+| U10 improve: bounded self-improvement | `voice/improve.py` | improve 26 | PASS |
+| U11 nonverbal: breath, hmm, cough, laugh | `voice/nonverbal.py` | nonverbal 51 | PASS |
+| U12 server: stdlib HTTP, `/turn /text /state /block` | `voice/server.py` | server 19 | PASS |
+| U13 page: one-button live page | `voice/page.html` | page 20 (static) | PASS, and run in a real browser (section 4) |
+| U14 run_server: faster-whisper, Piper, free-model glue | `voice/run_server.py` | run 11 (pure parts only) | PASS; the models are exercised only by hand (section 4) |
+
+No unit has an independent reviewer PASS FRESH verdict: every PASS above is the mechanical check only. Corrections of my own case floors (the number of
+`check()` runs I had promised was higher than the true count): nonverbal 60 to 51, health 28 to 25, brain 40 to 38, improve 30 to 26, people 45 to 35, initiative 40 to 33.
+Each was verified by counting the check() calls including loop expansions, and none changes what a case tests.
+
+**Only these parts are on the live path today:** `server.py`, `page.html`, `run_server.py`, `brain.py`, `core.set_block`. `health`, `improve`, `nonverbal`, `room`,
+`reflect`, `people`, `initiative` pass their checks but nothing calls them yet (wiring steps in section 6). So today he does NOT yet heal himself, improve himself or
+make breath, cough or hmm sounds in live mode; the modules and their bounds exist, the connection does not.
 
 ## 2. Build runs and verdicts
 
-RUNS_TABLE
+| Run / route | Units | Result |
+|---|---|---|
+| `frank-team` t20261205-041020-5440 | U1 | code and mechanical pass, reviewers NO_VERDICT; repair round 2 broke the code (indent error); builder commit 7d2edc9 applied by logged fallback |
+| `frank-team` t20261205-041613-3419 | U6 | applied from the integrate branch by logged fallback (no PASS FRESH) |
+| `frank-team` -041020-333b (U3), -041021-792b (U4), -041021-d8fc (U7), -041614-eb96 (U8), -041616-1ce5 (U2), -041616-f51b (U5), -045521-9498 (U11) | | NVIDIA free pool 429s and timeouts; runs stalled, later acked as abandoned. None reached PASS. |
+| `frank-agent` background builds | U3, U4, U7, U9, U10, U11, U12, U13 | files written; each then checked by the fixed check and repaired against explicit failure lists |
+| by hand (pool failed twice) | U14 run_server.py, U8 repairs, health.py restart-counter fix, server Host guard, page fixes | logged as takeovers; every edit followed by the check |
+
+Run IDs and the timeline are in `side-session-notes/.../voice-runs.txt`.
 
 ## 3. Audit of the design (each VERIFIED claim read against the real file)
 
@@ -47,6 +72,9 @@ Machine: i5-13420H, 12 threads, 31 GB RAM (about 11 to 15 GB free), Python 3.14.
 - WORLD: RTF 0.14 to 0.34 per sentence (not streaming); `harvest` too slow (7.3 s for 18.6 s of audio).
 - faster-whisper small int8 German: 3.3 s for a 2.9 s utterance at best, up to RTF 7 under load: misses the 400 ms target by an order of magnitude; Silero VAD: 1 percent of real time.
 - Singing pitch experiment (sustained vowel, 5 notes): mean error 8.3 cents, 96.5 percent of frames under 50 cents. Singing text: not done. Nobody listened to the result.
+- **End to end, real models, load average 11 to 14 (other processes: tesseract, localsearch), spoken German question through `/turn`:** STT 7.5 to 11.5 s (faster-whisper small int8; cpu_threads 4, 8 or 12 made no difference: 5.8 to 6.3 s for a 3 s utterance), brain 1 to 4 s (free model through `ask.sh`), Piper TTS 0.6 to 1.8 s. Round trip 11 to 17 s. Of 5 spoken test questions 4 were transcribed exactly ("löschen" heard as "wischen"). Typed text (no STT): about 2 s. Far from the 400 ms design target; the dominant cost is STT on a busy CPU.
+- **Real browser run (built-in browser pane, fake microphone fed with a Piper-spoken question):** page loads, mic click starts listening, VAD cuts the utterance, raw 16 kHz PCM is uploaded, reply text and audio come back and play, the state goes thinking, speaking, listening, the mic stays open between turns, barge-in during the reply logs and stops playback, the block switch blocks (server answers 403, state `blocked`) and unblocks from the page, the block survives a page reload.
+- The real microphone (permission prompt, room noise, echo of the speakers into the mic) was NOT tested: the pane has no microphone.
 - Idle-machine numbers: UNVERIFIED. Rerun `~/omega-voice/venv/bin/python tests/voice_bench.py` in a quiet window.
 
 ## 5. Still UNVERIFIED
@@ -59,9 +87,26 @@ Machine: i5-13420H, 12 threads, 31 GB RAM (about 11 to 15 GB free), Python 3.14.
 - The four phone numbers for `allow.json` (only the owner's is known); Piper voice licences; real free-model routing quality (the router is tested with fakes).
 - Singing text and shouting by ear: the profiles are only measured as F0/energy numbers.
 
+- Real microphone use: the permission prompt, VAD threshold in a noisy room, speaker echo feeding back into the mic (the page asks for echoCancellation but nobody checked it).
+- Anything about how the voice sounds: nobody has listened to the Piper output, the non-verbal sounds or singing.
+- U2, U5: no code. Voice profiles, shouting, singing, face and lip sync do not exist yet; the page shows a simple orb.
+- Speaker identity: there is no Retina adapter, so every speaker is a guest and actions are refused ("Aktionen brauchen die Gesichtsverifikation ...").
+- Self-healing and self-improvement in live mode: modules pass their checks, not connected (section 1).
+
+## 6a. How to use it now (standalone, no GUI change needed)
+
+```bash
+~/omega-voice/venv/bin/python guest/opt/mgd/voice/run_server.py     # port 8872, or MGD_VOICE_PORT=...
+```
+Open `http://127.0.0.1:8872`, click the big button once, talk. The block switch on the page and the file `~/mgd/voice_blocked` are the owner's switch
+(the block flag was removed on the owner's chat order 2026-12-05). The server binds 127.0.0.1 only, has no CORS headers and rejects any Host header other than
+127.0.0.1/localhost (DNS-rebinding guard). Transcript lines go to `~/mgd/voice/transcript.jsonl`; set `MGD_VOICE_CHAT_URL` to also POST them to the GUI chat.
+The whisper model is `small` int8 from the local cache; `base` multilingual would be faster but needs a download (owner's OK).
+If the process dies it stays dead: wrap it in a systemd unit with `Restart=always` (system setting: owner's call).
+
 ## 6. Wiring steps for the GUI session (mgd-gui.py, mgd_popup.py, mgd_browser.py, host/baileys: not touched here)
 
-1. `guest/MANIFEST`: add lines for `opt/mgd/voice/{core,speak,brain,room,reflect}.py`, `opt/mgd/assets/face.js`, `opt/mgd/assets/face.css` (format: `src<TAB>dest<TAB>mode`). The asset route serves only flat names under `assets/`, so face.js/face.css fit as they are.
+1. `guest/MANIFEST`: add lines for `opt/mgd/voice/{core,brain,room,reflect,health,improve,nonverbal,server,run_server}.py` and `opt/mgd/voice/page.html` (and `speak.py`, `assets/face.js`, `face.css` once they exist; I did not touch the MANIFEST, it is shared) (format: `src<TAB>dest<TAB>mode`). The asset route serves only flat names under `assets/`, so face.js/face.css fit as they are.
 2. Header button: in the HTML of `mgd-gui.py` (the `<div id="hd">` block, line ~1446) add the round mic button with states idle, listening, thinking, speaking, interrupted, plus the "Live voice: allowed / blocked" toggle that must show its state even when idle; load `/assets/face.css` and `/assets/face.js`; mount the face in the banner (`MGDFace.createFace(host, opts)`, `setViseme`, `lookAt`).
 3. Routes (add to `JSON_POSTS` and `do_GET`): `POST /api/voice/start|stop|ptt` (start refuses with the block flag), `POST /api/voice/block` (body `{blocked: bool}`, only from the GUI click or the owner's chat order; calls `core.set_block(~/mgd/voice_blocked, blocked, "owner_gui")`), `GET /api/voice/state` (state, blocked flag, initiative flag), `GET /api/voice/visemes?job=` or a push channel for `viseme_track` output, `GET /api/voice/gaze` (from `Room.gaze`).
 4. Audio path: the guest has no sound hardware of its own; decide where capture/playback run (browser `getUserMedia` + WebAudio in the GUI page, or the host). `core.Core(device_factory, player, ...)` takes both as injected objects, so either works. Everything goes through the block-flag check before a device opens.
@@ -72,4 +117,4 @@ Machine: i5-13420H, 12 threads, 31 GB RAM (about 11 to 15 GB free), Python 3.14.
 9. Host side (`mgd_browser.py` bridge, port 8865): routes for `host/people/people.py` (ensure_guest, context_for, add_task, approve, list_tasks) and `initiative.py` (decide/contact, note_reply), `people.db` next to the Retina data, and one sparse line per day into unified.db; flags `~/mgd/people_off`, `initiative_off`, `voice_blocked`, `wa_voice_off`.
 10. Gateway (`host/baileys/wa_baileys.mjs`): only `/send` with text exists; add `/send_audio` (ptt, ogg/opus via ffmpeg), keep the allow-list check, wire incoming voice notes to STT, and call `people.note_reply` for incoming messages.
 11. Reflection loop: a systemd timer or the existing collector tick calls `reflect.run_once` (every 60 s) and `reflect.reflect_once` (every 15 min) with a Retina text source; independent of live mode.
-12. Acceptance of the wiring: extend `tests/ui_check.py` with the button, the toggle and the routes; extend `tests/run_all.sh` with the eight `tests/voice_*_check.py`.
+12. Acceptance of the wiring: extend `tests/ui_check.py` with the button, the toggle and the routes; extend `tests/run_all.sh` with the `tests/voice_*_check.py` (12 pass today).
