@@ -99,9 +99,10 @@ check("media_is_not_an_order", r["status"] == "media_ignored" and ran == [], str
 # 7 talk stays open to everyone and intents are sane
 check("intent_talk", br.intent("Wie war dein Tag?") == "talk")
 check("intent_action", br.intent("Starte bitte den Browser") == "action")
+check("intent_more_action_verbs", all(br.intent(t) == "action" for t in ("Lege die Datei test.txt an", "Erstelle einen Ordner", "Installiere htop", "Create a new file")))
 check("intent_feeling_question_is_talk", br.intent("how do you feel?") == "talk" and br.intent("What do you think about that?") == "talk")  # regression: bare "do" once made this an action
 b, f, s, ran = make()
 r = b.reply("Wie war dein Tag?", GUEST)
 check("guest_may_talk", r["status"] == "answered" and ran == [])
 
-finish("VOICE-BRAIN-PASS", 39)
+finish("VOICE-BRAIN-PASS", 40)

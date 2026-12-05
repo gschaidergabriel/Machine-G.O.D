@@ -30,7 +30,7 @@ def intent(text: str) -> str:
     for pat in FORBIDDEN_PATTERNS:
         if re.search(pat, t):
             return "forbidden"
-    if re.search(r"\b(starte|start|öffne|open|mach|mache|führe|ausführen|run|execute|launch)\b", t):
+    if re.search(r"\b(starte|start|öffne|open|mach|mache|führe|ausführen|run|execute|launch|erstelle|erzeuge|lege|installiere|kopiere|verschiebe|speichere|schließe|beende|create|install|copy|move|save|close)\b", t):
         return "action"
     return "talk"
 

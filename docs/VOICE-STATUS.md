@@ -103,6 +103,18 @@ The vocoder needed `soundfile` (installed into `~/omega-voice/venv`). Bug found 
 as an action; removed, regression case added (brain check 38 to 39, run check 11 to 13). Not yet used: the `_erregung` state input of the vocoder, laughing/whistling/singing special cases of the old `stimme.py`.
 Restart loop verified: killing the server process brought it back within seconds under `run_voice.sh`.
 
+## 6c. Actions by voice, confirmed by a popup (owner's order 2026-12-05)
+
+A spoken action (intent `action`: start, open, create, install, copy, move, close ...) is never run on its own and needs no face check: the server proposes it
+(`ActionGate`, one-time id, 180 s), the page shows a popup with the exact words and the buttons "Ausführen" / "Abbrechen" (Esc = cancel; a desktop notification is sent too),
+and only the click calls `POST /confirm` (header `X-Actor: owner_gui`, local Host, never while blocked). The confirmed text is run by `frank-agent -C ~ "<text>"`
+(override with `MGD_VOICE_EXEC`), the last output line is spoken as the result. Money, deleting data, external sending and system settings stay refused in voice even with a click
+(the `forbidden` intent is answered "Das darf ich nicht."). Every proposal, click, cancel and result is written to `~/mgd/voice/transcript.jsonl` (role `action`).
+Verified in the browser pane: popup shows the exact text, Cancel answers "Abgebrochen." and runs nothing, Execute created `/tmp/mgd_voice_probe2.txt` with the content (rc 0, 44 s through the free pool).
+Limits: the popup shows what was HEARD (a misheard word is visible there, that is the point); only the page that is open shows the popup (plus the notification); the executor is a free-pool agent
+without a sandbox of its own, so the popup text is the whole safety net; intent detection is a verb list (a missed verb is simply a chat answer, a false hit is a popup you can cancel).
+Checks added: run 13 to 17 (ActionGate), server 19 to 25 (/confirm), page 20 to 22 (popup), brain 39 to 40 (more verbs).
+
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash

@@ -9,6 +9,7 @@ Unit under test: guest/opt/mgd/voice/run_server.py. Contract (importing it must 
   build_prompt(user_text, speaker, history) -> str containing the German persona line (the words "Machine God" and "kurz"), the last <= 6 history turns and the user text
   default_speaker() -> {"id","role":"guest","face_verified":False,"source":"room"}   (no face verification is available here, so actions stay refused)
   split_marked(text) -> [(profile, sentence)]: a leading [marker] of each sentence is always removed (never spoken), no marker = "normal"
+  ActionGate(clock, ttl, makeid): propose(text) -> id, take(id) -> the text once, None when unknown, used or older than ttl (a spoken action runs only after the owner's click)
   RUN_FLAG default path ends with "mgd/voice_blocked"
 Marker: VOICE-RUN-PASS
 """
@@ -50,4 +51,15 @@ check("flag_path", rs.RUN_FLAG.replace("\\", "/").endswith("mgd/voice_blocked"))
 sm = rs.split_marked("[wuetend] Das reicht jetzt. Ganz normal danach. [unbekannt] Noch ein Satz.")
 check("marker_never_spoken", [t for _, t in sm] == ["Das reicht jetzt.", "Ganz normal danach.", "Noch ein Satz."] and not any("[" in t for _, t in sm), str(sm))
 check("marker_profiles", [p for p, _ in sm] == ["wuetend", "normal", "unbekannt"], str(sm))
-finish("VOICE-RUN-PASS", 13)
+clk = [100.0]
+g = rs.ActionGate(clock=lambda: clk[0], ttl=60.0, makeid=iter(["a1", "a2", "a3"]).__next__)
+i1 = g.propose("Öffne den Browser")
+check("gate_take_once", g.take(i1) == "Öffne den Browser" and g.take(i1) is None)
+check("gate_unknown_id", g.take("nope") is None)
+i2 = g.propose("Starte das Skript")
+clk[0] += 61
+check("gate_expires", g.take(i2) is None)
+i3 = g.propose("x")
+clk[0] += 30
+check("gate_valid_inside_ttl", g.take(i3) == "x")
+finish("VOICE-RUN-PASS", 17)

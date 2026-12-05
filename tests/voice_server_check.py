@@ -13,6 +13,7 @@ Unit under test: guest/opt/mgd/voice/server.py (stdlib only at import time). Con
   POST /block       json {"blocked": true|false} -> 200 {"blocked": bool}; only accepted when the Host is 127.0.0.1/localhost and the header X-Actor is "owner_gui"
                     (else 403); writes/removes flag_path via the same rule as core.set_block
   While flag_path exists: /turn and /text answer 403 {"error": "voice_blocked"} and stt/brain/tts are NEVER called; /state still works and says blocked
+  POST /confirm json {"id","approve"} (only when make_server got on_confirm): needs Host 127.0.0.1/localhost and header X-Actor owner_gui (else 403), 403 voice_blocked while blocked, answers like /turn with the handler's reply; /turn and /text pass a brain result's "action" dict through to the page
   Any other route -> 404. Body larger than 20 MB -> 413. Exceptions in stt/brain/tts -> 502 json {"error": ...} and the server keeps running.
 Marker: VOICE-SERVER-PASS (also prints VOICE-BLOCK-PASS when the block cases hold)
 """
@@ -99,6 +100,37 @@ st, body, _ = req("/text", json.dumps({"text": "boom"}).encode(), {"Content-Type
 check("exception_is_502_and_server_lives", st == 502 and "error" in (js(body) or {}) and req("/state")[0] == 200, str(st))
 check("oversize_413", req("/turn", b"\x00" * (20 * 1024 * 1024 + 10), {"X-Sample-Rate": "16000"}, "POST")[0] == 413)
 
+# confirm route: a spoken action runs only through the owner's click (/confirm, X-Actor owner_gui, never while blocked)
+confirms = []
+srv2 = sv.make_server(0, stt, lambda t, s: {"reply": "Aktion", "status": "confirm", "action": {"id": "k1", "text": "oeffne den Browser"}}, tts, flag + "2",
+                      on_confirm=lambda i, ok: confirms.append((i, ok)) or {"reply": "Erledigt." if ok else "Abgebrochen.", "status": "done" if ok else "cancelled"})
+threading.Thread(target=srv2.serve_forever, daemon=True).start()
+B2 = "http://127.0.0.1:%d" % srv2.server_address[1]
+
+
+def req2(path, data=None, headers=None):
+    r = urllib.request.Request(B2 + path, data=data, headers=headers or {}, method="POST")
+    try:
+        with urllib.request.urlopen(r, timeout=10) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+st, body = req2("/text", json.dumps({"text": "oeffne den Browser"}).encode())
+check("action_passed_to_page", st == 200 and (js(body) or {}).get("action") == {"id": "k1", "text": "oeffne den Browser"}, str(body)[:120])
+check("confirm_needs_owner_header", req2("/confirm", json.dumps({"id": "k1", "approve": True}).encode())[0] == 403 and confirms == [])
+st, body = req2("/confirm", json.dumps({"id": "k1", "approve": True}).encode(), {"X-Actor": "owner_gui"})
+check("confirm_runs_on_click", st == 200 and confirms == [("k1", True)] and js(body)["reply"] == "Erledigt." and js(body)["status"] == "done", str(body)[:120])
+st, body = req2("/confirm", json.dumps({"id": "k2", "approve": False}).encode(), {"X-Actor": "owner_gui"})
+check("cancel_is_passed", st == 200 and confirms[-1] == ("k2", False) and js(body)["status"] == "cancelled")
+open(flag + "2", "w").close()
+n_conf = len(confirms)
+check("confirm_refused_while_blocked", req2("/confirm", json.dumps({"id": "k3", "approve": True}).encode(), {"X-Actor": "owner_gui"})[0] == 403 and len(confirms) == n_conf)
+os.remove(flag + "2")
+check("no_confirm_route_without_handler", req("/confirm", json.dumps({"id": "k1", "approve": True}).encode(), {"X-Actor": "owner_gui"}, "POST")[0] == 404)
+srv2.shutdown()
+
 # block switch (VOICE-BLOCK-PASS, server half)
 check("block_needs_owner_header", req("/block", json.dumps({"blocked": True}).encode(), {"Content-Type": "application/json"}, "POST")[0] == 403 and not os.path.exists(flag))
 check("block_wrong_actor_refused", req("/block", json.dumps({"blocked": True}).encode(), {"X-Actor": "model"}, "POST")[0] == 403 and not os.path.exists(flag))
@@ -115,4 +147,4 @@ check("works_again_after_unblock", req("/turn", pcm, {"X-Sample-Rate": "16000"},
 if not FAILS:
     print("VOICE-BLOCK-PASS")
 srv.shutdown()
-finish("VOICE-SERVER-PASS", 19)
+finish("VOICE-SERVER-PASS", 25)
