@@ -10,7 +10,7 @@ class Trace:
 
     def present(self, cid, t):
         self.pres.append((t, cid))
-        self.pres = [(a, c) for a, c in self.pres if t - a <= 4 * self.horizon]
+        self.pres = [(a, c) for a, c in self.pres if t - a <= self.horizon]
 
     def credit(self, t_fb):
         w = {}
