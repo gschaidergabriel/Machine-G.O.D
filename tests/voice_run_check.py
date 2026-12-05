@@ -8,6 +8,7 @@ Unit under test: guest/opt/mgd/voice/run_server.py. Contract (importing it must 
   clean_reply(raw, max_sentences=2) -> str: strips markdown (*, #, backticks), quotes and a leading speaker label like "Antwort:", keeps at most max_sentences sentences, never empty for non-empty input
   build_prompt(user_text, speaker, history) -> str containing the German persona line (the words "Machine God" and "kurz"), the last <= 6 history turns and the user text
   default_speaker() -> {"id","role":"guest","face_verified":False,"source":"room"}   (no face verification is available here, so actions stay refused)
+  split_marked(text) -> [(profile, sentence)]: a leading [marker] of each sentence is always removed (never spoken), no marker = "normal"
   RUN_FLAG default path ends with "mgd/voice_blocked"
 Marker: VOICE-RUN-PASS
 """
@@ -46,4 +47,7 @@ check("prompt_parts", "Machine God" in p and "kurz" in p and "wie spät ist es" 
 sp = rs.default_speaker()
 check("default_speaker_is_guest", sp["role"] == "guest" and sp["face_verified"] is False and sp["source"] == "room")
 check("flag_path", rs.RUN_FLAG.replace("\\", "/").endswith("mgd/voice_blocked"))
-finish("VOICE-RUN-PASS", 11)
+sm = rs.split_marked("[wuetend] Das reicht jetzt. Ganz normal danach. [unbekannt] Noch ein Satz.")
+check("marker_never_spoken", [t for _, t in sm] == ["Das reicht jetzt.", "Ganz normal danach.", "Noch ein Satz."] and not any("[" in t for _, t in sm), str(sm))
+check("marker_profiles", [p for p, _ in sm] == ["wuetend", "normal", "unbekannt"], str(sm))
+finish("VOICE-RUN-PASS", 13)

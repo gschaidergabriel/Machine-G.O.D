@@ -93,6 +93,16 @@ Machine: i5-13420H, 12 threads, 31 GB RAM (about 11 to 15 GB free), Python 3.14.
 - Speaker identity: there is no Retina adapter, so every speaker is a guest and actions are refused ("Aktionen brauchen die Gesichtsverifikation ...").
 - Self-healing and self-improvement in live mode: modules pass their checks, not connected (section 1).
 
+## 6b. Voice path as the owner specified it (2026-12-05, verified by measurement)
+
+Mic or typed text, then `ask.sh` with the **smallH gate on** (the small free model gets the full integrated prompt: identity, organ state, memory from unified.db; measured by running
+`python3 -m smallh.gate pre` on a sample), then the answer is spoken by Piper `thorsten_emotional-medium` **through the WORLD vocoder** (`~/entityos-stage/voice/vocoder.py`,
+monster voice F0 x0.72, per-sentence profiles trocken, wuetend, fluestert, duester, belustigt, bitter chosen by `[marker]` at the start of a sentence; the marker is always removed,
+never spoken). Measured: median F0 178 Hz (plain Piper) to 122 Hz (vocoder). Fail-silent: a vocoder error falls back to plain Piper; `MGD_VOICE_VOCODER=0` turns it off.
+The vocoder needed `soundfile` (installed into `~/omega-voice/venv`). Bug found by the owner's own question: bare "do" counted as an action verb, so "how do you feel?" was refused
+as an action; removed, regression case added (brain check 38 to 39, run check 11 to 13). Not yet used: the `_erregung` state input of the vocoder, laughing/whistling/singing special cases of the old `stimme.py`.
+Restart loop verified: killing the server process brought it back within seconds under `run_voice.sh`.
+
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash
