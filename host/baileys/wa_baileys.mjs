@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import { handleExtra } from './wa_api.mjs';
 
 const HOME = path.dirname(new URL(import.meta.url).pathname);
 const AUTH_DIR = path.join(HOME, 'auth');
@@ -108,6 +109,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  let rawBody = '';
+  if (req.method === 'POST') { for await (const c of req) rawBody += c; }
+  if (url.pathname !== '/status' && !(url.pathname === '/send' && !(rawBody.includes('"type"')))) {
+    if (await handleExtra({ sock, status, allow: loadAllowlist, inboxFile: INBOX_FILE }, req, res, url, rawBody)) return;
+  }
 
   if (req.method === 'GET' && url.pathname === '/status') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -120,9 +126,8 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ error: 'Not connected' }));
     }
 
-    let body = '';
-    req.on('data', chunk => body += chunk);
-    req.on('end', async () => {
+    const body = rawBody;
+    (async () => {
       try {
         const { to, text } = JSON.parse(body);
         if (!text || text.length > 4000) {
@@ -150,7 +155,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: e.message }));
       }
-    });
+    })();
     return;
   }
 
