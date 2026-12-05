@@ -19,7 +19,9 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN_FLAG = os.path.expanduser("~/mgd/voice_blocked")
-TRANSCRIPT = os.path.expanduser("~/mgd/voice/transcript.jsonl")
+TRANSCRIPT = os.environ.get("MGD_VOICE_TRANSCRIPT") or os.path.expanduser("~/mgd/voice/transcript.jsonl")
+PIPER_HQ = os.path.expanduser("~/entityos-stage/voice/models/piper-de_DE-thorsten-high/de_DE-thorsten-high.onnx")
+PIPER_EN = os.path.expanduser("~/entityos-stage/voice/models/piper-en_US-ryan-medium/en_US-ryan-medium.onnx")   # English voice: the switch picks it when the reply is English
 PIPER_MODEL = os.path.expanduser("~/entityos-stage/voice/models/piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx")
 ASK = os.path.expanduser("~/.config/frank_vault/ask.sh")
 REFUSAL = "Aktionen brauchen die Gesichtsverifikation des Besitzers, die ist hier noch nicht angeschlossen."
@@ -191,6 +193,10 @@ class Engines:
         self._whisper = None
         self._piper = None
         self._lock = threading.Lock()
+        self.modes = ("monster", "human", "human_hq", "own")   # monster = the old vocoder voice (default, fallback); human = Piper without vocoder + prosody + breaths
+        self.langs = ("de", "en", "auto")
+        self.lang = os.environ.get("MGD_VOICE_LANG", "de")
+        self.mode = os.environ.get("MGD_VOICE_MODE") or ("own" if os.environ.get("MGD_VOICE_ENGINE") == "own" else "monster")
 
     def whisper(self):
         with self._lock:
@@ -199,12 +205,15 @@ class Engines:
                 self._whisper = WhisperModel("small", device="cpu", compute_type="int8", local_files_only=True)
             return self._whisper
 
-    def piper(self):
+    def piper(self, path=None):
         with self._lock:
-            if self._piper is None:
+            path = path or PIPER_MODEL
+            if not isinstance(self._piper, dict):
+                self._piper = {}
+            if path not in self._piper:
                 from piper import PiperVoice
-                self._piper = PiperVoice.load(PIPER_MODEL)
-            return self._piper
+                self._piper[path] = PiperVoice.load(path)
+            return self._piper[path]
 
     def stt(self, pcm, sr):
         if sr != 16000 or len(pcm) < 3200:
@@ -212,7 +221,8 @@ class Engines:
         x = pcm16_to_float(pcm)
         if float(np.sqrt(np.mean(x ** 2))) < 0.005:
             return ""
-        segs, _ = self.whisper().transcribe(x, language="de", beam_size=1, vad_filter=False, condition_on_previous_text=False)
+        # language switch: "de" (default, fastest), "en", or "auto" (detects per utterance; measured +3.5 s on this loaded CPU, because detection runs the encoder a second time)
+        segs, _ = self.whisper().transcribe(x, language=None if self.lang == "auto" else self.lang, beam_size=1, vad_filter=False, condition_on_previous_text=False)
         return " ".join(s.text.strip() for s in segs).strip()
 
     def vocoder(self):
@@ -236,10 +246,33 @@ class Engines:
                 sp.loader.exec_module(self._own)
             return self._own
 
+    def tts_human(self, text, mode):
+        """human / human_hq / own: clause-wise rendering with uneven pauses, rate wobble and breaths (humanize.py), no WORLD vocoder. Any failure -> the old path."""
+        from piper import SynthesisConfig
+        hz = _load("humanize")
+        if mode == "own" and hz.detect_lang(text) != "en":
+            own, sr = self.own(), 22050
+            synth = lambda c, ls: own.synth(c, rate=1.0 / ls)
+        else:
+            v = self.piper(PIPER_EN if hz.detect_lang(text) == "en" else PIPER_HQ if mode == "human_hq" else PIPER_MODEL)
+            sr = v.config.sample_rate
+            sid = int(os.environ.get("MGD_VOICE_SID", "0"))
+
+            def synth(c, ls):
+                chunks = [np.asarray(ch.audio_float_array, dtype=np.float32) for ch in v.synthesize(c, syn_config=SynthesisConfig(speaker_id=sid, length_scale=ls))]
+                return np.concatenate(chunks) if chunks else np.zeros(1, np.float32)
+        x, _ = hz.render(text, synth, sr, seed=int(time.time() * 1000) % (1 << 31))
+        return wav_bytes(x, sr), viseme_track(x, sr)
+
     def tts(self, text):
         from piper import SynthesisConfig
-        own = self.own() if os.environ.get("MGD_VOICE_ENGINE") == "own" else None
-        v = None if own else self.piper()
+        if self.mode != "monster":
+            try:
+                return self.tts_human(text, self.mode)
+            except Exception as e:
+                print("voice mode %s failed, old voice: %s %s" % (self.mode, type(e).__name__, str(e)[:80]), flush=True)
+        own = None
+        v = None if own else self.piper(PIPER_EN if _load("humanize").detect_lang(text) == "en" else None)
         cfg = SynthesisConfig(speaker_id=int(os.environ.get("MGD_VOICE_SID", "0")))
         parts, sr = [], 22050
         sents = split_sentences(text) or [text]
@@ -381,7 +414,7 @@ def main():
             print("servermic unavailable:", type(e).__name__, str(e)[:80], flush=True)
             return None
 
-    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm, fillers=fillers, mic_factory=mic_factory)
+    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm, fillers=fillers, mic_factory=mic_factory, voice_ctl=eng)
 
     def warm():
         eng.tts("Hallo.")

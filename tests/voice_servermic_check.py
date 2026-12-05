@@ -2,7 +2,7 @@
 """U16 acceptance: the server-side microphone (browser says "permission denied" -> the server listens with arecord itself).
 Run with the voice venv: ~/omega-voice/venv/bin/python tests/voice_servermic_check.py
 Units: guest/opt/mgd/voice/servermic.py (Segmenter, ServerMic) and server.py (routes POST /servermic, GET /events, mic_factory).
-  Segmenter().feed(int16_bytes_chunk) -> None, or the finished utterance (int16 bytes) after speech then 700 ms of silence (600 ms noise calibration first)
+  Segmenter().feed(int16_bytes_chunk) -> None, or the finished utterance (int16 bytes) after speech then 500 ms of silence (600 ms noise calibration first)
   ServerMic(on_utterance, cmd=[...]).start()/.stop()/.mute(seconds)/.running: reads raw 16 kHz int16 from the command's stdout in 20 ms chunks; muted = nothing is heard
   server: POST /servermic {"on": bool} needs Host 127.0.0.1 + X-Actor owner_gui (else 403), 403 while blocked; GET /events -> {"events": [turn json], "servermic": bool} and drains;
           an utterance from the mic runs stt -> brain -> tts like /turn and lands in /events; blocking stops the mic and drops utterances
