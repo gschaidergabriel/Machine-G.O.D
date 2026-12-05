@@ -132,6 +132,9 @@ class VoiceHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_error(502, str(e))
         elif path in ("/turn", "/text"):
+            if not self._check_host_for_block():  # DNS-rebinding guard: only a page served from this host may talk
+                self._send_error(403)
+                return
             if self._check_blocked():
                 self._send_error(403, "voice_blocked")
                 return
