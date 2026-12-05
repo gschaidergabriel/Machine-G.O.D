@@ -227,6 +227,8 @@ def _delayed(bio, seed, d_max, turns=600, eps=0.3, tau=3.0):
             pend.remove(item); _, r2, c0 = item
             if bio == "lag1":
                 G.apply_reward(p, st, ["w"], hist[-2] if len(hist) > 1 else shown, bool(r2), "t")
+            elif bio == "tagged":
+                G.apply_reward(p, st, ["w"], c0, bool(r2), "t")
             elif not bio:
                 G.apply_reward(p, st, ["w"], shown, bool(r2), "t")
             else:
@@ -249,6 +251,46 @@ def b8():
     sweep["fixed_lag1_baseline"] = lag1
     return {"verdict": v, "delayed_base": base, "delayed_bio": bio, "immediate_control_base": cb, "immediate_control_bio": co, "n": n,
             "exploratory_tau_sweep_not_for_verdict": sweep}
+
+
+def b9():
+    n = n_(200, 50); seeds = range(8000, 8000 + n)
+    m = lambda mode, d: statistics.mean(_delayed(mode, sd, d) for sd in seeds)
+    base3, tag3, base0, tag0 = m(False, 3), m("tagged", 3), m(False, 0), m("tagged", 0)
+    v = "PASS" if tag3 >= base3 + 0.05 and tag0 >= base0 - 0.01 else "HARM" if tag0 < base0 - 0.03 else "NULL"
+    return {"verdict": v, "delayed_naive": base3, "delayed_tagged": tag3, "immediate_naive": base0, "immediate_tagged": tag0,
+            "reported_lag1_delayed": m("lag1", 3), "reported_trace_tau1_delayed": statistics.mean(_delayed(True, sd, 3, tau=1.0) for sd in seeds), "n": n}
+
+
+def b10():
+    import mgd_bio_critical as C
+    def run(control, seed, steps=1500, N=200, rate=0.05):
+        rng = random.Random(seed); ctl = C.GainControl(rate=rate); br = C.Branching(); gain = 1.0; act = set(rng.sample(range(N), 3)); inb = sat = sil = cnt = 0
+        for t in range(steps):
+            s_env = 0.8 if t < 500 else 1.25 if t < 1000 else 0.7
+            p = min(1.0, gain * s_env / 5.0); new = set()
+            for _ in act:
+                for _k in range(5):
+                    if rng.random() < p: new.add(rng.randrange(N))
+            lam = math.exp(-0.5); k = 0; q = rng.random(); c = lam
+            while q > c and k < 20: k += 1; lam = lam * 0.5 / k; c += lam
+            for _ in range(k): new.add(rng.randrange(N))
+            act = new; a = len(act)
+            if control:
+                br.observe(a); gain = ctl.update(br.sigma())
+            if t >= 100:
+                cnt += 1; inb += 0.85 <= gain * s_env <= 1.15; sat += a >= 0.5 * N; sil += a <= 1
+        return inb / cnt, sat / cnt, sil / cnt
+    n = n_(100, 20); r = {c: [run(c, 9000 + i) for i in range(n)] for c in (False, True)}
+    mm = lambda c, i: statistics.mean(x[i] for x in r[c])
+    ib, sb, lb, ic, sc, lc = mm(False, 0), mm(False, 1), mm(False, 2), mm(True, 0), mm(True, 1), mm(True, 2)
+    v = "PASS" if ic >= ib + 0.20 and sc <= sb and lc <= lb + 0.02 else "HARM" if sc > sb + 0.05 else "NULL"
+    sweep = {}
+    for rt in (0.01, 0.003):
+        rr = [run(True, 9000 + i, rate=rt) for i in range(min(n, 30))]
+        sweep[str(rt)] = {"in_band": statistics.mean(x[0] for x in rr), "saturated": statistics.mean(x[1] for x in rr), "silent": statistics.mean(x[2] for x in rr)}
+    return {"verdict": v, "in_band_base": ib, "in_band_control": ic, "saturated_base": sb, "saturated_control": sc, "silent_base": lb, "silent_control": lc, "n": n,
+            "exploratory_rate_sweep_not_for_verdict": sweep}
 
 
 def b5_real(limit=0.6, horizon=8):
@@ -336,5 +378,5 @@ def b6(rearm=0.25, _sens=True):
 
 
 if __name__ == "__main__":
-    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8))}
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10))}
     print(json.dumps(out, indent=1, default=float))

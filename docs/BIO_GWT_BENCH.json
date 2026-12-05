@@ -199,5 +199,37 @@
     "immediate": 0.46491666666666664
    }
   }
+ },
+ "B9": {
+  "verdict": "PASS",
+  "delayed_naive": 0.677725,
+  "delayed_tagged": 0.99545,
+  "immediate_naive": 0.9967,
+  "immediate_tagged": 0.9967,
+  "reported_lag1_delayed": 0.881,
+  "reported_trace_tau1_delayed": 0.911875,
+  "n": 200
+ },
+ "B10": {
+  "verdict": "HARM",
+  "in_band_base": 0.0,
+  "in_band_control": 0.5336285714285715,
+  "saturated_base": 0.0017071428571428572,
+  "saturated_control": 0.2556428571428571,
+  "silent_base": 0.3263857142857143,
+  "silent_control": 0.09868571428571428,
+  "n": 100,
+  "exploratory_rate_sweep_not_for_verdict": {
+   "0.01": {
+    "in_band": 0.3885,
+    "saturated": 0.22426190476190477,
+    "silent": 0.21021428571428571
+   },
+   "0.003": {
+    "in_band": 0.05357142857142857,
+    "saturated": 0.04780952380952381,
+    "silent": 0.2806666666666667
+   }
+  }
  }
 }
