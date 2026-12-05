@@ -184,8 +184,17 @@ def main():
         del HISTORY[:-12]
         return {"reply": reply, "status": r.get("status", "answered")}
 
-    port = int(os.environ.get("MGD_VOICE_PORT", "8871"))
-    srv = server_mod.make_server(port, eng.stt, think, eng.tts, RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"))
+    def timed(name, fn):
+        def run(*a):
+            t0 = time.time()
+            try:
+                return fn(*a)
+            finally:
+                print("timing %s %.2fs" % (name, time.time() - t0), flush=True)
+        return run
+
+    port = int(os.environ.get("MGD_VOICE_PORT", "8872"))
+    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"))
 
     def warm():
         eng.tts("Hallo.")
