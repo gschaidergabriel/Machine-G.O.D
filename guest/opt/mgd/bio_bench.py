@@ -125,7 +125,7 @@ def _spearman(a, b):
     return num / den if den else 0.0
 
 
-def _homeo(bio, seed, turns=600):
+def _homeo(bio, seed, turns=600, gate=False):
     rng = random.Random(seed); p = dict(G.PARAMS); st = {"boosts": {}}; ids = ["c%02d" % i for i in range(30)]
     util = {c: (0.8 if i < 5 else 0.1) for i, c in enumerate(ids)}; eps = []; sp = HO.SleepPressure()
     for t in range(turns):
@@ -148,6 +148,7 @@ def _homeo(bio, seed, turns=600):
                         G.apply_reward(p, st, ep["words"], ep["cid"], ep["cited"], "t")
                 m = HO.shy_downscale({k: e["boost"] for k, e in st["boosts"].items()}, factor=0.85, prune_below=p["learn_min"])
                 st["boosts"] = {k: dict(st["boosts"][k], boost=v) for k, v in m.items()}
+                if gate: st["boosts"], _ = HO.dream_gate(st["boosts"])
                 for _ in range(100): sp.sleep_step()
     per = {c: [] for c in ids}
     for k, e in st["boosts"].items(): per[k.split("\x00")[1]].append(e["boost"])
@@ -163,6 +164,17 @@ def b4():
     size_b, size_o, lock_b, lock_o, cor_b, cor_o = mean(False, 0), mean(True, 0), mean(False, 1), mean(True, 1), mean(False, 2), mean(True, 2)
     v = "PASS" if lock_o < lock_b and cor_o >= cor_b - 0.02 and size_o < size_b else "HARM" if cor_o < cor_b - 0.1 else "NULL"
     return {"verdict": v, "table_size_base": size_b, "table_size_bio": size_o, "lockin_top1_base": lock_b, "lockin_top1_bio": lock_o, "spearman_base": cor_b, "spearman_bio": cor_o}
+
+
+def b4b():
+    seeds = n_(40, 10); r = {"base": [], "bio": [], "dream": []}
+    for sd in range(2000, 2000 + seeds):
+        r["base"].append(_homeo(False, sd)); r["bio"].append(_homeo(True, sd)); r["dream"].append(_homeo(True, sd, gate=True))
+    m = {k: tuple(statistics.mean(x[i] for x in v) for i in range(3)) for k, v in r.items()}
+    (sb, lb, cb), (sd_, ld, cd) = m["base"], m["dream"]
+    v = "PASS" if ld < lb and cd >= cb - 0.02 and sd_ < sb else "HARM" if cd < cb - 0.1 else "NULL"
+    f = lambda t: {"table_size": t[0], "lockin_top1": t[1], "spearman": t[2]}
+    return {"verdict": v, "seeds": "2000..%d" % (1999 + seeds), "base": f(m["base"]), "bio_no_gate": f(m["bio"]), "dream_gate": f(m["dream"])}
 
 
 def b5_real(limit=0.6, horizon=8):
@@ -250,5 +262,5 @@ def b6(rearm=0.25, _sens=True):
 
 
 if __name__ == "__main__":
-    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6))}
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6))}
     print(json.dumps(out, indent=1, default=float))

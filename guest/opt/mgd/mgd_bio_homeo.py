@@ -57,3 +57,22 @@ def replay_schedule(episodes, k, rng):
         picked.append(e)
         rest = [x for x in rest if x is not e]
     return picked
+
+
+def dream_gate(entries, min_n=4, forget_prec=0.25, compress_prec=0.45):
+    """Keep / compress / forget by per-entry evidence (n, rewarded), after the idea of the Project-Frankenstein Dream Daemon consolidation gate
+    (fixed rule here, the daemon uses a learned gate). Returns (new_entries, counts). Entries with n < min_n are kept (not enough evidence)."""
+    out, c = {}, {"keep": 0, "compress": 0, "forget": 0}
+    for k, e in entries.items():
+        n = e.get("n", 0)
+        prec = (e.get("rewarded", 0) / n) if n else 1.0
+        if n >= min_n and prec < forget_prec:
+            c["forget"] += 1
+            continue
+        if n >= min_n and prec < compress_prec:
+            e = dict(e, boost=e["boost"] * 0.5)
+            c["compress"] += 1
+        else:
+            c["keep"] += 1
+        out[k] = e
+    return out, c
