@@ -52,6 +52,9 @@ h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
 #log .system{color:var(--muted);font-style:italic;border-left:3px solid var(--muted);background:transparent}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .hidden{display:none!important}
+#srvmic{margin:8px auto;display:block;padding:8px 14px;border-radius:8px;border:1px solid #888;background:transparent;color:inherit;cursor:pointer}
+#srvmic.on{border-color:#4c4;font-weight:600}
+#srvmic.attn{border-color:#fa0;box-shadow:0 0 0 2px #fa0}
 </style>
 </head>
 <body>
@@ -62,6 +65,7 @@ h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
 <button id="mic" aria-label="Start live voice" type="button">
 <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
 </button>
+<div id="srvmic-wrap"><button id="srvmic" type="button" aria-label="Listen with the computer microphone, no browser permission needed">Mikro am Rechner (ohne Browser)</button></div>
 <div id="block-wrap"><input type="checkbox" id="block" aria-label="Block mode"><span id="block-label">Block</span></div>
 <div id="typed-wrap"><input type="text" id="typed" placeholder="Type a message..." aria-label="Text fallback"><button id="send" type="button">Send</button></div>
 <ul id="log"></ul>
@@ -388,7 +392,13 @@ setState(STATES.LISTENING);
 const trk = mediaStream.getAudioTracks()[0];
 log('Listening... mic: ' + (trk ? trk.label : '?') + ', ' + audioCtx.sampleRate + ' Hz. Speak now; the bar shows what the mic hears.', 'system');
 postText('[start]').then(data => { if (data && data.reply) { log('Machine: ' + data.reply, 'spoken'); if (data.audio_b64) playAudio(data.audio_b64); } });
-} catch (e) { log('Mic error: ' + e.message, 'system'); setState(STATES.IDLE); }
+} catch (e) {
+log('Mic error: ' + e.message, 'system'); setState(STATES.IDLE);
+if (e && (e.name === 'NotAllowedError' || e.name === 'NotFoundError' || e.name === 'SecurityError')) {
+log('Der Browser erlaubt das Mikrofon nicht. Nimm stattdessen "Mikro am Rechner (ohne Browser)": dann hört der Server direkt über das Laptop-Mikro, ohne Browser-Erlaubnis.', 'system');
+document.getElementById('srvmic').classList.add('attn');
+}
+}
 }
 
 function stopListening() {
@@ -431,6 +441,41 @@ if (data.audio_b64) playAudio(data.audio_b64);
 typedEl.addEventListener('keydown', e => { if (e.key === 'Enter') sendBtn.click(); });
 
 statePollTimer = setInterval(pollState, 2000);
+
+let srvTimer = null;   // server-side microphone: the server hears, the page only plays what comes back
+const srvBtn = document.getElementById('srvmic');
+async function srvPoll() {
+try {
+const res = await fetch('/events');
+const d = await res.json();
+for (const ev of d.events || []) {
+if (ev.heard) log('You: ' + ev.heard, 'heard');
+if (ev.reply) log('Machine: ' + ev.reply, 'spoken');
+if (ev.action) showAction(ev.action);
+if (ev.audio_b64) playAudio(ev.audio_b64);
+}
+if (!d.servermic) srvSet(false);
+} catch (e) {}
+}
+function srvSet(on) {
+srvBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+srvBtn.textContent = on ? 'Mikro am Rechner: AN (klicken zum Beenden)' : 'Mikro am Rechner (ohne Browser)';
+srvBtn.classList.toggle('on', on);
+if (on && !srvTimer) srvTimer = setInterval(srvPoll, 700);
+if (!on && srvTimer) { clearInterval(srvTimer); srvTimer = null; }
+if (on && currentState === STATES.IDLE) setState(STATES.LISTENING);
+}
+srvBtn.addEventListener('click', async () => {
+const on = srvBtn.getAttribute('aria-pressed') !== 'true';
+if (on) { if (!playCtx || playCtx.state === 'closed') playCtx = new (window.AudioContext || window.webkitAudioContext)(); playCtx.resume().catch(() => {}); }
+try {
+const res = await fetch('/servermic', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Actor': 'owner_gui'}, body: JSON.stringify({on})});
+if (!res.ok) throw new Error('HTTP ' + res.status);
+srvSet(on);
+if (on) { log('Server hört über das Laptop-Mikro. Sprich einfach.', 'system'); const g = await fetch('/text', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: '[start]'})}); const d = await g.json(); if (d.reply) log('Machine: ' + d.reply, 'spoken'); if (d.audio_b64) playAudio(d.audio_b64); }
+} catch (e) { log('Mikro am Rechner: ' + e.message, 'system'); }
+});
+srvPoll();
 pollState();
 })();
 </script>
