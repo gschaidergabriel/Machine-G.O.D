@@ -12,6 +12,11 @@ REFLECT_PER_DAY = 12
 POLL_S = 15
 REFIRE_BASE_S = 1800   # an unresolved state is looked at again after 30 min, then 1 h, 2 h ... (doubling)
 REFIRE_CAP_S = 21600   # ... never rarer than every 6 h
+WISH_RIPE_REIFE = 0.5   # a wish counts as ripe when the Hort measured maturity and rank at least this high
+WISH_RIPE_RANG = 0.5
+WISH_PER_DAY = 3
+WISH_AGAIN_S = 86400    # one wish is raised at most once per day
+HORT_LISTE = os.environ.get("MG_HORT_LISTE", os.path.expanduser("~/.local/share/machine-god/arbeitsraum/organe/hort_liste.json"))
 DB = os.environ.get("MG_INITIATIVE_DB", os.path.expanduser("~/.local/share/agentzero/unified.db"))
 KILL = os.path.expanduser("~/.local/share/machine-god/INITIATIVE_OFF")
 STATE = os.path.expanduser("~/.local/share/machine-god/initiative.json")
@@ -21,7 +26,8 @@ MG = os.environ.get("MG_ROOT", os.path.expanduser("~/mgd-stage/from-vps/machine-
 
 
 def fresh_state():
-    return {"verdict": None, "failing": [], "day": None, "diag": 0, "reflect": 0, "next_at": None, "refires": 0}
+    return {"verdict": None, "failing": [], "day": None, "diag": 0, "reflect": 0, "next_at": None, "refires": 0,
+            "wishes": {}, "wish_day": 0}
 
 
 def load_state(raw):
@@ -73,6 +79,33 @@ def _refire(s, verdict, failing, now):
     return acts, s
 
 
+def decide_wishes(state, liste, now):
+    """Wishes the Hort reports as ripe (measured maturity and rank) are raised on their own, no human asked.
+    At most WISH_PER_DAY per UTC day, each wish at most once per day. A missing or broken list is silence."""
+    s = copy.deepcopy(state)
+    day = int(now // 86400)
+    if day != s.get("wish_day"):
+        s["wish_day"] = day
+        s["wish_n"] = 0
+    seen = {k: t for k, t in (s.get("wishes") or {}).items() if now - t < WISH_AGAIN_S}
+    acts = []
+    rows = liste.get("liste") if isinstance(liste, dict) else None
+    for w in sorted(rows if isinstance(rows, list) else [], key=lambda r: -float(r.get("rang", 0) or 0) if isinstance(r, dict) else 0):
+        if not isinstance(w, dict) or s.get("wish_n", 0) >= WISH_PER_DAY:
+            continue
+        try:
+            reife, rang = float(w.get("reife", 0)), float(w.get("rang", 0))
+        except (TypeError, ValueError):
+            continue
+        wid = str(w.get("wunsch_id", ""))
+        if wid and wid not in seen and reife >= WISH_RIPE_REIFE and rang >= WISH_RIPE_RANG:
+            acts.append(("wish", wid, str(w.get("text", ""))[:300]))
+            seen[wid] = now
+            s["wish_n"] = s.get("wish_n", 0) + 1
+    s["wishes"] = seen
+    return acts, s
+
+
 def redact(text):
     text = re.sub(r"Bearer\s+\S+", "Bearer [REDACTED]", text)
     text = re.sub(r"(?i)\b(api_key|key|token|secret|password)(\s*[:=]\s*)\S+", r"\1\2[REDACTED]", text)
@@ -97,10 +130,20 @@ def collect(token, run=subprocess.run):
     return redact("\n".join(out))[:6000]
 
 
-def step(state, status, now, *, db=DB, kill=KILL, ask, reflect, run=subprocess.run, notify=None):
+def read_wishes(path=None):
+    try:
+        with open(path or HORT_LISTE) as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def step(state, status, now, *, db=DB, kill=KILL, ask, reflect, run=subprocess.run, notify=None, wishes=None):
     if os.path.exists(kill):
         return state
     actions, new = decide(state, status, now)
+    wish_acts, new = decide_wishes(new, wishes, now)
+    actions = actions + wish_acts
     c = sqlite3.connect(db, timeout=10)
     c.execute("CREATE TABLE IF NOT EXISTS mg_initiative(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL,"
               " kind TEXT NOT NULL, key TEXT, verdict TEXT, text TEXT)")
@@ -113,7 +156,20 @@ def step(state, status, now, *, db=DB, kill=KILL, ask, reflect, run=subprocess.r
                   (now, kind, key, verdict, text[:4000]))
         c.commit(); c.close()
 
-    for kind, arg in actions:
+    for act in actions:
+        kind, arg = act[0], act[1]
+        if kind == "wish":
+            prompt = ("Endogenous turn: one of your own wishes has ripened in your memory organ (no human asked). Wish: "
+                      + redact(act[2]) + "\nIn at most 5 short lines: what you would like to do about it, what you would "
+                      "need, and what you would ask the user. Do not invent facts.")
+            try:
+                text = ask(prompt)
+            except Exception as e:
+                text = "ERROR: " + str(e)[:200]
+            row("wish", arg, text)
+            if notify:
+                notify("Machine God: a wish has ripened - " + act[2][:60])
+            continue
         if kind == "diagnose":
             prompt = ("Read-only diagnosis. A watchdog on this laptop reports the check '" + arg + "' as failing. Facts:\n"
                       + collect(arg, run) + "\nIn at most 8 short lines: the most likely cause, and the exact next step"
@@ -179,7 +235,8 @@ def main():
         s = fresh_state()
     while True:
         try:
-            s = step(s, fetch_status(), time.time(), ask=ask_pool, reflect=reflect_mg, notify=notify_desktop)
+            s = step(s, fetch_status(), time.time(), ask=ask_pool, reflect=reflect_mg, notify=notify_desktop,
+                     wishes=read_wishes())
             tmp = STATE + ".tmp"
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
