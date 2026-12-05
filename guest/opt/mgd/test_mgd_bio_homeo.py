@@ -43,3 +43,11 @@ def test_replay_prioritises_surprise_and_interleaves_old():
     assert hits_new / 200 > 4 * 5 / 20 * 1.5   # more than 1.5x the uniform expectation
     assert hits_old / 200 >= 0.8                 # but old episodes stay interleaved (interference control)
     assert H.replay_schedule([], 3, rng) == []
+
+
+def test_dream_gate_keep_compress_forget():
+    import mgd_bio_homeo as HO
+    e = {"a": {"boost": 0.8, "n": 10, "rewarded": 1}, "b": {"boost": 0.8, "n": 10, "rewarded": 4}, "c": {"boost": 0.8, "n": 10, "rewarded": 9}, "d": {"boost": 0.8, "n": 2, "rewarded": 0}}
+    out, c = HO.dream_gate(e)
+    assert "a" not in out and abs(out["b"]["boost"] - 0.4) < 1e-9 and out["c"]["boost"] == 0.8 and "d" in out
+    assert c == {"keep": 2, "compress": 1, "forget": 1} and e["b"]["boost"] == 0.8

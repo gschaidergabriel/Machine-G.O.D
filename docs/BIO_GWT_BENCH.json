@@ -120,5 +120,24 @@
    },
    "verdict": "NULL"
   }
+ },
+ "B4b": {
+  "verdict": "PASS",
+  "seeds": "2000..2039",
+  "base": {
+   "table_size": 179.7,
+   "lockin_top1": 0.14466243851440164,
+   "spearman": 0.41040044493882094
+  },
+  "bio_no_gate": {
+   "table_size": 185.75,
+   "lockin_top1": 0.11792049562298235,
+   "spearman": 0.4003114571746385
+  },
+  "dream_gate": {
+   "table_size": 159.3,
+   "lockin_top1": 0.12552344894516895,
+   "spearman": 0.4118576195773081
+  }
  }
 }

@@ -12,10 +12,11 @@ Everything is SHADOW by default. Nothing is deployed to the live VM, nothing is 
 | B2b | Habituation, a=0.6 (labelled confirmatory re-run, new seeds) | PASS | ambient share 0.851 -> 0.022; rare hit 0.897 -> 0.915; critical hit 1.00 -> 0.99 | The value a=0.6 was chosen after seeing B2 (post hoc). Treat as "works when strong enough", not as an independent confirmation. |
 | B3 | Neuromodulated learning rate | NULL | swap accuracy 0.904 -> 0.917 (+0.013, needs +0.05); stationary 0.945 -> 0.944 | Stays shadow. |
 | B4 | Synaptic scaling + sleep downscaling | NULL | lock-in top-1 share 0.146 -> 0.118; Spearman 0.418 -> 0.432; table size 181 -> 187 | Lock-in and correlation improved but the table did not shrink, which the pre-registration required. |
+| B4b | Dream-style evidence gate (keep/compress/forget per entry by n and rewarded), after the Project-Frankenstein Dream Daemon; pre-registered before the run, fresh seeds 2000-2039, parameters fixed untuned | PASS | table size 179.7 -> 159.3 (B4 bio without gate: 185.8); lock-in 0.145 -> 0.126; Spearman 0.410 -> 0.412 | Fixed rule, not the daemon's learned gate; synthetic drift task. Lock-in gain is smaller than the no-gate bio path (0.118), the table-size criterion is what the gate fixes. |
 | B5 | Allostat (forecast alert) | PASS (synthetic) | median lead 8 steps; false alert rate 0.0 (100 breaching episodes) | On the real 1-min RAM series it does NOT transfer: 5 crossings, 31 alert episodes, precision 0.16, median lead 1 min. Exploratory, not in the verdict. |
 | B6 | ECA latch toy: V1 threshold penalty, V2 habituation | NULL | see section 5 | Toy of the latch only; the real `fas/eca.py` was not touched. |
 
-Honest reading: the only mechanisms with a measured engineering benefit are evidence integration over turns (B1) and a strong habituation term (B2b). Neuromodulation and homeostasis are unit-correct but show no pre-registered benefit. Allostasis works on synthetic ramps and not on the one real series I had.
+Honest reading: the only mechanisms with a measured engineering benefit are evidence integration over turns (B1), a strong habituation term (B2b) and, for the sleep step, a per-entry evidence gate that forgets (B4b). Neuromodulation (B3) is unit-correct but shows no pre-registered benefit; homeostasis alone (B4) did not shrink the table until the dream-style gate was added (B4b). Allostasis works on synthetic ramps and not on the one real series I had.
 
 ## 2. Gap analysis (old code vs biology)
 
@@ -30,9 +31,13 @@ Honest reading: the only mechanisms with a measured engineering benefit are evid
 | Health / load | reactive thresholds in `fas/world.py` | LABEL-ONLY | `Allostat`: Holt trend predictor with precision-weighted error. Shadow. |
 | Not built | amygdala dual-route appraisal, immune tolerance/resolution, STDP timing, criticality, spontaneous/default activity | open | see section 6 |
 
+## 2b. Dream Daemon note (Project-Frankenstein, `services/dream_daemon.py`, 1668 lines, read not run)
+
+Useful design points: sleep only after 20 min idle and CPU < 30%, 60 min/day budget, 6 h cooldown, three resumable interruptible phases (replay, synthesis, consolidation), E-PQ homeostasis pull toward targets (rate 0.15), memory boost +0.3 on replay-referenced items, decay 0.95, learned keep/compress/forget gate on >7-day-old unprotected memories (forget deletes). Taken into B4b: the evidence gate. Not taken: the idle/budget scheduling (my `SleepPressure` is a pressure model, not an idle detector), LLM synthesis phase, the learned gate.
+
 ## 3. What changed (files)
 
-- New modules (stdlib only, seeded, snapshot/restore): `guest/opt/mgd/mgd_bio_ignition.py`, `mgd_bio_habit.py`, `mgd_bio_neuromod.py`, `mgd_bio_homeo.py`, `mgd_bio_allostat.py`, glue `mgd_bio.py`.
+- New modules (stdlib only, seeded, snapshot/restore): `guest/opt/mgd/mgd_bio_ignition.py`, `mgd_bio_habit.py`, `mgd_bio_neuromod.py`, `mgd_bio_homeo.py` (incl. `dream_gate`), `mgd_bio_allostat.py`, glue `mgd_bio.py`.
 - Edited: `guest/opt/mgd/mgd_gwt.py` (+41 lines): `Store._bio_get/_bio_save` (kv key `bio`), habit prior composition in `cycle`, `out["bio"]`, neuromod alpha scaling and `bio.after_learn`/`bio.homeo` in `learn_candidates`.
 - Tests: `test_mgd_bio_{ignition,habit,neuromod,homeo,allostat,wiring}.py` (7+7+5+4+4+6), `tests/bio_check.sh`, bench `bio_bench.py`, ledger `GATES-BIO.md`.
 - Not touched: `entityos-mgd/guest/opt/mgd/mgd-gui.py`, voice files, the parent session's `fas/eca.py` and `experiments/`.
@@ -42,6 +47,7 @@ Rollback: nothing is deployed; to drop the work, delete the branch/worktree. In 
 
 ## 4. Verification evidence (run 2026-12-05 after the full bench)
 
+- B4b added after the main run: run separately (`b4b()`), merged into the JSON; the other entries come from the single full run.
 - `bash tests/bio_check.sh` -> `BIO_UNITS_OK` (all unit suites pass).
 - `pytest test_mgd_gwt*.py test_mgd_bio_*.py` -> 132 passed (old suites 99 + bio tests, incl. wiring).
 - Bench: `docs/BIO_GWT_BENCH.json` holds B1-B6 plus B2b and the real-series B5 data.

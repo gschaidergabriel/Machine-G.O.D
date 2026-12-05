@@ -69,3 +69,13 @@ V2 habituation of the repeated channel (`mgd_bio_habit`, a=0.6, tau_rec 30, stre
 Metrics: F = fires on `f` in 100 steps before `g`; L = steps from `g` onset to a fire attributed to `g` (None = never in 100); N = fires in the noisy-TV run.
 PASS(variant) iff 2 <= F <= 12 AND L <= 5 AND N <= N(V0) + 2. Else NULL; HARM iff N > N(V0) + 5.
 Clarifications made after the first B6 look (a toy artifact, criteria numbers unchanged): attribution is by SET (a fire counts for every channel with contribution >= 0.5 x the largest; the first version broke ties to `f`), and the re-arm threshold sits exactly on V2's asymptote (A -> 2.5 x 0.1 = 0.25), so a sensitivity run with re-arm 0.3 is reported next to the pre-registered 0.25.
+
+## Pre-registered B4b (added 2026-12-05 after reading the Project-Frankenstein Dream Daemon; written BEFORE the B4b run)
+
+Source idea (repo gschaidergabriel/Project-Frankenstein, `services/dream_daemon.py`, read by me, not run): sleep-analogue consolidation in three interruptible phases (replay, synthesis, consolidation) gated by idle time, a daily budget and a cooldown;
+consolidation boosts memories referenced by the replay and applies a keep / compress / forget gate (by age, access count, confidence) to old unprotected memories, where "forget" deletes. The daemon's gate is a learned network; mine is a fixed rule (caveat).
+Why it targets B4: B4 was NULL only because the table did not shrink (lock-in and correlation had improved). The B4 sleep step downscaled and pruned by magnitude only; it never used per-entry evidence (n, rewarded).
+Variant `dream`: the existing B4 bio path (scaling + replay + SHY downscale) plus `dream_gate(entries, min_n=4, forget_prec=0.25, compress_prec=0.45)` run once per sleep: for entries with n >= min_n, precision = rewarded/n; precision < forget_prec -> delete; < compress_prec -> boost *= 0.5; else keep.
+Parameters are fixed here and not tuned. Fresh seeds 2000..2039 (B4 used 0..39). Reported next to: baseline (no bio) and B4 bio (no gate) on the SAME seeds.
+Verdict rule identical to B4: PASS iff lock-in(dream) < lock-in(base) AND spearman(dream) >= spearman(base) - 0.02 AND table size(dream) < size(base). HARM iff spearman(dream) < spearman(base) - 0.10. Else NULL.
+Not claimed: that this equals the daemon's behaviour; a PASS only says a per-entry evidence gate fixes the table-size criterion in this synthetic drift task.
