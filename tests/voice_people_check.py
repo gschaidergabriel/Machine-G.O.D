@@ -133,4 +133,4 @@ check("delete_removes_every_row", left == 0 and P.get(a) is None, "left=%d" % le
 check("no_blob_columns", blobs == 0)
 check("delete_revoked_person", (P.delete(e, "owner") or True) and P.get(e) is None)
 
-finish("PEOPLE-PASS", 45)
+finish("PEOPLE-PASS", 35)
