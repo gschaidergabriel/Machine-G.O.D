@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""U14 acceptance: the real-model glue of the live voice server, pure parts only (models are loaded lazily; this check loads none).
+Run with the voice venv: ~/omega-voice/venv/bin/python tests/voice_run_check.py
+Unit under test: guest/opt/mgd/voice/run_server.py. Contract (importing it must NOT load any model or start any server):
+  pcm16_to_float(pcm_bytes) -> numpy float32 in [-1,1]
+  wav_bytes(x, sr) -> bytes of a valid mono 16-bit WAV (stdlib `wave` can read it back with the same sr and length)
+  viseme_track(x, sr, fps=25) -> list of {"t": seconds, "v": one of rest/closed/open/wide/round}; silence -> all "rest"; loud frames -> "open"/"wide"/"round"; t increasing
+  clean_reply(raw, max_sentences=2) -> str: strips markdown (*, #, backticks), quotes and a leading speaker label like "Antwort:", keeps at most max_sentences sentences, never empty for non-empty input
+  build_prompt(user_text, speaker, history) -> str containing the German persona line (the words "Machine God" and "kurz"), the last <= 6 history turns and the user text
+  default_speaker() -> {"id","role":"guest","face_verified":False,"source":"room"}   (no face verification is available here, so actions stay refused)
+  RUN_FLAG default path ends with "mgd/voice_blocked"
+Marker: VOICE-RUN-PASS
+"""
+import io
+import os
+import sys
+import wave
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from voice_common import load, check, finish  # noqa: E402
+
+try:
+    import numpy as np
+except ImportError as e:
+    print("FAIL numpy missing:", e)
+    sys.exit(1)
+rs = load("guest/opt/mgd/voice/run_server.py", "vrun")
+x = rs.pcm16_to_float(np.array([0, 16384, -16384, 32767], dtype="<i2").tobytes())
+check("pcm_to_float", x.dtype == np.float32 and abs(x[1] - 0.5) < 1e-3 and abs(x[2] + 0.5) < 1e-3 and x.max() <= 1.0)
+sr = 22050
+sig = (0.5 * np.sin(2 * np.pi * 220 * np.arange(sr) / sr)).astype(np.float32)
+w = rs.wav_bytes(sig, sr)
+with wave.open(io.BytesIO(w)) as f:
+    check("wav_valid", f.getframerate() == sr and f.getnchannels() == 1 and f.getsampwidth() == 2 and f.getnframes() == len(sig))
+tr = rs.viseme_track(np.zeros(sr, dtype=np.float32), sr)
+check("silence_is_rest", tr and all(v["v"] == "rest" for v in tr) and all(a["t"] < b["t"] for a, b in zip(tr, tr[1:])))
+tl = rs.viseme_track(sig, sr)
+check("loud_opens_mouth", sum(v["v"] != "rest" for v in tl) > 0.7 * len(tl) and {v["v"] for v in tl} <= {"rest", "closed", "open", "wide", "round"})
+check("viseme_rate", 20 <= len(tl) <= 30)
+c = rs.clean_reply('**Antwort:** "Mir geht es gut, danke. Und dir? Ich hoffe auch gut." `x`')
+check("clean_strips_markup", "*" not in c and "`" not in c and not c.startswith("Antwort") and not c.startswith('"'), c)
+check("clean_two_sentences", c.count("?") + c.count(".") <= 2, c)
+check("clean_never_empty", rs.clean_reply("ok") == "ok" and rs.clean_reply("**Hallo**") == "Hallo")
+p = rs.build_prompt("wie spät ist es", rs.default_speaker(), [("user", "hi"), ("assistant", "hallo")] * 6)
+check("prompt_parts", "Machine God" in p and "kurz" in p and "wie spät ist es" in p and p.count("hallo") <= 6, p[:200])
+sp = rs.default_speaker()
+check("default_speaker_is_guest", sp["role"] == "guest" and sp["face_verified"] is False and sp["source"] == "room")
+check("flag_path", rs.RUN_FLAG.replace("\\", "/").endswith("mgd/voice_blocked"))
+finish("VOICE-RUN-PASS", 11)
