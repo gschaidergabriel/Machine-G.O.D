@@ -238,6 +238,7 @@ function updateOutputLevel(level) { outputLevel = Math.min(1, level); }
 
 async function playAudio(base64Wav) {
 try {
+await fillerDone;
 const binary = atob(base64Wav);
 const bytes = new Uint8Array(binary.length);
 for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -333,14 +334,32 @@ document.getElementById('yes').addEventListener('click', () => answerAction(true
 document.getElementById('no').addEventListener('click', () => answerAction(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && pendingAction) answerAction(false); });
 
+let fillerDone = Promise.resolve(), fillerTimer = null;
+function playFiller() {   // a short spoken "Hm." / "Moment." so the wait is not silent; the real answer waits until it has ended
+fillerDone = (async () => {
+try {
+const r = await fetch('/filler?n=' + Math.floor(Math.random() * 4));
+if (!r.ok) return;
+const ab = await r.arrayBuffer();
+if (!playCtx || playCtx.state === 'closed') playCtx = new (window.AudioContext || window.webkitAudioContext)();
+await playCtx.resume();
+const buf = await playCtx.decodeAudioData(ab);
+const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(playCtx.destination);
+await new Promise(res => { src.onended = res; src.start(); });
+} catch (e) {}
+})();
+}
+
 function sendUtterance(frames, rate) {
 setState(STATES.THINKING);
+fillerTimer = setTimeout(() => { if (currentState === STATES.THINKING) playFiller(); }, 600);
 let totalLen = 0; for (const b of frames) totalLen += b.length;
 const int16 = new Int16Array(totalLen);
 let o = 0;
 for (const b of frames) for (let i = 0; i < b.length; i++) { const v = Math.max(-1, Math.min(1, b[i])); int16[o++] = v < 0 ? v * 32768 : v * 32767; }
 const resampled = resampleTo16k(int16, rate);
 postTurn(resampled).then(data => {
+clearTimeout(fillerTimer);
 if (data && data.heard) log('You: ' + data.heard, 'heard');
 if (data && data.reply) log('Machine: ' + data.reply, 'spoken');
 if (data && data.action) showAction(data.action);

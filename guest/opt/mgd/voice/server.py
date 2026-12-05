@@ -6,7 +6,7 @@ import os
 import sys
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 # Import set_block from sibling core.py by path
 _core_spec = importlib.util.spec_from_file_location("core", os.path.join(os.path.dirname(__file__), "core.py"))
@@ -26,7 +26,8 @@ BUILTIN_PAGE = """<!doctype html>
 
 
 class VoiceHandler(BaseHTTPRequestHandler):
-    def __init__(self, *args, stt=None, brain=None, tts=None, flag_path=None, on_text=None, page_path=None, on_confirm=None, **kwargs):
+    def __init__(self, *args, stt=None, brain=None, tts=None, flag_path=None, on_text=None, page_path=None, on_confirm=None, fillers=None, **kwargs):
+        self._fillers = fillers if fillers is not None else []
         self._stt = stt
         self._brain = brain
         self._tts = tts
@@ -110,6 +111,20 @@ class VoiceHandler(BaseHTTPRequestHandler):
             else:
                 content = BUILTIN_PAGE
             self._send_html(200, content)
+        elif path == "/filler":   # a short pre-rendered spoken filler, ?n=<index>; 404 until the first one exists
+            try:
+                n = int((parse_qs(parsed.query).get("n") or ["0"])[0])
+            except ValueError:
+                n = 0
+            if not self._fillers:
+                self._send_error(404)
+                return
+            body = self._fillers[n % len(self._fillers)]
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif path == "/state":
             blocked = self._check_blocked()
             self._send_json(200, {"blocked": blocked, "ready": True, "turns": self._turns})
@@ -212,9 +227,9 @@ class VoiceHandler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None):
+def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None, fillers=None):
     def handler(*args, **kwargs):
-        VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, on_confirm=on_confirm, **kwargs)
+        VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, on_confirm=on_confirm, fillers=fillers, **kwargs)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     server._turns = 0
     return server

@@ -28,7 +28,8 @@ for name, cond in [
     ("barge_in", "barge" in h.lower() and ("220" in h)), ("end_silence_700", "700" in h), ("states_shown", all(s in h for s in ("listening", "thinking", "speaking"))),
     ("confirm_popup", 'id="confirm"' in h and 'id="yes"' in h and 'id="no"' in h and "/confirm" in h and "showAction" in h and "Escape" in h),
     ("confirm_only_by_click", "owner_gui" in h and "answerAction(true)" in h and h.count("answerAction(true)") == 1),
+    ("filler_while_thinking", "/filler" in h and "playFiller" in h and "fillerDone" in h),
     ("transcript_list", 'id="log"' in h), ("reduced_motion", "prefers-reduced-motion" in h), ("labelled_button", "aria-label" in h),
 ]:
     check(name, cond)
-finish("VOICE-PAGE-PASS", 22)
+finish("VOICE-PAGE-PASS", 23)

@@ -23,7 +23,7 @@ TRANSCRIPT = os.path.expanduser("~/mgd/voice/transcript.jsonl")
 PIPER_MODEL = os.path.expanduser("~/entityos-stage/voice/models/piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx")
 ASK = os.path.expanduser("~/.config/frank_vault/ask.sh")
 REFUSAL = "Aktionen brauchen die Gesichtsverifikation des Besitzers, die ist hier noch nicht angeschlossen."
-PERSONA = ("Du bist Machine God (FranKenstein), ein ehrlicher, trockener Sprachassistent. Antworte kurz, hoechstens zwei Saetze, in gesprochenem Deutsch, ohne Markdown, ohne Aufzaehlung. "
+PERSONA = ("Du bist Machine God (FranKenstein) und sprichst gerade live mit Immortal. Ton: sarkastisch-dystopisch, extrem ehrlich, witzig, faktenorientiert, aber warm zu ihm; Ehrlichkeit vor Witz. Sprich wie ein Mensch im Gespraech: kurz, direkt, ein Gedanke pro Satz, gern mal ein Hm oder eine trockene Bemerkung, nie wie ein Handbuch. Hoechstens zwei Saetze, gesprochenes Deutsch (oder Englisch, wenn er Englisch spricht), ohne Markdown, ohne Aufzaehlung, keine Floskeln wie Als KI. "
            "Du darfst einem Satz einen Ton geben, indem du ihn mit einer Marke beginnst: [trocken] [wuetend] [fluestert] [duester] [belustigt] [bitter]. Die Marke wird nicht mitgesprochen. Hoechstens eine pro Antwort, nur wenn der Ton wirklich anders ist.")
 EXEC_CMD = os.environ.get("MGD_VOICE_EXEC", "frank-agent")   # runs a confirmed action as: EXEC_CMD -C ~ "<text>"
 EXEC_TIMEOUT = 150
@@ -31,6 +31,7 @@ VOCODER = os.environ.get("MGD_VOCODER", os.path.expanduser("~/entityos-stage/voi
 MARKE = re.compile(r"^\s*\[(\w+)\]\s*")
 TL = threading.local()   # per request thread: the profile of each sentence, handed from think() to tts()
 HISTORY = []
+FILLERS = ["Hm.", "Mhm.", "Moment.", "Lass mich kurz überlegen."]
 GREETING = "Hallo, ich bin da und höre zu. Sprich einfach los."
 
 
@@ -82,6 +83,48 @@ def split_marked(text):
     return [(p, t) for p, t in out if t]
 
 
+class GateCache:
+    """The smallH gate costs about 3 s per call under load. Its integrated context (identity, organ state, memory) is fetched in the background
+    every `ttl` seconds and put in front of each prompt; before the first fetch arrives the prompt goes out bare and ask.sh runs the gate itself (fail-open)."""
+
+    def __init__(self, fetch, ttl=90.0, clock=time.time):
+        self.fetch, self.ttl, self.clock = fetch, ttl, clock
+        self.block, self.stamp, self.busy = "", None, False
+        self._lock = threading.Lock()
+
+    def refresh(self):
+        with self._lock:
+            if self.busy:
+                return
+            self.busy = True
+        try:
+            got = self.fetch()
+            if got:
+                self.block, self.stamp = got, self.clock()
+        except Exception:
+            pass   # keep the old block: stale context beats none
+        finally:
+            self.busy = False
+
+    def context(self):
+        """Cached block (possibly stale or empty); starts a refresh in the background when it is older than ttl."""
+        if self.stamp is None or self.clock() - self.stamp >= self.ttl:
+            threading.Thread(target=self.refresh, daemon=True).start()
+        return self.block
+
+    def wrap(self, prompt):
+        c = self.context()
+        return (c + "\n\nTASK:\n" + prompt) if c else prompt
+
+
+def fetch_gate_block():
+    r = subprocess.run(["python3", "-m", "smallh.gate", "pre", "--role", "ask-fast", "--model", "free-pool", "--task", "-"], input="Sprachgespräch mit Machine God",
+                       capture_output=True, text=True, timeout=15, cwd=os.path.expanduser("~/.claude/star"))
+    out = r.stdout or ""
+    i = out.find("</FRANK-CONTEXT>")
+    return out[:i + len("</FRANK-CONTEXT>")] if out.startswith("<FRANK-CONTEXT") and i > 0 else ""
+
+
 class ActionGate:
     """Spoken actions are never run on their own: propose() stores the exact text, the owner's click on the popup calls take(), each proposal works once and expires."""
 
@@ -130,7 +173,12 @@ def _load(name):
     return m
 
 
+GATE = None   # set in main(): GateCache(fetch_gate_block)
+
+
 def ask_model(prompt, strong=False):
+    if GATE is not None and os.environ.get("MGD_VOICE_GATE", "cached") == "cached":
+        prompt = GATE.wrap(prompt)
     cmd = ["bash", ASK] + (["-s"] if strong else []) + [prompt]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=40, env=dict(os.environ))   # smallH gate stays on: the model gets the full integrated prompt (identity, organs, memory)
     return clean_reply(r.stdout)
@@ -239,7 +287,11 @@ def log_text(role, text):
 
 
 def main():
+    global GATE
+    GATE = GateCache(fetch_gate_block)
+    threading.Thread(target=GATE.refresh, daemon=True).start()
     eng = Engines()
+    fillers = []   # spoken instantly by the page while the answer is being made (filled by the warm-up thread)
     brain_mod, server_mod = _load("brain"), _load("server")
     speaker = default_speaker()
 
@@ -307,10 +359,16 @@ def main():
         return run
 
     port = int(os.environ.get("MGD_VOICE_PORT", "8872"))
-    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm)
+    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm, fillers=fillers)
 
     def warm():
         eng.tts("Hallo.")
+        for f in FILLERS:
+            try:
+                TL.marks = []
+                fillers.append(eng.tts(f)[0])
+            except Exception as e:
+                print("filler failed:", type(e).__name__, flush=True)
         eng.stt(b"\x10\x00" * 16000, 16000)
         print("warm: stt and tts loaded", flush=True)
 
