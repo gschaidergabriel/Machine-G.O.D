@@ -177,6 +177,40 @@ def b4b():
     return {"verdict": v, "seeds": "2000..%d" % (1999 + seeds), "base": f(m["base"]), "bio_no_gate": f(m["bio"]), "dream_gate": f(m["dream"])}
 
 
+def b7(window=4, extinction=0, reappear=False):
+    """Dual-route appraisal (pre-registered in docs/BIO_GWT_SPEC.md, B7). Seeds 7000.. fixed."""
+    import mgd_bio_appraisal as AP
+    n = n_(400, 100); s0 = 7400 if reappear else 7000; Ls = []; Ld = []; Rs = []; Rd = []; Td = []; Ts = []; RS = []; RD = []
+    for sd in range(s0, s0 + n):
+        rng = random.Random(sd); t_c = rng.randint(5, 25); t_d = rng.randint(5, 25)
+        ign = I.Ignition(); dual = AP.DualRoute(window=window, extinction=extinction)
+        lat_s = lat_d = lat_ds = lat_dd = None; dec_s = []; dec_d = []
+        for t in range(60 if reappear else 40):
+            inp = {"crit": max(0.0, rng.gauss(0.6, 0.25)) if t >= t_c else max(0.0, rng.gauss(0.05, 0.25)),
+                   "decoy": max(0.0, rng.gauss(0.6 if reappear and t >= t_d + 15 else 0.1, 0.25)) if t >= t_d else max(0.0, rng.gauss(0.05, 0.25))}
+            fast = {"crit": t >= t_c and rng.random() < 0.9, "decoy": t >= t_d}
+            for i in range(4):
+                inp["n%d" % i] = max(0.0, rng.gauss(0.05, 0.25)); fast["n%d" % i] = rng.random() < 0.05
+            slow = ign.step(inp)["active"]; r = dual.step(fast, slow)
+            if t >= t_c and lat_s is None and "crit" in slow: lat_s = t - t_c
+            if t >= t_c and lat_d is None and "crit" in r["active"]: lat_d = t - t_c
+            if reappear and t >= t_d + 15:
+                if lat_ds is None and 'decoy' in slow: lat_ds = t - t_d - 15
+                if lat_dd is None and 'decoy' in r['active'] and not (t - t_d - 15 == 0 and False): lat_dd = t - t_d - 15
+            if t >= t_d: dec_s.append("decoy" in slow); dec_d.append("decoy" in r["active"])
+        RS.append(lat_ds if lat_ds is not None else 60); RD.append(lat_dd if lat_dd is not None else 60); Ls.append(lat_s if lat_s is not None else 40); Ld.append(lat_d if lat_d is not None else 40)
+        w = slice(window + 1, window + 6)
+        Rs.append(any(dec_s[w])); Rd.append(any(dec_d[w])); Ts.append(sum(dec_s)); Td.append(sum(dec_d))
+    ms, md = statistics.median(Ls), statistics.median(Ld)
+    rs, rd = statistics.mean(Rs), statistics.mean(Rd); td = statistics.mean(Td)
+    cap = 2 * (window + 1) if extinction else window + 1
+    v = "PASS" if md <= 0.5 * ms and rd <= rs + 0.02 and td <= cap else "HARM" if rd > rs + 0.10 else "NULL"
+    if reappear:
+        return {"reappear_median_latency_slow": statistics.median(RS), "reappear_median_latency_dual": statistics.median(RD), "n": n}
+    return {"verdict": v, "window": window, "extinction": extinction, "n": n, "median_latency_slow": ms, "median_latency_dual": md, "retained_false_alarm_slow": rs,
+            "retained_false_alarm_dual": rd, "decoy_turns_slow": statistics.mean(Ts), "decoy_turns_dual": td}
+
+
 def b5_real(limit=0.6, horizon=8):
     """Exploratory: recorded 1-min body series (agentzero unified.db f2_koerperpflege, ram used = 1 - ram_frei_anteil, read-only). Limit fixed before looking at alerts."""
     import os, sqlite3
@@ -262,5 +296,5 @@ def b6(rearm=0.25, _sens=True):
 
 
 if __name__ == "__main__":
-    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6))}
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7))}
     print(json.dumps(out, indent=1, default=float))

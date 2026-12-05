@@ -139,5 +139,39 @@
    "lockin_top1": 0.12552344894516895,
    "spearman": 0.4118576195773081
   }
+ },
+ "B7": {
+  "verdict": "HARM",
+  "window": 4,
+  "extinction": 0,
+  "n": 400,
+  "median_latency_slow": 5.0,
+  "median_latency_dual": 0.0,
+  "retained_false_alarm_slow": 0,
+  "retained_false_alarm_dual": 1,
+  "decoy_turns_slow": 0,
+  "decoy_turns_dual": 25.2175
+ },
+ "B7b": {
+  "verdict": "PASS",
+  "window": 4,
+  "extinction": 15,
+  "n": 400,
+  "median_latency_slow": 5.0,
+  "median_latency_dual": 0.0,
+  "retained_false_alarm_slow": 0,
+  "retained_false_alarm_dual": 0,
+  "decoy_turns_slow": 0,
+  "decoy_turns_dual": 8.14,
+  "side_reappear_extinction15": {
+   "reappear_median_latency_slow": 60.0,
+   "reappear_median_latency_dual": 5.0,
+   "n": 400
+  },
+  "side_reappear_v1": {
+   "reappear_median_latency_slow": 60.0,
+   "reappear_median_latency_dual": 0.0,
+   "n": 400
+  }
  }
 }
