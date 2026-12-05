@@ -1,0 +1,192 @@
+"""Machine God live voice server (U12). Stdlib only; no model loads."""
+import base64
+import importlib.util
+import json
+import os
+import sys
+import threading
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse
+
+# Import set_block from sibling core.py by path
+_core_spec = importlib.util.spec_from_file_location("core", os.path.join(os.path.dirname(__file__), "core.py"))
+_core = importlib.util.module_from_spec(_core_spec)
+_core_spec.loader.exec_module(_core)
+set_block = _core.set_block
+
+
+BUILTIN_PAGE = """<!doctype html>
+<html>
+<head><title>Machine God</title></head>
+<body>
+<button id="mic">Machine God</button>
+</body>
+</html>
+"""
+
+
+class VoiceHandler(BaseHTTPRequestHandler):
+    def __init__(self, *args, stt=None, brain=None, tts=None, flag_path=None, on_text=None, page_path=None, **kwargs):
+        self._stt = stt
+        self._brain = brain
+        self._tts = tts
+        self._flag_path = flag_path
+        self._on_text = on_text
+        self._page_path = page_path
+        self._lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
+    @property
+    def _turns(self):
+        return self.server._turns
+
+    @_turns.setter
+    def _turns(self, value):
+        self.server._turns = value
+
+    def _check_blocked(self):
+        return os.path.exists(self._flag_path)
+
+    def _send_json(self, status, data):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        body = json.dumps(data).encode()
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_html(self, status, content):
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html")
+        body = content.encode()
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_error(self, status, message=None):
+        if message:
+            self._send_json(status, {"error": message})
+        else:
+            self.send_response(status)
+            self.end_headers()
+
+    def _read_body(self, max_size=20 * 1024 * 1024):
+        cl = self.headers.get("Content-Length")
+        if cl is None:
+            return b""
+        length = int(cl)
+        if length > max_size:
+            # Read and discard to allow client to finish
+            remaining = length
+            chunk_size = 64 * 1024
+            while remaining > 0:
+                chunk = self.rfile.read(min(chunk_size, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            raise ValueError("oversize")
+        return self.rfile.read(length)
+
+    def _check_host_for_block(self):
+        host = self.headers.get("Host", "")
+        host_no_port = host.split(":")[0]
+        return host_no_port in ("127.0.0.1", "localhost")
+
+    def _check_actor_owner_gui(self):
+        return self.headers.get("X-Actor") == "owner_gui"
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/":
+            if self._page_path and os.path.exists(self._page_path):
+                try:
+                    with open(self._page_path, "r") as f:
+                        content = f.read()
+                except Exception:
+                    content = BUILTIN_PAGE
+            else:
+                content = BUILTIN_PAGE
+            self._send_html(200, content)
+        elif path == "/state":
+            blocked = self._check_blocked()
+            self._send_json(200, {"blocked": blocked, "ready": True, "turns": self._turns})
+        else:
+            self._send_error(404)
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/block":
+            if not self._check_host_for_block() or not self._check_actor_owner_gui():
+                self._send_error(403)
+                return
+            try:
+                body = self._read_body()
+                data = json.loads(body) if body else {}
+                blocked = bool(data.get("blocked", False))
+                set_block(self._flag_path, blocked, "owner_gui")
+                self._send_json(200, {"blocked": blocked})
+            except Exception as e:
+                self._send_error(502, str(e))
+        elif path in ("/turn", "/text"):
+            if self._check_blocked():
+                self._send_error(403, "voice_blocked")
+                return
+            try:
+                body = self._read_body()
+                if path == "/turn":
+                    sr = int(self.headers.get("X-Sample-Rate", "16000"))
+                    heard = self._stt(body, sr) if body else ""
+                    if not heard:
+                        self._send_json(200, {"heard": "", "reply": "", "status": "", "audio_b64": "", "visemes": []})
+                        return
+                else:
+                    data = json.loads(body) if body else {}
+                    heard = data.get("text", "")
+
+                if self._on_text:
+                    self._on_text("user", heard)
+
+                brain_result = self._brain(heard, "user")
+                reply = brain_result.get("reply", "")
+                status = brain_result.get("status", "")
+
+                if self._on_text:
+                    self._on_text("assistant", reply)
+
+                audio_bytes, visemes = self._tts(reply)
+                audio_b64 = base64.b64encode(audio_bytes).decode()
+
+                with self._lock:
+                    self._turns += 1
+
+                self._send_json(200, {
+                    "heard": heard,
+                    "reply": reply,
+                    "status": status,
+                    "audio_b64": audio_b64,
+                    "visemes": visemes
+                })
+            except ValueError as e:
+                if str(e) == "oversize":
+                    self._send_error(413)
+                else:
+                    self._send_error(502, str(e))
+            except Exception as e:
+                self._send_error(502, str(e))
+        else:
+            self._send_error(404)
+
+    def log_message(self, format, *args):
+        pass
+
+
+def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None):
+    def handler(*args, **kwargs):
+        VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, **kwargs)
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server._turns = 0
+    return server
