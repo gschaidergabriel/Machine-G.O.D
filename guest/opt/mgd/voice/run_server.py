@@ -25,6 +25,8 @@ ASK = os.path.expanduser("~/.config/frank_vault/ask.sh")
 REFUSAL = "Aktionen brauchen die Gesichtsverifikation des Besitzers, die ist hier noch nicht angeschlossen."
 PERSONA = ("Du bist Machine God (FranKenstein), ein ehrlicher, trockener Sprachassistent. Antworte kurz, hoechstens zwei Saetze, in gesprochenem Deutsch, ohne Markdown, ohne Aufzaehlung. "
            "Du darfst einem Satz einen Ton geben, indem du ihn mit einer Marke beginnst: [trocken] [wuetend] [fluestert] [duester] [belustigt] [bitter]. Die Marke wird nicht mitgesprochen. Hoechstens eine pro Antwort, nur wenn der Ton wirklich anders ist.")
+EXEC_CMD = os.environ.get("MGD_VOICE_EXEC", "frank-agent")   # runs a confirmed action as: EXEC_CMD -C ~ "<text>"
+EXEC_TIMEOUT = 150
 VOCODER = os.environ.get("MGD_VOCODER", os.path.expanduser("~/entityos-stage/voice/vocoder.py"))
 MARKE = re.compile(r"^\s*\[(\w+)\]\s*")
 TL = threading.local()   # per request thread: the profile of each sentence, handed from think() to tts()
@@ -80,8 +82,28 @@ def split_marked(text):
     return [(p, t) for p, t in out if t]
 
 
+class ActionGate:
+    """Spoken actions are never run on their own: propose() stores the exact text, the owner's click on the popup calls take(), each proposal works once and expires."""
+
+    def __init__(self, clock=time.time, ttl=180.0, makeid=None):
+        self.clock, self.ttl, self.items = clock, ttl, {}
+        self.makeid = makeid or (lambda: os.urandom(4).hex())
+
+    def propose(self, text):
+        now = self.clock()
+        self.items = {k: v for k, v in self.items.items() if now - v[1] < self.ttl}
+        aid = self.makeid()
+        self.items[aid] = (text, now)
+        return aid
+
+    def take(self, aid):
+        """The proposed text, once; None if unknown, used or expired."""
+        item = self.items.pop(aid, None)
+        return item[0] if item and self.clock() - item[1] < self.ttl else None
+
+
 def clean_reply(raw, max_sentences=2):
-    s = re.sub(r"[*#`_]+", "", raw or "")
+    s = re.sub(r"[*#`]+", "", raw or "")
     s = re.sub(r"^\s*(antwort|answer|machine god|assistant)\s*:\s*", "", s, flags=re.I)
     s = re.sub(r'["“”„]', "", s).strip()
     sents = split_sentences(s)
@@ -228,11 +250,44 @@ def main():
         return {"text": ask_model(build_prompt(text, speaker, HISTORY), strong=True), "confidence": 0.8}
 
     brain = brain_mod.Brain(fast, strong, lambda text: REFUSAL)
+    gate = ActionGate()
+
+    def execute(text):
+        r = subprocess.run([EXEC_CMD, "-C", os.path.expanduser("~"), text], capture_output=True, text=True, timeout=EXEC_TIMEOUT)
+        return r.returncode, ((r.stdout or "") + (r.stderr or "")).strip()
+
+    def on_confirm(aid, approve):
+        text = gate.take(aid)
+        if text is None:
+            return {"reply": "Diese Bestätigung ist abgelaufen oder schon benutzt.", "status": "expired"}
+        if not approve:
+            log_text("action", "cancelled by owner: " + text)
+            return {"reply": "Abgebrochen.", "status": "cancelled"}
+        log_text("action", "approved by owner click: " + text)
+        try:
+            rc, out = execute(text)
+        except subprocess.TimeoutExpired:
+            log_text("action", "timeout after %ds: %s" % (EXEC_TIMEOUT, text))
+            return {"reply": "Das dauert zu lange, ich habe abgebrochen.", "status": "failed"}
+        except Exception as e:
+            log_text("action", "executor error %s: %s" % (type(e).__name__, text))
+            return {"reply": "Ich konnte es nicht starten.", "status": "failed"}
+        log_text("action", "result rc=%d: %s" % (rc, out[-300:]))
+        said = clean_reply(out.splitlines()[-1] if out else "", 2)
+        return {"reply": said or ("Erledigt." if rc == 0 else "Das hat nicht geklappt."), "status": "done" if rc == 0 else "failed"}
 
     def think(text, spk):
         if text == "[start]":
             TL.marks = []
             return {"reply": GREETING, "status": "greeting"}
+        if brain_mod.intent(text) == "action":   # needs the owner's click on the popup: no face check here, the click is the verification
+            aid = gate.propose(text)
+            TL.marks = []
+            try:
+                subprocess.Popen(["notify-send", "Machine God: Aktion bestätigen", text], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+            return {"reply": "Das ist eine Aktion. Bestätige sie im Fenster.", "status": "confirm", "action": {"id": aid, "text": text, "how": "frank-agent"}}
         r = brain.reply(text, speaker)
         marked = split_marked(r.get("text") or "")
         TL.marks = [p for p, _ in marked]
@@ -252,7 +307,7 @@ def main():
         return run
 
     port = int(os.environ.get("MGD_VOICE_PORT", "8872"))
-    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"))
+    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm)
 
     def warm():
         eng.tts("Hallo.")

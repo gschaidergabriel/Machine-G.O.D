@@ -26,13 +26,14 @@ BUILTIN_PAGE = """<!doctype html>
 
 
 class VoiceHandler(BaseHTTPRequestHandler):
-    def __init__(self, *args, stt=None, brain=None, tts=None, flag_path=None, on_text=None, page_path=None, **kwargs):
+    def __init__(self, *args, stt=None, brain=None, tts=None, flag_path=None, on_text=None, page_path=None, on_confirm=None, **kwargs):
         self._stt = stt
         self._brain = brain
         self._tts = tts
         self._flag_path = flag_path
         self._on_text = on_text
         self._page_path = page_path
+        self._on_confirm = on_confirm
         self._lock = threading.Lock()
         super().__init__(*args, **kwargs)
 
@@ -131,6 +132,27 @@ class VoiceHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"blocked": blocked})
             except Exception as e:
                 self._send_error(502, str(e))
+        elif path == "/confirm" and self._on_confirm:
+            # the owner's click on the popup: same guards as /block (local Host, header X-Actor owner_gui), and never while blocked
+            if not self._check_host_for_block() or not self._check_actor_owner_gui():
+                self._send_error(403)
+                return
+            if self._check_blocked():
+                self._send_error(403, "voice_blocked")
+                return
+            try:
+                data = json.loads(self._read_body() or b"{}")
+                res = self._on_confirm(str(data.get("id", "")), bool(data.get("approve", False)))
+                reply = res.get("reply", "")
+                if self._on_text and reply:
+                    self._on_text("assistant", reply)
+                audio_bytes, visemes = self._tts(reply) if reply else (b"", [])
+                self._send_json(200, {"heard": "", "reply": reply, "status": res.get("status", ""),
+                                      "audio_b64": base64.b64encode(audio_bytes).decode(), "visemes": visemes})
+            except ValueError as e:
+                self._send_error(413 if str(e) == "oversize" else 502, None if str(e) == "oversize" else str(e))
+            except Exception as e:
+                self._send_error(502, str(e))
         elif path in ("/turn", "/text"):
             if not self._check_host_for_block():  # DNS-rebinding guard: only a page served from this host may talk
                 self._send_error(403)
@@ -166,13 +188,16 @@ class VoiceHandler(BaseHTTPRequestHandler):
                 with self._lock:
                     self._turns += 1
 
-                self._send_json(200, {
+                out = {
                     "heard": heard,
                     "reply": reply,
                     "status": status,
                     "audio_b64": audio_b64,
                     "visemes": visemes
-                })
+                }
+                if brain_result.get("action"):
+                    out["action"] = brain_result["action"]
+                self._send_json(200, out)
             except ValueError as e:
                 if str(e) == "oversize":
                     self._send_error(413)
@@ -187,9 +212,9 @@ class VoiceHandler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None):
+def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None):
     def handler(*args, **kwargs):
-        VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, **kwargs)
+        VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, on_confirm=on_confirm, **kwargs)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     server._turns = 0
     return server

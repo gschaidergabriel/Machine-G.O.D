@@ -37,6 +37,14 @@ h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
 #send:disabled{opacity:0.5;cursor:not-allowed}
 #level{width:240px;height:8px;background:var(--steel);border:1px solid var(--border);border-radius:4px;margin:0 0 12px;overflow:hidden}
 #level i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+#confirm{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:10}
+#confirm.open{display:flex}
+#confirm .box{background:var(--steel);border:2px solid var(--accent);border-radius:12px;padding:20px 24px;max-width:460px;width:90%}
+#confirm h2{margin:0 0 8px;font-size:1rem}
+#confirm pre{white-space:pre-wrap;word-break:break-word;margin:0 0 16px;padding:10px;background:rgba(0,0,0,.4);border-radius:8px;font-size:.95rem}
+#confirm .row{display:flex;gap:10px;justify-content:flex-end}
+#confirm button{padding:10px 18px;border-radius:8px;border:1px solid var(--border);background:var(--steel);color:inherit;font-size:.95rem;cursor:pointer}
+#confirm #yes{border-color:var(--accent);font-weight:bold}
 #log{list-style:none;padding:0;margin:16px 0 0;width:100%;max-width:480px;max-height:300px;overflow-y:auto}
 #log li{padding:8px 12px;margin-bottom:6px;background:var(--steel);border:1px solid var(--border);border-radius:8px;font-size:0.85rem;line-height:1.4;animation:fadeIn 0.2s ease}
 #log .heard{border-left:3px solid var(--accent)}
@@ -57,6 +65,7 @@ h1{font-size:1.5rem;font-weight:600;margin:0 0 24px;letter-spacing:0.02em}
 <div id="block-wrap"><input type="checkbox" id="block" aria-label="Block mode"><span id="block-label">Block</span></div>
 <div id="typed-wrap"><input type="text" id="typed" placeholder="Type a message..." aria-label="Text fallback"><button id="send" type="button">Send</button></div>
 <ul id="log"></ul>
+<div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-h"><div class="box"><h2 id="confirm-h">Aktion bestätigen</h2><pre id="confirm-text"></pre><div id="confirm-how" style="font-size:.8rem;color:var(--muted);margin-bottom:12px"></div><div class="row"><button id="no" type="button">Abbrechen</button><button id="yes" type="button">Ausführen</button></div></div></div>
 <script>
 // VOICE-PAGE-PASS
 (() => {
@@ -297,6 +306,33 @@ if (total >= MIN_UTTERANCE_MS) sendUtterance(frames, rate);
 }
 }
 
+let pendingAction = null;
+function showAction(a) {
+pendingAction = a;
+document.getElementById('confirm-text').textContent = a.text;
+document.getElementById('confirm-how').textContent = 'Wird nur ausgeführt, wenn du auf "Ausführen" klickst. Ausführung: ' + (a.how || 'Agent');
+document.getElementById('confirm').classList.add('open');
+document.getElementById('yes').focus();
+}
+function hideAction() { pendingAction = null; document.getElementById('confirm').classList.remove('open'); }
+async function answerAction(approve) {
+const a = pendingAction; if (!a) return;
+hideAction();
+log(approve ? 'Confirmed: ' + a.text : 'Cancelled', 'system');
+setState(STATES.THINKING);
+try {
+const res = await fetch('/confirm', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Actor': 'owner_gui'}, body: JSON.stringify({id: a.id, approve})});
+if (res.status === 403) { log('blocked', 'system'); setState(STATES.BLOCKED); stopListening(); return; }
+if (!res.ok) throw new Error('HTTP ' + res.status);
+const data = await res.json();
+if (data.reply) log('Machine: ' + data.reply, 'spoken');
+if (data.audio_b64) playAudio(data.audio_b64); else setState(isListening ? STATES.LISTENING : STATES.IDLE);
+} catch (e) { log('Error: ' + e.message, 'system'); setState(isListening ? STATES.LISTENING : STATES.IDLE); }
+}
+document.getElementById('yes').addEventListener('click', () => answerAction(true));
+document.getElementById('no').addEventListener('click', () => answerAction(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && pendingAction) answerAction(false); });
+
 function sendUtterance(frames, rate) {
 setState(STATES.THINKING);
 let totalLen = 0; for (const b of frames) totalLen += b.length;
@@ -307,6 +343,7 @@ const resampled = resampleTo16k(int16, rate);
 postTurn(resampled).then(data => {
 if (data && data.heard) log('You: ' + data.heard, 'heard');
 if (data && data.reply) log('Machine: ' + data.reply, 'spoken');
+if (data && data.action) showAction(data.action);
 if (data && data.audio_b64) playAudio(data.audio_b64);
 else if (currentState === STATES.THINKING) setState(isListening ? STATES.LISTENING : STATES.IDLE);
 });
@@ -362,6 +399,7 @@ log('You: ' + text, 'heard');
 const data = await postText(text);
 if (data) {
 if (data.reply) log('Machine: ' + data.reply, 'spoken');
+if (data.action) showAction(data.action);
 if (data.audio_b64) playAudio(data.audio_b64);
 }
 });

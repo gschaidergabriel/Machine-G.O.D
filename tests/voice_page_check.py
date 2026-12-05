@@ -26,7 +26,9 @@ for name, cond in [
     ("decodes_reply", "audio_b64" in h and "decodeAudioData" in h), ("typed_posts_text", "/text" in h), ("polls_state", "/state" in h and "setInterval" in h),
     ("block_posts_owner_gui", "/block" in h and "X-Actor" in h and "owner_gui" in h), ("handles_403", "403" in h and "blocked" in h),
     ("barge_in", "barge" in h.lower() and ("220" in h)), ("end_silence_700", "700" in h), ("states_shown", all(s in h for s in ("listening", "thinking", "speaking"))),
+    ("confirm_popup", 'id="confirm"' in h and 'id="yes"' in h and 'id="no"' in h and "/confirm" in h and "showAction" in h and "Escape" in h),
+    ("confirm_only_by_click", "owner_gui" in h and "answerAction(true)" in h and h.count("answerAction(true)") == 1),
     ("transcript_list", 'id="log"' in h), ("reduced_motion", "prefers-reduced-motion" in h), ("labelled_button", "aria-label" in h),
 ]:
     check(name, cond)
-finish("VOICE-PAGE-PASS", 20)
+finish("VOICE-PAGE-PASS", 22)
