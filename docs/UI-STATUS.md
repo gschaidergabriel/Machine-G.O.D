@@ -4,6 +4,7 @@ Local commits only, nothing pushed. Deploy: `python3 image/patch_image.py ...` i
 
 ## What works (each verified by a real screenshot in the in-app browser, 2026-12-05)
 - **Layout**: hero banner with moving background, logo glow, sweeping title; steel tab bar; HUD side panel. Screenshots taken at 1440, 1024, 768 and 390 px; no horizontal page overflow at any of them (`scrollWidth == innerWidth`). At 768 the bar wraps to two rows and the connections panel is a drawer; at 390 only the tabs and Reconnect remain.
+- **Window**: `bin/mgd open` (desktop launcher) starts the app window at 1624x948 outer = exactly a 1600x900 (16:9) page area, measured in a real Chrome app window; `--window-size` beats a saved size (tested 1200x700 -> 1176x652 viewport). Override with `MGD_WINDOW=W,H`. A window that is already open keeps its size until it is closed and reopened.
 - **Console**: 16:9 frame, quick-start chips (Analyze code, Isolate a bug, Review architecture, /help, /model; hide button), welcome cards from the guest CLI.
 - **Buttons**: brushed-steel look (`assets/metal.css`) with specular sweep, press animation, red ripple and soft click (`assets/fx.js`, switch in Settings); `animations.css` classes `tab-underline`, `card-hud`, `toggle-orb` applied.
 - **Consciousness Stream**: bubble cards per kind, relative times, copy, show-more; `role=log aria-live=polite`.
