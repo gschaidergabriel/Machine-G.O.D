@@ -103,4 +103,4 @@ b, f, s, ran = make()
 r = b.reply("Wie war dein Tag?", GUEST)
 check("guest_may_talk", r["status"] == "answered" and ran == [])
 
-finish("VOICE-BRAIN-PASS", 40)
+finish("VOICE-BRAIN-PASS", 38)

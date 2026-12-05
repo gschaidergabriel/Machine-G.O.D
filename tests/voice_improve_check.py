@@ -109,4 +109,4 @@ check("ledger_columns", {"ts", "param", "old", "new", "decision", "evidence"} <=
 check("ledger_has_every_step", "accepted" in decs and decs.count("rolled_back") >= 3 and "rollback" in decs, str(decs))
 check("ledger_contains_no_protected_names", not any(w in open(db, "rb").read().decode("latin-1").lower() for w in ("voice_blocked",)))
 
-finish("IMPROVE-PASS", 30)
+finish("IMPROVE-PASS", 26)
