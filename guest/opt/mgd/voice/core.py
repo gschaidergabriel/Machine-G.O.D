@@ -16,7 +16,8 @@ class EnergyVad:
         self.rms_threshold = rms_threshold
 
     def __call__(self, frame_bytes: bytes) -> bool:
-        # frame_bytes is int16 little-endian
+        if len(frame_bytes) % 2 != 0:
+            frame_bytes = frame_bytes[:-1]  # drop trailing byte to make even
         n = len(frame_bytes) // 2
         if n == 0:
             return False
@@ -126,8 +127,10 @@ class Core:
         return self._opened
 
     def start(self):
-        if os.path.exists(self._flag_path):
-            raise VoiceBlocked("voice blocked by flag")
+        if self._device is not None:
+            self.stop()
+    if os.path.exists(self._flag_path):
+        raise VoiceBlocked("voice blocked by flag")
         self._device = self._device_factory()
         self._opened = True
         self.seg = Segmenter(EnergyVad())
@@ -141,6 +144,8 @@ class Core:
     def feed(self, frame_bytes: bytes):
         if not self._opened or self.seg is None:
             return
+        if len(frame_bytes) % 2 != 0:
+            frame_bytes = frame_bytes[:-1]  # drop trailing byte
         events = self.seg.feed(frame_bytes)
         for ev in events:
             self._on_event(ev)
@@ -156,6 +161,8 @@ def set_block(flag_path: str, blocked: bool, actor: str):
     if actor not in ("owner_gui", "owner_chat"):
         raise PermissionError("only owner may change voice block")
     if blocked:
+        # Ensure parent directory exists
+        os.makedirs(os.path.dirname(flag_path), exist_ok=True)
         # Create flag file
         with open(flag_path, "w") as f:
             f.write("1\n")
