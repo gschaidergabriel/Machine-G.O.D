@@ -134,6 +134,13 @@ factual questions could go to the strong tier.
 - Not done: a better source model (LF pulse with open quotient, nasal anti-resonances, consonant locus formants, diphone-like transitions), per-phoneme calibration on a larger sentence set, a listening test by the owner. STT is still faster-whisper small (a model); nothing was downloaded.
 - "He does not talk": the server was fine (the owner's real-mic turn "wie viele Planeten ..." was transcribed and answered, and the reply WAV is 4.7 s with normal level). Found client-side: the reply waited on the spoken filler (`await fillerDone`); a filler that never ended, or an audio context the browser kept suspended, swallowed the answer silently. Fixed in `page.html`: the wait is capped (2.5 s), the playback context is created and resumed inside the mic click, a still-suspended context shows a message and plays the answer on the next click. Needs a page reload (Ctrl+Shift+R); the real microphone path is still unverified by me.
 
+## 6f. "Mikrofon permission denied": server-side microphone (2026-12-05)
+
+- The browser (or the app's web view) refused getUserMedia. Nothing in the page can override that. So the server can listen itself: `guest/opt/mgd/voice/servermic.py` reads the laptop's default ALSA/PipeWire source with `arecord`, cuts utterances with an energy VAD (start 2.2 x noise floor, stay 1.5 x; this laptop's mic floor is about 0.03, ambient alone triggered nothing), and the normal pipeline runs (Whisper, brain, TTS). The page only plays what comes back: new routes `POST /servermic {"on": bool}` (Host localhost + `X-Actor: owner_gui`, 403 while blocked) and `GET /events`; the block switch stops the mic. New button "Mikro am Rechner (ohne Browser)"; after a denied browser mic the page says so in the log and highlights the button.
+- Measured: gate `tests/voice_servermic_check.py` 19 of 19; real path speaker -> laptop mic -> arecord -> VAD -> Whisper -> brain -> reply and audio in /events worked once (the synthetic reply was heard as "Ich frage mich nach Fax. ...", so the room noise costs accuracy).
+- Limits: no barge-in and no echo cancellation (the mic is muted while a reply plays, reply length + 2.5 s); the page must stay open because it plays the audio; only the owner's click starts it; nobody has spoken into it yet (a person's voice is untested).
+- To fix the browser route instead: click the lock/camera icon in the address bar, set Microphone to Allow, reload (Chrome: chrome://settings/content/microphone). If the page is inside an app web view, the app has to grant the microphone permission.
+
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash

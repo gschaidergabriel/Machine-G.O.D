@@ -25,6 +25,21 @@ BUILTIN_PAGE = """<!doctype html>
 """
 
 
+def run_turn(heard, brain, tts, on_text):
+    """One turn after the words are known: log, think, speak. Shared by /turn, /text and the server-side microphone."""
+    if on_text:
+        on_text("user", heard)
+    r = brain(heard, "user")
+    reply = r.get("reply", "")
+    if on_text:
+        on_text("assistant", reply)
+    audio, visemes = tts(reply)
+    out = {"heard": heard, "reply": reply, "status": r.get("status", ""), "audio_b64": base64.b64encode(audio).decode(), "visemes": visemes}
+    if r.get("action"):
+        out["action"] = r["action"]
+    return out
+
+
 class VoiceHandler(BaseHTTPRequestHandler):
     def __init__(self, *args, stt=None, brain=None, tts=None, flag_path=None, on_text=None, page_path=None, on_confirm=None, fillers=None, **kwargs):
         self._fillers = fillers if fillers is not None else []
@@ -128,6 +143,10 @@ class VoiceHandler(BaseHTTPRequestHandler):
         elif path == "/state":
             blocked = self._check_blocked()
             self._send_json(200, {"blocked": blocked, "ready": True, "turns": self._turns})
+        elif path == "/events":   # replies produced by the server-side microphone, picked up by the page
+            ev, self.server._events[:] = list(self.server._events), []
+            mic = self.server._mic
+            self._send_json(200, {"events": ev, "servermic": bool(mic and mic.running)})
         else:
             self._send_error(404)
 
@@ -144,7 +163,23 @@ class VoiceHandler(BaseHTTPRequestHandler):
                 data = json.loads(body) if body else {}
                 blocked = bool(data.get("blocked", False))
                 set_block(self._flag_path, blocked, "owner_gui")
+                if blocked and self.server._mic:
+                    self.server._mic.stop()
                 self._send_json(200, {"blocked": blocked})
+            except Exception as e:
+                self._send_error(502, str(e))
+        elif path == "/servermic" and self.server._mic:
+            # the owner's click: listen with the laptop's own microphone (no browser permission needed). Same guards as /block, never while blocked.
+            if not self._check_host_for_block() or not self._check_actor_owner_gui():
+                self._send_error(403)
+                return
+            if self._check_blocked():
+                self._send_error(403, "voice_blocked")
+                return
+            try:
+                on = bool(json.loads(self._read_body() or b"{}").get("on", False))
+                (self.server._mic.start if on else self.server._mic.stop)()
+                self._send_json(200, {"servermic": on})
             except Exception as e:
                 self._send_error(502, str(e))
         elif path == "/confirm" and self._on_confirm:
@@ -187,31 +222,10 @@ class VoiceHandler(BaseHTTPRequestHandler):
                     data = json.loads(body) if body else {}
                     heard = data.get("text", "")
 
-                if self._on_text:
-                    self._on_text("user", heard)
-
-                brain_result = self._brain(heard, "user")
-                reply = brain_result.get("reply", "")
-                status = brain_result.get("status", "")
-
-                if self._on_text:
-                    self._on_text("assistant", reply)
-
-                audio_bytes, visemes = self._tts(reply)
-                audio_b64 = base64.b64encode(audio_bytes).decode()
-
+                out = run_turn(heard, self._brain, self._tts, self._on_text)
                 with self._lock:
                     self._turns += 1
 
-                out = {
-                    "heard": heard,
-                    "reply": reply,
-                    "status": status,
-                    "audio_b64": audio_b64,
-                    "visemes": visemes
-                }
-                if brain_result.get("action"):
-                    out["action"] = brain_result["action"]
                 self._send_json(200, out)
             except ValueError as e:
                 if str(e) == "oversize":
@@ -227,9 +241,21 @@ class VoiceHandler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None, fillers=None):
+def make_server(port, stt, brain, tts, flag_path, on_text=None, page_path=None, on_confirm=None, fillers=None, mic_factory=None):
     def handler(*args, **kwargs):
         VoiceHandler(*args, stt=stt, brain=brain, tts=tts, flag_path=flag_path, on_text=on_text, page_path=page_path, on_confirm=on_confirm, fillers=fillers, **kwargs)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    server._turns = 0
+    server._turns, server._events, server._mic = 0, [], None
+
+    def on_utterance(pcm):   # one finished utterance from the server-side microphone
+        heard = stt(pcm, 16000)
+        if not heard or os.path.exists(flag_path):
+            return
+        out = run_turn(heard, brain, tts, on_text)
+        server._turns += 1
+        server._events.append(out)
+        server._mic.mute(len(out["audio_b64"]) * 0.75 / 44100.0 + 2.5)   # do not hear our own reply
+
+    if mic_factory:
+        server._mic = mic_factory(on_utterance)
     return server

@@ -371,7 +371,17 @@ def main():
         return run
 
     port = int(os.environ.get("MGD_VOICE_PORT", "8872"))
-    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm, fillers=fillers)
+    def mic_factory(on_utterance):   # laptop microphone read by the server itself (arecord): works when the browser denies getUserMedia
+        try:
+            sp = importlib.util.spec_from_file_location("mgd_servermic", os.path.join(HERE, "servermic.py"))
+            m = importlib.util.module_from_spec(sp)
+            sp.loader.exec_module(m)
+            return m.ServerMic(on_utterance)
+        except Exception as e:
+            print("servermic unavailable:", type(e).__name__, str(e)[:80], flush=True)
+            return None
+
+    srv = server_mod.make_server(port, timed("stt", eng.stt), timed("brain", think), timed("tts", eng.tts), RUN_FLAG, on_text=log_text, page_path=os.path.join(HERE, "page.html"), on_confirm=on_confirm, fillers=fillers, mic_factory=mic_factory)
 
     def warm():
         eng.tts("Hallo.")
