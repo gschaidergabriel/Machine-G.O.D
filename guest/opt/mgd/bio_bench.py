@@ -211,6 +211,46 @@ def b7(window=4, extinction=0, reappear=False):
             "retained_false_alarm_dual": rd, "decoy_turns_slow": statistics.mean(Ts), "decoy_turns_dual": td}
 
 
+def _delayed(bio, seed, d_max, turns=600, eps=0.3, tau=3.0):
+    import mgd_bio_stdp as ST
+    rng = random.Random(seed); p = dict(G.PARAMS); st = {"boosts": {}}; tr = ST.Trace(tau=tau); pend = []; shown = None; hist = []; good = 0; cnt = 0
+    key = lambda c: G.boost_key("w", c)
+    for t in range(turns):
+        b = {c: st["boosts"].get(key(c), {"boost": 0.0})["boost"] for c in "ab"}
+        greedy = "a" if b["a"] > b["b"] else "b" if b["b"] > b["a"] else rng.choice("ab")
+        c = rng.choice("ab") if rng.random() < eps else greedy
+        if t >= 400: good += greedy == "a"; cnt += 1
+        tr.present(c, t); shown = c; hist.append(c)
+        r = 1 if rng.random() < (0.8 if c == "a" else 0.2) else 0
+        pend.append((t + (rng.randint(1, d_max) if d_max else 0), r, c))
+        for item in [x for x in pend if x[0] <= t]:
+            pend.remove(item); _, r2, c0 = item
+            if bio == "lag1":
+                G.apply_reward(p, st, ["w"], hist[-2] if len(hist) > 1 else shown, bool(r2), "t")
+            elif not bio:
+                G.apply_reward(p, st, ["w"], shown, bool(r2), "t")
+            else:
+                for cc, w in (tr.credit(t + 0.5 if d_max == 0 else t).items() or [(c0, 1.0)]):
+                    pw = dict(p, alpha_up=p["alpha_up"] * w, alpha_down=p["alpha_down"] * w)
+                    G.apply_reward(pw, st, ["w"], cc, bool(r2), "t")
+    return good / cnt
+
+
+def b8():
+    n = n_(200, 50); seeds = range(8000, 8000 + n)
+    m = lambda bio, d: statistics.mean(_delayed(bio, sd, d) for sd in seeds)
+    base, bio, cb, co = m(False, 3), m(True, 3), m(False, 0), m(True, 0)
+    v = "PASS" if bio >= base + 0.05 and co >= cb - 0.01 else "HARM" if co < cb - 0.03 else "NULL"
+    sweep = {}
+    for tau in (0.3, 1.0, 3.0):
+        mm = lambda d: statistics.mean(_delayed(True, sd, d, tau=tau) for sd in range(8000, 8000 + min(n, 60)))
+        sweep[str(tau)] = {"delayed": mm(3), "immediate": mm(0)}
+    lag1 = {"delayed": statistics.mean(_delayed("lag1", sd, 3) for sd in range(8000, 8060)), "immediate": statistics.mean(_delayed("lag1", sd, 0) for sd in range(8000, 8060))}
+    sweep["fixed_lag1_baseline"] = lag1
+    return {"verdict": v, "delayed_base": base, "delayed_bio": bio, "immediate_control_base": cb, "immediate_control_bio": co, "n": n,
+            "exploratory_tau_sweep_not_for_verdict": sweep}
+
+
 def b5_real(limit=0.6, horizon=8):
     """Exploratory: recorded 1-min body series (agentzero unified.db f2_koerperpflege, ram used = 1 - ram_frei_anteil, read-only). Limit fixed before looking at alerts."""
     import os, sqlite3
@@ -296,5 +336,5 @@ def b6(rearm=0.25, _sens=True):
 
 
 if __name__ == "__main__":
-    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7))}
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8))}
     print(json.dumps(out, indent=1, default=float))

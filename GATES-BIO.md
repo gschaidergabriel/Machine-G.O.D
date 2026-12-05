@@ -38,3 +38,8 @@ Scope: biologically grounded mechanisms for the GWT/organs, shadow by default, e
   CHECK: bash -c 'cd guest/opt/mgd && python3 -m pytest -q -p no:cacheprovider test_mgd_bio_appraisal.py 2>&1 | tail -1 | grep -q passed && python3 -c "import json;d=json.load(open(\"../../../docs/BIO_GWT_BENCH.json\"));print(\"B7_OK\" if d[\"B7\"][\"verdict\"] in (\"PASS\",\"NULL\",\"HARM\") and d[\"B7b\"][\"verdict\"] in (\"PASS\",\"NULL\",\"HARM\") else \"BAD\")"'
   EXPECT: B7_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=9a5e04705f188582699997fa9187268a8d0a6895840e9418a354202f3421afa7; exit=0; EXPECT=matched; output-sha256=c1b71580ac1d25cc8f002a5ddc64dbaf88c7bd72537ebdf2c41d38fb97ef3476; output-bytes=6; shell=/bin/sh; cwd=/home/immortal369/mgd-bio-wt; path=29e613cdba52/17 entries
+
+- [x] B8: stdp contract tests pass and B8 is recorded with a verdict
+  CHECK: bash -c 'cd guest/opt/mgd && python3 -m pytest -q -p no:cacheprovider test_mgd_bio_stdp.py 2>&1 | tail -1 | grep -q passed && python3 -c "import json;d=json.load(open(\"../../../docs/BIO_GWT_BENCH.json\"));print(\"B8_OK\" if d[\"B8\"][\"verdict\"] in (\"PASS\",\"NULL\",\"HARM\") else \"BAD\")"'
+  EXPECT: B8_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=6867d876b55d0ecbc0f870e6da73b87068be6ea2b09dfd240813c64ed40b6ee0; exit=0; EXPECT=matched; output-sha256=39f3a598cb3b1ab8a7de96cf5f7b2ce032344d93919a246724677bcc31486504; output-bytes=6; shell=/bin/sh; cwd=/home/immortal369/mgd-bio-wt; path=29e613cdba52/17 entries

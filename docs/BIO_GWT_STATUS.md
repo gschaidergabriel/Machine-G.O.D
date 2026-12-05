@@ -15,6 +15,7 @@ Everything is SHADOW by default. Nothing is deployed to the live VM, nothing is 
 | B4b | Dream-style evidence gate (keep/compress/forget per entry by n and rewarded), after the Project-Frankenstein Dream Daemon; pre-registered before the run, fresh seeds 2000-2039, parameters fixed untuned | PASS | table size 179.7 -> 159.3 (B4 bio without gate: 185.8); lock-in 0.145 -> 0.126; Spearman 0.410 -> 0.412 | Fixed rule, not the daemon's learned gate; synthetic drift task. Lock-in gain is smaller than the no-gate bio path (0.118), the table-size criterion is what the gate fixes. |
 | B7 | Dual-route appraisal v1 (fast provisional admission, slow confirmation), as pre-registered | HARM | median onset-to-broadcast latency 5 -> 0 turns, but a lookalike decoy flagged every turn stays in the broadcast 25.2 turns on average (slow route: 0); retained false alarm 0 -> 1.0 | The fast route had no extinction. v1 stays off. |
 | B7b | Same plus extinction (a retracted id is ignored until slow confirmation or 15 turns) | PASS (post hoc design, criteria written before the run) | latency 5 -> 0; retained false alarm 0 -> 0; decoy transient 8.1 turns (limit 10) | Designed after seeing the B7 HARM. Cost: an id falsely flagged earlier that turns real is delayed ~5 turns. Synthetic; module is not wired into `mgd_gwt` because the GWT has no crude fast-flag source yet. |
+| B8 | Spike-timing-like eligibility trace for delayed feedback (tau 3) | HARM | delayed feedback 0.678 -> 0.870, but immediate-feedback control 0.997 -> 0.878 | Exploratory sweep (not verdict): the gain is mostly that the naive baseline can never be right at delay >= 1; fixed lag-1 credit gets 0.889, a short window (tau 1) 0.916 with -0.015 on immediate feedback. Robust fix is tagging feedback with its turn id (not built). Stays off. |
 | B5 | Allostat (forecast alert) | PASS (synthetic) | median lead 8 steps; false alert rate 0.0 (100 breaching episodes) | On the real 1-min RAM series it does NOT transfer: 5 crossings, 31 alert episodes, precision 0.16, median lead 1 min. Exploratory, not in the verdict. |
 | B6 | ECA latch toy: V1 threshold penalty, V2 habituation | NULL | see section 5 | Toy of the latch only; the real `fas/eca.py` was not touched. |
 
@@ -40,7 +41,7 @@ Useful design points: sleep only after 20 min idle and CPU < 30%, 60 min/day bud
 
 ## 3. What changed (files)
 
-- New modules (stdlib only, seeded, snapshot/restore): `guest/opt/mgd/mgd_bio_ignition.py`, `mgd_bio_habit.py`, `mgd_bio_neuromod.py`, `mgd_bio_homeo.py` (incl. `dream_gate`), `mgd_bio_allostat.py`, `mgd_bio_appraisal.py` (not wired), glue `mgd_bio.py`.
+- New modules (stdlib only, seeded, snapshot/restore): `guest/opt/mgd/mgd_bio_ignition.py`, `mgd_bio_habit.py`, `mgd_bio_neuromod.py`, `mgd_bio_homeo.py` (incl. `dream_gate`), `mgd_bio_allostat.py`, `mgd_bio_appraisal.py` (not wired), `mgd_bio_stdp.py` (bench only, HARM), glue `mgd_bio.py`.
 - Edited: `guest/opt/mgd/mgd_gwt.py` (+41 lines): `Store._bio_get/_bio_save` (kv key `bio`), habit prior composition in `cycle`, `out["bio"]`, neuromod alpha scaling and `bio.after_learn`/`bio.homeo` in `learn_candidates`.
 - Tests: `test_mgd_bio_{ignition,habit,neuromod,homeo,allostat,wiring}.py` (7+7+5+4+4+6), `tests/bio_check.sh`, bench `bio_bench.py`, ledger `GATES-BIO.md`.
 - Not touched: `entityos-mgd/guest/opt/mgd/mgd-gui.py`, voice files, the parent session's `fas/eca.py` and `experiments/`.
@@ -71,7 +72,7 @@ Citations for this part that I did NOT verify: Benda & Herz 2003 (PMID 14577853)
 
 ## 6. Open items
 
-- Immune tolerance/resolution, STDP timing, criticality (Beggs & Plenz), default/spontaneous activity: not built. Dual-route appraisal exists as a module and bench only; wiring needs a crude fast-flag source in the GWT (e.g. a keyword/severity prior) that does not exist yet.
+- Immune tolerance/resolution, criticality (Beggs & Plenz), default/spontaneous activity: not built. Dual-route appraisal exists as a module and bench only; wiring needs a crude fast-flag source in the GWT (e.g. a keyword/severity prior) that does not exist yet.
 - B1 attribution of the gain to the ignition nonlinearity is unproven (EMA baseline gets most of it).
 - B2b parameter chosen post hoc; B3, B4 NULL; B5 does not transfer to the real RAM series.
 - Quick and full bench numbers differ slightly (sampling); the JSON here is the full run.

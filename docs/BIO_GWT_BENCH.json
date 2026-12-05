@@ -173,5 +173,31 @@
    "reappear_median_latency_dual": 0.0,
    "n": 400
   }
+ },
+ "B8": {
+  "verdict": "HARM",
+  "delayed_base": 0.677725,
+  "delayed_bio": 0.870425,
+  "immediate_control_base": 0.9967,
+  "immediate_control_bio": 0.878425,
+  "n": 200,
+  "exploratory_tau_sweep_not_for_verdict": {
+   "0.3": {
+    "delayed": 0.893,
+    "immediate": 0.9955
+   },
+   "1.0": {
+    "delayed": 0.9155,
+    "immediate": 0.981
+   },
+   "3.0": {
+    "delayed": 0.8731666666666666,
+    "immediate": 0.8790833333333333
+   },
+   "fixed_lag1_baseline": {
+    "delayed": 0.8890833333333333,
+    "immediate": 0.46491666666666664
+   }
+  }
  }
 }
