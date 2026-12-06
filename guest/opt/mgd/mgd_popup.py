@@ -4,6 +4,7 @@ Served by mgd_browser.py at /popup/<id>?t=<token>; the answer goes back with POS
 (same origin only, token-bound). Optional spoken question: only when the owner setting popup_speak is on AND the voice block switch is off (flags in render())."""
 import html
 import json
+import re
 
 import os
 
@@ -152,7 +153,7 @@ def render(ask):
             '<form id="cf" autocomplete="off"><input id="cin" maxlength="2000" placeholder="Type to Machine God..." aria-label="message"><button class="mb red" type="submit" style="opacity:1;animation:none">Send</button></form></div></div>'
             '<div id="ft"><span>press 1-@@N@@, Esc = last option, / = chat</span><div id="bar"><i></i></div><span id="tm">waiting 00:00</span></div>'
             '<div id="done">&gt;_ ANSWER SENT<small>Machine God continues</small></div></div><script>@@JS@@</script></body></html>')
-    for k, v in (("@@CSS@@", CSS + _asset("metal.css") + POP_STONE + (QR_CSS if qr else "")), ("@@LOGO@@", LOGO), ("@@KIND@@", kind), ("@@BLOCKED@@", blocked), ("@@ID@@", html.escape(ask["id"])),
+    for k, v in (("@@CSS@@", CSS + _asset("metal.css") + POP_STONE + re.sub(r"@font-face\{[^}]*\}", "", _asset("pixel.css")) + (QR_CSS if qr else "")), ("@@LOGO@@", LOGO), ("@@KIND@@", kind), ("@@BLOCKED@@", blocked), ("@@ID@@", html.escape(ask["id"])),
                  ("@@WHY@@", why), ("@@IMG@@", image), ("@@N@@", str(max(1, len(ask["options"])))), ("@@JS@@", JS.replace("@@DATA@@", data) + POP_JS + (QR_JS if qr else ""))):
         page = page.replace(k, v)
     return page
