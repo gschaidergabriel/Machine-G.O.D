@@ -231,5 +231,37 @@
     "silent": 0.2806666666666667
    }
   }
+ },
+ "B11": {
+  "verdict": "NULL",
+  "n": 300,
+  "base": {
+   "detect": 1,
+   "latency": 0,
+   "resolve_delay": 0.02,
+   "flap_alerts": 10,
+   "chronic_alerts": 0.06666666666666667
+  },
+  "bio": {
+   "detect": 1,
+   "latency": 0,
+   "resolve_delay": 2.513333333333333,
+   "flap_alerts": 7.88,
+   "chronic_alerts": 2.17
+  }
+ },
+ "B12": {
+  "verdict": "PASS",
+  "n": 200,
+  "base": {
+   "useful_share": 0.25258103582209956,
+   "coverage": 3.66,
+   "intrusions": 0
+  },
+  "bio": {
+   "useful_share": 0.43495578454987527,
+   "coverage": 5.49,
+   "intrusions": 0
+  }
  }
 }
