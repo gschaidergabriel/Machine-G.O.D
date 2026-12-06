@@ -40,3 +40,9 @@ Local commits only, nothing pushed. Deploy: `python3 image/patch_image.py ...` i
 - `tests/omni_theme_check.py` needs the Omni server on the host and was not running.
 - Tab strip at 1024 and below scrolls (fade mask marks the edge); the "hide" button of the quick-start row overlaps the last chip slightly.
 - Not done from UI-STUDIE: Stop/Retry/Edit on console turns, stream kind filters and unread counter, toasts with undo.
+
+## Stream filters + unread badge (2026-12-06)
+- Consciousness Stream: category chips with counts, text filter, "N of M shown", empty-state line.
+- Tab badge (pixel style) counts new thoughts while another tab is open; polled every 30 s, last-seen id in localStorage `mg.stream.seen`, cleared on opening the tab.
+- Measured in the 1280x720 pane: chip filter 200 -> 33 lines, no-match message, badge 99+ and clear, no horizontal overflow. Not measured: 390 px layout of the chip row, toasts/undo (not built).
+- Deploy: `tools/deploy-gui.sh` (ui_check, image patch, restart, bridge restart; prints rollback dir).

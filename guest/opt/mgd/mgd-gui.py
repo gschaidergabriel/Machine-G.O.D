@@ -1487,6 +1487,10 @@ body .stream-log{padding:8px 16px 14px}
 @media(max-width:900px){body #side,body.ns #side{position:absolute;top:0;bottom:0;right:0}}
 @media(max-width:1100px){body #bar #ssb{display:none}}
 @media(max-width:480px){body #bar #cb,body #bar #sb{display:none}body #hd .ttl b{font-size:17px;letter-spacing:2px}body #hd{gap:8px}body #hd>img{width:34px;height:34px}body #vc{gap:6px}body #vk{width:30px;height:30px;font-size:12px}body #vb .toggle-orb{width:1.4rem;height:1.4rem}body #vb{padding:3px}body #bar #re{padding:.4em .6em}}
+.stream-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.stream-filters .sf{padding:.3em .8em;min-height:28px;font-size:.66rem}.stream-filters .sf[aria-pressed=true]{border-color:var(--red);color:var(--text)}
+#stream-q{margin-left:auto;min-width:160px;padding:6px 10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.stream-none{color:var(--muted);padding:14px 4px}.stream-line[hidden]{display:none!important}
+.tab .ub{font-style:normal;margin-left:8px;padding:0 6px;background:var(--mg-hot,#ff2d37);color:#000;font-size:11px;font-weight:700;line-height:17px;letter-spacing:0}
 </style><link rel="stylesheet" href="/assets/animations.css"><link rel="stylesheet" href="/assets/metal.css"><link rel="stylesheet" href="/assets/material.css"><link rel="stylesheet" href="/assets/pixel.css"></head><body><div id="hd"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab-wrap" role="tablist"><div class="tab tab-underline on" data-t="mg">Console</div><div class="tab tab-underline" data-t="search">OmniSearch</div><div class="tab tab-underline" data-t="omni">Omni Brain</div><div class="tab tab-underline" data-t="roles">Free API</div><div class="tab tab-underline" data-t="stream">Consciousness Stream</div><div class="tab tab-underline" data-t="settings">Settings</div></div>
 <button id="cb" type="button" title="open your own Chrome window">My Chrome</button><button id="sb" title="show or hide the connections panel">Connections</button><button id="re" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
@@ -1710,25 +1714,42 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
  ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
  S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
-let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false;
+let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false,STREAM_CAT="",STREAM_Q="",STREAM_COUNTS={},STREAM_SEEN=0,STREAM_UNREAD=0;
+try{STREAM_SEEN=parseInt(localStorage.getItem("mg.stream.seen")||"0",10)||0}catch(e){}
+function setUnread(n){STREAM_UNREAD=n;const t=document.querySelector('.tab[data-t="stream"]');if(!t)return;let b=t.querySelector(".ub");if(!n){if(b)b.remove();return}if(!b){b=document.createElement("i");b.className="ub";b.setAttribute("aria-label","unread thoughts");t.appendChild(b)}b.textContent=n>99?"99+":String(n)}
+function markSeen(last){if(!last)return;STREAM_SEEN=last;try{localStorage.setItem("mg.stream.seen",String(last))}catch(e){}setUnread(0)}
+async function pollUnread(){if(cur=="stream")return;try{if(!STREAM_SEEN){const d=await J("/api/cdaemon/stream?kind=reflection&after=0&limit=1");markSeen(d.last);return}
+const d=await J("/api/cdaemon/stream?kind=reflection&after="+STREAM_SEEN+"&limit=200");setUnread(d.items?d.items.length:0)}catch(e){}}
 const p2=n=>String(n).padStart(2,"0");
 const fmtTime=ts=>{const d=new Date(ts*1000);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())};
 function ago(ts){const d=Math.max(0,Date.now()/1000-ts);if(d<60)return "just now";if(d<3600)return Math.floor(d/60)+" min ago";if(d<86400)return Math.floor(d/3600)+" h ago";return fmtTime(ts)}
-function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line bub"+(r?"":" dim"));const h=RC("div","bh");h.appendChild(RC("span","av"));h.appendChild(RC("span","stream-kind",r?(it.category||"thought"):it.kind));const t=RC("span","stream-time",ago(it.ts));t.title=fmtTime(it.ts);h.appendChild(t);
+function streamLine(it){const r=it.kind==="reflection",w=RC("div","stream-line bub"+(r?"":" dim"));w.dataset.cat=it.category||"thought";const h=RC("div","bh");h.appendChild(RC("span","av"));h.appendChild(RC("span","stream-kind",r?(it.category||"thought"):it.kind));const t=RC("span","stream-time",ago(it.ts));t.title=fmtTime(it.ts);h.appendChild(t);
 const cp=RC("button","","copy");cp.type="button";cp.setAttribute("aria-label","copy this thought");cp.onclick=()=>{try{navigator.clipboard.writeText(it.text);cp.textContent="copied"}catch(e){cp.textContent="no clipboard"}setTimeout(()=>cp.textContent="copy",1200)};h.appendChild(cp);w.appendChild(h);
 const x=RC("span","stream-text clip",it.text);w.appendChild(x);if((it.text||"").length>160||(it.text||"").split(String.fromCharCode(10)).length>3){const m=RC("button","more","Show more");m.type="button";m.onclick=()=>{const c=x.classList.toggle("clip");m.textContent=c?"Show more":"Show less"};w.appendChild(m)}return w}
 async function loadStream(){const log=document.getElementById("stream-log");if(!log||STREAM_PAUSED)return;
 try{const d=await J("/api/cdaemon/stream?kind=reflection&after="+STREAM_LAST+"&limit=200");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
 const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no thoughts recorded yet ("+d.error+")"}
-d.items.forEach(it=>log.appendChild(streamLine(it)));STREAM_LAST=d.last||STREAM_LAST;
+d.items.forEach(it=>{log.appendChild(streamLine(it));const c=it.category||"thought";STREAM_COUNTS[c]=(STREAM_COUNTS[c]||0)+1});STREAM_LAST=d.last||STREAM_LAST;if(d.items.length){buildChips();applyStreamFilter()}if(cur=="stream")markSeen(STREAM_LAST);
 while(log.childElementCount>1000)log.firstElementChild.remove();
 if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
 async function loadStreamHead(){try{const c=await J("/api/cdaemon");const s=document.getElementById("stream-stat");if(!s)return;
 s.textContent="frames "+c.frames+"   focus "+c.focus+"   mood "+c.mood+"   llm calls "+c.llm_calls}catch(e){}}
-function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";
+function applyStreamFilter(){const log=document.getElementById("stream-log");if(!log)return;const q=STREAM_Q.toLowerCase();let shown=0;
+log.querySelectorAll(".stream-line").forEach(l=>{const ok=(!STREAM_CAT||l.dataset.cat==STREAM_CAT)&&(!q||l.textContent.toLowerCase().indexOf(q)>=0);l.hidden=!ok;if(ok)shown++});
+let n=log.querySelector(".stream-none");const total=log.querySelectorAll(".stream-line").length;
+if(total&&!shown){if(!n){n=RC("div","stream-none","no thought matches this filter");log.appendChild(n)}}else if(n)n.remove();
+const c=document.getElementById("stream-count");if(c)c.textContent=shown+" of "+total+" shown"}
+function buildChips(){const row=document.getElementById("stream-filters");if(!row)return;row.innerHTML="";
+const names=Object.keys(STREAM_COUNTS).sort((a,b)=>STREAM_COUNTS[b]-STREAM_COUNTS[a]);let all=0;names.forEach(k=>all+=STREAM_COUNTS[k]);
+const mk=(k,label,n)=>{const b=RC("button","term-btn sf",label.replace(/_/g," ")+" "+n);b.type="button";b.setAttribute("aria-pressed",STREAM_CAT==k?"true":"false");b.onclick=()=>{STREAM_CAT=k;buildChips();applyStreamFilter()};row.appendChild(b)};
+mk("","all",all);names.forEach(k=>mk(k,k,STREAM_COUNTS[k]))}
+function renderStream(){const box=document.getElementById("p-stream");box.innerHTML="";STREAM_COUNTS={};STREAM_CAT="";STREAM_Q="";
 box.appendChild(RC("h3","page-h","Consciousness Stream"));const head=RC("div","stream-head");
 const pb=RC("button","term-btn","Pause");pb.id="stream-pause";pb.onclick=()=>{STREAM_PAUSED=!STREAM_PAUSED;pb.textContent=STREAM_PAUSED?"Resume":"Pause"};head.appendChild(pb);
-const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);box.appendChild(head);
+const st=RC("span","mode");st.id="stream-stat";head.appendChild(st);
+const sq=RC("input");sq.id="stream-q";sq.type="search";sq.placeholder="filter thoughts...";sq.setAttribute("aria-label","filter thoughts");sq.autocomplete="off";sq.oninput=()=>{STREAM_Q=sq.value;applyStreamFilter()};head.appendChild(sq);
+const sc=RC("span","mode");sc.id="stream-count";sc.setAttribute("role","status");head.appendChild(sc);box.appendChild(head);
+const fr=RC("div","stream-filters");fr.id="stream-filters";fr.setAttribute("role","toolbar");fr.setAttribute("aria-label","thought categories");box.appendChild(fr);
 const log=RC("div","stream-log");log.id="stream-log";log.setAttribute("role","log");log.setAttribute("aria-live","polite");log.setAttribute("aria-label","Consciousness stream");log.appendChild(RC("div","stream-empty","no thoughts yet: the daemon thinks one thought every three minutes"));box.appendChild(log);
 STREAM_LAST=0;STREAM_PAUSED=false;const tick=()=>{loadStreamHead();loadStream()};stopStream();tick();STREAM_TIMER=setInterval(tick,3000)}
 function stopStream(){if(STREAM_TIMER){clearInterval(STREAM_TIMER);STREAM_TIMER=null}}
@@ -1752,7 +1773,7 @@ async function vget(){try{const r=await fetch(BRG+"/voice/state",{headers:VH});i
 async function vset(which,on){try{const r=await fetch(BRG+"/voice/"+which,{method:"POST",headers:Object.assign({"Content-Type":"application/json"},VH),body:JSON.stringify({on:on})});if(!r.ok)throw 0}catch(e){vmsg("host bridge unreachable: switch not changed");return vget()}return vget()}
 document.getElementById("vb").onclick=()=>vset("block",!VS.blocked).then(()=>vmsg(VS.blocked?"Live voice blocked":"Live voice allowed"));
 document.getElementById("vk").onclick=async()=>{const k=document.getElementById("vk");if(VS.blocked)return vmsg("Live voice is blocked");try{const r=await fetch(BRG+"/voice/live",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},VH),body:"{}"});const j=await r.json().catch(()=>({}));if(r.status==501)return vmsg("Live voice backend is not installed yet");if(!r.ok)return vmsg(j.error||"live voice refused");if(j.url){window.open(j.url,"mgd_voice","width=520,height=680")||vmsg("Popup blocked: allow popups for this page")}k.setAttribute("aria-pressed",String(k.getAttribute("aria-pressed")!="true"))}catch(e){vmsg("host bridge unreachable")}};
-vget();setInterval(vget,15000);
+vget();setInterval(vget,15000);pollUnread();setInterval(pollUnread,30000);
 document.getElementById("cb").onclick=async()=>{const b=document.getElementById("cb"),u=location.protocol+"//"+location.hostname+":8865/chrome/open";try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-MGD":"1"},body:"{}"});b.title=r.ok?"Chrome window opened":"bridge refused ("+r.status+")"}catch(e){b.title="host bridge unreachable (is Machine God open on the host?)"}};
 document.getElementById("sb").onclick=()=>{document.body.classList.toggle(innerWidth<=900?"so":"ns");setTimeout(()=>S[cur]&&S[cur].send&&S[cur].send(),50)};
 window.addEventListener("resize",()=>S[cur]&&S[cur].send&&S[cur].send());show("mg");
