@@ -145,7 +145,10 @@ class VoiceHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"blocked": blocked, "ready": True, "turns": self._turns})
         elif path == "/voice" and self.server._voice:   # which voice speaks (A/B for the owner)
             v = self.server._voice
-            self._send_json(200, dict({"mode": v.mode, "modes": list(v.modes)}, **({"lang": v.lang, "langs": list(v.langs)} if hasattr(v, "langs") else {})))
+            extra = {"lang": v.lang, "langs": list(v.langs)} if hasattr(v, "langs") else {}
+            if hasattr(v, "cognition"):   # hybrid voice: the E-PQ state that steers the prosody, and the prosody it produced last
+                extra["cognition"], extra["prosody"] = v.cognition(), getattr(v, "last_prosody", None)
+            self._send_json(200, dict({"mode": v.mode, "modes": list(v.modes)}, **extra))
         elif path == "/events":   # replies produced by the server-side microphone, picked up by the page
             ev, self.server._events[:] = list(self.server._events), []
             mic = self.server._mic

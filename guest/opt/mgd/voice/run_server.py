@@ -193,7 +193,7 @@ class Engines:
         self._whisper = None
         self._piper = None
         self._lock = threading.Lock()
-        self.modes = ("monster", "human", "human_hq", "own")   # monster = the old vocoder voice (default, fallback); human = Piper without vocoder + prosody + breaths
+        self.modes = ("monster", "human", "human_hq", "hybrid", "own")   # monster = the old vocoder voice (default, fallback); human = Piper without vocoder + prosody + breaths
         self.langs = ("de", "en", "auto")
         self.lang = os.environ.get("MGD_VOICE_LANG", "de")
         self.mode = os.environ.get("MGD_VOICE_MODE") or ("own" if os.environ.get("MGD_VOICE_ENGINE") == "own" else "monster")
@@ -246,10 +246,20 @@ class Engines:
                 sp.loader.exec_module(self._own)
             return self._own
 
+    def cognition(self):
+        """Current E-PQ state (read-only, cached 5 s) for the hybrid voice and GET /voice."""
+        return _load("cogprosody").read()
+
+    def prosody(self):
+        pr = _load("cogprosody").prosody(self.cognition())
+        self.last_prosody = pr
+        return pr
+
     def tts_human(self, text, mode):
         """human / human_hq / own: clause-wise rendering with uneven pauses, rate wobble and breaths (humanize.py), no WORLD vocoder. Any failure -> the old path."""
         from piper import SynthesisConfig
         hz = _load("humanize")
+        pr = None
         if mode == "own" and hz.detect_lang(text) != "en":
             own, sr = self.own(), 22050
             synth = lambda c, ls: own.synth(c, rate=1.0 / ls)
@@ -257,11 +267,16 @@ class Engines:
             v = self.piper(PIPER_EN if hz.detect_lang(text) == "en" else PIPER_HQ if mode == "human_hq" else PIPER_MODEL)
             sr = v.config.sample_rate
             sid = int(os.environ.get("MGD_VOICE_SID", "0"))
+            pr = self.prosody() if mode == "hybrid" else None   # hybrid: Piper speaks, FranKenstein's E-PQ state steers how (cogprosody.py)
+            ns = getattr(v.config, "noise_scale", 0.667) * (pr["noise_scale"] if pr else 1.0)
+            nw = getattr(v.config, "noise_w_scale", getattr(v.config, "noise_w", 0.8)) * (pr["noise_w"] if pr else 1.0)
 
             def synth(c, ls):
-                chunks = [np.asarray(ch.audio_float_array, dtype=np.float32) for ch in v.synthesize(c, syn_config=SynthesisConfig(speaker_id=sid, length_scale=ls))]
+                cfg = SynthesisConfig(speaker_id=sid, length_scale=ls, noise_scale=ns, noise_w_scale=nw) if pr else SynthesisConfig(speaker_id=sid, length_scale=ls)
+                chunks = [np.asarray(ch.audio_float_array, dtype=np.float32) for ch in v.synthesize(c, syn_config=cfg)]
                 return np.concatenate(chunks) if chunks else np.zeros(1, np.float32)
-        x, _ = hz.render(text, synth, sr, seed=int(time.time() * 1000) % (1 << 31))
+        kw = dict(rate=pr["rate"], pause_scale=pr["pause_scale"], breath_after=pr["breath_after"]) if pr else {}
+        x, _ = hz.render(text, synth, sr, seed=int(time.time() * 1000) % (1 << 31), **kw)
         return wav_bytes(x, sr), viseme_track(x, sr)
 
     def tts(self, text):
