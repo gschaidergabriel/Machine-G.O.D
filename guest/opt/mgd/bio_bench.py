@@ -293,6 +293,77 @@ def b10():
             "exploratory_rate_sweep_not_for_verdict": sweep}
 
 
+def b11():
+    import mgd_bio_resolve as R
+    n = n_(300, 80); steps = 300
+
+    def stream(kind, rng):
+        bg = lambda: max(0.0, rng.gauss(0.8 if kind == "chronic" else 0.3, 0.2 if kind == "chronic" else 0.1))
+        xs = [bg() for _ in range(steps)]; t0 = rng.randint(40, 120)
+        if kind == "real":
+            for t in range(t0, t0 + 20): xs[t] = max(0.0, rng.gauss(2.0, 0.1))
+        if kind == "flap":
+            for t in range(t0, t0 + 60, 6): xs[t] = 2.5
+        return xs, t0
+
+    def run_bio(xs):
+        r = R.Resolver(); ev = []
+        for t, x in enumerate(xs):
+            e = r.step(x)["event"]
+            if e: ev.append((t, e))
+        return ev
+
+    def run_base(xs):
+        ev = []; cool = 0; act = False
+        for t, x in enumerate(xs):
+            cool = max(0, cool - 1)
+            if x >= 1.5 and cool == 0: ev.append((t, "alert")); cool = 5; act = True
+            elif act and x < 0.5: ev.append((t, "resolved")); act = False
+        return ev
+
+    out = {}
+    for name, fn in (("base", run_base), ("bio", run_bio)):
+        det = []; lat = []; q = []; fl = []; ch = []
+        for i in range(n):
+            xs, t0 = stream("real", random.Random(11000 + i)); ev = fn(xs); al = [t for t, e in ev if e == "alert" and t0 <= t <= t0 + 30]
+            det.append(1 if al else 0)
+            if al:
+                lat.append(al[0] - t0); rs = [t for t, e in ev if e == "resolved" and t >= t0 + 20]
+                q.append((rs[0] - (t0 + 20)) if rs else steps)
+            xs, t0 = stream("flap", random.Random(11000 + i)); fl.append(sum(1 for t, e in fn(xs) if e == "alert" and t >= t0))
+            xs, t0 = stream("chronic", random.Random(11000 + i)); ch.append(sum(1 for t, e in fn(xs) if e == "alert"))
+        out[name] = {"detect": statistics.mean(det), "latency": statistics.mean(lat) if lat else None, "resolve_delay": statistics.mean(q) if q else None, "flap_alerts": statistics.mean(fl), "chronic_alerts": statistics.mean(ch)}
+    b, o = out["base"], out["bio"]
+    ok = o["detect"] >= 0.98 and o["latency"] is not None and o["latency"] <= b["latency"] + 1 and o["flap_alerts"] <= 0.5 * b["flap_alerts"] and o["chronic_alerts"] <= b["chronic_alerts"] and o["resolve_delay"] <= b["resolve_delay"] + 2
+    v = "PASS" if ok else "HARM" if o["detect"] < 0.9 else "NULL"
+    return {"verdict": v, "n": n, "base": b, "bio": o}
+
+
+def b12():
+    import mgd_bio_spontaneous as SP
+    n = n_(200, 50)
+    def run(uniform, seed):
+        sp = SP.Spontaneous(seed=seed); mem = {("u%d" % i): 0.30 for i in range(10)}; mem.update({("j%d" % i): 0.10 for i in range(30)})
+        flat = {k: 0.25 for k in mem}; em = []; intr = 0
+        for t in range(400):
+            load = 0.9 if (t // 50) % 2 == 0 else 0.05
+            got = sp.step(flat if uniform else mem, load)
+            if got is not None:
+                em.append(got); intr += load >= 0.8
+        return em, intr
+    res = {}
+    for name, uni in (("base", True), ("bio", False)):
+        sh = []; cov = []; intr = 0
+        for i in range(n):
+            em, it = run(uni, 12000 + i); intr += it
+            if em: sh.append(sum(1 for e in em if e.startswith("u")) / len(em))
+            cov.append(len({e for e in em if e.startswith("u")}))
+        res[name] = {"useful_share": statistics.mean(sh), "coverage": statistics.mean(cov), "intrusions": intr}
+    b, o = res["base"], res["bio"]
+    v = "PASS" if o["intrusions"] == 0 and o["useful_share"] >= b["useful_share"] + 0.15 and o["coverage"] >= b["coverage"] else "HARM" if o["intrusions"] > 0 else "NULL"
+    return {"verdict": v, "n": n, "base": b, "bio": o}
+
+
 def b5_real(limit=0.6, horizon=8):
     """Exploratory: recorded 1-min body series (agentzero unified.db f2_koerperpflege, ram used = 1 - ram_frei_anteil, read-only). Limit fixed before looking at alerts."""
     import os, sqlite3
@@ -378,5 +449,5 @@ def b6(rearm=0.25, _sens=True):
 
 
 if __name__ == "__main__":
-    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10))}
+    out = {k: f() for k, f in (("B1", b1), ("B2", b2), ("B2b", lambda: b2(0.6, 1000)), ("B3", b3), ("B4", b4), ("B4b", b4b), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11), ("B12", b12))}
     print(json.dumps(out, indent=1, default=float))
