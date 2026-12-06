@@ -81,11 +81,12 @@ class Spontaneous:
             "last_emission_step": self._last_emission_step,
             "step": self._step,
             "n_recent": dict(self._n_recent),
-            "rng_state": self._rng.getstate(),
+            "rng_state": [self._rng.getstate()[0], list(self._rng.getstate()[1]), self._rng.getstate()[2]],  # JSON-safe (the Store persists snapshots as JSON)
         }
 
     def restore(self, d):
         self._last_emission_step = d["last_emission_step"]
         self._step = d["step"]
         self._n_recent = dict(d.get("n_recent", {}))
-        self._rng.setstate(d["rng_state"])
+        v, internal, gauss = d["rng_state"]
+        self._rng.setstate((v, tuple(internal), gauss))

@@ -766,7 +766,7 @@ class Store:
             out["selected"].append(s["cand"])
         if bio is not None and out["selected"]:
             try:
-                out["selected"] = bio.select(out["selected"])
+                out["selected"] = bio.select(out["selected"], scored)
                 self._bio_save(bio)
             except Exception:
                 pass

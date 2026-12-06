@@ -45,7 +45,7 @@ Useful design points: sleep only after 20 min idle and CPU < 30%, 60 min/day bud
 
 ## 3. What changed (files)
 
-- New modules (stdlib only, seeded, snapshot/restore): `guest/opt/mgd/mgd_bio_ignition.py`, `mgd_bio_habit.py`, `mgd_bio_neuromod.py`, `mgd_bio_homeo.py` (incl. `dream_gate`), `mgd_bio_allostat.py`, `mgd_bio_appraisal.py` (not wired), `mgd_bio_stdp.py` (bench only, HARM), `mgd_bio_critical.py` (bench only, HARM), `mgd_bio_resolve.py` (bench only, NULL), `mgd_bio_spontaneous.py` (bench only, PASS in a toy), glue `mgd_bio.py`.
+- New modules (stdlib only, seeded, snapshot/restore): `guest/opt/mgd/mgd_bio_ignition.py`, `mgd_bio_habit.py`, `mgd_bio_neuromod.py`, `mgd_bio_homeo.py` (incl. `dream_gate`), `mgd_bio_allostat.py`, `mgd_bio_appraisal.py` (not wired), `mgd_bio_stdp.py` (bench only, HARM), `mgd_bio_critical.py` (bench only, HARM), `mgd_bio_resolve.py` (bench only, NULL), `mgd_bio_spontaneous.py` (API only, PASS in a toy); `mgd_bio.py` now also carries the appraisal (shadow report, optional `on`) and the spontaneous API, glue `mgd_bio.py`.
 - Edited: `guest/opt/mgd/mgd_gwt.py` (+41 lines): `Store._bio_get/_bio_save` (kv key `bio`), habit prior composition in `cycle`, `out["bio"]`, neuromod alpha scaling and `bio.after_learn`/`bio.homeo` in `learn_candidates`.
 - Tests: `test_mgd_bio_{ignition,habit,neuromod,homeo,allostat,wiring}.py` (7+7+5+4+4+6), `tests/bio_check.sh`, bench `bio_bench.py`, ledger `GATES-BIO.md`.
 - Not touched: `entityos-mgd/guest/opt/mgd/mgd-gui.py`, voice files, the parent session's `fas/eca.py` and `experiments/`.
