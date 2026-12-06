@@ -65,3 +65,5 @@ body h1,body #hd b{font-family:var(--px)}
 body #side button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 @media(max-width:480px){body:has(#p-mg) #hd{padding:0 10px!important;gap:8px!important}body:has(#p-mg) #hd .ttl{min-width:0;overflow:hidden}body:has(#p-mg) #hd .ttl b{font-size:15px!important;letter-spacing:1px!important}body:has(#p-mg) #hd .ttl b::before{content:">"}body .tab{font-size:12px!important;padding:0 10px!important}}
 body .knob.live:not([aria-pressed=true]){animation:none!important}
+body #p-stream .stream-filters .sf[aria-pressed=true]{background:#1a0b0e!important;color:#ff6b72!important;box-shadow:inset 0 0 0 2px var(--mg-red)!important}
+body .tab .ub{border:2px solid #000;line-height:15px;font-family:var(--px)}
