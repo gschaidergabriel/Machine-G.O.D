@@ -1,0 +1,267 @@
+{
+ "B1": {
+  "verdict": "PASS",
+  "acc_ignition": 0.97,
+  "acc_baseline": 0.662,
+  "flicker_ignition": 1.228,
+  "flicker_baseline": 13.072,
+  "exploratory_acc_ema_baseline": 0.892,
+  "exploratory_flicker_ema_baseline": 3.266,
+  "n": 500
+ },
+ "B2": {
+  "verdict": "NULL",
+  "a_bio": 0.35,
+  "seed0": 0,
+  "exploratory_sweep_a_not_for_verdict": {
+   "0.6": {
+    "ambient_share": 0.021416666666666667,
+    "rare_hit": 0.9227053140096618,
+    "crit_hit": 0.9933333333333333
+   },
+   "0.9": {
+    "ambient_share": 0.012083333333333333,
+    "rare_hit": 0.9420289855072463,
+    "crit_hit": 0.9833333333333333
+   }
+  },
+  "ambient_share_base": 0.8529166666666667,
+  "ambient_share_bio": 0.8529166666666667,
+  "ambient_drop_rel": 0.0,
+  "rare_hit_base": 0.9098228663446055,
+  "rare_hit_bio": 0.9194847020933977,
+  "exploratory_crit_hit_base": 1.0,
+  "exploratory_crit_hit_bio": 0.995
+ },
+ "B2b": {
+  "verdict": "PASS",
+  "a_bio": 0.6,
+  "seed0": 1000,
+  "exploratory_sweep_a_not_for_verdict": {},
+  "ambient_share_base": 0.8508333333333333,
+  "ambient_share_bio": 0.0215,
+  "ambient_drop_rel": 0.9747306562193928,
+  "rare_hit_base": 0.8966565349544073,
+  "rare_hit_bio": 0.9148936170212766,
+  "exploratory_crit_hit_base": 1.0,
+  "exploratory_crit_hit_bio": 0.99
+ },
+ "B3": {
+  "verdict": "NULL",
+  "swap_base": 0.9037499999999999,
+  "swap_bio": 0.9165,
+  "stationary_base": 0.9454166666666667,
+  "stationary_bio": 0.9438333333333333,
+  "seeds": 200
+ },
+ "B4": {
+  "verdict": "NULL",
+  "table_size_base": 181.125,
+  "table_size_bio": 187.4,
+  "lockin_top1_base": 0.1455492544171937,
+  "lockin_top1_bio": 0.1175854208240901,
+  "spearman_base": 0.41835372636262513,
+  "spearman_bio": 0.4318020022246941
+ },
+ "B5": {
+  "verdict": "PASS",
+  "median_lead_steps": 8.0,
+  "false_alert_rate": 0.0,
+  "breach_episodes": 100,
+  "real_series_exploratory": {
+   "samples": 5345,
+   "crossings": 5,
+   "alert_episodes": 31,
+   "alerts_followed_by_crossing": 5,
+   "precision": 0.16129032258064516,
+   "crossings_with_prior_alert": 5,
+   "median_lead_steps_when_alerted": 1,
+   "note": "exploratory, not part of the B5 verdict; 1 step = 1 minute"
+  }
+ },
+ "B6": {
+  "V0": {
+   "F_persistent_fires": 1,
+   "L_new_failure_latency": null,
+   "N_noisy_tv_fires": 7.9,
+   "verdict": "BASELINE"
+  },
+  "V1": {
+   "F_persistent_fires": 7,
+   "L_new_failure_latency": 14,
+   "N_noisy_tv_fires": 6.033333333333333,
+   "verdict": "NULL"
+  },
+  "V2": {
+   "F_persistent_fires": 1,
+   "L_new_failure_latency": null,
+   "N_noisy_tv_fires": 7.9,
+   "verdict": "NULL"
+  },
+  "verdict": "NULL",
+  "exploratory_rearm_0.3": {
+   "V0": {
+    "F_persistent_fires": 1,
+    "L_new_failure_latency": null,
+    "N_noisy_tv_fires": 9.4,
+    "verdict": "BASELINE"
+   },
+   "V1": {
+    "F_persistent_fires": 7,
+    "L_new_failure_latency": 14,
+    "N_noisy_tv_fires": 6.033333333333333,
+    "verdict": "NULL"
+   },
+   "V2": {
+    "F_persistent_fires": 1,
+    "L_new_failure_latency": 1,
+    "N_noisy_tv_fires": 9.4,
+    "verdict": "NULL"
+   },
+   "verdict": "NULL"
+  }
+ },
+ "B4b": {
+  "verdict": "PASS",
+  "seeds": "2000..2039",
+  "base": {
+   "table_size": 179.7,
+   "lockin_top1": 0.14466243851440164,
+   "spearman": 0.41040044493882094
+  },
+  "bio_no_gate": {
+   "table_size": 185.75,
+   "lockin_top1": 0.11792049562298235,
+   "spearman": 0.4003114571746385
+  },
+  "dream_gate": {
+   "table_size": 159.3,
+   "lockin_top1": 0.12552344894516895,
+   "spearman": 0.4118576195773081
+  }
+ },
+ "B7": {
+  "verdict": "HARM",
+  "window": 4,
+  "extinction": 0,
+  "n": 400,
+  "median_latency_slow": 5.0,
+  "median_latency_dual": 0.0,
+  "retained_false_alarm_slow": 0,
+  "retained_false_alarm_dual": 1,
+  "decoy_turns_slow": 0,
+  "decoy_turns_dual": 25.2175
+ },
+ "B7b": {
+  "verdict": "PASS",
+  "window": 4,
+  "extinction": 15,
+  "n": 400,
+  "median_latency_slow": 5.0,
+  "median_latency_dual": 0.0,
+  "retained_false_alarm_slow": 0,
+  "retained_false_alarm_dual": 0,
+  "decoy_turns_slow": 0,
+  "decoy_turns_dual": 8.14,
+  "side_reappear_extinction15": {
+   "reappear_median_latency_slow": 60.0,
+   "reappear_median_latency_dual": 5.0,
+   "n": 400
+  },
+  "side_reappear_v1": {
+   "reappear_median_latency_slow": 60.0,
+   "reappear_median_latency_dual": 0.0,
+   "n": 400
+  }
+ },
+ "B8": {
+  "verdict": "HARM",
+  "delayed_base": 0.677725,
+  "delayed_bio": 0.870425,
+  "immediate_control_base": 0.9967,
+  "immediate_control_bio": 0.878425,
+  "n": 200,
+  "exploratory_tau_sweep_not_for_verdict": {
+   "0.3": {
+    "delayed": 0.893,
+    "immediate": 0.9955
+   },
+   "1.0": {
+    "delayed": 0.9155,
+    "immediate": 0.981
+   },
+   "3.0": {
+    "delayed": 0.8731666666666666,
+    "immediate": 0.8790833333333333
+   },
+   "fixed_lag1_baseline": {
+    "delayed": 0.8890833333333333,
+    "immediate": 0.46491666666666664
+   }
+  }
+ },
+ "B9": {
+  "verdict": "PASS",
+  "delayed_naive": 0.677725,
+  "delayed_tagged": 0.99545,
+  "immediate_naive": 0.9967,
+  "immediate_tagged": 0.9967,
+  "reported_lag1_delayed": 0.881,
+  "reported_trace_tau1_delayed": 0.911875,
+  "n": 200
+ },
+ "B10": {
+  "verdict": "HARM",
+  "in_band_base": 0.0,
+  "in_band_control": 0.5336285714285715,
+  "saturated_base": 0.0017071428571428572,
+  "saturated_control": 0.2556428571428571,
+  "silent_base": 0.3263857142857143,
+  "silent_control": 0.09868571428571428,
+  "n": 100,
+  "exploratory_rate_sweep_not_for_verdict": {
+   "0.01": {
+    "in_band": 0.3885,
+    "saturated": 0.22426190476190477,
+    "silent": 0.21021428571428571
+   },
+   "0.003": {
+    "in_band": 0.05357142857142857,
+    "saturated": 0.04780952380952381,
+    "silent": 0.2806666666666667
+   }
+  }
+ },
+ "B11": {
+  "verdict": "NULL",
+  "n": 300,
+  "base": {
+   "detect": 1,
+   "latency": 0,
+   "resolve_delay": 0.02,
+   "flap_alerts": 10,
+   "chronic_alerts": 0.06666666666666667
+  },
+  "bio": {
+   "detect": 1,
+   "latency": 0,
+   "resolve_delay": 2.513333333333333,
+   "flap_alerts": 7.88,
+   "chronic_alerts": 2.17
+  }
+ },
+ "B12": {
+  "verdict": "PASS",
+  "n": 200,
+  "base": {
+   "useful_share": 0.25258103582209956,
+   "coverage": 3.66,
+   "intrusions": 0
+  },
+  "bio": {
+   "useful_share": 0.43495578454987527,
+   "coverage": 5.49,
+   "intrusions": 0
+  }
+ }
+}
