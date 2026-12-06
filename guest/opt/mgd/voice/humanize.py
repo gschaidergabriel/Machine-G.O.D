@@ -78,7 +78,7 @@ def breath(sr, rng, strength=0.3):
     return (x * strength / max(1e-9, float(np.abs(x).max()))).astype(np.float32)
 
 
-def render(text, synth, sr, seed=0, breaths=True, jitter=0.25):
+def render(text, synth, sr, seed=0, breaths=True, jitter=0.25, rate=1.0, pause_scale=1.0, breath_after=1.0):
     """Whole reply as one array: each clause synthesized on its own with a slightly different speed, the pause after it depends on its punctuation (+/- jitter),
     a breath after longer stretches of speech. Returns (audio, info) where info lists what was inserted (for tests and the audit trail)."""
     rng = np.random.default_rng(seed)
@@ -87,10 +87,10 @@ def render(text, synth, sr, seed=0, breaths=True, jitter=0.25):
     for si, sent in enumerate(sents):
         cl = clauses(sent)
         for ci, (c, p) in enumerate(cl):
-            ls = float(np.clip(1.0 + rng.normal(0, 0.04) + (0.05 if p == "?" else 0.0), 0.88, 1.15))   # rate wobble; a question is a little slower at the end
+            ls = float(np.clip(1.0 + rng.normal(0, 0.04) + (0.05 if p == "?" else 0.0), 0.88, 1.15)) * rate   # rate wobble; a question is a little slower at the end
             x = np.asarray(synth(c, ls), dtype=np.float32)
             dur = len(x) / sr
-            if breaths and since_breath + dur > BREATH_AFTER_S and (ci > 0 or si > 0):
+            if breaths and since_breath + dur > BREATH_AFTER_S * breath_after and (ci > 0 or si > 0):
                 b = breath(sr, rng)
                 parts += [b, np.zeros(int(sr * 0.05), np.float32)]
                 info.append(("breath", si, ci))
@@ -99,7 +99,7 @@ def render(text, synth, sr, seed=0, breaths=True, jitter=0.25):
             since_breath += dur
             last = ci == len(cl) - 1 and si == len(sents) - 1
             if not last:
-                pause = PAUSE.get(p, 0.2) * float(np.clip(1.0 + rng.normal(0, jitter), 0.6, 1.5))
+                pause = PAUSE.get(p, 0.2) * pause_scale * float(np.clip(1.0 + rng.normal(0, jitter), 0.6, 1.5))
                 parts.append(np.zeros(int(sr * pause), np.float32))
                 info.append(("pause", round(pause, 2)))
     audio = np.concatenate(parts) if parts else np.zeros(1, np.float32)
