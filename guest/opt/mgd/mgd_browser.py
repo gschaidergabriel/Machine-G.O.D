@@ -9,6 +9,7 @@ Rules (all enforced here, on the host, not by the guest):
 - every call is logged (host, tool, short args) to ~/mgd/eos/run/browser-audit.jsonl
 - ask_user {question, options[], kind, why} opens the animated popup window; ask_result {id, wait<=25} returns the human's choice
 - notify_user {message}: desktop popup for the human (log in, captcha); the guest never types passwords\nCLI: mgd_browser.py status | allow HOST read|write | deny HOST | serve [PORT]"""
+import base64
 import glob
 import json, random
 import os
