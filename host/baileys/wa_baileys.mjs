@@ -14,11 +14,13 @@ const ALLOW_FILE = path.join(HOME, 'allow.json');
 const QR_FILE = path.join(HOME, 'qr.png');
 const MEDIA_DIR = path.join(HOME, 'media');
 const PORT = parseInt(process.env.WA_BAILEYS_PORT || '8866', 10);
+const INBOX_MAX = 200;
 
 if (!fs.existsSync(MEDIA_DIR)) fs.mkdirSync(MEDIA_DIR, { mode: 0o700 });
 
 let sock = null;
 let status = { state: 'connecting', me: null, qrCount: 0, lastError: null };
+let inbox = [];
 
 const inbox = [];
 const MAX_INBOX = 200;
@@ -49,7 +51,7 @@ function start() {
     let version;
     try {
       version = (await fetchLatestBaileysVersion()).version;
-    } catch { /* library default */ }
+    } catch {}
 
     sock = makeWASocket({
       version,
@@ -74,7 +76,13 @@ function start() {
           process.exit(3);
         }
         if (process.env.WA_PAIR_PHONE && !sock.authState.creds.registered && !status.pairCode) {
-          try { status.pairCode = await sock.requestPairingCode(process.env.WA_PAIR_PHONE.replace(/\D/g, '')); fs.writeFileSync(path.join(HOME, 'pair.txt'), status.pairCode); console.log('PAIRING CODE ready'); } catch (e) { status.lastError = String(e).slice(0, 120); }
+          try {
+            status.pairCode = await sock.requestPairingCode(process.env.WA_PAIR_PHONE.replace(/\D/g, ''));
+            fs.writeFileSync(path.join(HOME, 'pair.txt'), status.pairCode);
+            console.log('PAIRING CODE ready');
+          } catch (e) {
+            status.lastError = String(e).slice(0, 120);
+          }
         }
       }
 
@@ -126,6 +134,8 @@ function start() {
   });
 }
 
+import { buildMessage, checkAllowed, ROUTES } from './wa_api.mjs';
+
 const server = http.createServer(async (req, res) => {
   if (req.headers['x-mgd'] !== '1') {
     res.writeHead(403, { 'Content-Type': 'application/json' });
@@ -139,7 +149,14 @@ const server = http.createServer(async (req, res) => {
     if (await handleExtra({ sock, status, allow: loadAllowlist, inboxFile: INBOX_FILE }, req, res, url, rawBody)) return;
   }
 
-  if (req.method === 'GET' && url.pathname === '/status') {
+  // Validate route
+  if (!ROUTES.includes(pathname)) {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ error: 'Not found' }));
+  }
+
+  // GET /status
+  if (req.method === 'GET' && pathname === '/status') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(status));
   }
@@ -331,7 +348,7 @@ const server = http.createServer(async (req, res) => {
         const sent = await sock.sendMessage(jid, message);
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, id: sent.key.id, jid }));
+        res.end(JSON.stringify({ ok: true, id: sent?.key?.id, jid }));
       } catch (e) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: e.message }));
@@ -339,11 +356,9 @@ const server = http.createServer(async (req, res) => {
     })();
     return;
   }
-
-  res.writeHead(404, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ error: 'Not found' }));
 });
 
+loadInbox();
 server.on('error', (e) => {
   status.lastError = e.message;
   console.error('Server error:', e.message);
