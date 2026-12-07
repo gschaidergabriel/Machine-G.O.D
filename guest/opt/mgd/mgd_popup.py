@@ -111,6 +111,45 @@ document.addEventListener('keydown',e=>{if(document.activeElement===cin)return;c
 bub('mg','Ask me anything about this request. Press / to type.');
 """
 
+CHAT_JS = """
+const muteKey='mgd-popup-muted';
+const muted=localStorage.getItem(muteKey)==='true'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const audioCtx=muted?null:((()=>{const ctx=new(window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.setValueAtTime(220,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(90,ctx.currentTime+0.12);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(0.12,ctx.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.18);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.18);return ctx;})());
+const chats=document.getElementById('chats'),input=document.getElementById('chat'),send=document.getElementById('send');
+let chatVisible=false;
+const addBubble=(text,isMg=(text==='The Human: '+input.value||'')||text.startsWith('Machine God:'))=>{const div=document.createElement('div');div.className='bubble'+(isMg?' mg':' human');div.textContent=text;chats.appendChild(div);chats.scrollTop=chats.scrollHeight;};
+const addTyping=()=>{const div=document.createElement('div');div.className='bubble mg';div.innerHTML='<span class="typing">Machine God is thinking</span>';chats.appendChild(div);chats.scrollTop=chats.scrollHeight;};
+const doChat=(text)=>{const clean=text.trim().slice(0,2000);if(!clean)return;addBubble('The Human: '+clean);fetch('/popup/'+D.id+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,text:clean})}).then(r=>{if(!r.ok)return;return r.json();}).then(d=>{if(d&&d.reply){const reply=d.reply.trim().slice(0,2000);const replyDiv=document.createElement('div');replyDiv.className='bubble mg';replyDiv.textContent=reply;chats.appendChild(replyDiv);chats.scrollTop=chats.scrollHeight;}}).catch(()=>{});};
+input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doChat(input.value);input.value='';}});
+send.addEventListener('click',()=>{doChat(input.value);input.value='';});
+"""
+
+CHAT_CSS = """
+#chatsContainer{display:none}
+#chatsContainer.show{display:flex;flex-direction:column;height:100%}
+#chats{flex:1;overflow-y:auto;gap:8px;display:flex;flex-direction:column-reverse;padding:10px}
+bubble message{display:block}
+"""
+
+CHAT_HTML = """
+<div id="chatsContainer" class="popin">
+  <div id="chats"></div>
+  <div id="inputArea">
+    <input id="chat" placeholder="Ask Machine God..." maxlength="2000">
+    <button id="send">&#8634;</button>
+  </div>
+</div>
+<script>%s</script>
+<script>%s</script>
+<script>
+(function(){
+if(muted||!audioCtx)return;
+const playPlop=()=>{};
+})();
+document.addEventListener('DOMContentLoaded',()=>{if(!muted&&audioCtx){const playPlop=()=>{};}});
+</script>
+"""
+
 
 QR_CSS = """
 #qr{align-self:center;flex:none;width:min(100%,62vh,560px);aspect-ratio:1/1;height:auto;object-fit:contain;image-rendering:pixelated;padding:22px;background:#fff;border-radius:6px;position:relative;z-index:9}#q{min-height:0}
