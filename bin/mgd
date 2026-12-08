@@ -6,6 +6,7 @@ MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/fro
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
 MAILPORT=${MGD_MAIL_PORT:-8866}
+DESKPORT=${MGD_DESK_PORT:-8867}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
 usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest" >&2; exit 1; }
@@ -144,6 +145,24 @@ wachat_up() {
   echo $! >"$RUN/wachat.pid"
 }
 
+# Machine God Desk: host-side page server + proxy to the GUI (bin/mgd-desk); the classic GUI stays on $PORT
+desk_enabled() { [ "${MGD_UI:-}" = desk ] || { [ "${MGD_UI:-}" != classic ] && [ -f "$MGD_HOME/desk.on" ]; }; }
+desk_dir() { [ -f "$MGD_HOME/desk/index.html" ] && echo "$MGD_HOME/desk" || echo "$ROOT/desk"; }
+desk_up() {
+  curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0
+  [ -f "$(desk_dir)/index.html" ] || return 1
+  mkdir -p "$RUN"
+  setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  echo $! >"$RUN/desk.pid"
+  for _ in $(seq 1 10); do curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0; sleep 0.5; done
+  return 1
+}
+
+desk_down() {
+  local p; [ -s "$RUN/desk.pid" ] && p="$(cat "$RUN/desk.pid")" && grep -qa mgd-desk "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/desk.pid"
+}
+
 wachat_down() {
   if user_unit_exists mgd-wachat.service; then
     systemctl --user stop mgd-wachat.service
@@ -201,6 +220,7 @@ cmd_wa_pair() {  # default WhatsApp link after install: pairing code, no QR scan
 }
 
 cmd_down() {
+  desk_down
   wachat_down
   browser_down
   mail_down
@@ -222,7 +242,7 @@ chrome_bin() { for b in google-chrome google-chrome-stable chromium chromium-bro
 
 note() { command -v notify-send >/dev/null && notify-send -a "Machine God" -i machine-god "$1" "${2:-}" 2>/dev/null || true; }  # a desktop click has no terminal: say what happens
 
-gui_open() { pgrep -af -- "--class=MGD" | grep -q -- "chrome.*--app=http://127.0.0.1:$PORT"; }
+gui_open() { pgrep -af -- "--class=MGD" | grep -qE -- "chrome.*--app=http://127.0.0.1:($PORT|$DESKPORT)( |$)"; }
 
 cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
@@ -240,9 +260,10 @@ cmd_open() {
   mail_up
   wachat_up
   gui_open && return 0
+  local uiport="$PORT"; desk_enabled && desk_up && uiport="$DESKPORT"
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
   # 16:9 by default: 1624x948 outer = exactly 1600x900 page area (measured; Chrome frame is 24x48). Override: MGD_WINDOW=W,H
-  setsid nohup "$c" "--app=http://127.0.0.1:$PORT" --class=MGD --window-size="${MGD_WINDOW:-1624,948}" --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
+  setsid nohup "$c" "--app=http://127.0.0.1:$uiport" --class=MGD --window-size="${MGD_WINDOW:-1624,948}" --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
 }
 
 cmd_selftest() {

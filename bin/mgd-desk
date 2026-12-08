@@ -50,7 +50,8 @@ class H(BaseHTTPRequestHandler):
                 body = f.read()
         except OSError:
             return self._send(503, b"Machine God Desk page missing: " + p.encode())
-        self._send(200, body, "text/html; charset=utf-8", [("Content-Security-Policy", "frame-ancestors 'none'")])
+        body = body.replace(b"<!--GUI_PORT-->", str(GUI).encode())
+        self._send(200, body, "text/html; charset=utf-8",[("Content-Security-Policy", "frame-ancestors 'none'")])
 
     def _forward(self):
         n = int(self.headers.get("Content-Length") or 0)
