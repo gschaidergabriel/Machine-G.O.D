@@ -41,7 +41,9 @@ SECRET_TEXT = {"github-oauth": r"gho_[A-Za-z0-9]{20}", "github-pat": r"ghp_[A-Za
 SECRET_RE = {k: re.compile(v) for k, v in SECRET_TEXT.items()}
 DROP_SETTINGS = ("statusLine", "enabledPlugins", "extraKnownMarketplaces", "voice", "voiceEnabled", "sandbox", "model")
 DROP_ENV = ("CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_CODE_SUBAGENT_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
-            "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL")
+            "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+            # the guest reaches the omnipool through its own relay (127.0.0.1:8799, set by mgd-gui); a host value points at a port the guest does not have
+            "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL")
 stats = {"files": 0, "bytes": 0, "secrets_dropped": 0}
 dropped = []
 
