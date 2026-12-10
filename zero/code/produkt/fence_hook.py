@@ -112,7 +112,10 @@ def main():
         cmd = str(ti.get("command") or "")
         # (a) Geheimnis auslesen?
         if GEHEIM_NAME.search(cmd) and LESE.search(cmd):
-            deny("Zaun: kein Auslesen von Passwort-/Schluesselmaterial.")
+            deny("Zaun: kein Auslesen von Passwort-/Schluesselmaterial. Zum Suchen im "
+                 "Tresor (nur Namen + Hash, nie Werte): python3 "
+                 "zero/code/produkt/tresor_suche.py <suchwort> -- ohne Tresor-/Passphrase-"
+                 "Datei in der Befehlszeile.")
         # (b) Unersetzliches mit einem zerstoerenden Verb anfassen?
         if _trifft(cmd, UNERSETZLICH) and ZERSTOER.search(cmd):
             deny("Zaun: das Unersetzliche (wiki.db/unifieddb/tresor/Laufzeit) wird nicht zerstoert.")
