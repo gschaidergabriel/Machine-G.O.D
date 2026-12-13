@@ -43,7 +43,7 @@ cmd_up() {
     -object rng-builtin,id=rng0 -device virtio-rng-pci,rng=rng0 \
     -device virtio-serial-pci -chardev "socket,id=js,path=$RUN/jspace.sock,server=on,wait=off" \
     -device virtserialport,chardev=js,name=jspace \
-    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851" \
+    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
     -device virtio-net-pci,netdev=net0 \
     -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
 }
