@@ -1,0 +1,15 @@
+[Unit]
+Description=Machine God Telegram bridge
+After=mgd-bridge.service
+Wants=mgd-bridge.service
+
+[Service]
+Type=simple
+Environment=MGD_BROWSER_PORT=8865 MGD_GUI_PORT=8861 MGD_HOME=%h/mgd
+WorkingDirectory=/home/immortal369/repos/github_all/entityos-mgd/guest/opt/mgd
+ExecStart=/usr/bin/python3 /home/immortal369/repos/github_all/entityos-mgd/guest/opt/mgd/mgd_telegram.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
