@@ -79,3 +79,7 @@ opt/mgd/mgd_chat.py	/opt/mgd/mgd_chat.py	0755
 opt/mgd/mgd_see.py	/opt/mgd/mgd_see.py	0755
 opt/mgd/test_mgd_see.py	/opt/mgd/test_mgd_see.py	0755
 opt/mgd/test_mgd_see_screen.py	/opt/mgd/test_mgd_see_screen.py	0755
+mgd-dbgw.service	/etc/systemd/system/mgd-dbgw.service	0644
+opt/mgd/mgd_dbgw.py	/opt/mgd/mgd_dbgw.py	0755
+opt/mgd/assets/cc-desktop.css	/opt/mgd/assets/cc-desktop.css	0644
+opt/mgd/assets/cc-desktop.js	/opt/mgd/assets/cc-desktop.js	0644
