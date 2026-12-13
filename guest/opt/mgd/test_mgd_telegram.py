@@ -107,7 +107,7 @@ def test_owner_message_round_trip(tmp_path):
 
 
 def test_long_answer_split(tmp_path):
-    long = ("x" * 100 + "\n") * 90  # 9090 chars
+    long = ("Machine God answers in plain words here. " * 3 + "\n") * 80  # ~9.8k chars, prose (redact masks token-like runs)
     b, tg, chat = make(tmp_path, [[msg(1, 7, "go")]], polls=[long], owner=7)
     b.step()
     parts = tg.sent(7)

@@ -1,0 +1,14 @@
+[Unit]
+Description=Machine God Telegram bridge
+ConditionPathExists=%h/.config/frank_vault/telegram.env
+
+[Service]
+Type=simple
+Environment=MGD_GUI_PORT=8861 MGD_HOME=%h/mgd
+WorkingDirectory=/home/immortal369/repos/github_all/entityos-mgd/guest/opt/mgd
+ExecStart=/usr/bin/python3 /home/immortal369/repos/github_all/entityos-mgd/guest/opt/mgd/mgd_telegram.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
