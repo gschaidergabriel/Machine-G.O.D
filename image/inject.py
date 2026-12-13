@@ -139,7 +139,7 @@ def main():
     if not os.path.lexists(os.path.join(DEBS, "usr/bin/ip")) and not os.path.lexists(os.path.join(DEBS, "usr/sbin/ip")):
         add_link("/usr/bin/ip", "busybox")
     add_link("/usr/local/bin/claude", CLAUDE)
-    for u in ("mgd-net", "mgd-data", "mgd-brain", "mgd-relay", "mgd-status", "mgd-gui", "mgd-immune", "mgd-pulse"):
+    for u in ("mgd-net", "mgd-data", "mgd-brain", "mgd-relay", "mgd-status", "mgd-gui", "mgd-immune", "mgd-pulse", "mgd-dbgw"):
         add_link("/etc/systemd/system/multi-user.target.wants/%s.service" % u, "../%s.service" % u)
     users(tmp)
     extra = os.path.join(MGD_HOME, "extra-tree")
