@@ -101,7 +101,9 @@ opt/mgd/mgd_grf_interest.py	/opt/mgd/mgd_grf_interest.py	0755
 opt/mgd/bin/mgd-show	/opt/mgd/bin/mgd-show	0755
 opt/mgd/mgd_media.py	/opt/mgd/mgd_media.py	0755
 opt/mgd/mgd_image.py	/opt/mgd/mgd_image.py	0755
+opt/mgd/mgd_name.py	/opt/mgd/mgd_name.py	0755
 opt/mgd/bin/mgd-image	/opt/mgd/bin/mgd-image	0755
 opt/mgd/bin/mgd-research	/opt/mgd/bin/mgd-research	0755
 opt/mgd/assets/studio.js	/opt/mgd/assets/studio.js	0644
+opt/mgd/assets/fname.js	/opt/mgd/assets/fname.js	0644
 opt/mgd/assets/studio.css	/opt/mgd/assets/studio.css	0644

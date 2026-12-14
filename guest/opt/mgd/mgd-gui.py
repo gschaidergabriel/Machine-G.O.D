@@ -401,6 +401,41 @@ def cdaemon_stream(q):
         return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
+_fname = None
+
+
+def frank_name():
+    """the self-chosen second name (mgd_name): own db gwt-immune/name.db, model call through the omnipool only, flags in ~/.machine-god/name/ (DRIFT_AUS)"""
+    global _fname
+    if _fname is None:
+        import mgd_name
+        import mgd_gwt_immune as I
+        key = os.path.join(HOME, ".secret", "omni.key")
+        llm = I.omni_llm(BASE, key) if os.path.isfile(key) else None
+        pick = I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models())
+
+        def call(system, prompt):
+            ms = pick()
+            if not ms or not llm:
+                raise RuntimeError("no model")
+            return llm(ms[0], system, prompt)
+        d = os.path.join(HOME, ".local", "share", "gwt-immune")
+        os.makedirs(d, exist_ok=True)
+        _fname = mgd_name.Name(os.path.join(d, "name.db"), os.path.join(HOME, ".local", "share", "agentzero", "unified.db"),
+                               os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf"), call, os.path.join(HOME, ".machine-god", "name"))
+    return _fname
+
+
+def frank_name_loop():
+    time.sleep(180)
+    while True:
+        try:
+            frank_name().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(120)
+
+
 def gwt_cdaemon_loop():
     time.sleep(120)                                     # boot first
     while True:
@@ -1510,7 +1545,7 @@ body .stream-log{padding:8px 16px 14px}
 #stream-q{margin-left:auto;min-width:160px;padding:6px 10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:12px}
 .stream-none{color:var(--muted);padding:14px 4px}.stream-line[hidden]{display:none!important}
 .tab .ub{font-style:normal;margin-left:8px;padding:0 6px;background:var(--mg-hot,#ff2d37);color:#000;font-size:11px;font-weight:700;line-height:17px;letter-spacing:0}
-</style><script>try{localStorage.removeItem("mgd.session")}catch(e){}</script><link rel="stylesheet" href="/assets/ui4.css"><link rel="stylesheet" href="/assets/media.css"><link rel="stylesheet" href="/assets/studio.css"><script defer src="/assets/media.js"></script><script defer src="/assets/studio.js"></script><script defer src="/assets/dissolve.js"></script><script defer src="/assets/ui4.js"></script></head><body><div id="top"><div id="hd"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
+</style><script>try{localStorage.removeItem("mgd.session")}catch(e){}</script><link rel="stylesheet" href="/assets/ui4.css"><link rel="stylesheet" href="/assets/media.css"><link rel="stylesheet" href="/assets/studio.css"><script defer src="/assets/media.js"></script><script defer src="/assets/studio.js"></script><script defer src="/assets/dissolve.js"></script><script defer src="/assets/ui4.js"></script><script defer src="/assets/fname.js"></script></head><body><div id="top"><div id="hd"><div class="ttl"><div class="trow"><b>FRAN<i>KENSTEIN</i></b><button id="fname" type="button" hidden></button></div><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab-wrap" role="tablist"><div class="tab on" data-t="mg" data-i="&gt;_">Console</div><div class="tab" data-t="search" data-i="&#8981;">Search</div><div class="tab" data-t="omni" data-i="&#9672;">Omni Brain</div><div class="tab" data-t="roles" data-i="&#8268;">Free API</div><div class="tab" data-t="stream" data-i="&#8779;">Stream</div><div class="tab" data-t="settings" data-i="&#9881;">Settings</div></div>
 <button id="cb" type="button" title="Open the agent's own Chrome window on your desktop">My Chrome</button><button id="sb" title="Connections: ChatGPT, Grok, GitHub, EPQ">Connections</button><button id="re" title="Reconnect the console">Reconnect</button></div></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
 <div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="tbar" role="toolbar" aria-label="Console tools"><button id="tnew" type="button" title="Start a fresh console session">New</button><button id="mb" title="Choose the model">model: …</button><button id="au" title="How the console gets its model: Omni Brain or the CLI login">auth: …</button><span class="sp"></span><button id="tcmd" type="button" title="Commands, sessions, models, shortcuts (Ctrl+K)">Commands <span class="kbd">Ctrl K</span></button><button id="tmedia" type="button" title="Screenshots, charts and diagrams Machine God produced">Media <span class="bd">0</span></button><button id="tfs" type="button" title="Focus mode: hide the top bar (F11 in the console)">Focus</button></div><div id="mgt"></div><div id="sbar" class="bad"><span class="dot"></span><span id="sst">Connecting…</span><span class="sp"></span><span class="hint"><span class="kbd">Ctrl K</span> commands · <span class="kbd">Alt 1-7</span> tabs · <span class="kbd">F11</span> focus</span></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
@@ -2054,6 +2089,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, brain_status())
             elif u.path == "/api/grf":
                 self.reply(200, grf_status())
+            elif u.path == "/api/name":
+                self.reply(200, frank_name().public())      # {} until he has chosen: the header shows nothing, no comment
+            elif u.path == "/api/name/envelope":
+                self.reply(200, frank_name().envelope())    # the identity field for inter-Frank messages
+            elif u.path == "/api/name/persona":
+                n = frank_name()
+                self.reply(200, {"persona": n.persona(), "maturity": n.measure(record=False)})
             elif u.path == "/api/epq":
                 self.reply(200, epq_status("probe=1" in (u.query or "")))
             elif u.path == "/api/epq/selftest":
@@ -2147,6 +2189,15 @@ class Handler(BaseHTTPRequestHandler):
             return omni_proxy(self, "POST")
         if self.headers.get("X-MGD") != "1":
             return self.reply(404, {"error": "not found"})
+        if u.path in ("/api/name/verify", "/api/name/rollback"):
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                b = json.loads(self.rfile.read(min(n, 65536)) or b"{}")
+            except ValueError:
+                return self.reply(400, {"error": "bad json"})
+            if u.path == "/api/name/verify":                # inbound inter-Frank message: who claims to speak?
+                return self.reply(200, frank_name().verify(b))
+            return self.reply(200, frank_name().rollback(b.get("to_id")))
         q = parse_qs(u.query)
         v = __import__("mgd_video").handle("POST", u.path, {k: x[0] for k, x in q.items()}, lambda: self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)))
         if v:
@@ -2294,4 +2345,6 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
+    if os.environ.get("MGD_NAME", "1") != "0":
+        threading.Thread(target=frank_name_loop, daemon=True).start()
     ThreadingHTTPServer((os.environ.get("MGD_GUI_BIND", "0.0.0.0"), PORT), Handler).serve_forever()   # in the VM 0.0.0.0 (QEMU forwards host 127.0.0.1 only); a local run on the host should set MGD_GUI_BIND=127.0.0.1
