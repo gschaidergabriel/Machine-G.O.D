@@ -204,8 +204,8 @@ class Interests:
     ) -> None:
         # Source 1: opinion subjects with sicherheit < 0.5
         for subj, op in opinions.items():
-            if op.get("sicherheit", 1.0) < 0.5:
-                topic = _clean_topic(SUBJECT_TOPICS.get(subj, subj.replace("_", " ")))
+            if op.get("sicherheit", 1.0) < 0.5 and (subj in SUBJECT_TOPICS or subj in self.topics):  # other old DB subjects are not search topics
+                topic = _clean_topic(SUBJECT_TOPICS.get(subj, subj))
                 if topic and _valid_topic(topic):
                     self.topics.setdefault(topic, 0.1)
 
