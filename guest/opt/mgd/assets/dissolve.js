@@ -3,7 +3,7 @@
    Everything is visual only: the TUI's own cursor maths never changes. No storage, no network, no external URLs. */
 (function () {
   "use strict";
-  var BRAILLE = /[⠀-⣿]/g, LIVE = /^\s*(╭|❯)/;
+  var BRAILLE = /[⠀-⣿]/g, LIVE = /^\s*❯/;
   var DUR = 1500, REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var st = { term: null, mkA: null, mkB: null, mkS: null, phase: "idle", ghost: false, gone: false, canvas: null, timer: 0 };
   var PAL = ["#000000", "#cd3131", "#0dbc79", "#e5e510", "#2472c8", "#bc3fbc", "#11a8cd", "#e5e5e5", "#666666", "#f14c4c", "#23d18b", "#f5f543", "#3b8eea", "#d670d6", "#29b8db", "#ffffff"];
@@ -89,12 +89,12 @@
   function finish() {
     if (st.canvas && st.canvas.parentNode) st.canvas.parentNode.removeChild(st.canvas);
     st.canvas = null; st.ghost = true; st.gone = true; st.phase = "done"; reconcile();
-    try { if (window.S && S.mg && S.mg.send) setTimeout(S.mg.send, 450); } catch (e) { /* ignore */ }
+    try { if (typeof S !== "undefined" && S.mg && S.mg.send) setTimeout(S.mg.send, 450); } catch (e) { /* ignore */ }
   }
 
   function run() {
     var term = st.term; if (!term || st.phase !== "armed") return;
-    st.phase = "run"; st.ghost = true;
+    refresh(); st.phase = "run"; st.ghost = true;
     var scr = term.element.querySelector(".xterm-screen");
     if (REDUCED || !scr || !scr.clientWidth) { reconcile(); setTimeout(finish, 60); return; }
     var w = scr.clientWidth, h = scr.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -124,6 +124,12 @@
     })(t0);
   }
 
+  function refresh() {             // the TUI keeps drawing after arming: keep the end markers on the real end of the welcome block
+    var blk = findBlock(st.term);
+    if (!blk || !alive(st.mkA) || Math.abs(blk.a - st.mkA.line) > 2) return;
+    if (!alive(st.mkB) || st.mkB.line !== blk.b) { if (st.mkB) st.mkB.dispose(); st.mkB = mark(st.term, blk.b); }
+    if (!alive(st.mkS) || st.mkS.line !== blk.s) { if (st.mkS) st.mkS.dispose(); st.mkS = mark(st.term, blk.s); }
+  }
   function arm() {
     var term = st.term; if (!term || st.phase !== "idle") return;
     var blk = findBlock(term); if (!blk) return;
@@ -141,11 +147,11 @@
   function tick() {
     var term = st.term; if (!term) return;
     if (st.phase !== "idle" && !(alive(st.mkA) && alive(st.mkB) && alive(st.mkS))) reset();   // terminal was reset or the art scrolled out of the buffer
-    if (st.phase === "idle") arm();
+    if (st.phase === "idle") arm(); else if (st.phase === "armed") refresh();
   }
   setInterval(function () {
     try {
-      var t = window.S && S.mg && S.mg.term;
+      var t = typeof S !== "undefined" && S.mg && S.mg.term;
       if (t && t !== st.term) { reset(); attach(t); }
       tick();
     } catch (e) { /* the page is still booting */ }

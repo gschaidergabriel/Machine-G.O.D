@@ -9,7 +9,7 @@ body{font-family:var(--sans);font-size:13px;line-height:1.45;display:flex;flex-d
 :focus-visible{outline:none;box-shadow:var(--ring)!important;border-radius:8px}
 
 /* ---------- top bar: brand | tabs | status | actions (#hd and #bar dissolve into one flex row) ---------- */
-body #top,body #hd{display:contents}
+body #hd{display:contents}
 #top{display:flex;align-items:center;gap:12px;height:56px;flex:none;padding:0 14px 0 16px;background:linear-gradient(180deg,#0e1115,#090b0e);border-bottom:1px solid var(--line);position:relative;z-index:30;white-space:nowrap}
 #top::before{content:"";position:absolute;inset:0;pointer-events:none;background:url(/assets/hero-banner-v2.svg) no-repeat 100% 50%/auto 260%;opacity:.16;mask-image:linear-gradient(90deg,transparent 45%,#000);-webkit-mask-image:linear-gradient(90deg,transparent 45%,#000)}
 #top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--hot) 50%,transparent) 0 0/40% 100% no-repeat;animation:mgsweep 7s linear infinite;opacity:.8}
