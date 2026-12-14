@@ -943,6 +943,25 @@ def selftest():
     return {"text": out, "rc": rc, "ms": int((time.time() - t0) * 1000), "stderr_tail": err[-300:]}
 
 
+def grf_status():
+    """/api/grf: the GRF self-model's last logged step (numbers and short functional texts only; docs/GRF_SELF_MODEL.md). Read-only."""
+    d = os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf")
+    out = {"state_dir": d, "state": os.path.exists(os.path.join(d, "grf_state.json")), "log_lines": 0, "last": None, "last_sleep": None}
+    try:
+        with open(os.path.join(d, "grf_log.jsonl")) as f:
+            lines = f.read().splitlines()
+        out["log_lines"] = len(lines)
+        for ln in reversed(lines):
+            rec = json.loads(ln)
+            if "parts" in rec and out["last"] is None:
+                out["last"] = rec
+            if "sleep" in rec and out["last_sleep"] is None:
+                out["last_sleep"] = rec
+    except (OSError, ValueError):
+        pass
+    return out
+
+
 def brain_status():
     """/api/brain: the guest's own unified.db (counts only, read-only), the RL2 index and one probe query. No row content beyond the probe hit titles."""
     import sqlite3
@@ -2003,6 +2022,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, auth_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
+            elif u.path == "/api/grf":
+                self.reply(200, grf_status())
             elif u.path == "/api/epq":
                 self.reply(200, epq_status("probe=1" in (u.query or "")))
             elif u.path == "/api/epq/selftest":

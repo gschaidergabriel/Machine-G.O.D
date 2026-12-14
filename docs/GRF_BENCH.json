@@ -1,0 +1,40 @@
+{
+ "H1": {
+  "verdict": "NULL",
+  "n": 42,
+  "mae_base": 0.06499,
+  "mae_model": 0.0648,
+  "ci95": [
+   -0.00066,
+   0.001003
+  ]
+ },
+ "H2": {
+  "verdict": "HARM",
+  "n": 98,
+  "mae_base": 0.020991,
+  "mae_model": 0.021537,
+  "ci95": [
+   -0.000802,
+   -0.000215
+  ]
+ },
+ "H3": {
+  "verdict": "NULL",
+  "n": 42,
+  "mae_base": 0.06499,
+  "mae_model": 0.064871,
+  "ci95": [
+   -0.000433,
+   0.000752
+  ]
+ },
+ "meta": {
+  "days": 14,
+  "windows": 337,
+  "t1_windows": 124,
+  "t2_windows": 256,
+  "baseline": "AR(1) fitted on first 60%",
+  "claims": "functional prediction test only; no consciousness claim"
+ }
+}
