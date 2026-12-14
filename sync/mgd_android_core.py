@@ -554,7 +554,11 @@ class Workstation:
                 "out": out[-300:]}
 
     def run_app(self, package, serial):
-        rc, out = self.adb("shell", "monkey", "-p", re.sub(r"[^\w.]", "", package), "-c", "android.intent.category.LAUNCHER", "1", serial=serial)
+        for attempt in range(2):
+            rc, out = self.adb("shell", "monkey", "-p", re.sub(r"[^\w.]", "", package), "-c", "android.intent.category.LAUNCHER", "1", serial=serial, timeout=60)
+            if rc == 0:
+                break
+            time.sleep(5)
         self.welt.emit("run_app", serial=serial, package=package, ok=rc == 0)
         return {"ok": rc == 0, "out": out[-200:]}
 
@@ -614,8 +618,12 @@ class Workstation:
             serial = e
         if not serial:
             return {"error": "the phone is not running"}
-        rc, out = self.adb("install", "-r", str(apk), serial=serial, timeout=300)
-        ok = rc == 0 and "Success" in out
+        for attempt in range(3):   # right after boot the package manager may not be ready yet
+            rc, out = self.adb("install", "-r", str(apk), serial=serial, timeout=300)
+            ok = rc == 0 and "Success" in out
+            if ok or attempt == 2:
+                break
+            time.sleep(8)
         self.welt.emit("install_apk", serial=serial, apk=rel, ok=ok)
         return {"ok": ok, "serial": serial, "out": out[-300:]}
 

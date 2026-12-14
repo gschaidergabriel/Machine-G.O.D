@@ -37,4 +37,4 @@ Scope: an "Android Workstation" subpage in Machine God (button -> virtual phone 
   EXPECT: WELT_OK
 
 - [ ] A9 (manual, evidence required): the hello-world APK installs and starts on the persistent emulator, and still shows after a stop/start of the phone
-  EVIDENCE: pending (emulator was stopped mid first boot on 2026-12-15 because of load 65)
+  EVIDENCE: 2026-12-15 05:55-05:57 real bridge + real emulator (AVD pixel8_api36, same android-36 google_apis image): boot 51 s, hello.apk installed, package dev.frank.hello listed; phone/stop then phone/start booted again in 11 s and 'pm list packages' still lists dev.frank.hello (script a9/run.sh printed A9_PERSIST_OK). Caveat: the first bridge install/run calls right after boot reported ok:false (race); retries added, repeat run with the same adb calls gave Success in 3.8 s. Not tested: the mgd_phone AVD created by the installer (needs the user's Approve click).
