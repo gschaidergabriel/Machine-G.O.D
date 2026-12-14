@@ -1,0 +1,220 @@
+(function(){
+  'use strict';
+
+  const ET = window.EntityTube;
+  const t = ET.t;
+  const el = ET.el;
+  const api = ET.api;
+  const toast = ET.toast;
+  const nav = ET.nav;
+  const state = ET.state;
+
+  ET.views.watch = function(container, params){
+    container.innerHTML = '';
+    const id = params.id;
+    if(!id){
+      container.append(el('div', { class: 'tube-error' }, [t('watch.noid')]));
+      return;
+    }
+
+    const wrap = el('div', { class: 'tube-watch' });
+    const main = el('div', { class: 'tube-watch-main' });
+    const side = el('div', { class: 'tube-watch-side' });
+    wrap.append(main, side);
+    container.append(wrap);
+
+    function load(){
+      main.innerHTML = '';
+      side.innerHTML = '';
+      for(let i=0;i<3;i++) main.append(el('div', { class: 'tube-skeleton' }));
+
+      api('/tube/video?id=' + encodeURIComponent(id))
+        .then(r => {
+          const v = r.video;
+          renderPlayer(v);
+          renderMeta(v);
+          renderRelated(r.related || []);
+          api('/tube/event', { method: 'POST', body: JSON.stringify({ type: 'open', video: v }) }).catch(()=>{});
+        })
+        .catch(e => {
+          main.innerHTML = '';
+          main.append(el('div', { class: 'tube-error' }, [t('common.error') + ': ' + e.message]));
+        });
+    }
+
+    function renderPlayer(v){
+      main.innerHTML = '';
+      const pw = el('div', { class: 'tube-player-wrap' });
+      const vid = el('video', {
+        class: 'tube-video',
+        controls: true,
+        src: ET.apiBase + '/tube/stream?id=' + encodeURIComponent(v.id),
+        playsinline: true,
+        preload: 'metadata'
+      });
+      vid.onplay = () => api('/tube/event', { method: 'POST', body: JSON.stringify({ type: 'play', id: v.id }) }).catch(()=>{});
+      vid.onended = () => {
+        if(state.autoplay && side.dataset.nextId) nav('watch', { id: side.dataset.nextId });
+      };
+      pw.append(vid);
+
+      const vr = el('div', { class: 'tube-vlc-row' });
+      [['play_vlc', false], ['play_vlc_full', true], ['play_here', null]].forEach(([k, fs]) => {
+        const b = el('button', { class: 'tube-btn tube-btn-vlc' + (fs===null?' tube-btn-secondary':'') }, [t('watch.' + k)]);
+        b.onclick = fs===null ? () => vid.play().catch(()=>{}) : () => playVlc(v.id, fs);
+        vr.append(b);
+      });
+      pw.append(vr);
+
+      const cw = el('div', { class: 'tube-vlc-ctl', hidden: true });
+      ['pause','play','stop','fullscreen'].forEach(cmd => {
+        const b = el('button', { class: 'tube-btn tube-btn-sm' }, [cmd]);
+        b.onclick = () => ctlVlc(cmd);
+        cw.append(b);
+      });
+      const si = el('input', { type: 'number', placeholder: t('watch.seek_ph'), class: 'tube-inp-sm' });
+      const sb = el('button', { class: 'tube-btn tube-btn-sm' }, [t('watch.seek')]);
+      sb.onclick = () => ctlVlc('seek', si.value);
+      cw.append(si, sb);
+      const vi = el('input', { type: 'number', placeholder: t('watch.volume_ph'), class: 'tube-inp-sm', min: '0', max: '512' });
+      const vb = el('button', { class: 'tube-btn tube-btn-sm' }, [t('watch.volume')]);
+      vb.onclick = () => ctlVlc('volume', vi.value);
+      cw.append(vi, vb);
+      pw.append(cw);
+      main.append(pw);
+    }
+
+    function renderMeta(v){
+      const mt = el('div', { class: 'tube-meta' });
+      mt.append(el('h1', { class: 'tube-title' }, [v.title]));
+
+      const cr = el('div', { class: 'tube-chan-row' });
+      cr.append(
+        el('img', { class: 'tube-avatar', src: ET.apiBase + '/tube/thumb?id=' + encodeURIComponent(v.channel_id||''), alt: '' }),
+        el('span', { class: 'tube-chan-name' }, [v.channel])
+      );
+      const sb = el('button', { class: 'tube-btn tube-btn-sub' }, [t('watch.subscribe')]);
+      sb.onclick = () => toggleSub(v.channel_id, sb);
+      cr.append(sb);
+      mt.append(cr);
+
+      const ar = el('div', { class: 'tube-act-row' });
+      const lb = el('button', { class: 'tube-btn tube-btn-icon' }, ['👍']);
+      lb.onclick = () => api('/tube/like', { method: 'POST', body: JSON.stringify({ id: v.id }) })
+        .then(() => lb.classList.toggle('active'))
+        .catch(()=>{});
+      const svb = el('button', { class: 'tube-btn tube-btn-icon' }, ['💾']);
+      svb.onclick = () => showSaveMenu(v, svb);
+      ar.append(lb, svb);
+      mt.append(ar);
+
+      const dw = el('div', { class: 'tube-desc-wrap' });
+      const db = el('button', { class: 'tube-desc-toggle' }, [t('watch.show_more')]);
+      const dt = el('div', { class: 'tube-desc', hidden: true }, [v.description || '']);
+      db.onclick = () => {
+        dt.hidden = !dt.hidden;
+        db.textContent = dt.hidden ? t('watch.show_more') : t('watch.show_less');
+      };
+      dw.append(db, dt);
+      mt.append(dw);
+      main.append(mt);
+    }
+
+    function renderRelated(items){
+      side.append(el('h2', { class: 'tube-section-title' }, [t('watch.related')]));
+      const list = el('div', { class: 'tube-related-list' });
+      items.slice(0, 20).forEach((it, i) => {
+        if(i === 0) side.dataset.nextId = it.id;
+        const row = el('div', { class: 'tube-related-row' });
+        const th = el('div', { class: 'tube-related-thumb' });
+        const img = el('img', { src: ET.apiBase + '/tube/thumb?id=' + encodeURIComponent(it.id), alt: '', loading: 'lazy' });
+        if(it.duration) th.append(el('span', { class: 'tube-duration' }, [formatDur(it.duration)]));
+        th.append(img);
+        const mt = el('div', { class: 'tube-related-meta' });
+        mt.append(
+          el('div', { class: 'tube-related-title' }, [it.title]),
+          el('div', { class: 'tube-related-chan' }, [it.channel])
+        );
+        row.append(th, mt);
+        row.onclick = () => nav('watch', { id: it.id });
+        list.append(row);
+      });
+      side.append(list);
+    }
+
+    function playVlc(v, fs){
+      api('/tube/vlc/play', { method: 'POST', body: JSON.stringify({ id: v, fullscreen: fs }) })
+        .then(r => { if(r.pid) document.querySelector('.tube-vlc-ctl').hidden = false; })
+        .catch(e => toast(t('common.error') + ': ' + e.message, 'error'));
+    }
+
+    function ctlVlc(cmd, val){
+      const body = { cmd };
+      if(val !== undefined) body[cmd === 'seek' ? 'position' : 'volume'] = Number(val);
+      api('/tube/vlc/ctl', { method: 'POST', body: JSON.stringify(body) })
+        .catch(e => toast(e.message, 'error'));
+    }
+
+    function toggleSub(cid, btn){
+      if(!cid) return;
+      const sub = btn.classList.toggle('subscribed');
+      api('/tube/' + (sub ? 'subscribe' : 'unsubscribe'), { method: 'POST', body: JSON.stringify({ channel_id: cid }) })
+        .catch(() => btn.classList.toggle('subscribed'));
+    }
+
+    function showSaveMenu(v, anchor){
+      api('/tube/playlists')
+        .then(r => {
+          const menu = el('div', { class: 'tube-menu' });
+          (r.playlists || []).forEach(pl => {
+            const item = el('label', { class: 'tube-menu-item' });
+            const cb = el('input', { type: 'checkbox' });
+            cb.onchange = () => {
+              api('/tube/playlists/' + (cb.checked ? 'add' : 'remove'), {
+                method: 'POST',
+                body: JSON.stringify({ pid: pl.id, video: { id: v.id, title: v.title, channel: v.channel, duration: v.duration, thumb: v.thumb, source: v.source, url: v.url } })
+              })
+                .then(() => toast(t('watch.saved')))
+                .catch(()=>{});
+              menu.remove();
+            };
+            item.append(cb, el('span', {}, [pl.name]));
+            menu.append(item);
+          });
+          const createBtn = el('button', { class: 'tube-menu-create' }, [t('watch.create_playlist')]);
+          createBtn.onclick = () => {
+            const name = prompt(t('watch.playlist_name'));
+            if(name){
+              api('/tube/playlists', { method: 'POST', body: JSON.stringify({ name }) })
+                .then(r => api('/tube/playlists/add', {
+                  method: 'POST',
+                  body: JSON.stringify({ pid: r.id, video: { id: v.id, title: v.title, channel: v.channel, duration: v.duration, thumb: v.thumb, source: v.source, url: v.url } })
+                }))
+                .then(() => toast(t('watch.saved')))
+                .catch(()=>{});
+            }
+            menu.remove();
+          };
+          menu.append(createBtn);
+          document.body.append(menu);
+          const rc = anchor.getBoundingClientRect();
+          menu.style.top = rc.bottom + 'px';
+          menu.style.left = rc.left + 'px';
+          setTimeout(() => document.addEventListener('click', function f(e){
+            if(!menu.contains(e.target)){
+              menu.remove();
+              document.removeEventListener('click', f);
+            }
+          }), 0);
+        })
+        .catch(()=>{});
+    }
+
+    function formatDur(s){
+      const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+      return (h?h+':':'') + String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+    }
+
+    load();
+  };
+})();
