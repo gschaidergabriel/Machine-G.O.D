@@ -21,6 +21,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   else if (m.t === "cancel") p = api("/api/chat/cancel", {job: String(m.job || "")});
   else if (m.t === "history") p = api("/api/chat/history?conv=main");
   else if (m.t === "status") p = api("/api/chat/status");
+  else if (m.t === "turn") p = api("/api/time/turn");
   else return false;
   p.then(reply);
   return true;   // keep the channel open for the async reply
