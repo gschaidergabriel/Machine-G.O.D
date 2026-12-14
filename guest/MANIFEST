@@ -105,3 +105,5 @@ opt/mgd/bin/mgd-image	/opt/mgd/bin/mgd-image	0755
 opt/mgd/bin/mgd-research	/opt/mgd/bin/mgd-research	0755
 opt/mgd/assets/studio.js	/opt/mgd/assets/studio.js	0644
 opt/mgd/assets/studio.css	/opt/mgd/assets/studio.css	0644
+opt/mgd/assets/logins.js	/opt/mgd/assets/logins.js	0644
+opt/mgd/assets/logins.css	/opt/mgd/assets/logins.css	0644
