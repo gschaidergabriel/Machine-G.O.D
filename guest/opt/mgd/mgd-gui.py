@@ -1509,13 +1509,22 @@ body .stream-log{padding:8px 16px 14px}
 .stream-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.stream-filters .sf{padding:.3em .8em;min-height:28px;font-size:.66rem}.stream-filters .sf[aria-pressed=true]{border-color:var(--red);color:var(--text)}
 #stream-q{margin-left:auto;min-width:160px;padding:6px 10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:12px}
 .stream-none{color:var(--muted);padding:14px 4px}.stream-line[hidden]{display:none!important}
+#time-pill{position:fixed;right:16px;bottom:16px;z-index:100;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.6);font:inherit;display:none}
+#time-pill.on{display:block}
+#time-pill .big{font-size:18px;font-weight:700;color:var(--text);line-height:1.2}
+#time-pill .detail{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4}
+#time-pill .rev{font-size:11px;color:var(--dim);margin-top:2px}
+#time-pill .bar{height:3px;background:var(--line);border-radius:2px;margin-top:6px;overflow:hidden}
+#time-pill .bar>i{display:block;height:100%;background:var(--red);transition:width .2s}
+#time-pill .overrun{font-size:11px;color:#ffb340;margin-top:4px}
+#time-pill .done{font-size:13px;color:var(--ok);margin-top:4px}
 .tab .ub{font-style:normal;margin-left:8px;padding:0 6px;background:var(--mg-hot,#ff2d37);color:#000;font-size:11px;font-weight:700;line-height:17px;letter-spacing:0}
 </style><script>try{localStorage.removeItem("mgd.session")}catch(e){}</script><link rel="stylesheet" href="/assets/ui4.css"><link rel="stylesheet" href="/assets/media.css"><script defer src="/assets/media.js"></script><script defer src="/assets/dissolve.js"></script><script defer src="/assets/ui4.js"></script></head><body><div id="top"><div id="hd"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab-wrap" role="tablist"><div class="tab on" data-t="mg" data-i="&gt;_">Console</div><div class="tab" data-t="search" data-i="&#8981;">Search</div><div class="tab" data-t="omni" data-i="&#9672;">Omni Brain</div><div class="tab" data-t="roles" data-i="&#8268;">Free API</div><div class="tab" data-t="stream" data-i="&#8779;">Stream</div><div class="tab" data-t="settings" data-i="&#9881;">Settings</div></div>
 <button id="cb" type="button" title="Open the agent's own Chrome window on your desktop">My Chrome</button><button id="sb" title="Connections: ChatGPT, Grok, GitHub, EPQ">Connections</button><button id="re" title="Reconnect the console">Reconnect</button></div></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
 <div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="tbar" role="toolbar" aria-label="Console tools"><button id="tnew" type="button" title="Start a fresh console session">New</button><button id="mb" title="Choose the model">model: …</button><button id="au" title="How the console gets its model: Omni Brain or the CLI login">auth: …</button><span class="sp"></span><button id="tcmd" type="button" title="Commands, sessions, models, shortcuts (Ctrl+K)">Commands <span class="kbd">Ctrl K</span></button><button id="tmedia" type="button" title="Screenshots, charts and diagrams Machine God produced">Media <span class="bd">0</span></button><button id="tfs" type="button" title="Focus mode: hide the top bar (F11 in the console)">Focus</button></div><div id="mgt"></div><div id="sbar" class="bad"><span class="dot"></span><span id="sst">Connecting…</span><span class="sp"></span><span class="hint"><span class="kbd">Ctrl K</span> commands · <span class="kbd">Alt 1-7</span> tabs · <span class="kbd">F11</span> focus</span></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
 <aside id="side"><h5>Connections</h5><div class="hint">live state, click a switch to turn it on or off</div><div id="cn" class="card-hud"></div><div class="qlinks" id="ql"></div><h5>State</h5><span id="epq" class="card-hud none" title="EPQ">EPQ: …</span>
-<div class="motto">Measure first.<br>Then believe.</div></aside></div><div id="toast" role="status" aria-live="polite"></div>
+<div class="motto">Measure first.<br>Then believe.</div><div id="time-pill" title="Countdown = Machine God's own learned guess of how long this reply takes. It updates live as it works (tool calls, overrun) and gets more accurate over time. It is an estimate, not a deadline."></div></aside></div><div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
 const msg=t=>{document.getElementById("msg").textContent=t;setTimeout(()=>{document.getElementById("msg").textContent=""},9000)};
@@ -1795,6 +1804,57 @@ document.getElementById("vk").onclick=async()=>{const k=document.getElementById(
 vget();setInterval(vget,15000);pollUnread();setInterval(pollUnread,30000);
 document.getElementById("cb").onclick=async()=>{const b=document.getElementById("cb"),u=location.protocol+"//"+location.hostname+":8865/chrome/open";try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-MGD":"1"},body:"{}"});b.title=r.ok?"Chrome window opened":"bridge refused ("+r.status+")"}catch(e){b.title="host bridge unreachable (is Machine God open on the host?)"}};
 document.getElementById("sb").onclick=()=>{document.body.classList.toggle(innerWidth<=900?"so":"ns");setTimeout(()=>S[cur]&&S[cur].send&&S[cur].send(),50)};
+const TP=document.getElementById("time-pill");
+let tpState={active:false,lastObs:null,remain:0,eta:0,tickTimer:null,pollTimer:null,postTimer:null};
+function tpFormat(s){if(s<0)s=0;const m=Math.floor(s/60),sec=Math.floor(s%60);return m?`~${m} min ${sec} s left`:`~${sec} s left`}
+function tpDetail(d){if(!d||!d.basis)return"";const b=d.basis;return`Machine God's own estimate for this reply \u00b7 learned from ${b.n} past turns \u00b7 typical error x${b.typical_factor?b.typical_factor.toFixed(2):"?"}`}
+function tpRev(d){if(!d||d.revisions<=1)return"";return`revised ${d.revisions}x, last: ${d.last_reason||"?"}`}
+function tpBar(elapsed,remain){const tot=elapsed+remain;if(!tot)return 0;return Math.min(100,Math.max(0,(elapsed/tot)*100))}
+function tpRender(d){
+  if(!d){TP.classList.remove("on");TP.innerHTML="";return}
+  if(d.active){
+    TP.classList.add("on");
+    const rem=Math.max(0,d.remaining_s||0);
+    let html=`<div class="big">${tpFormat(rem)}</div><div class="detail">${tpDetail(d)}</div>`;
+    const rev=tpRev(d);
+    if(rev)html+=`<div class="rev">${rev}</div>`;
+    html+=`<div class="bar"><i style="width:${tpBar(d.elapsed_s||0,rem)}%"></i></div>`;
+    if(d.overrun)html+=`<div class="overrun">taking longer than its estimate - new guess ~${tpFormat(rem)}</div>`;
+    TP.innerHTML=html;
+    tpState.remain=rem;tpState.eta=d.eta||0;tpState.lastObs=d;
+  }else if(tpState.lastObs&&tpState.remain>0){
+    const actual=Math.max(0,tpState.lastObs.elapsed_s||0);
+    const pred=tpState.lastObs.pred_s||0;
+    TP.classList.add("on");
+    TP.innerHTML=`<div class="big">done in ${tpFormat(actual)} (estimated ${pred?tpFormat(pred):"?"})</div>`;
+    if(tpState.postTimer)clearTimeout(tpState.postTimer);
+    tpState.postTimer=setTimeout(()=>{TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0},8000);
+  }else{
+    TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0;
+  }
+}
+function tpTick(){
+  if(!tpState.active||tpState.remain<=0)return;
+  tpState.remain=Math.max(0,tpState.remain-1);
+  const big=TP.querySelector(".big");if(big)big.textContent=tpFormat(tpState.remain);
+  const barI=TP.querySelector(".bar i");if(barI)barI.style.width=tpBar((tpState.lastObs?.elapsed_s||0)+1,tpState.remain)+"%";
+  if(tpState.eta&&Date.now()/1000>=tpState.eta&&!tpState.lastObs?.overrun){
+    const ov=TP.querySelector(".overrun");if(!ov){const d=document.createElement("div");d.className="overrun";TP.appendChild(d)}TP.querySelector(".overrun").textContent="taking longer than its estimate - new guess ~"+tpFormat(tpState.remain);
+  }
+}
+async function tpPoll(){
+  if(document.visibilityState!=="visible")return;
+  try{const r=await fetch("/api/time/turn",{headers:{"X-MGD":"1"}});const d=await r.json();tpState.active=d.active||false;tpRender(d)}catch(e){}
+}
+function tpStart(){
+  if(tpState.pollTimer)clearInterval(tpState.pollTimer);
+  if(tpState.tickTimer)clearInterval(tpState.tickTimer);
+  tpState.pollTimer=setInterval(tpPoll,2000);
+  tpState.tickTimer=setInterval(tpTick,1000);
+  tpPoll();
+}
+document.addEventListener("visibilitychange",tpStart);
+tpStart();
 window.addEventListener("resize",()=>S[cur]&&S[cur].send&&S[cur].send());show("mg");
 document.querySelector(".tab-wrap").setAttribute("role","tablist");
 document.querySelectorAll(".tab").forEach((x,i)=>{x.setAttribute("role","tab");x.tabIndex=0;x.setAttribute("aria-label",x.textContent.trim()+" (Alt+"+(i+1)+")");x.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();show(x.dataset.t)}else if(e.key=="ArrowRight"||e.key=="ArrowLeft"){const a=[...document.querySelectorAll(".tab")],j=(a.indexOf(x)+(e.key=="ArrowRight"?1:a.length-1))%a.length;a[j].focus();e.preventDefault()}}});
