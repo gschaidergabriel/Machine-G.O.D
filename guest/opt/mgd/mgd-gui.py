@@ -2035,6 +2035,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, auth_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
+            elif u.path == "/api/time/turn":
+                try:
+                    import mgd_grf_time as TM
+                    self.reply(200, TM.TimeSense().turn_status(time.time()))
+                except Exception:
+                    self.reply(200, {"active": False})
             elif u.path == "/api/grf":
                 self.reply(200, grf_status())
             elif u.path == "/api/epq":
