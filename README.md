@@ -1,6 +1,6 @@
 # entityos-mgd
 
-Machine God Desktop (MGD): the EntityOS VM with the Machine God harness inside, configured like the Claude Code of this laptop. All language-model calls go to API-OMNI-BRAIN (omnipool) on the host; there are no local models. Full design: [SPEC.md](SPEC.md).
+**Machine G.O.D.** (General Operating Director): the name of this system. It is not a claim of divinity: the "director" is the operating layer that runs, observes and coordinates the machine it lives on (language-model calls, tools, memory, sensors, other agents), with the human owner staying in charge. The desktop edition is Machine G.O.D. Desktop (MGD): the EntityOS VM with the Machine G.O.D. harness inside, configured like the Claude Code of this laptop. All language-model calls go to API-OMNI-BRAIN (omnipool) on the host; there are no local models. Full design: [SPEC.md](SPEC.md).
 
 ## Layout
 
@@ -27,7 +27,7 @@ GUI: `http://127.0.0.1:8861` (host forward to guest port 8851).
 
 ## GRF self-model
 
-Nine parts that give Machine God a measured model of its own state, all stdlib Python in `guest/opt/mgd/mgd_grf*.py`:
+Nine parts that give Machine G.O.D. a measured model of its own state, all stdlib Python in `guest/opt/mgd/mgd_grf*.py`:
 
 1. **self_model**: a small VAE over 18 numbers about its own state; the reconstruction error is its surprise about itself; nightly sleep replay.
 2. **valence**: a learned value function; the intrinsic reward is the decrease in free energy; it drives tonic dopamine (`dopamine_state.tonic_da`), which had been frozen at 0.50 since 2026-09.
