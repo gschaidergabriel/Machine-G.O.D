@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mgd_grf_data as DA  # noqa: E402
 import mgd_grf_selfmodel as SM  # noqa: E402
 
-PARTS = ("self", "valence", "narrative", "agenda", "meta", "mirror", "persist", "opinion", "interest")
+PARTS = ("self", "valence", "narrative", "agenda", "meta", "mirror", "persist", "opinion", "interest", "counterfactual")
 K = 4
 
 
@@ -297,9 +297,19 @@ def cmd_live(args, sd):
     g, warm, why = _warm(sd)
     c, cw = _open(args)
     restored = [round(v, 6) for v in g.sm.z_self] if warm else None
+    # Snapshot before step for counterfactual
+    import copy
+    pre_snapshot = copy.deepcopy(g.snapshot())   # step() mutates the live objects the snapshot points to
     rec = g.step(c, cw, sd, probes=probes_for(c, g), post=gwt_post(sd) if args.write_db else None,
                  llm=pool_llm() if not args.no_llm else None, fetch=arxiv_fetch() if not args.no_llm else None)
     rec["warm_start"], rec["warm_reason"], rec["restored_z_self"] = warm, why, restored
+    # Counterfactual sweep
+    if mode("counterfactual") != "off":
+        try:
+            import mgd_grf_counterfactual as CF
+            rec.setdefault("parts", {})["counterfactual"] = {"sweep": CF.standard_sweep(pre_snapshot, c)}
+        except Exception as e:
+            rec.setdefault("parts", {})["counterfactual"] = {"error": type(e).__name__}
     _persist(g, sd)
     append_jsonl(os.path.join(sd, "grf_log.jsonl"), rec)
     if cw is not None:

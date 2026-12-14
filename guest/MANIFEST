@@ -92,6 +92,8 @@ opt/mgd/mgd_grf.py	/opt/mgd/mgd_grf.py	0755
 opt/mgd/mgd_grf_data.py	/opt/mgd/mgd_grf_data.py	0755
 opt/mgd/mgd_grf_broadcast.py	/opt/mgd/mgd_grf_broadcast.py	0755
 opt/mgd/test_mgd_grf_broadcast.py	/opt/mgd/test_mgd_grf_broadcast.py	0755
+opt/mgd/mgd_grf_counterfactual.py	/opt/mgd/mgd_grf_counterfactual.py	0755
+opt/mgd/test_mgd_grf_counterfactual.py	/opt/mgd/test_mgd_grf_counterfactual.py	0755
 opt/mgd/mgd_grf_selfmodel.py	/opt/mgd/mgd_grf_selfmodel.py	0755
 opt/mgd/mgd_grf_valence.py	/opt/mgd/mgd_grf_valence.py	0755
 opt/mgd/mgd_grf_narrative.py	/opt/mgd/mgd_grf_narrative.py	0755

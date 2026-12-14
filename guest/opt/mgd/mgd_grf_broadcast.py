@@ -131,6 +131,12 @@ def self_line(grf: dict, prev_path: str) -> str:
         if sts is not None and n is not None and held is not None and lb is not None and la is not None:
             improved = "improved" if la < lb else "not improved"
             lines.append(f"last sleep: {_fmt_iso(sts)}, n={n}, held_out={held}, loss {lb:.4f}->{la:.4f} {improved}")
+    # Counterfactual what-if line
+    cf = parts.get("counterfactual", {})
+    sweep = cf.get("sweep")
+    if sweep:
+        whatif = "what-if (simulated by my own organ code on a copy): " + " | ".join(sweep)
+        lines.append(whatif)
     prev_data = _load_prev(prev_path)
     cur = prev_data.get("cur", {})
     prev = prev_data.get("prev", {})
@@ -152,7 +158,7 @@ def self_line(grf: dict, prev_path: str) -> str:
             lines.append(f"since previous step [grf ts={_fmt_iso(prev_ts)}] ({dt:.0f}s): dz=[{', '.join(f'{v:.3f}' for v in dz)}], dtonic={tonic - prev_tonic:+.3f}, {('regime ' + str(prev_regime) + ' -> ' + str(regime)) if regime != prev_regime else 'regime unchanged'}")
     lines.append("These are measured organ values of this system, not feelings. When you report on them, cite [grf ts=...]; when something is not in this block, say you do not know.")
     out = "\n".join(lines)
-    return out[:1400]
+    return out[:1800]
 
 
 DONTKNOW_RE = re.compile(r"wei(ß|ss) (ich )?nicht|don'?t know|do not know|keinen zugriff|no access|nicht bekannt", re.IGNORECASE)
