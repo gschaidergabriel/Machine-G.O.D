@@ -1,0 +1,59 @@
+"""retina-ich: consent, enrolment, status, preferences, forget. One user (Gabriel), one machine."""
+import argparse, json, os, sys, time, subprocess
+import numpy as np
+from . import common, voiceid, prefs
+
+def rec_mic(seconds):
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", "@DEFAULT_SOURCE@", "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+                       capture_output=True, check=True)
+    return np.frombuffer(p.stdout, np.int16).astype(np.float32) / 32768
+
+def main():
+    a = argparse.ArgumentParser(prog="retina-ich")
+    s = a.add_subparsers(dest="c", required=True)
+    s.add_parser("consent-grant").add_argument("--by", default="Gabriel")
+    s.add_parser("consent-revoke"); s.add_parser("pause"); s.add_parser("resume"); s.add_parser("status")
+    e = s.add_parser("enrol-voice"); e.add_argument("--clips", type=int, default=6); e.add_argument("--seconds", type=int, default=8)
+    s.add_parser("voice-stats")
+    v = s.add_parser("pref-say"); v.add_argument("key"); v.add_argument("value")
+    s.add_parser("pref-list")
+    d = s.add_parser("pref-del"); d.add_argument("--id", type=int); d.add_argument("--key")
+    f = s.add_parser("forget"); f.add_argument("what", choices=["voice", "face", "prefs", "utterances", "all"])
+    x = a.parse_args()
+    if x.c == "consent-grant":
+        os.makedirs(common.STATE, mode=0o700, exist_ok=True)
+        json.dump({"granted_by": x.by, "ts": time.time(), "scope": "mic,system-audio,voice-id,face,activity; local only"}, open(common.CONSENT, "w")); print("consent recorded")
+    elif x.c == "consent-revoke":
+        try: os.remove(common.CONSENT)
+        except OSError: pass
+        print("consent revoked (sensing stops; use 'forget all' to delete data)")
+    elif x.c == "pause": open(common.PAUSE, "w").close(); print("paused")
+    elif x.c == "resume":
+        try: os.remove(common.PAUSE)
+        except OSError: pass
+        print("resumed")
+    elif x.c == "status":
+        ok, why = common.active(); c = common.db()
+        print(json.dumps({"active": ok, "why": why, "voice": voiceid.stats(), "utterances": c.execute("select source,count(*) from utterance group by 1").fetchall(),
+                          "prefs": c.execute("select status,count(*) from pref group by 1").fetchall(), "faceprints": c.execute("select count(*) from faceprint").fetchone()[0]}))
+    elif x.c == "enrol-voice":
+        if not common.consent(): sys.exit("no consent: run consent-grant (Gabriel only)")
+        print(f"Enrolment: {x.clips} clips x {x.seconds}s. Speak normally (read anything aloud). Audio stays in RAM; only embeddings are stored.")
+        ok = 0
+        for i in range(x.clips):
+            print(f"clip {i+1}/{x.clips}: speak now...", flush=True); pcm = rec_mic(x.seconds)
+            r = voiceid.add("gabriel", pcm, note=f"enrol-clip-{i+1}"); ok += bool(r); print("  stored" if r else "  too little speech, skipped")
+        common.obs("gabriel", "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, "retina_self", {"backend": voiceid.DEFAULT_BACKEND})
+        print(json.dumps(voiceid.stats()))
+    elif x.c == "voice-stats": print(json.dumps(voiceid.stats()))
+    elif x.c == "pref-say": prefs.state(x.key, x.value); print("confirmed")
+    elif x.c == "pref-list":
+        for r in prefs.listing(): print(r)
+    elif x.c == "pref-del": print("deleted", prefs.delete(x.id, x.key))
+    elif x.c == "forget":
+        c = common.db(); t = {"voice": ["voiceprint"], "face": ["faceprint", "drift"], "prefs": ["pref"], "utterances": ["utterance"], "all": ["voiceprint", "faceprint", "drift", "pref", "utterance"]}[x.what]
+        for tb in t: c.execute(f"DELETE FROM {tb}")
+        c.commit(); c.close(); print("deleted tables:", t, "(f2_retina_obs rows from quelle=retina_self are removed too)")
+        u = __import__("sqlite3").connect(common.UNIFIED, timeout=30); u.execute("DELETE FROM f2_retina_obs WHERE quelle='retina_self'" if x.what in ("all", "voice", "prefs") else "SELECT 1"); u.commit(); u.close()
+
+if __name__ == "__main__": main()

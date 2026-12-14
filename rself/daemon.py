@@ -1,0 +1,95 @@
+"""retina-ohr daemon: mic + system channels -> utterances (speaker id immediately, ASR text when the resident ASR answers) -> self.db + f2_retina_obs,
+plus activity sensing. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
+import asyncio, os, queue, sys, threading, time, json
+import numpy as np
+from . import common, audio, voiceid, activity, asr as asrmod
+
+BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
+
+def echo_flag(mic_pcm, t0, sys_env, max_lag_s=1.5):
+    """mic utterance that is probably the desktop's sound leaking into the microphone: envelope correlation with the system channel,
+    searched over +-max_lag_s because wall-clock stamps of buffered captures are only roughly aligned."""
+    if not sys_env: return False
+    n = len(mic_pcm) // 480
+    if n < 5: return False
+    me = np.sqrt((mic_pcm[:n * 480].reshape(n, 480) ** 2).mean(1))
+    if me.std() < 1e-6: return False
+    base, lag = int(t0 / 0.03), int(max_lag_s / 0.03)
+    best = 0.0
+    for L in range(-lag, lag + 1, 2):
+        se = np.array([sys_env.get(base + L + i, 0.0) for i in range(n)])
+        if se.max() < 0.01 or se.std() < 1e-6: continue
+        best = max(best, float(np.corrcoef(me, se)[0, 1]))
+    return best > 0.6
+
+def store_row(source, t0, pcm, speaker, score, flags):
+    c = common.db()
+    cur = c.execute("INSERT INTO utterance(ts,source,text,lang,speaker,score,dur_ms,flags) VALUES(?,?,?,?,?,?,?,?)",
+                    (t0, source, None, None, speaker, score, int(len(pcm) / 16), flags))
+    c.commit(); rid = cur.lastrowid; c.close()
+    common.obs(speaker if source == "mic" else "system_audio", "aeusserung", f"source={source} speaker={speaker} dur_ms={int(len(pcm)/16)}",
+               score if source == "mic" else None, "retina_self", {"utterance_id": rid, "flags": flags})
+    return rid
+
+async def asr_worker(q, stop):
+    sess = {}
+    while not stop.is_set():
+        try: rid, source, pcm = q.get_nowait()
+        except queue.Empty: await asyncio.sleep(0.5); continue
+        if q.qsize() > BACKLOG_MAX: continue          # drop: row exists without text
+        try:
+            if source not in sess:
+                sess[source] = asrmod.Session(); await sess[source].open()
+            r = await sess[source].transcribe(pcm)
+        except Exception as e:
+            try: await sess[source].close()
+            except Exception: pass
+            sess.pop(source, None); r = {"error": type(e).__name__}
+        c = common.db()
+        if r.get("text") is not None:
+            c.execute("UPDATE utterance SET text=?,lang=? WHERE id=?", (r["text"], r.get("lang"), rid))
+        else:
+            c.execute("UPDATE utterance SET flags=flags||? WHERE id=?", (" asr:" + str(r.get("discarded") or r.get("error")), rid))
+        c.commit(); c.close()
+
+def main():
+    os.nice(15)
+    out = queue.Queue(); asrq = queue.Queue(); stop = threading.Event()
+    chans = [audio.Channel("mic", out), audio.Channel("system", out)]
+    for ch in chans: ch.start()
+    threading.Thread(target=lambda: asyncio.run(asr_worker(asrq, stop)), daemon=True).start()
+    roots = [os.path.expanduser(p) for p in os.environ.get("RETINA_SELF_ROOTS", "~/repos/github_all").split(":")]
+    saves = activity.Saves(roots); tracker = activity.Tracker()
+    voice_ts = 0.0; t_act = 0; sys_env = {}; pending = []
+    print("retina-ohr up; consent:", bool(common.consent()), flush=True)
+    while True:
+        try:
+            if pending and time.time() - pending[0][0] > 3.0: _, source, t0, pcm = pending.pop(0)      # mic utterances wait 3 s so the system channel's envelope is in sys_env (echo check)
+            else:
+                source, t0, pcm = out.get(timeout=1)
+                if source == "mic": pending.append((time.time(), source, t0, pcm)); continue
+            speaker, score, flags = None, None, ""
+            if source == "mic":
+                speaker, score, _ = voiceid.verify(pcm)
+                if echo_flag(pcm, t0, sys_env): flags += " echo_of_system"
+                if speaker == "gabriel": voice_ts = time.time()
+            else:
+                speaker = "system"
+                n = len(pcm) // 480
+                for i, e in enumerate(np.sqrt((pcm[:n * 480].reshape(n, 480) ** 2).mean(1))): sys_env[int(t0 / 0.03) + i] = float(e)
+                for k in [k for k in sys_env if k < int(t0 / 0.03) - 2000]: del sys_env[k]
+                # system-channel speech = other voices: kept as impostor embeddings (vectors only) to calibrate the threshold
+                if os.environ.get("RETINA_SELF_IMPOSTORS", "1") == "1": voiceid.add("gabriel", pcm, kind="impostor", note="system-channel")
+            rid = store_row(source, t0, pcm, speaker, score, flags.strip())
+            asrq.put((rid, source, pcm))
+        except queue.Empty:
+            pass
+        if time.time() - t_act > 15:
+            t_act = time.time()
+            ok, _ = common.active()
+            if ok:
+                s = activity.sample(saves, time.time() - voice_ts if voice_ts else 1e9)
+                tracker.step(s)
+
+if __name__ == "__main__":
+    main()

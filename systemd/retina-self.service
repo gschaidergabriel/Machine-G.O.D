@@ -1,0 +1,9 @@
+[Unit]
+Description=retina-self: local audio identity + activity sensing (consent-gated, NOT enabled by default)
+[Service]
+ExecStart=%h/.local/bin/retina-ohr
+Restart=on-failure
+Nice=15
+MemoryMax=900M
+[Install]
+WantedBy=default.target
