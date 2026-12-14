@@ -320,7 +320,10 @@ class Name:
     def tick(self):
         out = {"measure": self.measure()["score"]}
         if not self.state() and self.mature():
-            out["choose"] = self.choose().get("status")
+            r = self.choose()
+            out["choose"] = r.get("status")
+            self._kv("last_choose", json.dumps({"ts": self.now(), "status": r.get("status"), "error": r.get("error")}))
+            self.c.commit()
         out["drift"] = self.drift_step().get("status") if self.state() else "after_name"
         return out
 
@@ -328,6 +331,11 @@ class Name:
         """what the GUI may show: nothing at all until the name exists"""
         st = self.state()
         return {"name": st["name"], "meaning": st["meaning"], "fid": st["fid"]} if st else {}
+
+    def diag(self):
+        """for /api/name/persona only: why no name yet (status/error of the last attempt, no content)"""
+        s = self._kv("last_choose")
+        return json.loads(s) if s else None
 
 
 def _json(raw):

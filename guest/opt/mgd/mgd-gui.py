@@ -2095,7 +2095,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, frank_name().envelope())    # the identity field for inter-Frank messages
             elif u.path == "/api/name/persona":
                 n = frank_name()
-                self.reply(200, {"persona": n.persona(), "maturity": n.measure(record=False)})
+                self.reply(200, {"persona": n.persona(), "maturity": n.measure(record=False), "last_choose": n.diag()})
             elif u.path == "/api/epq":
                 self.reply(200, epq_status("probe=1" in (u.query or "")))
             elif u.path == "/api/epq/selftest":
