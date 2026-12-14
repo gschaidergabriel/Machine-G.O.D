@@ -83,3 +83,12 @@ if __name__ == "__main__":
     test_tube_cards_js_syntax()
     test_mgd_tube_ui_syntax()
     print("All tests passed")
+
+def test_js_lands_right_before_body_end_not_inside_other_script():
+    import mgd_tube_ui
+    page = ('<html><head></head><body><div id="bar"><div class="tab" data-t="mg">C</div></div>'
+            '<div id="panes"><div class="pane" id="p-mg"></div></div>'
+            '<script>var x="a";</script></body></html>')
+    out = mgd_tube_ui.inject(page)
+    assert '<script>var x="a";</script><script>' in out
+    assert out.rstrip().endswith("</script></body></html>")

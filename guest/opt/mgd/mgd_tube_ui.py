@@ -79,6 +79,7 @@ def inject(page: str) -> str:
 
         # Inject JS
         if COMBINED_JS:
+            e = page.rfind("</body>")  # offsets moved after the inserts above
             page = page[:e] + f"<script>{COMBINED_JS}</script>" + page[e:]
 
         # Mark as inited
