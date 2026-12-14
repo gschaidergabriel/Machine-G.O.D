@@ -98,3 +98,5 @@ opt/mgd/mgd_grf_meta.py	/opt/mgd/mgd_grf_meta.py	0755
 opt/mgd/mgd_grf_mirror.py	/opt/mgd/mgd_grf_mirror.py	0755
 opt/mgd/mgd_grf_opinion.py	/opt/mgd/mgd_grf_opinion.py	0755
 opt/mgd/mgd_grf_interest.py	/opt/mgd/mgd_grf_interest.py	0755
+opt/mgd/bin/mgd-show	/opt/mgd/bin/mgd-show	0755
+opt/mgd/mgd_media.py	/opt/mgd/mgd_media.py	0755
