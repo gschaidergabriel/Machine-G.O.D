@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from mgd_sicht import Sicht, route
 from mgd_wachat import cancel_job, chat_call
 
 try:
@@ -69,27 +70,56 @@ def bot_api(token):
         request = Request(f"https://api.telegram.org/bot{token}/{method}",
                           data=json.dumps(params).encode(),
                           headers={"Content-Type": "application/json"})
-        try:
-            with urlopen(request, timeout=max(40, params.get("timeout", 0) + 10)) as response:
-                body = json.load(response)
-        except HTTPError as error:       # message only: the URL carries the token
-            with error:
-                body = json.load(error)
-        except URLError as error:
-            raise RuntimeError(f"telegram {method}: {error.reason}") from None
+        for attempt in range(3):         # connection resets happen (seen 2026-12-14); retry before giving up
+            try:
+                with urlopen(request, timeout=max(40, params.get("timeout", 0) + 10)) as response:
+                    body = json.load(response)
+            except HTTPError as error:       # message only: the URL carries the token
+                with error:
+                    body = json.load(error)
+            except (URLError, OSError) as error:
+                if attempt == 2:
+                    raise RuntimeError(f"telegram {method}: {getattr(error, 'reason', error)}") from None
+                time.sleep(1 + attempt)
+                continue
+            break
         if not body.get("ok"):
             raise RuntimeError(f"telegram {method}: {body.get('error_code')} {body.get('description')}")
         return body["result"]
     return tg
 
 
+def bot_photo(token):
+    """sendPhoto as multipart upload (the JSON API cannot read local files); errors never carry the token."""
+    def photo(chat_id, path, caption):
+        boundary = secrets.token_hex(12)
+        parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+                 for k, v in (("chat_id", chat_id), ("caption", caption[:900]))]
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="bild.jpg"\r\n'
+                     f'Content-Type: image/jpeg\r\n\r\n'.encode() + Path(path).read_bytes() + f"\r\n--{boundary}--\r\n".encode())
+        request = Request(f"https://api.telegram.org/bot{token}/sendPhoto", data=b"".join(parts),
+                          headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urlopen(request, timeout=60) as response:
+                body = json.load(response)
+        except HTTPError as error:
+            with error:
+                body = json.load(error)
+        except (URLError, OSError) as error:
+            raise RuntimeError(f"telegram sendPhoto: {getattr(error, 'reason', error)}") from None
+        if not body.get("ok"):
+            raise RuntimeError(f"telegram sendPhoto: {body.get('error_code')} {body.get('description')}")
+    return photo
+
+
 class Bridge:
     def __init__(self, home, tg, chat=chat_call, cancel=cancel_job, sleep=time.sleep,
-                 poll_every=2, timeout=900):
+                 poll_every=2, timeout=900, photo=None):
         self.home = Path(home)
         self.dir = self.home / "telegram"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.tg, self.chat, self.cancel, self.sleep = tg, chat, cancel, sleep
+        self.photo = photo or (lambda chat_id, path, caption: self.tg("sendPhoto", {"chat_id": chat_id, "photo": path, "caption": caption}))
         self.poll_every, self.timeout = poll_every, timeout
         self.state = self._read("state.json") or {}
         self.owner = (self._read("owner.json") or {}).get("chat_id")
@@ -134,7 +164,15 @@ class Bridge:
         updates, self.pending = self.pending, []
         updates += self._fetch(30)
         for update in updates:
-            self.handle(update)
+            try:
+                self.handle(update)
+            except Exception as error:   # noqa: BLE001 - at-most-once: tell the owner instead of dropping silently
+                log("handle failed:", type(error).__name__, str(error)[:200])
+                if self.owner is not None:
+                    try:
+                        self.send(self.owner, "Machine God konnte diese Nachricht nicht verarbeiten (Netzwerkfehler). Bitte nochmal senden.")
+                    except RuntimeError:
+                        pass
         return len(updates)
 
     def handle(self, update):
@@ -151,6 +189,8 @@ class Bridge:
             self.send(chat_id, "Nothing is running." if self.job is None else "Cancelled.")
         elif text in ("/status", "/start"):
             self.send(chat_id, "Machine God bridge is up. Write anything; /cancel stops a running task.")
+        elif (routed := route(text)) is not None:      # deterministic owner commands, no model involved
+            Sicht(self.dir, self.send, self.photo).handle(chat_id, *routed)
         else:
             self.ask(chat_id, text, update["update_id"])
 
@@ -166,8 +206,15 @@ class Bridge:
         log("paired")
         self.send(chat_id, "paired: Machine God listens to this chat now.")
 
+    def typing(self, chat_id):
+        try:
+            self.tg("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        except RuntimeError as error:
+            log("typing indicator failed:", error)
+
     def ask(self, chat_id, text, update_id):
-        self.tg("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        self.typing(chat_id)
+        log(f"message {update_id}: {len(text)} chars")
         started = typed = time.monotonic()
         # mgd_chat accepts only 32 hex chars; digits are hex, so tag "7e1e" + padded update id stays idempotent
         job = self.chat(CONV, PROMPT + text, request_id=f"7e1e{update_id:028d}")
@@ -180,6 +227,7 @@ class Bridge:
                 result = self.chat(CONV, job=self.job)
                 if isinstance(result, str):
                     self.send(chat_id, redact(result) or "(empty answer)")
+                    log(f"answered {update_id} in {time.monotonic() - started:.0f} s, {len(result)} chars")
                     return
                 if time.monotonic() - started >= self.timeout:
                     self.cancel(self.job)
@@ -190,7 +238,7 @@ class Bridge:
                     self.send(chat_id, "Cancelled.")
                     return
                 if time.monotonic() - typed >= 5:
-                    self.tg("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+                    self.typing(chat_id)
                     typed = time.monotonic()
                 self.sleep(self.poll_every)
         finally:
@@ -216,7 +264,7 @@ def main():
         log(f"no bot token: set TELEGRAM_BOT_TOKEN or put TELEGRAM_BOT_TOKEN=... in {token_file} (mode 600)")
         sys.exit(2)
     bridge = Bridge(Path(os.getenv("MGD_HOME", "~/mgd")).expanduser(), bot_api(token),
-                    timeout=int(os.getenv("MGD_TG_TIMEOUT", "900")))
+                    timeout=int(os.getenv("MGD_TG_TIMEOUT", "900")), photo=bot_photo(token))
     while True:
         try:
             if bridge.step() == 0 and (bridge.home / "telegram.off").exists():
