@@ -153,6 +153,8 @@ def filter_settings():
     hooks = s.setdefault("hooks", hooks)
     for ev, arg in (("UserPromptSubmit", "prompt"), ("Stop", "stop")):  # Machine God GWT: one competition per turn (shadow by default), fails open
         hooks.setdefault(ev, []).append({"hooks": [{"type": "command", "command": "python3 /opt/mgd/mgd_gwt_hook.py " + arg, "timeout": 10}]})
+    # Machine God claim guard: blocks "done/saved" claims about a file that does not exist (kill switch ~/.mgd/claimguard.off, fails open)
+    hooks.setdefault("Stop", []).append({"hooks": [{"type": "command", "command": "python3 /opt/mgd/mgd_claimguard.py", "timeout": 10}]})
     return s, kept, local_lines, not_ported
 
 
