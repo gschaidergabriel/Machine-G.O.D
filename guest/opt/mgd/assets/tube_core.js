@@ -220,7 +220,7 @@
 
   function buildShell(root){
     root.innerHTML = '';
-    root.appendChild(el('div', { id: 'p-tube', class: 'tube-shell' }, [
+    root.appendChild(el('div', { id: 'tube-root', class: 'tube-shell' }, [
       buildMasthead(),
       el('div', { class: 'tube-body' }, [
         buildNav(),

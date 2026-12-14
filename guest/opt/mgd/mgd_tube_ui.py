@@ -27,6 +27,11 @@ def _read_asset(name: str) -> str:
 CSS = _read_asset("tube.css")
 JS_PARTS = [_read_asset(n) for n in ASSET_FILES if n.endswith(".js")]
 COMBINED_JS = "\n".join(js for js in JS_PARTS if js)
+COMBINED_JS += """
+(function(){var t=document.querySelector('.tab[data-t="tube"]'),p=document.getElementById('p-tube');if(!t||!p)return;var done=false;
+t.onclick=function(){if(typeof act==="function")act("tube");else{document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===t)});document.querySelectorAll(".pane").forEach(function(x){x.classList.toggle("on",x===p)});}
+if(!done&&window.EntityTube){done=true;window.EntityTube.init(p);}};})();
+"""
 
 TAB_MARKER = '<div class="tab" data-t="tube">EntityTube</div>'
 PANE_MARKER = '<div class="pane" id="p-tube"></div>'
