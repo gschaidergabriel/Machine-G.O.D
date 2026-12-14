@@ -43,6 +43,7 @@ class GetHandler:
             "/tube/home": self._home,
             "/tube/video": self._video,
             "/tube/thumb": self._thumb,
+            "/tube/vlc/status": self._vlc_status,
             "/tube/stream": self._stream,
             "/tube/channel": self._channel,
             "/tube/channels": self._channels,
@@ -150,6 +151,9 @@ class GetHandler:
                 break
         self._register(out)
         return out
+
+    def _vlc_status(self, q: dict) -> tuple[int, str, dict]:
+        return 200, "application/json", self.vlc.status()
 
     def _thumb(self, q: dict) -> tuple[int, str, Any]:
         vid = q.get("id", [""])[0].strip()
