@@ -22,6 +22,10 @@ class Neuromod:
         self.da_tonic += self.slow * (float(outcome) - self.da_tonic)
         return {"rpe": rpe, "da_phasic": _clamp(rpe, -1.0, 1.0), "ne": self.ne, "ach": self.ach, "alpha_scale": self.alpha_scale()}
 
+    def set_tonic(self, v):
+        """GRF valence (docs/GRF_SELF_MODEL.md) drives tonic dopamine from free-energy change instead of a fixed value; clamp [0, 1]."""
+        self.da_tonic = _clamp(float(v), 0.0, 1.0)
+
     def alpha_scale(self):
         return _clamp(1.0 + self.ne_max * self.ne, 0.5, 3.0)
 

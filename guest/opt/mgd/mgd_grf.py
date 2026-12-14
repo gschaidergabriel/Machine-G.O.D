@@ -2,7 +2,7 @@
 """GRF self-model glue for Machine God (docs/GRF_SELF_MODEL.md): data -> self_model (VAE) -> valence (dF/dt -> tonic dopamine) -> narrative ->
 meta_grid (confidence_self) -> mirror (z_user, D_KL) -> agenda (expected free energy, own goals into the GWT) -> opinion + interest (arXiv only).
 Persistence (warm start, sha-checked state, mode 600) and the sleep phase live here. Everything reported is a FUNCTIONAL state; nothing here
-claims or measures consciousness. Switches: MGD_GRF=off|shadow|on (default shadow), MGD_GRF_<PART>=off|shadow|on; KILL files in the state dir.
+claims or measures consciousness (it does not). Switches: MGD_GRF=off|shadow|on (default shadow), MGD_GRF_<PART>=off|shadow|on; KILL files in the state dir.
 CLI: live | boot | sleep | status | bench."""
 import argparse
 import hashlib
@@ -10,6 +10,7 @@ import json
 import math
 import os
 import random
+import sqlite3
 import sys
 import time
 import urllib.parse
@@ -134,8 +135,8 @@ class GRF:
         v = self.val.step(s["F"], z, xz[nself:nself + 4], zg)
         v["wrote_db"] = False
         if mode("valence") == "on" and cw is not None:
-            import mgd_grf_valence as VA
-            v["wrote_db"] = bool(VA.write_tonic(cw, v["tonic_da"], now))
+            v["wrote_db"] = bool(self.val.write_tonic(cw, v["tonic_da"], now))
+            cw.commit()  # release the write lock before the GWT post / other writers
         P["valence"] = v
         n = self.nar.step(z)
         P["narrative"] = n
@@ -153,15 +154,37 @@ class GRF:
             P["agenda"] = a
         facts = {"z_self": z, "surprise_self": s["recon_loss"], "tonic_da": v["tonic_da"], "regime": n.get("regime"), "narrative": n.get("text"),
                  "confidence_self": m["confidence_self"], "kl_self_user": P["mirror"]["kl"], "steps": self.prev["steps"] + 1}
-        wmode = cw if mode("opinion") == "on" else None
-        if act and self.it and llm and fetch and mode("interest") != "off":
-            P["interest"] = self.it.step(cw if mode("interest") == "on" else None, llm, fetch, self.op, facts, sd, now)
-        if act and self.op and llm and mode("opinion") != "off":
-            hint = [t for t, _ in (P.get("interest", {}).get("topics") or [])][:3]
-            P["opinion"] = self.op.step(wmode, llm, facts, hint, sd, now)
+        facts.update({"narrative_regime": n.get("regime"), "narrative_miss": bool(n.get("miss")), "narrative_text": n.get("text", "")})
+        if act and llm and ((self.it and fetch and mode("interest") != "off") or (self.op and mode("opinion") != "off")):
+            shadow = None  # shadow mode writes opinions/readings to a private DB in the state dir, never to the brain DB
+
+            def conn_for(part):
+                nonlocal shadow
+                if mode(part) == "on" and cw is not None:
+                    return cw
+                if shadow is None:
+                    shadow = sqlite3.connect(os.path.join(sd, "grf_shadow.db"))
+                return shadow
+            if self.it and fetch and mode("interest") != "off":
+                P["interest"] = it = self.it.step(conn_for("interest"), llm, fetch, _opinions(conn_for("opinion")), facts, sd, now)
+                facts.update({"arxiv_summary": it.get("summary", ""), "new_evidence_ids": it.get("new_ids", [])})
+            if self.op and mode("opinion") != "off":
+                hint = [t for t, _ in (P.get("interest", {}).get("topics") or [])][:3]
+                P["opinion"] = self.op.step(conn_for("opinion"), llm, facts, hint, sd, now)
+            if shadow is not None:
+                shadow.commit(); shadow.close()
         self.prev["confidence_self"] = m["confidence_self"]
         self.prev["steps"] += 1
         return {"ts": round(now, 3), "parts": P, "flags": flags}
+
+
+def _opinions(conn):
+    """Current opinions as {subject: {sicherheit, haltung}} for the interest organ (low certainty -> candidate topic)."""
+    try:
+        rows = conn.execute("select gegenstand, sicherheit, haltung from f2_meinung").fetchall()
+    except sqlite3.Error:
+        return {}
+    return {g: {"sicherheit": float(si or 0.0), "haltung": h or ""} for g, si, h in rows}
 
 
 # ---- injected effects (the only I/O besides the DBs)
@@ -185,25 +208,30 @@ def probes_for(c, g):
             "probe_action_errors": errors, "replay_small": replay_small, "noop": lambda: 0.0}
 
 
-def gwt_post(db_path):
+def gwt_post(db_path):  # db_path = state dir (fallback store)
     """Post an agenda goal into the guest's global workspace via the GWT signal router (kind grf.agenda). No user prompt involved."""
     def post(goal):
         try:
             import mgd_gwt
             import mgd_gwt_router
-            st = mgd_gwt.Store(os.environ.get("MGD_GWT_DB") or db_path)
+            st = mgd_gwt.Store(os.environ.get("MGD_GWT_DB") or os.path.join(db_path, "gwt_shadow.db"))  # guest units set MGD_GWT_DB = the mgd-gui store
             r = mgd_gwt_router.Router(st)
             txt = "GRF agenda goal #%s: %s (EFE %.3f, confidence_self %.2f)" % (goal.get("n"), goal.get("action"), goal.get("efe", 0.0), goal.get("confidence", 0.0))
             res = r.post("grf", "grf.agenda", "goal", txt, severity=0.6, value=txt)
             return bool(res.get("accepted"))
         except Exception as e:  # never raise into the step
-            sys.stderr.write("grf gwt_post: %s\n" % type(e).__name__)
+            sys.stderr.write("grf gwt_post: %s %s\n" % (type(e).__name__, str(e)[:120]))
             return False
     return post
 
 
+POOL_HOSTS = ("127.0.0.1", "localhost", "10.0.2.100", "10.0.2.2")
+
+
 def pool_llm():
-    base = (os.environ.get("MGD_GRF_POOL") or os.environ.get("OMNIPOOL_URL") or os.environ.get("ANTHROPIC_BASE_URL") or "http://127.0.0.1:8799").rstrip("/")
+    base = (os.environ.get("MGD_GRF_POOL") or os.environ.get("OMNIPOOL_URL") or "http://127.0.0.1:8799").rstrip("/")
+    if urllib.parse.urlparse(base).hostname not in POOL_HOSTS:  # the pool key never leaves loopback / the VM gateway
+        return lambda *a, **k: None
     kf = os.environ.get("MGD_GRF_POOL_KEY_FILE") or os.path.expanduser("~/.config/frank_vault/omnipool.key")
     model = os.environ.get("MGD_GRF_MODEL", "omnipool-auto")
 
@@ -230,7 +258,7 @@ def arxiv_fetch():
     def fetch(q, n=5):
         url = base + "/arxiv?" + urllib.parse.urlencode({"q": q, "n": int(n)})
         try:
-            with urllib.request.urlopen(url, timeout=40) as r:
+            with urllib.request.urlopen(url, timeout=150) as r:  # gate may fall back to the slower arXiv search page
                 d = json.load(r)
             return d if isinstance(d, list) else []
         except Exception:
@@ -268,9 +296,10 @@ def cmd_live(args, sd):
     os.makedirs(sd, mode=0o700, exist_ok=True)
     g, warm, why = _warm(sd)
     c, cw = _open(args)
-    rec = g.step(c, cw, sd, probes=probes_for(c, g), post=gwt_post(args.write_db or args.db) if args.write_db else None,
+    restored = [round(v, 6) for v in g.sm.z_self] if warm else None
+    rec = g.step(c, cw, sd, probes=probes_for(c, g), post=gwt_post(sd) if args.write_db else None,
                  llm=pool_llm() if not args.no_llm else None, fetch=arxiv_fetch() if not args.no_llm else None)
-    rec["warm_start"], rec["warm_reason"] = warm, why
+    rec["warm_start"], rec["warm_reason"], rec["restored_z_self"] = warm, why, restored
     _persist(g, sd)
     append_jsonl(os.path.join(sd, "grf_log.jsonl"), rec)
     if cw is not None:
