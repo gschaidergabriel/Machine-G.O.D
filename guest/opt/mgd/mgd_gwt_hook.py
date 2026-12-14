@@ -184,7 +184,8 @@ def main() -> int:
         sys.path.insert(0, str(Path(__file__).parent))
         import mgd_grf_time as tm
         if not tm.off():
-            timefn, timestopfn = tm.prompt_block, tm.stop_turn
+            timefn = lambda p: tm.prompt_block(p, transcript=event.get('transcript_path'))
+            timestopfn = tm.stop_turn
     except Exception:
         pass
     out = run(mode, event, base_url, state_dir, run_rl2, selffn, timefn, timestopfn)
