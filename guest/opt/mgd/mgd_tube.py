@@ -155,6 +155,11 @@ class EntityTubeHandler(BaseHTTPRequestHandler):
             if self.command == "GET" and path in NO_AUTH_EXACT:
                 self._send_bytes(200, "text/html; charset=utf-8", host.page())
                 return
+            if self.command == "POST" and path == "/tube/open-browser":
+                import subprocess
+                subprocess.Popen(["xdg-open", host.URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                self._send_json(200, {"opened": host.URL})
+                return
             if self.command == "POST" and path == "/tube/startpage":
                 (self.app.data_dir / "startpage.yes").write_text("1")
                 self._send_json(200, host.apply(self.app.data_dir))

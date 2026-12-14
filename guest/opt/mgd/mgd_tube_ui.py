@@ -30,7 +30,14 @@ COMBINED_JS = "\n".join(js for js in JS_PARTS if js)
 COMBINED_JS += """
 (function(){var t=document.querySelector('.tab[data-t="tube"]'),p=document.getElementById('p-tube');if(!t||!p)return;var done=false;
 t.onclick=function(){if(typeof act==="function")act("tube");else{document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===t)});document.querySelectorAll(".pane").forEach(function(x){x.classList.toggle("on",x===p)});}
-if(!done&&window.EntityTube){done=true;window.EntityTube.init(p);}};})();
+if(!done){done=true;var H=location.protocol+"//entitytube.localhost:8872/";
+p.style.cssText="display:flex;flex-direction:column;height:100%";
+var bar=document.createElement("div");bar.style.cssText="display:flex;align-items:center;gap:10px;padding:6px 12px;background:#111;border-bottom:1px solid #c81e28;color:#eee;font:13px sans-serif";
+bar.innerHTML='<b style="color:#ff2d37">EntityTube</b><span style="flex:1;opacity:.6">'+H+'</span>';
+var b=document.createElement("button");b.textContent="Go to browser ↗";b.style.cssText="background:#c81e28;color:#fff;border:0;padding:6px 14px;cursor:pointer";
+b.onclick=function(){fetch(location.protocol+"//"+location.hostname+":8872/tube/open-browser",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:"{}"}).then(function(r){if(!r.ok)throw 0}).catch(function(){window.open(H,"_blank")})};
+bar.appendChild(b);var f=document.createElement("iframe");f.src=H;f.style.cssText="flex:1;border:0;width:100%;background:#000";f.allow="autoplay;fullscreen";
+p.appendChild(bar);p.appendChild(f);}};})();
 """
 
 TAB_MARKER = '<div class="tab" data-t="tube">EntityTube</div>'
