@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""arXiv gate for MGD GRF interest organ (Part 9). Tiny HTTP server on 127.0.0.1:8867.
+r"""arXiv gate for MGD GRF interest organ (Part 9). Tiny HTTP server on 127.0.0.1:8867.
 Only /arxiv?q=<query>&n=<count>, q matches ^[A-Za-z0-9 ,.\-]{2,120}$, n<=10.
 Fetches https://export.arxiv.org/api/query with search_query=all:"<q>", sortBy=relevance.
 Rate limit: 1 req/3s, cache 6h. Returns JSON [{id,title,summary,published}].

@@ -205,3 +205,11 @@ def test_determinism_same_seed():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_foreign_opinion_subjects_are_not_search_topics(tmp_path):
+    intr = Interests()
+    intr.step(conn_w=sqlite3.connect(":memory:"), llm=lambda s, p: "[]", fetch=lambda q, n: [],
+              opinions={"youtuber drachenlord": {"sicherheit": 0.2}, "die_welt": {"sicherheit": 0.2}},
+              facts={}, state_dir=str(tmp_path / "s"), now=time.time())
+    assert "youtuber drachenlord" not in intr.topics and "world models" in intr.topics
