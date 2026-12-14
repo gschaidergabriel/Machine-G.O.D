@@ -46,6 +46,8 @@ def main():
         ok = 0
         for i in range(x.clips):
             print(f"clip {i+1}/{x.clips}: speak now...", flush=True); pcm = rec_mic(x.seconds)
+            e = np.sqrt((pcm[:len(pcm) // 480 * 480].reshape(-1, 480) ** 2).mean(1))
+            if np.percentile(e, 90) < 0.02: print(f"  too quiet (p90 rms {np.percentile(e, 90):.4f} < 0.02): speak louder/closer, skipped"); continue   # room noise is not a voice
             r = voiceid.add("gabriel", pcm, note=f"enrol-clip-{i+1}"); ok += bool(r); print("  stored" if r else "  too little speech, skipped")
         common.obs("gabriel", "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, evid={"backend": voiceid.DEFAULT_BACKEND}, key="voice-enrol", explicit=ok >= 3)
         print(json.dumps(voiceid.stats()))
