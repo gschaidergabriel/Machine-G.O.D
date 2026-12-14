@@ -51,19 +51,20 @@ class Vlc:
 
     def _stop_existing(self) -> None:
         state = self._read_state()
+        port = state.get('port')
+        if port:
+            try:
+                with socket.create_connection(('127.0.0.1', port), timeout=1) as sock:
+                    sock.sendall(b'quit\n')
+                time.sleep(0.3)
+            except OSError:
+                pass
         pid = state.get('pid')
         if pid:
             try:
                 os.kill(pid, 15)
                 time.sleep(0.2)
             except ProcessLookupError:
-                pass
-        port = state.get('port')
-        if port:
-            try:
-                with socket.create_connection(('127.0.0.1', port), timeout=1) as sock:
-                    sock.sendall(b'quit\n')
-            except (ConnectionRefusedError, socket.timeout, OSError):
                 pass
 
     def play(self, url: str, fullscreen: bool = False, extra_args: Optional[list] = None) -> Dict[str, Union[int, str]]:
@@ -141,6 +142,15 @@ class Vlc:
     def stop(self) -> None:
         with self._lock:
             if self._proc:
+                try:  # graceful quit over rc first; fall back to terminate
+                    with socket.create_connection(('127.0.0.1', self._port), timeout=0.5) as c:
+                        c.sendall(b'quit\n')
+                except (OSError, TypeError):
+                    pass
+                try:
+                    self._proc.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
                 self._proc.terminate()
                 try:
                     self._proc.wait(timeout=2)
