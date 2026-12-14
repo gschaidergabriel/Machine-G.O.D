@@ -137,7 +137,7 @@ class Agenda:
             "action": "noop",
             "efe": {},
             "posted": False,
-            "result": 0.0,
+            "result": None,  # None = no probe ran (kill file, budget); a number only after a real probe
             "killed": False,
             "budget_left": self._budget_left(now),
             "refused": refused_actions,

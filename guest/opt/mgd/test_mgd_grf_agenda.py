@@ -104,7 +104,7 @@ class TestAgenda:
         )
 
         assert result["killed"] is True
-        assert result["result"] == 0.0  # probe not called, result stays 0.0
+        assert result["result"] is None  # probe not called
         assert probe_called["called"] is False
         assert result["action"] == "noop"
         assert len(post_goal_calls) == 0  # post_goal not called when killed
@@ -190,7 +190,7 @@ class TestAgenda:
             now=now + 1,
         )
         assert result2["action"] == "noop"
-        assert result2["result"] == 0.0
+        assert result2["result"] is None  # budget exhausted: no probe ran
         assert call_count["n"] == 1  # probe not called again
 
     def test_audit_jsonl_appended_each_step(self, tmp_path):
