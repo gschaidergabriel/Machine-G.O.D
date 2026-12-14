@@ -131,6 +131,11 @@ def self_line(grf: dict, prev_path: str) -> str:
         if sts is not None and n is not None and held is not None and lb is not None and la is not None:
             improved = "improved" if la < lb else "not improved"
             lines.append(f"last sleep: {_fmt_iso(sts)}, n={n}, held_out={held}, loss {lb:.4f}->{la:.4f} {improved}")
+    tpart = parts.get("time") or {}
+    if tpart:
+        sk, mf = tpart.get("skill"), tpart.get("median_factor")
+        lines.append("duration sense: n=%s, skill vs naive %s, typical error x%s" % (tpart.get("n", 0), "%+.2f" % sk if sk is not None else "n/a",
+                     "%.1f" % mf if mf else "n/a"))
     world = parts.get("world") or {}
     if world.get("entities") is not None:
         sk, sw = world.get("skill"), world.get("S_w")

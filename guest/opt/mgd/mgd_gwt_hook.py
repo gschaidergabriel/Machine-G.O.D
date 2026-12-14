@@ -91,7 +91,7 @@ def _post(url: str, body: dict, timeout: int = 3) -> dict:
         return json.loads(resp.read().decode())
 
 
-def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn, selffn=None) -> str:
+def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn, selffn=None, timefn=None, timestopfn=None) -> str:
     """Main hook entry. mode in {prompt, stop}. Returns stdout string (JSON for active injection, empty otherwise)."""
     try:
         sid = _sanitize_sid(event.get("session_id", "default"))
@@ -99,6 +99,12 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn, selffn=Non
             prompt = (event.get("prompt") or "").strip()
             if not prompt:
                 return ""
+            time_line = ""
+            if timefn:   # the time sense goes into EVERY prompt, first, independent of GWT and GRF
+                try:
+                    time_line = timefn(prompt) or ""
+                except Exception:
+                    time_line = ""
             out = rl2fn(prompt)
             cands = parse_rl2(out)   # may be empty (a guest without the RL2 search): the cycle still runs, so the router's signals compete and alarms reach the model
             save_pending(state_dir, sid, prompt, cands)
@@ -115,11 +121,16 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn, selffn=Non
                     resp = {}   # GWT down: the self-state slot is independent of it
             gwt_line = resp["line"] if resp.get("mode") == "active" and resp.get("injected") and resp.get("line") else ""
             self_line = selffn() if selffn else ""
-            parts = [p for p in (gwt_line, self_line) if p]
+            parts = [p for p in (time_line, gwt_line, self_line) if p]
             if parts:
                 return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(parts)}})
             return ""
         elif mode == "stop":
+            if timestopfn:
+                try:
+                    timestopfn()
+                except Exception:
+                    pass
             pend = load_pending(state_dir, sid, pop=True)
             if not pend:
                 return ""
@@ -168,7 +179,15 @@ def main() -> int:
                 selffn = _selffn
         except Exception:
             pass
-    out = run(mode, event, base_url, state_dir, run_rl2, selffn)
+    timefn = timestopfn = None
+    try:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import mgd_grf_time as tm
+        if not tm.off():
+            timefn, timestopfn = tm.prompt_block, tm.stop_turn
+    except Exception:
+        pass
+    out = run(mode, event, base_url, state_dir, run_rl2, selffn, timefn, timestopfn)
     if out:
         sys.stdout.write(out)
     return 0

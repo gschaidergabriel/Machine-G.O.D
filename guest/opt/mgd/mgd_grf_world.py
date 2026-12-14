@@ -16,7 +16,7 @@ EP_CAP = 5000
 
 # entity -> channel name prefixes / names (from mgd_grf_data X + USER plus chat channels)
 ENTITIES = (("user", ("user_n", "user_len", "chat_")), ("host_activity", ("act_",)), ("router_grid", ("grid_",)),
-            ("retina", ("ret_",)), ("workspace", ("ws_",)), ("reading", ("read_", "interest_")))
+            ("retina", ("ret_",)), ("clock", ("clock_",)), ("workspace", ("ws_",)), ("reading", ("read_", "interest_")))
 
 
 def _entity_of(name):
