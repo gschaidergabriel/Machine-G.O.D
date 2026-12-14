@@ -5,6 +5,7 @@ After=network-online.target
 [Service]
 ExecStart=/usr/bin/python3 %h/mgd-entitytube/guest/opt/mgd/mgd_tube.py
 Environment=MGD_TUBE_PORT=8872
+Environment=MGD_TUBE_YTDLP=%h/.local/share/mgd-ytdlp/bin/yt-dlp
 Restart=on-failure
 RestartSec=3
 
