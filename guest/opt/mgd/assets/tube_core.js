@@ -54,7 +54,7 @@
   function errorPanel(msg){
     return el('div', { class: 'tube-error' }, [
       el('p', {}, [msg]),
-      el('code', {}, ['python3 guest/opt/mgd/mgd_tube.py serve 8868'])
+      el('code', {}, ['python3 guest/opt/mgd/mgd_tube.py (port 8872)'])
     ]);
   }
 
@@ -273,6 +273,7 @@
   }
 
   window.EntityTube = {
+    apiBase: API_BASE,
     api, t: (k,v)=>{ const dict=window.TUBE_I18N?.[LANG.ui]||window.TUBE_I18N?.en||{}; let s=dict[k]||k; if(v) Object.entries(v).forEach(([kk,vv])=> s=s.replace('{'+kk+'}',vv)); return s; },
     views, nav, state: {}, card, play, toast, el, skeleton, init
   };
