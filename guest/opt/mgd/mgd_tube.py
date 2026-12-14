@@ -13,7 +13,7 @@ from urllib.parse import urlparse, parse_qs
 
 from mgd_tube_store import Store
 from mgd_tube_sources import Sources
-from mgd_tube_rec import load_profile as rec_load_profile
+import mgd_tube_rec as rec_module
 from mgd_tube_nn import Ranker
 from mgd_tube_media import StreamProxy
 from mgd_tube_vlc import Vlc
@@ -32,7 +32,7 @@ class App:
         self.data_dir = data_dir
         self.store = Store(data_dir)
         self.sources = Sources(data_dir, ytdlp=ytdlp_bin)
-        self.rec = rec_load_profile
+        self.rec = rec_module
         self.ranker = Ranker(str(data_dir))
         self.media = StreamProxy(self._resolve_media, str(data_dir / "stream_cache"))
         self.vlc = Vlc(binary=vlc_bin, state_dir=data_dir / "vlc")

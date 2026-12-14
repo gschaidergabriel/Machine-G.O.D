@@ -51,7 +51,7 @@
     }
 
     function pollOnce(){
-        var url = TUBE_CARDS.hostBase + "/api/video?after=" + encodeURIComponent(TUBE_CARDS.lastTs);
+        var url = "/api/video?after=" + encodeURIComponent(TUBE_CARDS.lastTs);
         fetchWithMGD(url)
             .then(function(r){ return r.json(); })
             .then(function(data){
