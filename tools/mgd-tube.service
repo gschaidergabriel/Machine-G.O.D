@@ -1,0 +1,12 @@
+[Unit]
+Description=EntityTube host service (yt-dlp, VLC, thumbs) for the Machine God GUI
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/mgd-entitytube/guest/opt/mgd/mgd_tube.py
+Environment=MGD_TUBE_PORT=8872
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
