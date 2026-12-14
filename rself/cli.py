@@ -1,7 +1,7 @@
 """retina-ich: consent, enrolment, status, preferences, forget. One user (Gabriel), one machine."""
 import argparse, json, os, sys, time, subprocess
 import numpy as np
-from . import common, voiceid, prefs, reflect
+from . import common, voiceid, prefs, reflect, persons
 
 def rec_mic(seconds):
     p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", "@DEFAULT_SOURCE@", "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
@@ -23,6 +23,9 @@ def main():
     sd = s.add_parser("staging-del"); sd.add_argument("--id", type=int); sd.add_argument("--all", action="store_true")
     pr = s.add_parser("promote"); pr.add_argument("id", type=int)
     f = s.add_parser("forget"); f.add_argument("what", choices=["voice", "face", "prefs", "utterances", "all"])
+    pl = s.add_parser("person-list")
+    prn = s.add_parser("person-rename"); prn.add_argument("id", type=int); prn.add_argument("name")
+    pd = s.add_parser("person-del"); pd.add_argument("id", type=int)
     x = a.parse_args()
     if x.c == "consent-grant":
         os.makedirs(common.STATE, mode=0o700, exist_ok=True)
@@ -62,6 +65,15 @@ def main():
     elif x.c == "rollback": print(reflect.rollback(x.id))
     elif x.c == "promote": print(reflect.promote_explicit(x.id))
     elif x.c == "staging-del": print("deleted", reflect.delete(x.id, x.all))
+    elif x.c == "person-list":
+        for r in persons.list_persons():
+            print(r)
+    elif x.c == "person-rename":
+        ok = persons.rename(x.id, x.name)
+        print("renamed" if ok else "not found")
+    elif x.c == "person-del":
+        ok = persons.delete_person(x.id)
+        print("deleted" if ok else "not found")
     elif x.c == "forget":
         c = common.db(); t = {"voice": ["voiceprint"], "face": ["faceprint", "drift"], "prefs": ["pref"], "utterances": ["utterance"], "all": ["voiceprint", "faceprint", "drift", "pref", "utterance", "staging", "reflection"]}[x.what]
         for tb in t: c.execute(f"DELETE FROM {tb}")

@@ -49,6 +49,11 @@ Scope: local, consent-gated, deletable audio-identity (mic vs system), speaker I
   EXPECT: S5 ok
   EVIDENCE: automatic-evidence=v1; definition-sha256=b7261530e792ad13aa4fc775d2bcc170511cad10e0ee3b00cdef94f99e692df8; exit=0; EXPECT=matched; output-sha256=68de2e9d4d993ea78673d3900d3d6fa58ad403be7f08f003c579e48654983a1f; output-bytes=236; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
 
+- [x] P1: multi-person profiles: unknown voices become auto persons, repeat speakers match the same profile, rename/delete work, only staging is written (synthetic voices; logic proof, not accuracy proof)
+  CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_persons.py
+  EXPECT: TEST_PERSONS_OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=3b38694c2beb9e09c472024eb21a7a7ee6f7ab29b59179b8661358e3a04e8540; exit=0; EXPECT=matched; output-sha256=a8c0174d9d15a10c1aa2f608da677e4d329b62cc0dee0fd8990b29fab5936b6d; output-bytes=592; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
+
 - [ ] G6: REAL owner voice: Gabriel enrols (retina-ich consent-grant; retina-ich enrol-voice) and a fresh real recording is recognised as gabriel while a different real voice is unknown; DB rows in f2_retina_obs
   EVIDENCE: pending (needs Gabriel's voice, consent, and his go for a neural speaker model)
 

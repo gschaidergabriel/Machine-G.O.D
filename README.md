@@ -25,3 +25,6 @@ No raw audio/video is written anywhere. ASR = resident omega-voice service (toke
 - Whisper latency under machine load 20-50: 9 s for a 5 s clip at load 19, >2 min at load 54 (service times out). Rows are stored first, text is filled in later; backlog is dropped beyond 6.
 - Synthetic formant speech is discarded by the ASR quality gate (low_conf); real speech untested here.
 - "Learning": habits (frequent app) become tentative prefs by counting; nothing is written into prompts.
+
+## Persons (Gabriel 2026-12-15: a profile for every person it sees or hears, ever-growing)
+Mic utterances (not echo, >=2 s) are matched to `person` profiles (`persons.py`): owner via voiceid, others by cosine to the centroid of up to 30 stored vectors (JOIN 0.60, NEW 0.40 defaults, UNTUNED on real people; band between = ambiguous, nothing stored). System-channel voices are NOT profiled (they are video/audio output, not people present). Profiles hold vectors + counts only; `retina-ich person-list|person-rename ID NAME|person-del ID`. Sightings go through staging/reflection like everything else. Faces of other people are NOT profiled yet: that needs new face embeddings from sichtd (`SICHT_EIGNER`/SFace), see Honest limits. Note: this builds profiles of third parties; local only, deletable, pause switches apply.

@@ -11,6 +11,8 @@ VISION_PAUSE = os.path.join(HOME, "vision/PAUSE")   # sicht pause also pauses us
 FEED_STOP_FLAG = os.path.join(STATE, "FEED_RELEASED")
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS person(id INTEGER PRIMARY KEY, name TEXT, kind TEXT DEFAULT 'auto', created REAL, last_seen REAL, n_voice INT DEFAULT 0, n_face INT DEFAULT 0, note TEXT);
+CREATE TABLE IF NOT EXISTS personvec(id INTEGER PRIMARY KEY, person_id INT, ts REAL, backend TEXT, modality TEXT, vec BLOB, source TEXT);
 CREATE TABLE IF NOT EXISTS voiceprint(id INTEGER PRIMARY KEY, who TEXT, ts REAL, backend TEXT, dim INT, vec BLOB, kind TEXT DEFAULT 'enrol', note TEXT);
 CREATE TABLE IF NOT EXISTS faceprint(id INTEGER PRIMARY KEY, who TEXT, ts REAL, backend TEXT, dim INT, vec BLOB, note TEXT);
 CREATE TABLE IF NOT EXISTS utterance(id INTEGER PRIMARY KEY, ts REAL, source TEXT, text TEXT, lang TEXT, speaker TEXT, score REAL, dur_ms INT, flags TEXT);

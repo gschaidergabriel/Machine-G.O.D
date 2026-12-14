@@ -2,7 +2,7 @@
 plus activity sensing. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
 import asyncio, os, queue, sys, threading, time, json
 import numpy as np
-from . import common, audio, voiceid, activity, reflect, asr as asrmod
+from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons
 
 BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
 
@@ -71,7 +71,17 @@ def main():
                 if source == "mic": pending.append((time.time(), source, t0, pcm)); continue
             speaker, score, flags = None, None, ""
             if source == "mic":
-                speaker, score, _ = voiceid.verify(pcm)
+                if "echo" not in flags:
+                    try:
+                        pid, name, sc, action = persons.assign_voice(pcm)
+                        if action in ("matched", "created"):
+                            speaker, score = name, sc
+                        else:
+                            speaker, score = "unknown", 0.0
+                    except Exception:
+                        speaker, score = "unknown", 0.0
+                else:
+                    speaker, score = "unknown", 0.0
                 if echo_flag(pcm, t0, sys_env): flags += " echo_of_system"
                 if speaker == "gabriel": voice_ts = time.time()
             else:
