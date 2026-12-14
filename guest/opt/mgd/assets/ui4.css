@@ -1,3 +1,4 @@
+@font-face{font-family:"Pixelify Sans";src:url(/assets/PixelifySans-Medium.ttf) format("truetype");font-display:swap}
 /* Machine God UI v4: one slim top bar, a console-first layout, popovers instead of side panels.
    Loaded LAST: it overrides the older shell layers by id. Palette: black / gunmetal / white / blood red, no blue, no external URLs. */
 :root{--bg:#07080a;--surface:#0d0f12;--el:#12151a;--el2:#181c22;--line:#1f232a;--line2:#2a2f38;--text:#f0f1f4;--muted:#aab0ba;--dim:#8a909c;
