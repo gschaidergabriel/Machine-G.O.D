@@ -29,6 +29,6 @@ silence = voiceid.verify(np.zeros(16000, np.float32) + 1e-4 * np.random.randn(16
 print("genuine accepted", ok_gab, "/", len(T[5:]), "distinct-impostor accepted", bad, "/", 2 * len(T[5:]), "| KNOWN LIMIT close-voice(other2, 25 Hz apart) false accepts:", close_fa, "/", len(T[5:]), "silence", silence[0])
 assert ok_gab >= 2 and bad == 0 and silence[0] == "unknown"
 # store holds only vectors, no audio
-c = sqlite3.connect(common.SELF_DB); assert max(r[0] for r in c.execute("select length(vec) from voiceprint")) < 1000
+c = sqlite3.connect(common.SELF_DB); assert max(r[0] for r in c.execute("select length(vec) from voiceprint")) < 2000
 import glob; assert not glob.glob(d + "/*.wav") and not glob.glob(d + "/*.raw")
 print("TEST_VOICEID_OK")

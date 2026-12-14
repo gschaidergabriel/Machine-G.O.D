@@ -1,6 +1,7 @@
 """Speaker embedding + enrolment + verification. Stores embeddings only (self.db), never audio.
 Backend 'mfcc-stats-v1': numpy-only (mean/std of log-mel cepstra + f0 stats). Weak but dependency-free.
 A neural backend (ECAPA / WeSpeaker ONNX) plugs in via BACKENDS after Gabriel approves the install."""
+import os
 import numpy as np
 from . import common
 
@@ -24,6 +25,19 @@ def _frames(x, n=400, h=160):
     if len(x) < n: x = np.pad(x, (0, n - len(x)))
     k = 1 + (len(x) - n) // h
     return np.lib.stride_tricks.as_strided(x, (k, n), (x.strides[0] * h, x.strides[0])).copy()
+
+def _fbank80(x):
+    """Kaldi-style 80-dim log-mel fbank. x: float32 mono 16kHz in [-1,1]. Returns (T, 80) float32."""
+    fb = _mel_fb(80, 512, SR, 20, 8000)
+    x = x * 32768.0
+    fr = _frames(x)
+    fr = fr - fr.mean(1, keepdims=True)
+    fr = np.append(fr[:, 0:1], fr[:, 1:] - 0.97 * fr[:, :-1], axis=1)
+    w = fr * np.hanning(400)
+    P = np.abs(np.fft.rfft(w, 512)) ** 2
+    m = np.log(np.maximum(P @ fb.T, 1.1920929e-7))
+    m = m - m.mean(0, keepdims=True)
+    return m.astype(np.float32)
 
 def _f0(fr, thr=0.35):
     out = []
@@ -52,8 +66,37 @@ def embed_mfcc(pcm):
     v = np.concatenate([m.mean(0), m.std(0), f0s]).astype(np.float32)
     return v, int(voiced.sum())
 
-BACKENDS = {"mfcc-stats-v1": embed_mfcc}
-DEFAULT_BACKEND = "mfcc-stats-v1"
+_WESPEAKER_SESS = None
+_WESPEAKER_MODEL = os.path.expanduser("~/.local/share/retina-self/models/voxceleb_resnet34.onnx")
+
+def _get_wespeaker_session():
+    global _WESPEAKER_SESS
+    if _WESPEAKER_SESS is None:
+        import onnxruntime as ort
+        so = ort.SessionOptions()
+        so.intra_op_num_threads = 2
+        _WESPEAKER_SESS = ort.InferenceSession(_WESPEAKER_MODEL, sess_options=so)
+    return _WESPEAKER_SESS
+
+def embed_wespeaker(pcm):
+    """pcm: float32 mono 16 kHz in [-1,1]. Returns (256-d vec, n_frames) or (None, 0)."""
+    x = np.asarray(pcm, np.float32)
+    fr = _frames(x)
+    e = (fr ** 2).mean(1)
+    voiced = e > max(1e-7, np.percentile(e, 60) * 0.5)
+    n_voiced = int(voiced.sum())
+    if n_voiced < 25:
+        return None, 0
+    fbank = _fbank80(x)
+    fbank = fbank[None, ...]
+    sess = _get_wespeaker_session()
+    emb = sess.run(None, {"feats": fbank})[0][0]
+    norm = np.linalg.norm(emb) + 1e-9
+    emb = (emb / norm).astype(np.float32)
+    return emb, n_voiced
+
+BACKENDS = {"mfcc-stats-v1": embed_mfcc, "wespeaker-resnet34": embed_wespeaker}
+DEFAULT_BACKEND = os.environ.get("RETINA_SELF_VOICE_BACKEND", "wespeaker-resnet34" if os.path.exists(_WESPEAKER_MODEL) else "mfcc-stats-v1")
 
 def _norm(v, mu, sd): return (v - mu) / sd
 
@@ -64,9 +107,15 @@ def _load(c, who, backend):
     return g, i
 
 def _model(g, i):
-    """standardisation from all known vectors; centroid of enrolled; threshold between genuine (leave-one-out) and impostor scores."""
+    """standardisation from all known vectors; centroid of enrolled; threshold between genuine (leave-one-out) and impostor scores.
+    For 256-d embeddings (wespeaker), skip standardisation (mu=0, sd=1)."""
     allv = np.stack(g + i)
-    mu, sd = allv.mean(0), allv.std(0) + 1e-3
+    dim = allv.shape[1]
+    if dim == 256:
+        mu = np.zeros(dim, np.float32)
+        sd = np.ones(dim, np.float32)
+    else:
+        mu, sd = allv.mean(0), allv.std(0) + 1e-3
     G = np.stack([_norm(v, mu, sd) for v in g]); cen = G.mean(0)
     cos = lambda a, b: float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
     gs = [cos(G[j], (G.sum(0) - G[j]) / max(1, len(G) - 1)) for j in range(len(G))] if len(G) > 1 else [1.0]

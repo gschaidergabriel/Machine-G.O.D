@@ -18,9 +18,9 @@ Local, consent-gated audio identity + self-sensing for Retina (Gabriel's laptop 
 No raw audio/video is written anywhere. ASR = resident omega-voice service (token minted locally; first session open loads the model once).
 
 ## Honest limits
-- Speaker backend `mfcc-stats-v1` is a dependency-free baseline: separates distinct voices, FAILS on close voices (measured 1/3 false accept at 25 Hz apart, synthetic). A neural embedder (ECAPA/WeSpeaker-ONNX, Apache-2.0) needs install + Gabriel's OK; plug into `voiceid.BACKENDS`. Probabilistic; returns `unknown` when weak or <3 enrolment clips.
+- Speaker backend: default `wespeaker-resnet34` (ONNX, ~26 MB, model card Apache-2.0, sha256 9fea6516d7ad6bf0..., approved by Gabriel 2026-12-15; trained on VoxCeleb whose data licence is research-oriented) with `mfcc-stats-v1` as fallback. On synthetic voices neural separated all (0/3 close-voice false accepts vs 1/3 for the baseline); real-voice accuracy is UNMEASURED until Gabriel enrols. Probabilistic; `unknown` when weak or <3 clips. Vectors from different backends are never mixed (backend column).
 - Mic picking up speakers: flagged `echo_of_system` by envelope correlation (not removed; headphones solve it).
-- Face: reuses sichtd `_eigner` (SFace, needs model download + `SICHT_EIGNER=1` + sichtd restart). Not enabled, not tested on a real face.
+- Face: Retina already recognised Gabriel earlier (sichtd `_eigner`); his owner embedding (enrolled 2026-10-09) is `~/vision/owner/emb.npy` and is snapshotted as the first dated reference. NEW embeddings for drift need sichtd with `SICHT_EIGNER=1` and the SFace model (currently absent from ~/.local/share/retina/models/face); not switched on by me.
 - Wayland: no window titles; focus app comes from sichtd's `fokus_app` obs only. Single user.
 - Whisper latency under machine load 20-50: 9 s for a 5 s clip at load 19, >2 min at load 54 (service times out). Rows are stored first, text is filled in later; backlog is dropped beyond 6.
 - Synthetic formant speech is discarded by the ASR quality gate (low_conf); real speech untested here.

@@ -12,7 +12,7 @@ S = lambda q, *a: sqlite3.connect(d + "/self.db").execute(q, a).fetchall()
 voiceid.add("gabriel", (0.1 * np.random.randn(48000)).astype(np.float32))
 files = [f for f in glob.glob(d + "/**", recursive=True) if os.path.isfile(f)]
 assert not [f for f in files if f.endswith((".wav", ".raw", ".pcm", ".mp3", ".flac"))] and max(os.path.getsize(f) for f in files) < 200_000
-assert max(r[0] for r in S("select length(vec) from voiceprint")) < 1000
+assert max(r[0] for r in S("select length(vec) from voiceprint")) < 2000
 print("S1 ok: no audio files, vectors only")
 # S2/S3 features arrive in STAGING with confidence+evidence+timestamp, the world model stays untouched
 common.obs("gabriel", "aeusserung", "source=mic speaker=gabriel", 0.7, evid={"score": 0.4}, key="mic|gabriel|direct")
