@@ -399,3 +399,5 @@
 @media (prefers-reduced-motion: reduce) {
   .tube-skeleton:empty, .tube-skeleton-thumb, .tube-skeleton-line { animation: none; }
 }
+
+#p-tube.on{display:flex;flex-direction:column;height:100%}
