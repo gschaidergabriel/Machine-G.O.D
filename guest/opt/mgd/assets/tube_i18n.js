@@ -272,7 +272,9 @@
     'search.source.peertube': 'PeerTube',
     'search.source.archive': 'Internet Archive',
     'search.source.iptv': 'IPTV',
-    'watch.volume_ph': '0–512'
+    'watch.volume_ph': '0–512',
+    'watch.playback_error': 'This video could not play here. Try opening it in VLC.',
+    'watch.open_vlc': 'Open in VLC'
   };
 
   const aliases = {

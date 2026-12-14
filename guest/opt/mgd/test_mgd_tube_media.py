@@ -1,14 +1,19 @@
 import os
 import json
+import socket
 import threading
 import tempfile
 import shutil
+from io import BytesIO
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.request import urlopen
 from urllib.error import HTTPError
+from urllib.response import addinfourl
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import pytest
 
-from mgd_tube_media import thumb_path, StreamProxy, sanitize_key, detect_magic, atomic_write_json, atomic_read_json
+from mgd_tube_media import thumb_path, StreamProxy, sanitize_key, detect_magic, atomic_write_json, atomic_read_json, needs_transcode
 
 
 class MockUpstreamHandler(BaseHTTPRequestHandler):
@@ -323,6 +328,112 @@ def test_stream_proxy_resolve_failure(tmpdir):
     assert handler.response == 502
     err = json.loads(handler.body)
     assert err['error'] == 'resolve_failed'
+
+
+@pytest.mark.parametrize(('url', 'content_type', 'expected'), [
+    ('https://example.com/list.M3U8?token=123', '', True),
+    ('https://example.com/video.mpd', 'application/octet-stream', True),
+    ('https://example.com/manifest', 'Application/Vnd.Apple.Mpegurl; charset=utf-8', True),
+    ('https://example.com/manifest', 'application/dash+xml', True),
+    ('https://example.com/video.mp4', 'video/mp4', False),
+    ('https://example.com/video.webm', 'video/webm', False),
+    ('https://example.com/media?name=list.m3u8', 'video/mp4', False),
+])
+def test_needs_transcode(url, content_type, expected):
+    assert needs_transcode(url, content_type) is expected
+
+
+@pytest.fixture
+def fake_ffmpeg(tmp_path, monkeypatch):
+    binary = tmp_path / 'fake ffmpeg'
+    binary.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os, sys, time\n"
+        "args = sys.argv[1:]\n"
+        "assert args[args.index('-protocol_whitelist') + 1] == 'http,https,tcp,tls,crypto'\n"
+        "assert args[-3:] == ['-f', 'mp4', 'pipe:1']\n"
+        "print(os.getpid(), flush=True)\n"
+        "if args[args.index('-i') + 1].endswith('/stall.m3u8'):\n"
+        "    time.sleep(60)\n"
+    )
+    binary.chmod(0o755)
+    monkeypatch.setenv('MGD_TUBE_FFMPEG', str(binary))
+
+
+class TranscodeHandler:
+    def __init__(self, connection=None):
+        self.connection = connection
+        self.headers = {'Range': 'bytes=0-999'}
+        self.wfile = self
+        self.headers_sent = {}
+        self.body = b''
+        self.output_ready = threading.Event()
+
+    def send_response(self, status):
+        self.status = status
+
+    def send_header(self, name, value):
+        self.headers_sent[name] = value
+
+    def end_headers(self):
+        pass
+
+    def write(self, data):
+        self.body += data
+        self.output_ready.set()
+
+
+def test_stream_transcodes_manifest_content_type(tmpdir, fake_ffmpeg, monkeypatch):
+    url = 'https://example.com/manifest'
+    upstream = addinfourl(BytesIO(b'#EXTM3U'), {'Content-Type': 'application/vnd.apple.mpegurl'}, url, 200)
+    monkeypatch.setattr('urllib.request.urlopen', lambda req, timeout: upstream)
+    proxy = StreamProxy(lambda _: url, tmpdir)
+    handler = TranscodeHandler()
+    proxy.serve(handler, 'mime')
+    assert handler.status == 200
+    assert handler.headers_sent == {'Content-Type': 'video/mp4', 'Connection': 'close'}
+    assert handler.close_connection
+    assert int(handler.body) > 0
+
+
+def test_stream_transcode_cap_and_disconnect(tmpdir, fake_ffmpeg):
+    proxy = StreamProxy(lambda _: 'https://example.com/stall.m3u8', tmpdir)
+    with ThreadPoolExecutor(max_workers=2) as workers, ExitStack() as sockets:
+        active = []
+        for index in range(2):
+            connection, client = socket.socketpair()
+            sockets.enter_context(connection)
+            sockets.enter_context(client)
+            handler = TranscodeHandler(connection)
+            future = workers.submit(proxy.serve, handler, str(index))
+            assert handler.output_ready.wait(5)
+            assert handler.status == 200
+            active.append((client, future, int(handler.body)))
+
+        rejected = TranscodeHandler()
+        proxy.serve(rejected, 'third')
+        assert rejected.status == 503
+        assert rejected.headers_sent['Content-Type'] == 'application/json'
+        assert json.loads(rejected.body) == {'error': 'transcode_busy'}
+
+        for client, future, pid in active:
+            client.close()
+            future.result(timeout=5)
+            with pytest.raises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    proxy = StreamProxy(lambda _: 'https://example.com/finished.mpd', tmpdir)
+    handler = TranscodeHandler()
+    proxy.serve(handler, 'after-disconnect')
+    assert handler.status == 200
+
+
+def test_stream_transcode_rejects_non_http_input(tmpdir, fake_ffmpeg):
+    proxy = StreamProxy(lambda _: 'file:///tmp/video.m3u8', tmpdir)
+    handler = TranscodeHandler()
+    proxy.serve(handler, 'file')
+    assert handler.status == 502
+    assert json.loads(handler.body) == {'error': 'invalid_transcode_url'}
 
 
 if __name__ == '__main__':

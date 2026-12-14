@@ -59,16 +59,16 @@
   }
 
   const routes = {
-    home: (p)=> views.home(p),
-    search: (p)=> views.search(p),
-    watch: (p)=> views.watch(p),
-    channel: (p)=> views.channel(p),
-    playlists: (p)=> views.playlists(p),
-    history: (p)=> views.history(p),
-    subs: (p)=> views.subs(p),
-    sources: (p)=> views.sources(p),
-    settings: (p)=> views.settings(p),
-    taste: (p)=> views.taste(p)
+    home: (c, p)=> views.home(c, p),
+    search: (c, p)=> views.search(c, p),
+    watch: (c, p)=> views.watch(c, p),
+    channel: (c, p)=> views.channel(c, p),
+    playlists: (c, p)=> views.playlists(c, p),
+    history: (c, p)=> views.history(c, p),
+    subs: (c, p)=> views.subs(c, p),
+    sources: (c, p)=> views.sources(c, p),
+    settings: (c, p)=> views.settings(c, p),
+    taste: (c, p)=> views.taste(c, p)
   };
 
   function nav(view, params){

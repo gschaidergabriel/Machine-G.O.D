@@ -48,7 +48,6 @@
       const vid = el('video', {
         class: 'tube-video',
         controls: true,
-        src: ET.apiBase + '/tube/stream?id=' + encodeURIComponent(v.id),
         playsinline: true,
         preload: 'metadata'
       });
@@ -62,8 +61,15 @@
       [['play_vlc', false], ['play_vlc_full', true], ['play_here', null]].forEach(([k, fs]) => {
         const b = el('button', { class: 'tube-btn tube-btn-vlc' + (fs===null?' tube-btn-secondary':'') }, [t('watch.' + k)]);
         b.onclick = fs===null ? () => vid.play().catch(()=>{}) : () => playVlc(v.id, fs);
+        if(fs === false){
+          vid.addEventListener('error', () => {
+            toast(t('watch.playback_error'), 'error');
+            b.textContent = t('watch.open_vlc');
+          }, { once: true });
+        }
         vr.append(b);
       });
+      vid.src = ET.apiBase + '/tube/stream?id=' + encodeURIComponent(v.id);
       pw.append(vr);
 
       const cw = el('div', { class: 'tube-vlc-ctl', hidden: true });
