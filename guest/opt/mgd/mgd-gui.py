@@ -952,7 +952,10 @@ def grf_status():
             lines = f.read().splitlines()
         out["log_lines"] = len(lines)
         for ln in reversed(lines):
-            rec = json.loads(ln)
+            try:
+                rec = json.loads(ln)
+            except ValueError:   # a line GRF is still appending (or a torn one) must not hide the last good step
+                continue
             if "parts" in rec and out["last"] is None:
                 out["last"] = rec
             if "sleep" in rec and out["last_sleep"] is None:
