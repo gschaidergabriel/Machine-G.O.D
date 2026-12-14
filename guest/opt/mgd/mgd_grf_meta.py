@@ -7,10 +7,12 @@ from typing import Dict, Optional, Any
 
 
 ORGANS = ("router", "valence", "narrative", "self_model")
+ORGANS_WORLD = ORGANS + ("world",)   # used when the world organ is on
 
 
 class MetaGrid:
-    def __init__(self):
+    def __init__(self, organs=ORGANS):
+        self.organs = tuple(organs)
         # cells[(organ, bin)] = {"a": float, "b": float}
         self.cells: Dict[tuple, Dict[str, float]] = {}
         self._current_bin: Optional[str] = None
@@ -18,14 +20,14 @@ class MetaGrid:
     def step(self, bin_label: str, outcomes: Dict[str, Optional[bool]]) -> Dict[str, Any]:
         self._current_bin = bin_label
         # Ensure cells exist for this bin
-        for organ in ORGANS:
+        for organ in self.organs:
             key = (organ, bin_label)
             if key not in self.cells:
                 self.cells[key] = {"a": 1.0, "b": 1.0}  # Beta(1,1) = uniform prior
 
         # Update cells with outcomes
         for organ, outcome in outcomes.items():
-            if organ not in ORGANS:
+            if organ not in self.organs:
                 continue
             key = (organ, bin_label)
             if outcome is True:
@@ -36,7 +38,7 @@ class MetaGrid:
 
         # Compute confidence_self = mean posterior mean of current-bin cells
         means = []
-        for organ in ORGANS:
+        for organ in self.organs:
             key = (organ, bin_label)
             a = self.cells[key]["a"]
             b = self.cells[key]["b"]
@@ -47,7 +49,7 @@ class MetaGrid:
 
         # Build cells output for current bin
         cells_out = {}
-        for organ in ORGANS:
+        for organ in self.organs:
             key = (organ, bin_label)
             a = self.cells[key]["a"]
             b = self.cells[key]["b"]
@@ -57,7 +59,7 @@ class MetaGrid:
             "confidence_self": confidence_self,
             "explore": confidence_self < 0.4,
             "explore_boost": explore,
-            "cells_n": len(ORGANS),
+            "cells_n": len(self.organs),
             "cells": cells_out,
         }
 

@@ -131,6 +131,11 @@ def self_line(grf: dict, prev_path: str) -> str:
         if sts is not None and n is not None and held is not None and lb is not None and la is not None:
             improved = "improved" if la < lb else "not improved"
             lines.append(f"last sleep: {_fmt_iso(sts)}, n={n}, held_out={held}, loss {lb:.4f}->{la:.4f} {improved}")
+    world = parts.get("world") or {}
+    if world.get("entities") is not None:
+        sk, sw = world.get("skill"), world.get("S_w")
+        lines.append("world model (skill vs persistence %s, surprise S_w %s): %s" % ("%+.2f" % sk if sk is not None else "n/a",
+                     "%.2f" % sw if sw is not None else "n/a", "; ".join(world["entities"]) or "no entities yet"))
     # Counterfactual what-if line
     cf = parts.get("counterfactual", {})
     sweep = cf.get("sweep")
@@ -158,7 +163,7 @@ def self_line(grf: dict, prev_path: str) -> str:
             lines.append(f"since previous step [grf ts={_fmt_iso(prev_ts)}] ({dt:.0f}s): dz=[{', '.join(f'{v:.3f}' for v in dz)}], dtonic={tonic - prev_tonic:+.3f}, {('regime ' + str(prev_regime) + ' -> ' + str(regime)) if regime != prev_regime else 'regime unchanged'}")
     lines.append("These are measured organ values of this system, not feelings. When you report on them, cite [grf ts=...]; when something is not in this block, say you do not know.")
     out = "\n".join(lines)
-    return out[:1800]
+    return out[:2000]
 
 
 DONTKNOW_RE = re.compile(r"wei(ß|ss) (ich )?nicht|don'?t know|do not know|keinen zugriff|no access|nicht bekannt", re.IGNORECASE)

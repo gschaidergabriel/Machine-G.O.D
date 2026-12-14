@@ -40,6 +40,19 @@ def _run_step(payload, conn, t, perturb=None):
 
             g.vector = patched_vector
 
+        # world_surprise perturbation: force S_w ("what if the world became unpredictable")
+        if "world_surprise" in perturb:
+            if g.world is None:
+                raise ValueError("world organ is off")
+            orig_world_step = g.world.step
+
+            def patched_world_step(u, now=None):
+                res = orig_world_step(u, now)
+                res["S_w"] = float(perturb["world_surprise"])
+                return res
+
+            g.world.step = patched_world_step
+
         # regime perturbation: wrap nar.step to force regime
         if "regime" in perturb:
             orig_nar_step = g.nar.step
@@ -85,7 +98,7 @@ def _make_summary(g, rec):
     z_goal = g.prev.get("z_goal", [0.0] * 4)
     confidence_self = meta.get("confidence_self", 0.5)
     explore = meta.get("explore", False)
-    explore_boost = meta.get("explore_boost", 2.0 if explore else 1.0)
+    explore_boost = parts.get("explore_boost", meta.get("explore_boost", 2.0 if explore else 1.0))   # world-adjusted when the world organ is on
 
     efe_table = {}
     for action in AG.ACTIONS:
@@ -121,7 +134,7 @@ def _make_summary(g, rec):
 
 def _delta(baseline, counterfactual):
     """Compute numeric differences between two summaries."""
-    keys = ["z_self", "F", "recon_loss", "r", "V", "tonic_da", "confidence_self"]
+    keys = ["z_self", "F", "recon_loss", "r", "V", "tonic_da", "confidence_self", "explore_boost"]
     out = {}
     for k in keys:
         bv = baseline.get(k)
@@ -154,6 +167,9 @@ def _changed(baseline, counterfactual):
     ct = counterfactual.get("tonic_da", 0.5)
     if abs(ct - bt) > 0.001:
         changes.append(f"tonic {bt:.3f}->{ct:.3f}")
+    be, ce = baseline.get("explore_boost", 1.0), counterfactual.get("explore_boost", 1.0)
+    if abs(ce - be) > 0.01:
+        changes.append(f"explore boost {be:.2f}->{ce:.2f}")
     return changes
 
 
