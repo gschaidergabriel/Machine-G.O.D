@@ -14,7 +14,7 @@ def main():
     s.add_parser("consent-grant").add_argument("--by", default="Gabriel")
     s.add_parser("consent-revoke"); s.add_parser("pause"); s.add_parser("resume"); s.add_parser("status")
     e = s.add_parser("enrol-voice"); e.add_argument("--clips", type=int, default=6); e.add_argument("--seconds", type=int, default=8)
-    s.add_parser("voice-stats")
+    s.add_parser("voice-stats"); vv = s.add_parser("voice-verify"); vv.add_argument("--seconds", type=int, default=6)
     v = s.add_parser("pref-say"); v.add_argument("key"); v.add_argument("value")
     s.add_parser("pref-list")
     d = s.add_parser("pref-del"); d.add_argument("--id", type=int); d.add_argument("--key")
@@ -54,6 +54,11 @@ def main():
             r = voiceid.add("gabriel", pcm, note=f"enrol-clip-{i+1}"); ok += bool(r); print("  stored" if r else "  too little speech, skipped")
         common.obs("gabriel", "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, evid={"backend": voiceid.DEFAULT_BACKEND}, key="voice-enrol", explicit=ok >= 3)
         print(json.dumps(voiceid.stats()))
+    elif x.c == "voice-verify":
+        print("speak now..." , flush=True); pcm = rec_mic(x.seconds)
+        e = np.sqrt((pcm[:len(pcm) // 480 * 480].reshape(-1, 480) ** 2).mean(1))
+        print(f"level p90 rms {np.percentile(e, 90):.4f}", "(too quiet to judge)" if np.percentile(e, 90) < 0.02 else "")
+        print("result (label, score, threshold):", voiceid.verify(pcm))
     elif x.c == "voice-stats": print(json.dumps(voiceid.stats()))
     elif x.c == "pref-say": prefs.state(x.key, x.value); print("confirmed")
     elif x.c == "pref-list":
