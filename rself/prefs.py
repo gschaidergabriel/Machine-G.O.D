@@ -9,7 +9,7 @@ def state(key, value, evidence="explicit statement by Gabriel"):
     c.execute("DELETE FROM pref WHERE key=? AND status='confirmed'", (key,))
     c.execute("INSERT INTO pref(key,value,status,conf,ts,evidence) VALUES(?,?, 'confirmed',1.0,?,?)", (key, value, common.now(), evidence))
     c.commit(); c.close()
-    common.obs("gabriel", "praeferenz_bestaetigt", f"{key}={value}", 1.0, "retina_self", evidence)
+    common.obs("gabriel", "praeferenz_bestaetigt", f"{key}={value}", 1.0, evid=evidence, key=key, slot=None, explicit=True)
 
 def observe(key, value, conf, evidence):
     c = common.db()
@@ -22,7 +22,7 @@ def observe(key, value, conf, evidence):
     else:
         c.execute("INSERT INTO pref(key,value,status,conf,ts,evidence) VALUES(?,?, 'tentative',?,?,?)", (key, value, conf, common.now(), evidence))
     c.commit(); c.close()
-    common.obs("gabriel", "praeferenz_beobachtet", f"{key}={value}", conf, "retina_self", evidence)
+    common.obs("gabriel", "praeferenz_beobachtet", f"{key}={value}", conf, evid=evidence, key=f"{key}={value}", slot=key)
     return "ok"
 
 def listing():

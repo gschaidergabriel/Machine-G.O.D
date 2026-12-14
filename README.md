@@ -9,6 +9,9 @@ Local, consent-gated audio identity + self-sensing for Retina (Gabriel's laptop 
 - Switches: `retina-ich pause|resume`, `retina-frei on|off` / `sicht pause`, `retina-ich consent-revoke`, `retina-ich forget voice|face|prefs|utterances|all`
 - Prefs: `retina-ich pref-say KEY VALUE` (confirmed), `pref-list`, `pref-del --id N|--key K`; observations are tentative with confidence + evidence.
 
+## Pipeline (Gabriel's requirement: nothing goes straight into the world model)
+1 raw capture (RAM, per channel) -> 2 features (embedding/face ref/activity, with confidence) -> 3 staging store (`staging` in self.db, separate from unified.db) -> 4 reflection (`reflect.py`: promote after n>=3 over >=10 min and conf>=0.55, or explicit confirmation; contradictions held+flagged; decisions logged in `reflection`) -> 5 world model (`f2_retina_obs`, written ONLY by reflect.py). `retina-ich staging|reflect|promote ID|rollback ID|staging-del --id N|--all`. Pause (`retina-ich pause`, `retina-frei on`, consent revoke) also stops reflection/promotion.
+
 ## Data
 `~/.local/share/retina-self/self.db` (0600): voiceprint (vectors), faceprint (vectors), utterance (source, speaker, score, text), pref, drift.
 `unified.db.f2_retina_obs` (quelle=retina_self): aeusserung, stimme_angelernt, aussehen_referenz/drift, praeferenz_*, aktivitaet_*, gabriel_arbeitet_in_mir.

@@ -27,7 +27,8 @@ try:
     assert any(r[0] == "system" and r[1] == "system" for r in rows), "no system row"
     assert all("echo_of_system" in r[3] for r in rows if r[0] == "mic"), "mic row during playback not flagged echo"
     assert all(r[1] == "unknown" or r[1] is None or r[0] == "system" for r in rows), "mic row attributed to a person without enrolment"
-    o = sqlite3.connect(d + "/u.db").execute("select ent_id,art,wert from f2_retina_obs where art='aeusserung'").fetchall()
+    o = sqlite3.connect(d + "/self.db").execute("select ent_id,art,wert from staging where art='aeusserung'").fetchall()
+    assert sqlite3.connect(d + "/u.db").execute("select count(*) from f2_retina_obs").fetchone()[0] == 0, "daemon wrote straight into the world model"
     print("obs", o); assert any("source=system" in w for _, _, w in o)
     import glob; assert not [f for f in glob.glob(d + "/**", recursive=True) if f.endswith((".wav.raw", ".raw", ".pcm")) or (f.endswith(".wav") and not f.endswith("p.wav"))]
     print("TEST_DAEMON_OK")

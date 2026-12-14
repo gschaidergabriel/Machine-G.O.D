@@ -78,15 +78,15 @@ class Tracker:
         if not self.working and s["score"] >= 0.5: self.working = True; ev.append("start")
         elif self.working and s["score"] < 0.25: self.working = False; ev.append("stop")
         if ev or (self.working and time.time() - self.last_write > 600):
-            common.obs("gabriel", "gabriel_arbeitet_in_mir", "ja" if self.working else "nein", s["score"], "retina_self", s)
+            common.obs("gabriel", "gabriel_arbeitet_in_mir", "ja" if self.working else "nein", s["score"], evid=s, key="ja" if self.working else "nein")
             self.last_write = time.time()
         if s["focus_app"] and s["focus_app"] != self.last_app:
-            common.obs("gabriel", "aktivitaet_fokus", s["focus_app"], 0.6, "retina_self", {"via": "sichtd fokus_app"}); self.last_app = s["focus_app"]
+            common.obs("gabriel", "aktivitaet_fokus", s["focus_app"], 0.6, evid={"via": "sichtd fokus_app"}, key=s["focus_app"]); self.last_app = s["focus_app"]
             from . import prefs                      # habit learning: a frequent app becomes a TENTATIVE preference (never confirmed without Gabriel saying so)
             self.app_counts[s["focus_app"]] = self.app_counts.get(s["focus_app"], 0) + 1
             tot = sum(self.app_counts.values()); top, n = max(self.app_counts.items(), key=lambda kv: kv[1])
             if tot >= 8 and n / tot >= 0.4: prefs.observe("frequent_app", top, round(min(0.6, n / tot), 2), f"focus {n}/{tot} samples this run")
         if s["saves_15m"] and ("save" not in getattr(self, "_s", "") or time.time() - getattr(self, "_t", 0) > 300):
-            common.obs("gabriel", "aktivitaet_dateispeicherung", str(s["saves_15m"]), 0.8, "retina_self", {"window_s": 900, "content": "none (counts only)"})
+            common.obs("gabriel", "aktivitaet_dateispeicherung", str(s["saves_15m"]), 0.8, evid={"window_s": 900, "content": "none (counts only)"}, key="saves")
             self._s, self._t = "save", time.time()
         return ev

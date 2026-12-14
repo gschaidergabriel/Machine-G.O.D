@@ -1,7 +1,7 @@
 """retina-ich: consent, enrolment, status, preferences, forget. One user (Gabriel), one machine."""
 import argparse, json, os, sys, time, subprocess
 import numpy as np
-from . import common, voiceid, prefs
+from . import common, voiceid, prefs, reflect
 
 def rec_mic(seconds):
     p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", "@DEFAULT_SOURCE@", "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
@@ -18,6 +18,10 @@ def main():
     v = s.add_parser("pref-say"); v.add_argument("key"); v.add_argument("value")
     s.add_parser("pref-list")
     d = s.add_parser("pref-del"); d.add_argument("--id", type=int); d.add_argument("--key")
+    s.add_parser("reflect"); s.add_parser("staging")
+    r = s.add_parser("rollback"); r.add_argument("id", type=int)
+    sd = s.add_parser("staging-del"); sd.add_argument("--id", type=int); sd.add_argument("--all", action="store_true")
+    pr = s.add_parser("promote"); pr.add_argument("id", type=int)
     f = s.add_parser("forget"); f.add_argument("what", choices=["voice", "face", "prefs", "utterances", "all"])
     x = a.parse_args()
     if x.c == "consent-grant":
@@ -43,15 +47,21 @@ def main():
         for i in range(x.clips):
             print(f"clip {i+1}/{x.clips}: speak now...", flush=True); pcm = rec_mic(x.seconds)
             r = voiceid.add("gabriel", pcm, note=f"enrol-clip-{i+1}"); ok += bool(r); print("  stored" if r else "  too little speech, skipped")
-        common.obs("gabriel", "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, "retina_self", {"backend": voiceid.DEFAULT_BACKEND})
+        common.obs("gabriel", "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, evid={"backend": voiceid.DEFAULT_BACKEND}, key="voice-enrol", explicit=ok >= 3)
         print(json.dumps(voiceid.stats()))
     elif x.c == "voice-stats": print(json.dumps(voiceid.stats()))
     elif x.c == "pref-say": prefs.state(x.key, x.value); print("confirmed")
     elif x.c == "pref-list":
         for r in prefs.listing(): print(r)
     elif x.c == "pref-del": print("deleted", prefs.delete(x.id, x.key))
+    elif x.c == "reflect": print(json.dumps(reflect.reflect()))
+    elif x.c == "staging":
+        for r in reflect.listing(): print(r)
+    elif x.c == "rollback": print(reflect.rollback(x.id))
+    elif x.c == "promote": print(reflect.promote_explicit(x.id))
+    elif x.c == "staging-del": print("deleted", reflect.delete(x.id, x.all))
     elif x.c == "forget":
-        c = common.db(); t = {"voice": ["voiceprint"], "face": ["faceprint", "drift"], "prefs": ["pref"], "utterances": ["utterance"], "all": ["voiceprint", "faceprint", "drift", "pref", "utterance"]}[x.what]
+        c = common.db(); t = {"voice": ["voiceprint"], "face": ["faceprint", "drift"], "prefs": ["pref"], "utterances": ["utterance"], "all": ["voiceprint", "faceprint", "drift", "pref", "utterance", "staging", "reflection"]}[x.what]
         for tb in t: c.execute(f"DELETE FROM {tb}")
         c.commit(); c.close(); print("deleted tables:", t, "(f2_retina_obs rows from quelle=retina_self are removed too)")
         u = __import__("sqlite3").connect(common.UNIFIED, timeout=30); u.execute("DELETE FROM f2_retina_obs WHERE quelle='retina_self'" if x.what in ("all", "voice", "prefs") else "SELECT 1"); u.commit(); u.close()

@@ -6,7 +6,7 @@ sqlite3.connect(d + "/u.db").executescript("CREATE TABLE f2_retina_obs(id INTEGE
 sys.path.insert(0, os.path.expanduser("~/retina-self"))
 import numpy as np
 from rself import common, prefs, activity, face
-U = lambda q, *a: sqlite3.connect(d + "/u.db").execute(q, a).fetchall()
+U = lambda q, *a: sqlite3.connect(d + "/self.db").execute(q.replace("f2_retina_obs", "staging"), a).fetchall()   # features land in STAGING; unified.db is only written by reflect.py
 # --- prefs
 prefs.observe("editor_theme", "dark", 0.4, "seen dark editor in 3 screens")
 prefs.observe("editor_theme", "dark", 0.4, "seen again")

@@ -2,7 +2,7 @@
 plus activity sensing. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
 import asyncio, os, queue, sys, threading, time, json
 import numpy as np
-from . import common, audio, voiceid, activity, asr as asrmod
+from . import common, audio, voiceid, activity, reflect, asr as asrmod
 
 BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
 
@@ -28,7 +28,8 @@ def store_row(source, t0, pcm, speaker, score, flags):
                     (t0, source, None, None, speaker, score, int(len(pcm) / 16), flags))
     c.commit(); rid = cur.lastrowid; c.close()
     common.obs(speaker if source == "mic" else "system_audio", "aeusserung", f"source={source} speaker={speaker} dur_ms={int(len(pcm)/16)}",
-               score if source == "mic" else None, "retina_self", {"utterance_id": rid, "flags": flags})
+               (max(0.05, min(0.95, 0.5 + (score or 0) / 2)) if source == "mic" and speaker != "unknown" else 0.5), evid={"utterance_id": rid, "flags": flags, "score": score},
+               key=f"{source}|{speaker}|{'echo' if 'echo' in flags else 'direct'}")
     return rid
 
 async def asr_worker(q, stop):
@@ -60,7 +61,7 @@ def main():
     threading.Thread(target=lambda: asyncio.run(asr_worker(asrq, stop)), daemon=True).start()
     roots = [os.path.expanduser(p) for p in os.environ.get("RETINA_SELF_ROOTS", "~/repos/github_all").split(":")]
     saves = activity.Saves(roots); tracker = activity.Tracker()
-    voice_ts = 0.0; t_act = 0; sys_env = {}; pending = []
+    voice_ts = 0.0; t_act = 0; sys_env = {}; pending = []; t_ref = time.time()
     print("retina-ohr up; consent:", bool(common.consent()), flush=True)
     while True:
         try:
@@ -90,6 +91,8 @@ def main():
             if ok:
                 s = activity.sample(saves, time.time() - voice_ts if voice_ts else 1e9)
                 tracker.step(s)
+        if time.time() - t_ref > 300:
+            t_ref = time.time(); reflect.reflect()
 
 if __name__ == "__main__":
     main()

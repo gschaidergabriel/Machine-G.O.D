@@ -19,7 +19,7 @@ Scope: local, consent-gated, deletable audio-identity (mic vs system), speaker I
   EXPECT: TEST_PAD_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=f2b2c9b807b582ffd66071f77fd26e0cdf1d668ecb156b7e1bc75d4dbe408ea4; exit=0; EXPECT=matched; output-sha256=597d34bf8fd1153cbffc26df05671e66f3c1d3065a3b2b04271ed4a7883a546f; output-bytes=66; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
 
-- [x] G4: daemon end to end on real channels: no consent -> nothing; PAUSE -> nothing; rows with source labels; obs rows
+- [x] G4: daemon end to end on real channels: no consent -> nothing; PAUSE -> nothing; rows with source labels; features only in staging, world model untouched
   CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_daemon.py
   EXPECT: TEST_DAEMON_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=fa03f3489336e9175f6dc86f62b3d0d25f4858bacdf5678ff58ecb88a331f4c2; exit=0; EXPECT=matched; output-sha256=7b1a1b45792a22b45673944da0632f0a8fe6d61dee2fc26bda3348a65badf8a9; output-bytes=303; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
@@ -28,6 +28,26 @@ Scope: local, consent-gated, deletable audio-identity (mic vs system), speaker I
   CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_switches.py
   EXPECT: TEST_SWITCHES_OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=13553b46838c2ecddd5f9078c5767e6c78be1ec88ba1179c07e2eb0821718378; exit=0; EXPECT=matched; output-sha256=f5c0f374813e876a29519415339eae8a5b390214e271cf3d3c90095434efaf92; output-bytes=129; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
+
+- [x] S1: stage 1 raw capture is RAM only: no audio file in the state dir, only vectors stored (<1 KB each); channels separate (G2)
+  CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_pipeline.py
+  EXPECT: S1 ok
+  EVIDENCE: automatic-evidence=v1; definition-sha256=00661bfc8caecda1928983d7723918e4dde71e58f98e6063eca2191048693e45; exit=0; EXPECT=matched; output-sha256=68de2e9d4d993ea78673d3900d3d6fa58ad403be7f08f003c579e48654983a1f; output-bytes=236; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
+
+- [x] S2: stage 2/3 features land in the staging store (self.db) with confidence, evidence, timestamp; unified.db untouched before reflection
+  CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_pipeline.py
+  EXPECT: S2/S3 ok
+  EVIDENCE: automatic-evidence=v1; definition-sha256=bb9eacb17712c0873cd6503f36a1ad3116871d1f1dff29d044dd809da62e07e0; exit=0; EXPECT=matched; output-sha256=68de2e9d4d993ea78673d3900d3d6fa58ad403be7f08f003c579e48654983a1f; output-bytes=236; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
+
+- [x] S4: stage 4 reflection: single observation not promoted; repeated+span+confidence promotes; contradiction held and flagged; explicit confirmation promotes; every decision logged
+  CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_pipeline.py
+  EXPECT: S4 ok
+  EVIDENCE: automatic-evidence=v1; definition-sha256=959f71d3084438fbe621f0ffb455984ab36364d9967c6eebb923499ea91232de; exit=0; EXPECT=matched; output-sha256=68de2e9d4d993ea78673d3900d3d6fa58ad403be7f08f003c579e48654983a1f; output-bytes=236; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
+
+- [x] S5: stage 5 world model == promoted items only; rollback returns an item to staging; staged items deletable; pause switch stops promotion
+  CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_pipeline.py
+  EXPECT: S5 ok
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b7261530e792ad13aa4fc775d2bcc170511cad10e0ee3b00cdef94f99e692df8; exit=0; EXPECT=matched; output-sha256=68de2e9d4d993ea78673d3900d3d6fa58ad403be7f08f003c579e48654983a1f; output-bytes=236; shell=/bin/sh; cwd=/home/immortal369/retina-self; path=a512a57eae6b/18 entries
 
 - [ ] G6: REAL owner voice: Gabriel enrols (retina-ich consent-grant; retina-ich enrol-voice) and a fresh real recording is recognised as gabriel while a different real voice is unknown; DB rows in f2_retina_obs
   EVIDENCE: pending (needs Gabriel's voice, consent, and his go for a neural speaker model)

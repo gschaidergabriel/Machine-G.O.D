@@ -10,7 +10,7 @@ OWNER_EMB = os.path.expanduser(os.environ.get("RETINA_SELF_OWNER_EMB", "~/vision
 def add_ref(vec, who="gabriel", note="", backend="sface-2021dec"):
     v = np.asarray(vec, np.float32).ravel(); v = v / (np.linalg.norm(v) + 1e-9)
     c = common.db(); c.execute("INSERT INTO faceprint(who,ts,backend,dim,vec,note) VALUES(?,?,?,?,?,?)", (who, common.now(), backend, len(v), v.tobytes(), note)); c.commit(); c.close()
-    common.obs(who, "aussehen_referenz", f"dim={len(v)}", 1.0, "retina_self", {"backend": backend, "note": note})
+    common.obs(who, "aussehen_referenz", f"dim={len(v)}", 1.0, evid={"backend": backend, "note": note}, key=f"ref-{note}-{common.now():.0f}", explicit=True)
 
 def drift(vec, who="gabriel"):
     """cosine to each dated reference (oldest first) and to the mean; stores drift rows + one Retina obs. Returns list[(ref_ts, cos)]."""
@@ -19,7 +19,7 @@ def drift(vec, who="gabriel"):
     out = [(ts, float(np.frombuffer(b, np.float32) @ v)) for ts, b in rows]
     for ts, cs in out: c.execute("INSERT INTO drift(ts,modality,metric,value,ref_ts) VALUES(?,?,?,?,?)", (common.now(), "face", "cos_to_ref", cs, ts))
     c.commit(); c.close()
-    if out: common.obs(who, "aussehen_drift", f"cos_oldest={out[0][1]:.3f} cos_newest={out[-1][1]:.3f} n_ref={len(out)}", out[-1][1], "retina_self", {"refs": len(out)})
+    if out: common.obs(who, "aussehen_drift", f"cos_oldest={out[0][1]:.3f} cos_newest={out[-1][1]:.3f} n_ref={len(out)}", out[-1][1], evid={"refs": len(out), "cos_newest": out[-1][1]}, key="face-drift")
     return out
 
 def snapshot_owner(note="auto"):
