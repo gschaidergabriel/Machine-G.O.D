@@ -18,7 +18,7 @@
     });
   }
   function status() {
-    var st = $("sst"), bar = $("sbar"), ws = window.S && S.mg && S.mg.ws; if (!st || !bar) return;
+    var st = $("sst"), bar = $("sbar"), ws = typeof S !== "undefined" && S.mg && S.mg.ws; if (!st || !bar) return;
     var ok = ws && ws.readyState === 1; bar.classList.toggle("bad", !ok); st.textContent = ok ? "Connected" : "Disconnected: press Reconnect";
   }
   function init() {
