@@ -62,3 +62,11 @@ Scope: local, consent-gated, deletable audio-identity (mic vs system), speaker I
 
 - [ ] G8: REAL face reference + drift via sichtd (needs SFace model download + SICHT_EIGNER=1 in sichtd + restart, Gabriel's OK)
   EVIDENCE: pending
+
+## N1 stranger voice from the net (public-domain sample, Wikimedia Commons)
+CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_net_samples.py voice
+EXPECT: NET_VOICE_OK
+
+## N2 stranger face from the net (Einstein photo, public domain)
+CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_net_samples.py face
+EXPECT: NET_FACE_OK

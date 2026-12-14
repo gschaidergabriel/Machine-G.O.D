@@ -1,8 +1,8 @@
 """retina-ohr daemon: mic + system channels -> utterances (speaker id immediately, ASR text when the resident ASR answers) -> self.db + f2_retina_obs,
-plus activity sensing. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
+plus activity sensing and face vector listener. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
 import asyncio, os, queue, sys, threading, time, json
 import numpy as np
-from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons
+from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces
 
 BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
 
@@ -59,6 +59,7 @@ def main():
     chans = [audio.Channel("mic", out), audio.Channel("system", out)]
     for ch in chans: ch.start()
     threading.Thread(target=lambda: asyncio.run(asr_worker(asrq, stop)), daemon=True).start()
+    threading.Thread(target=faces.listener, args=(stop,), daemon=True).start()
     roots = [os.path.expanduser(p) for p in os.environ.get("RETINA_SELF_ROOTS", "~/repos/github_all").split(":")]
     saves = activity.Saves(roots); tracker = activity.Tracker()
     voice_ts = 0.0; t_act = 0; sys_env = {}; pending = []; t_ref = time.time()
