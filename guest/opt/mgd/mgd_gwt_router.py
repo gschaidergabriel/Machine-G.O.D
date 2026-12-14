@@ -17,6 +17,8 @@ KINDS = {  # kind -> policy: producing system, class/lane, base significance, tt
     "cdaemon.workspace": dict(system="cdaemon", cls="candidate", lane="percept", base=0.5, ttl=600, min_interval=30),   # consciousness daemon (functional): where attention sits now
     "cdaemon.reflection": dict(system="cdaemon", cls="candidate", lane="thought", base=0.6, ttl=900, min_interval=60),  # its idle reflection (one model call through the omnipool)
     "okulus.urteil": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),         # Okulus: seeing/hearing, already judged (same: summary here, dense line in the Auswertung)
+    "grf.agenda": dict(system="grf", cls="candidate", lane="thought", base=0.5, ttl=1800, min_interval=0),      # GRF agenda organ: its own goal (expected free energy), posted without a user prompt; its own budget caps the rate
+    "grf.opinion": dict(system="grf", cls="candidate", lane="thought", base=0.5, ttl=3600, min_interval=0),     # GRF opinion organ: a formed or revised position (functional, no inner-life claim)
 }
 CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from a bounded inbox
     "claude": dict(mode="inject", kinds=None, min_sig=0.35, interrupt_sev=0.8),

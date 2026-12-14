@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<!-- new favicon config and versions by realfavicongenerator.net -->
+<link rel="apple-touch-icon" sizes="180x180" href="https://static.arxiv.org/static/base/1.0.0a5/images/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://static.arxiv.org/static/base/1.0.0a5/images/icons/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="https://static.arxiv.org/static/base/1.0.0a5/images/icons/favicon-16x16.png">
+<link rel="manifest" href="https://static.arxiv.org/static/base/1.0.0a5/images/icons/site.webmanifest">
+<link rel="mask-icon" href="https://static.arxiv.org/static/base/1.0.0a5/images/icons/safari-pinned-tab.svg" color="#b31b1b">
+<link rel="shortcut icon" href="https://static.arxiv.org/static/base/1.0.0a5/images/icons/favicon.ico">
+<meta name="msapplication-TileColor" content="#b31b1b">
+<meta name="msapplication-config" content="images/icons/browserconfig.xml">
+<meta name="theme-color" content="#b31b1b">
+<!-- end favicon config -->
+<title>Search | arXiv e-print repository</title>
+<script defer src="https://static.arxiv.org/static/base/1.0.0a5/fontawesome-free-5.11.2-web/js/all.js"></script>
+<link rel="stylesheet" href="https://static.arxiv.org/static/base/1.0.0a5/css/arxivstyle.css" />
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    messageStyle: "none",
+    extensions: ["tex2jax.js"],
+    jax: ["input/TeX", "output/HTML-CSS"],
+    tex2jax: {
+      inlineMath: [ ['$','$'], ["\\(","\\)"] ],
+      displayMath: [ ['$$','$$'], ["\\[","\\]"] ],
+      processEscapes: true,
+      ignoreClass: '.*',
+      processClass: 'mathjax.*'
+    },
+    TeX: {
+        extensions: ["AMSmath.js", "AMSsymbols.js", "noErrors.js"],
+        noErrors: {
+          inlineDelimiters: ["$","$"],
+          multiLine: false,
+          style: {
+            "font-size": "normal",
+            "border": ""
+          }
+        }
+    },
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+<script src='//static.arxiv.org/MathJax-2.7.3/MathJax.js'></script>
+<script src="https://static.arxiv.org/static/base/1.0.0a5/js/notification.js"></script>
+
+    
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="https://static.arxiv.org/static/design-system/latest/design-system-components.css">
+<link rel="stylesheet" href="https://static.arxiv.org/static/design-system/latest/fonts.css">
+  <link rel="stylesheet" href="https://static.arxiv.org/static/search/0.5.6/css/bulma-tooltip.min.css" />
+  <link rel="stylesheet" href="https://static.arxiv.org/static/search/0.5.6/css/search.css" />
+  <script
+    src="https://code.jquery.com/jquery-3.2.1.slim.min.js"
+    integrity="sha256-k2WSCIexGzOj3Euiig+TlR8gA0EmPjuc79OEeY5L45g="
+    crossorigin="anonymous"></script>
+
+  <script src="https://static.arxiv.org/static/search/0.5.6/js/fieldset.js"></script>
+  <style>
+  radio#cf-customfield_11400 {
+    display: none;
+  }
+  /* Render the spinout .ds-site-footer standalone / full-bleed. search extends the
+     legacy base, whose bare wrapping <footer> (in base/base.html, outside any
+     overridable block — so it can't be removed from here) is styled by
+     arxivstyle.css with a grey background (hsl(0,0%,95%)) + 1em 2em padding,
+     boxing our warm-wash footer inside a second grey band. display:contents drops
+     the wrapper's box entirely (cleaner than zeroing individual properties) so
+     .ds-site-footer renders in its place; it inherits flex-shrink:0 from the same
+     legacy `footer` rule, so the sticky footer still works. Search-specific
+     legacy-base integration; the shared chrome CSS stays byte-identical to the SSOT. */
+  body > footer {
+    display: contents;
+  }
+  </style>
+
+  </head>
+  <body>
+  
+  
+  <header><a href="#main-container" class="is-sr-only">Skip to main content</a>
+    
+
+<div id="ds-announcement"></div>
+
+<script src="https://static.arxiv.org/static/design-system/latest/chrome/banner.js" defer></script>
+<script src="https://static.arxiv.org/static/design-system/latest/chrome/header.js" defer></script>
+<header class="ds-site-header ">
+  <a aria-hidden="true" tabindex="-1" href="https://arxiv.org/IgnoreMe" class="is-sr-only"></a>
+  <a href="https://arxiv.org/" class="ds-site-header-logo" aria-label="archive home">
+    <img src="https://static.arxiv.org/static/design-system/latest/logos/arxiv-logo.svg" alt="archive">
+  </a>
+  
+  <a id="ds-search-toggle" class="ds-site-header-search-link" href="https://arxiv.org/search" aria-controls="ds-search-overlay" aria-expanded="false">
+    <svg class="ds-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <span>Search</span>
+  </a>
+  
+  <button type="button" id="ds-nav-toggle" class="ds-site-header-nav-toggle"
+    aria-label="Open menu" aria-controls="ds-site-header-nav" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
+  
+  <nav class="ds-site-header-nav" id="ds-site-header-nav" aria-label="Main navigation">
+    <a href="https://arxiv.org/submit">Submit</a>
+    <a href="https://info.arxiv.org/about/donate.html">Donate</a>
+    <span class="ds-site-header-divider" aria-hidden="true"></span>
+    
+    <a href="https://arxiv.org/login" class="ds-site-header-login">Log in</a>
+  </nav>
+  
+  
+</header>
+
+<div class="ds-search-overlay" id="ds-search-overlay" hidden>
+  <div class="ds-search-overlay-panel" role="search">
+    <form method="GET" action="https://arxiv.org/search">
+      <label for="ds-search-input" class="is-sr-only">Search arXiv</label>
+      <input type="text" name="query" id="ds-search-input" class="ds-input" autocomplete="off"
+        placeholder="Search papers by title, author, abstract, or ID...">
+      <input type="hidden" name="searchtype" value="all">
+      <input type="hidden" name="source" value="header">
+    </form>
+    <p class="ds-hint">
+      Press Enter to search &middot; <a href="https://arxiv.org/search/advanced">Advanced search</a>
+    </p>
+  </div>
+</div>
+
+
+  </header>
+  <main class="container" id="main-container">
+    
+
+
+    
+  <div class="level is-marginless">
+    <div class="level-left">
+      <h1 class="title is-clearfix">
+    
+        Showing 1&ndash;25 of 93,342 results for all: <span class="mathjax">world models</span>
+    
+</h1>
+    </div>
+    <div class="level-right is-hidden-mobile">
+      <!-- feedback for mobile is moved to footer -->
+      <span class="help" style="display: inline-block;"><a href="https://github.com/arXiv/arxiv-search/releases">Search v0.5.6 released 2020-02-24</a>&nbsp;&nbsp;</span>
+    </div>
+  </div>
+    <div class="content">
+      
+  <form method="GET" action="/search/"  aria-role="search">
+    
+
+    
+    <div class="field has-addons-tablet">
+      <div class="control is-expanded">
+        <label for="query" class="hidden-label">Search term or terms</label>
+        
+          <input class="input is-medium" id="query" name="query" placeholder="Search term..." type="text" value="world models">
+        
+        
+      </div>
+      <div class="select control is-medium">
+        <label class="is-hidden" for="searchtype">Field</label>
+        <select class="is-medium" id="searchtype" name="searchtype"><option selected value="all">All fields</option><option value="title">Title</option><option value="author">Author(s)</option><option value="abstract">Abstract</option><option value="comments">Comments</option><option value="journal_ref">Journal reference</option><option value="acm_class">ACM classification</option><option value="msc_class">MSC classification</option><option value="report_num">Report number</option><option value="paper_id">arXiv identifier</option><option value="doi">DOI</option><option value="orcid">ORCID</option><option value="license">License (URI)</option><option value="author_id">arXiv author ID</option><option value="help">Help pages</option><option value="full_text">Full text</option></select>
+      </div>
+      <div class="control">
+          <button class="button is-link is-medium">Search</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="control is-size-7">
+        
+        <label class="radio">
+          <input checked id="abstracts-0" name="abstracts" type="radio" value="show"> Show abstracts
+        </label>
+        
+        <label class="radio">
+          <input id="abstracts-1" name="abstracts" type="radio" value="hide"> Hide abstracts
+        </label>
+        
+      </div>
+    </div>
+    <div class="is-clearfix" style="height: 2.5em"> 
+      <div class="is-pulled-right">
+        
+        <a href="/search/advanced?terms-0-term=world+models&amp;terms-0-field=all&amp;size=25&amp;order=None">Advanced Search</a>
+        
+      </div>
+    </div>
+    <input type="hidden" name="order" value="">
+    <input type="hidden" name="size" value="25">
+  </form>
+
+  
+
+  
+      
+<div class="level breathe-horizontal">
+  <div class="level-left">
+    <form method="GET" action="/search/">
+      <div style="display: none;">
+        
+          
+            <select id="searchtype" name="searchtype"><option selected value="all">All fields</option><option value="title">Title</option><option value="author">Author(s)</option><option value="abstract">Abstract</option><option value="comments">Comments</option><option value="journal_ref">Journal reference</option><option value="acm_class">ACM classification</option><option value="msc_class">MSC classification</option><option value="report_num">Report number</option><option value="paper_id">arXiv identifier</option><option value="doi">DOI</option><option value="orcid">ORCID</option><option value="license">License (URI)</option><option value="author_id">arXiv author ID</option><option value="help">Help pages</option><option value="full_text">Full text</option></select>
+          
+        
+          
+            <input id="query" name="query" type="text" value="world models">
+          
+        
+          
+        
+          
+        
+          
+            <ul id="abstracts"><li><input checked id="abstracts-0" name="abstracts" type="radio" value="show"> <label for="abstracts-0">Show abstracts</label></li><li><input id="abstracts-1" name="abstracts" type="radio" value="hide"> <label for="abstracts-1">Hide abstracts</label></li></ul>
+          
+        
+      </div>
+      <div class="box field is-grouped is-grouped-multiline level-item">
+        <div class="control">
+          <span class="select is-small">
+            <select id="size" name="size"><option selected value="25">25</option><option value="50">50</option><option value="100">100</option><option value="200">200</option></select>
+          </span>
+          <label for="size">results per page</label>.
+        </div>
+        <div class="control">
+          <label for="order">Sort results by</label>
+          <span class="select is-small">
+            <select id="order" name="order"><option value="-announced_date_first">Announcement date (newest first)</option><option value="announced_date_first">Announcement date (oldest first)</option><option value="-submitted_date">Submission date (newest first)</option><option value="submitted_date">Submission date (oldest first)</option><option selected value="">Relevance</option></select>
+          </span>
+        </div>
+        <div class="control">
+          <button class="button is-small is-link">Go</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+      
+
+
+  <nav class="pagination is-small is-centered breathe-horizontal" role="navigation" aria-label="pagination">
+    
+    <a href=""
+      class="pagination-previous is-invisible">Previous
+    </a>
+    
+    
+      <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=25"
+        class="pagination-next" >Next
+      </a>
+    
+    <ul class="pagination-list">
+
+      <li>
+        <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=0"
+          class="pagination-link is-current"
+          aria-label="Goto page 1">1
+        </a>
+      </li>
+
+      
+                                     
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=25"
+              class="pagination-link "
+              aria-label="Page 2"
+              aria-current="page">2
+            </a>
+          </li>
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=50"
+              class="pagination-link "
+              aria-label="Page 3"
+              aria-current="page">3
+            </a>
+          </li>
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=75"
+              class="pagination-link "
+              aria-label="Page 4"
+              aria-current="page">4
+            </a>
+          </li>
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=100"
+              class="pagination-link "
+              aria-label="Page 5"
+              aria-current="page">5
+            </a>
+          </li>
+          
+          <li><span class="pagination-ellipsis">&hellip;</span></li>
+        
+      
+    </ul>
+  </nav>
+  
+
+
+
+<ol class="breathe-horizontal" start="1"> 
+
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.02452">arXiv:2612.02452</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.02452">pdf</a>, <a href="https://arxiv.org/ps/2612.02452">ps</a>, <a href="https://arxiv.org/format/2612.02452">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        CohereWorld: Reinforcing Spatial and Long-Horizon Consistency in Interactive <span class="search-hit mathjax">World</span> <span class="search-hit mathjax">Models</span>
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Xiao%2C+J">Junyuan Xiao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Shao%2C+Y">Yawen Shao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Ren%2C+S">Siyu Ren</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhou%2C+X">Xin Zhou</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Tian%2C+J">Jingqi Tian</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+C">Cheng Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Nan%2C+K">Kepan Nan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhao%2C+C">Chen Zhao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+Z">Zhennan Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Kan%2C+Z">Zhehan Kan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Liu%2C+Y">Yanlin Liu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+F">FengJiao Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Cao%2C+X">Xuezhi Cao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yang%2C+W">Wenming Yang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Liang%2C+D">Dingkang Liang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.02452v1-abstract-short" style="display: inline;">
+        Interactive video <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">models</span> often struggle to preserve scene identity and geometry across viewpoint changes and extended exploration. We present CohereWorld, a reinforcement learning post-training framework that introduces two complementary rewards for spatial and long-horizon consistency. The Cross-Action Branch Co&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.02452v1-abstract-full').style.display = 'inline'; document.getElementById('2612.02452v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.02452v1-abstract-full" style="display: none;">
+        Interactive video <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">models</span> often struggle to preserve scene identity and geometry across viewpoint changes and extended exploration. We present CohereWorld, a reinforcement learning post-training framework that introduces two complementary rewards for spatial and long-horizon consistency. The Cross-Action Branch Consistency Reward aligns jointly visible scene content across noise-matched action branches from a shared history, while the Long-Horizon Loop Consistency Reward evaluates scene recovery at pose-matched revisits along closed camera trajectories. Both rewards combine semantic and geometric feedback, with cross-action supervision additionally anchoring information preservation to the last history observation. Together with action-following and visual-quality feedback, they form a three-level reward framework. Stagewise reward training progresses from action-and-quality warm-up to cross-action training and then loop training, with no reward evaluation or optimization at inference. We further introduce CohereBench and the accompanying CohereData to support consistency training and evaluate cross-action scene preservation and single- and repeated-loop consistency over short, medium, and long horizons. Experiments demonstrate leading cross-action and loop consistency on CohereBench and improved subject and background consistency on VBench. Systematic ablations validate the benefits of our consistency rewards and stagewise training.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.02452v1-abstract-full').style.display = 'none'; document.getElementById('2612.02452v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.02965">arXiv:2612.02965</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.02965">pdf</a>, <a href="https://arxiv.org/ps/2612.02965">ps</a>, <a href="https://arxiv.org/format/2612.02965">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Neuro-Symbolic Verification and Refinement for LLM-Based Optimisation <span class="search-hit mathjax">Modelling</span>
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Amarasinghe%2C+P+T">Pivithuru Thejan Amarasinghe</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Nguyen%2C+S">Su Nguyen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Sun%2C+Y">Yuan Sun</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Alahakoon%2C+D">Damminda Alahakoon</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.02965v1-abstract-short" style="display: inline;">
+        Optimisation supports decision-making across diverse domains, yet translating real-<span class="search-hit mathjax">world</span> problems into mathematical&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.02965v1-abstract-full').style.display = 'inline'; document.getElementById('2612.02965v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.02965v1-abstract-full" style="display: none;">
+        Optimisation supports decision-making across diverse domains, yet translating real-<span class="search-hit mathjax">world</span> problems into mathematical <span class="search-hit mathjax">models</span> remains expertise-intensive. Large language <span class="search-hit mathjax">models</span> (LLMs) offer opportunities to automate this process, but verifying <span class="search-hit mathjax">model</span> correctness remains challenging. Manually verifying an entire mathematical <span class="search-hit mathjax">model</span> requires significant optimisation expertise, while automated verification often relies on ground-truth <span class="search-hit mathjax">models</span> or optimal objective values, which are typically unavailable for real-<span class="search-hit mathjax">world</span> problems. Here we propose a neuro-symbolic framework for verifying and refining LLM-generated mathematical <span class="search-hit mathjax">models</span>. Problem-specific requirements are extracted as simple textual rules that a human can easily verify, and then transformed into symbolic rules. Each symbolic rule is then checked against the mathematical <span class="search-hit mathjax">model</span> using a satisfiability solver. When a rule is violated, the solver identifies the semantic inconsistency and returns a counterexample, which guides the LLM in refining the <span class="search-hit mathjax">model</span> iteratively. Experiments on two benchmark datasets show that the framework identifies semantic <span class="search-hit mathjax">modelling</span> errors and increases the accuracy of generated <span class="search-hit mathjax">models</span> from 82.3% to 96.8% and from 30.9% to 49.1%. Furthermore, the framework also outperforms four existing feedback-based refinement methods on both datasets.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.02965v1-abstract-full').style.display = 'none'; document.getElementById('2612.02965v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.02941">arXiv:2612.02941</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.02941">pdf</a>, <a href="https://arxiv.org/ps/2612.02941">ps</a>, <a href="https://arxiv.org/format/2612.02941">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Scaling Gain Estimator: Learning to Allocate Test-Time Compute Dynamically for Vision-Language-Action <span class="search-hit mathjax">Models</span>
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Jin%2C+Y">Yangchenchen Jin</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Han%2C+Y">Yuning Han</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Liu%2C+Y">Yudong Liu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Man%2C+Y">Yunze Man</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Duan%2C+L">Lin Duan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Kahveci%2C+T">Tamer Kahveci</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yin%2C+H">Hongxu Yin</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Sun%2C+J">Jingwei Sun</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.02941v1-abstract-short" style="display: inline;">
+        Test-time scaling (TTS) improves the performance of vision-language-action (VLA) <span class="search-hit mathjax">models</span> by sampling multiple candidate actions and selecting the best one at each action step. However, applying TTS at every step introduces substantial computational overhead from both candidate generation and selection, significantly increasing task completion time. We observe&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.02941v1-abstract-full').style.display = 'inline'; document.getElementById('2612.02941v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.02941v1-abstract-full" style="display: none;">
+        Test-time scaling (TTS) improves the performance of vision-language-action (VLA) <span class="search-hit mathjax">models</span> by sampling multiple candidate actions and selecting the best one at each action step. However, applying TTS at every step introduces substantial computational overhead from both candidate generation and selection, significantly increasing task completion time. We observe that the effectiveness of TTS varies substantially between action steps, and applying TTS at certain steps can even reduce task success rates. Motivated by this observation, we propose the Scaling Gain Estimator (SGE), which learns &#34;when to scale&#34; by predicting the expected improvement in task success from applying TTS at the current step. SGE is a lightweight linear <span class="search-hit mathjax">model</span> built on the frozen VLA policy&#39;s representations. It is trained using only binary success/failure feedback from TTS rollouts, requiring neither expert demonstrations nor state resets. By selectively allocating additional computation only to steps where TTS is predicted to be beneficial, SGE improves both task success rates and execution efficiency over full-time TTS. We evaluate SGE in both simulation and real-<span class="search-hit mathjax">world</span> environments over multiple VLA policies and TTS strategies. Code and demo videos are available on our project page: https://yangchenchen-jin.github.io/SGE-page/
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.02941v1-abstract-full').style.display = 'none'; document.getElementById('2612.02941v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">Project page: https://yangchenchen-jin.github.io/SGE-page/</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.03827">arXiv:2612.03827</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.03827">pdf</a>, <a href="https://arxiv.org/ps/2612.03827">ps</a>, <a href="https://arxiv.org/format/2612.03827">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Action from a Reference Image
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Qi%2C+Y">Yuhan Qi</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chang%2C+C">Chiacheng Chang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhang%2C+S">Shijie Zhang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Du%2C+R">Ruoxi Du</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhou%2C+K">Kairui Zhou</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Jiang%2C+H">Haoze Jiang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Gao%2C+F">Fei Gao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhang%2C+Y">Yifan Zhang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Cheng%2C+Q">Qiang Cheng</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Sun%2C+Q">Qigong Sun</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+L">Lanjun Wang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.03827v1-abstract-short" style="display: inline;">
+        &hellip;a WAMbased framework that translates reference images into executable actions. Through temporally elastic buffer and stage action trend, the framework integrates an imageediting <span class="search-hit mathjax">model</span> with a <span class="search-hit mathjax">world</span>-action <span class="search-hit mathjax">model</span> (WAM), while goal-state information tracks task progress and informs s&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03827v1-abstract-full').style.display = 'inline'; document.getElementById('2612.03827v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.03827v1-abstract-full" style="display: none;">
+        Natural language alone is often insufficient to precisely specify embodied tasks, especially operations such as excavation that lack well-defined target objects. To address this limitation, we employ reference images as a versatile prompting modality for specifying spatial regions, objects, and semantic categories. We present RefWAM, a WAMbased framework that translates reference images into executable actions. Through temporally elastic buffer and stage action trend, the framework integrates an imageediting <span class="search-hit mathjax">model</span> with a <span class="search-hit mathjax">world</span>-action <span class="search-hit mathjax">model</span> (WAM), while goal-state information tracks task progress and informs subsequent planning. To facilitate systematic evaluation of language-underspecified tasks, we build two customized construction machinery platforms, equipped with dedicated sandbox environments and data-collection systems, and introduce JouleClaw. Covering five construction operations, JouleClaw contains 38,232 trajectories amounting to 340.95 hours of data. Extensive experiments on JouleClaw, RoboCasa365, and LIBERO-Plus show that our framework achieves higher task success rates and greater robustness than the evaluated VLA and WAM baselines, with the most pronounced improvements on tasks that cannot be adequately specified through language alone.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03827v1-abstract-full').style.display = 'none'; document.getElementById('2612.03827v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">Yuhan Qi, Chiacheng Chang, Shijie Zhang, and Ruoxi Du contributed equally and share first authorship. Shijie Zhang and Lanjun Wang are the corresponding authors</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.03732">arXiv:2612.03732</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.03732">pdf</a>, <a href="https://arxiv.org/ps/2612.03732">ps</a>, <a href="https://arxiv.org/format/2612.03732">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        AdaVGGT: Self-Supervised Test-Time Adaptation of VGGT
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Shan%2C+Y">Yao Shan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+X">Xingyu Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Xiu%2C+Y">Yuliang Xiu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+N">Naiyan Wang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.03732v1-abstract-short" style="display: inline;">
+        Feed-forward geometry <span class="search-hit mathjax">models</span> reconstruct 3D scenes in a single pass, yet their fixed parameters cannot adapt to the video being processed, allowing scene-specific errors to persist and accumulate over long sequences. Traditional per-scene optimization refines camera poses and scene geometry by enforcing consistency across observed frames, but typically relie&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03732v1-abstract-full').style.display = 'inline'; document.getElementById('2612.03732v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.03732v1-abstract-full" style="display: none;">
+        Feed-forward geometry <span class="search-hit mathjax">models</span> reconstruct 3D scenes in a single pass, yet their fixed parameters cannot adapt to the video being processed, allowing scene-specific errors to persist and accumulate over long sequences. Traditional per-scene optimization refines camera poses and scene geometry by enforcing consistency across observed frames, but typically relies on hand-crafted geometric constraints and careful initialization, with substantial iterative computation. We combine pretrained geometric knowledge with scene-specific refinement through AdaVGGT, a self-supervised method for online test-time adaptation. With the VGGT backbone frozen, we jointly optimize lightweight low-rank adaptation (LoRA) parameters in its depth and camera pose heads during inference. Adaptation is supervised directly by the input video through multi-view photometric reprojection and cross-frame depth consistency, requiring no additional offline training, auxiliary datasets, or external optical flow. For long videos, we process overlapping temporal chunks in chronological order, carrying the adapted parameters and optimizer momentum forward from one chunk to the next. Across five real-<span class="search-hit mathjax">world</span> and synthetic video benchmarks spanning outdoor, driving, and indoor scenes, AdaVGGT consistently improves camera tracking and depth estimation over the unadapted foundation <span class="search-hit mathjax">model</span>. On KITTI Odometry, it reduces VGGT&#39;s mean tracking error from 18.09m to 6.15m---a 66% reduction---and outperforms both classical vSLAM baselines and existing test-time optimization methods. These results demonstrate that adapting pretrained geometry <span class="search-hit mathjax">models</span> through scene-specific self-supervision improves the accuracy and consistency of video-based 3D reconstruction. Code is available at https://github.com/shaoyaoqw/AdaVGGT.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03732v1-abstract-full').style.display = 'none'; document.getElementById('2612.03732v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.04108">arXiv:2612.04108</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.04108">pdf</a>, <a href="https://arxiv.org/ps/2612.04108">ps</a>, <a href="https://arxiv.org/format/2612.04108">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Relation-Mediated Attention for Cross-Modal Information Transfer
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Gao%2C+B">Baolong Gao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Dong%2C+Y">Yuhan Dong</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Sun%2C+F">Fuchun Sun</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+Y">Yikai Wang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.04108v1-abstract-short" style="display: inline;">
+        Multimodal <span class="search-hit mathjax">models</span> commonly use cross attention to transfer information from one modality to another. However, as noted in prior work, standard cross attention matches and aggregates tokens, leaving relational information implicit in the transferred content. We introduce Relation-Mediated Attention (RMA), an extensible three-stage framework for cross-modal in&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.04108v1-abstract-full').style.display = 'inline'; document.getElementById('2612.04108v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.04108v1-abstract-full" style="display: none;">
+        Multimodal <span class="search-hit mathjax">models</span> commonly use cross attention to transfer information from one modality to another. However, as noted in prior work, standard cross attention matches and aggregates tokens, leaving relational information implicit in the transferred content. We introduce Relation-Mediated Attention (RMA), an extensible three-stage framework for cross-modal information transfer that supports constructing and composing relation computations alongside native cross attention. It constructs relation tokens within modalities, uses them for cross-modal interaction, and integrates the resulting readouts into native cross attention outputs or existing relation tokens. Within this framework, we construct relations across time to use dynamic cues from real-<span class="search-hit mathjax">world</span> signals. We introduce $Δ$-RoPE to organize these relations and their cross-modal use by encoding each relation&#39;s time span and position on a shared physical timeline. Across five multimodal <span class="search-hit mathjax">models</span>, RMA with $Δ$-RoPE improves performance in robotic manipulation and multimodal generation, with results such as FastWAM&#39;s 99.05% success on LIBERO (+0.70 pp). Ablations examine RMA&#39;s construction and interaction choices. For example, adding the same cross-modal relation update in ME-Dex improves RoboTwin Random success for one RMA construction (+8.34 pp) but reduces it for another (-4.28 pp), compared with each configuration without the update. These results support constructing and composing relation tokens as an effective way to extend cross attention. We provide implementation details for RMA across all five <span class="search-hit mathjax">models</span> in the supplementary code and will release the corresponding <span class="search-hit mathjax">model</span> checkpoints.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.04108v1-abstract-full').style.display = 'none'; document.getElementById('2612.04108v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">22 pages, 10 figures</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.04074">arXiv:2612.04074</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.04074">pdf</a>, <a href="https://arxiv.org/ps/2612.04074">ps</a>, <a href="https://arxiv.org/format/2612.04074">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Databases">cs.DB</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        MergePipe: A Budget-Aware Data Management System for Scalable LLM Merging
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+Y">Yuanyi Wang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhu%2C+G">Guanghao Zhu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Gu%2C+Y">Yanggan Gu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Lu%2C+S">Su Lu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yang%2C+Y">Yifan Yang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Xiang%2C+X">Xijun Xiang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+X">Xuhuan Li</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+K">Kunxi Li</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+Z">Zihao Wang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yan%2C+Z">Zhaoyi Yan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Xie%2C+C">Congkai Xie</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wu%2C+J">Jianmin Wu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yang%2C+H">Hongxia Yang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.04074v1-abstract-short" style="display: inline;">
+        Large language <span class="search-hit mathjax">model</span> (LLM) merging has become a key technique in modern LLM development pipelines, enabling the integration of multiple task- or domain-specific expert&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.04074v1-abstract-full').style.display = 'inline'; document.getElementById('2612.04074v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.04074v1-abstract-full" style="display: none;">
+        Large language <span class="search-hit mathjax">model</span> (LLM) merging has become a key technique in modern LLM development pipelines, enabling the integration of multiple task- or domain-specific expert <span class="search-hit mathjax">models</span> without retraining. However, as the number of experts grows, existing merging implementations treat <span class="search-hit mathjax">model</span> parameters as unstructured files and execute merges in a stateless, one-shot manner, leading to excessive I/O, redundant parameter scans, and poor scalability. In this paper, we present MergePipe, a data management system for scalable LLM merging. MergePipe is the first system that treats LLM merging as a data management and execution problem, and introduces a catalog-driven abstraction over <span class="search-hit mathjax">model</span> parameters, merge plans, and execution lineage. At its core, MergePipe employs a cost-aware planner that explicitly <span class="search-hit mathjax">models</span> expert parameter I/O and enforces user-specified I/O budgets, followed by an execution engine that materializes complete merged checkpoints with replayable manifests. Our key insight is that while base <span class="search-hit mathjax">model</span> reads and output writes are unavoidable, expert parameter reads dominate merge cost and constitute the primary controllable optimization target. By making expert access budget-aware throughout planning and execution, MergePipe reduces repeated full-expert scans. On real-<span class="search-hit mathjax">world</span> foundation-<span class="search-hit mathjax">model</span> checkpoints with growing pools of specialized experts, MergePipe reduces expert reads by up to 78.7% under a 25% I/O budget and achieves a 6.86x end-to-end speedup when repeated merges reuse operator preparation. Across eight benchmarks, dense and sparse merges remain competitive at about one-quarter expert access and can outperform full-read merging. Our system is available at https://github.com/wyy-code/mergepipe.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.04074v1-abstract-full').style.display = 'none'; document.getElementById('2612.04074v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.04051">arXiv:2612.04051</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.04051">pdf</a>, <a href="https://arxiv.org/ps/2612.04051">ps</a>, <a href="https://arxiv.org/format/2612.04051">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Machine Learning">cs.LG</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        PACE: Progress Actively-internalized Conditioning Execution for Long-horizon Manipulation
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Ni%2C+F">Fei Ni</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+Z">Zhuo Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yao%2C+X">Xianze Yao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+Z">Zerui Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+C">Changrui Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Yuan%2C+Y">Yifu Yuan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Luo%2C+S">Shan Luo</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Hao%2C+J">Jianye Hao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Deng%2C+J">Jiankang Deng</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.04051v1-abstract-short" style="display: inline;">
+        Vision-language-action (VLA) <span class="search-hit mathjax">models</span> have made rapid progress in robotic manipulation, yet the policy acts with no sense of the pace at which its own execution unfolds, whether it is advancing, stalling, or has quietly gone wrong, especially for long-horizon tasks. Recent methods supply progress through external reward&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.04051v1-abstract-full').style.display = 'inline'; document.getElementById('2612.04051v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.04051v1-abstract-full" style="display: none;">
+        Vision-language-action (VLA) <span class="search-hit mathjax">models</span> have made rapid progress in robotic manipulation, yet the policy acts with no sense of the pace at which its own execution unfolds, whether it is advancing, stalling, or has quietly gone wrong, especially for long-horizon tasks. Recent methods supply progress through external reward <span class="search-hit mathjax">models</span> or as an auxiliary prediction inside the policy, but the signal runs alongside action generation rather than actively shaping it. Moreover, progress is inherently tied to the terminal state, making estimation fragile when the policy lacks an internal awareness of where the task should end. To this end, we propose PACE, which actively internalizes task progress as a predictive interface bridging commitment and execution, equipping the policy with a calibrated sense of the pace at which it advances toward task completion. Specifically, we first equip the VLA with a foresight anchor, a predicted terminal representation from observation and instruction, from which progress emerges as a geometric projection. Building on this anchor, the <span class="search-hit mathjax">model</span> perceives a compact past-present-future progress state capturing how much the last step advanced, how far execution has come, and how far the next step should go. This predicted progress further actively conditions the action decoder to guide the prediction, while the gap between committed and realized increments provides a built-in consistency check for lightweight failure detection. Experiments across LIBERO, SimplerEnv, and real-<span class="search-hit mathjax">world</span> single-arm and bimanual platforms show that PACE achieves 98.7% on LIBERO and 74% on real-<span class="search-hit mathjax">world</span> manipulation, with consistent gains especially on long-horizon tasks. Robustness and stable generalization across diverse scenarios confirm the advantage of internalizing progress within the policy, validating a calibrated sense of execution pace as an effective paradigm for long-horizon robot control.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.04051v1-abstract-full').style.display = 'none'; document.getElementById('2612.04051v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">NeurIPS 2026. 20 pages, 7 figures, 9 tables. Project page: https://PACE-embodied-robotics.github.io</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00548">arXiv:2612.00548</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00548">pdf</a>, <a href="https://arxiv.org/ps/2612.00548">ps</a>, <a href="https://arxiv.org/format/2612.00548">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Computers and Society">cs.CY</span>
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Machine Learning">cs.LG</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        CityPedia: Mask-Grounded Concept Acquisition for Urban Visual Analysis
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Zhang%2C+R">Ruixuan Zhang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhang%2C+J">Juexiao Zhang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Liu%2C+Z">Zerun Liu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Ozbay%2C+K">Kaan Ozbay</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Feng%2C+C">Chen Feng</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00548v1-abstract-short" style="display: inline;">
+        &hellip;resolved visual encyclopedia that supports later queries without rerunning the image encoder. A sparse autoencoder decomposes patch tokens from a frozen vision-language <span class="search-hit mathjax">model</span> (VLM) into recurring visual atoms learned without labels. Visual examples connect these atoms to the concepts analysts wish to name and study. Given a few masked exemplars, a sparse hea&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00548v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00548v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00548v1-abstract-full" style="display: none;">
+        Urban cameras (traffic surveillance or in-vehicle dashcams) generate vast amounts of footage, creating a need for reusable representations that support retrieval and localization of new concepts without repeatedly processing the archive. Current methods either run over the archive again for each new question, or use image-level embeddings for retrieval only. CityPedia encodes each frame once into a sparse, spatially resolved visual encyclopedia that supports later queries without rerunning the image encoder. A sparse autoencoder decomposes patch tokens from a frozen vision-language <span class="search-hit mathjax">model</span> (VLM) into recurring visual atoms learned without labels. Visual examples connect these atoms to the concepts analysts wish to name and study. Given a few masked exemplars, a sparse head learns a weighted combination of atoms for each concept, while an atom co-occurrence graph improves exemplar efficiency. On three public urban datasets, CityPedia supports concept grounding and outperforms zero-shot retrieval using the same VLM&#39;s pooled embeddings on single-class and composite queries. On large-scale real-<span class="search-hit mathjax">world</span> footage from New York City traffic cameras, CityPedia enables urban analyses corroborated by third-party records and expert assessment, demonstrating the utility of its reusable representation for exploring city-scale visual archives.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00548v1-abstract-full').style.display = 'none'; document.getElementById('2612.00548v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">30 pages including references and appendices, 20 figures, 18 tables. Project page: https://ai4ce.github.io/CityPedia/</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00389">arXiv:2612.00389</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00389">pdf</a>, <a href="https://arxiv.org/ps/2612.00389">ps</a>, <a href="https://arxiv.org/format/2612.00389">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        iCub-LeRobot: A VR Teleoperation Framework for Scalable VLA Dataset Generation
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Rojas%2C+M">Miguel Rojas</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Araya%2C+M">Mauricio Araya</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00389v1-abstract-short" style="display: inline;">
+        &hellip;advance cognitive developmental robotics by bridging the iCub humanoid with the modern LeRobot ecosystem. While the architecture is designed to support MuJoCo, Gazebo, and real-<span class="search-hit mathjax">world</span> environments, we validate our pipeline through a single-arm proof-of-concept in MuJoCo. By providing a low-cost VR teleoperation interface, our system enables the generation of&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00389v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00389v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00389v1-abstract-full" style="display: none;">
+        The emergence of autonomous skills in humanoid robots requires a deep integration of multimodal sensory streams and motor control. We present iCub-LeRobot, an open-source framework designed to advance cognitive developmental robotics by bridging the iCub humanoid with the modern LeRobot ecosystem. While the architecture is designed to support MuJoCo, Gazebo, and real-<span class="search-hit mathjax">world</span> environments, we validate our pipeline through a single-arm proof-of-concept in MuJoCo. By providing a low-cost VR teleoperation interface, our system enables the generation of contact-rich, action-contingent datasets. The framework seamlessly captures proprioception, active gaze, and tactile feedback, formatting them directly for training state-of-the-art Vision-Language-Action (VLA) <span class="search-hit mathjax">models</span>. By acting as a bridge between human instructional scaffolding and foundation <span class="search-hit mathjax">models</span>, iCub-LeRobot provides the cognitive robotics community with the foundational tools to study sensorimotor learning and the future emergence of complex bimanual skills on the iCub robot.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00389v1-abstract-full').style.display = 'none'; document.getElementById('2612.00389v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">6 pages, 3 figures. Accepted at IEEE ICDL 2026. Project website available at https://camada-utfsm.github.io/icub-lerobot/</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.01187">arXiv:2612.01187</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.01187">pdf</a>, <a href="https://arxiv.org/ps/2612.01187">ps</a>, <a href="https://arxiv.org/format/2612.01187">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        CoReMem: Coverage-Aware Multi-Resolution Spatial Memory for Vision-Language Navigation
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Zhou%2C+H">Han Zhou</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zeng%2C+R">Ruiqi Zeng</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Jiao%2C+L">Lucy Jiao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wen%2C+Z">Zhejia Wen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Guo%2C+J">Jianya Guo</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Pan%2C+T">Tengteng Pan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Song%2C+X">Xiao Song</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.01187v1-abstract-short" style="display: inline;">
+        &hellip;spatial information across time under partial observability. However, accumulated environmental information poses a challenge to the bounded context of vision-language <span class="search-hit mathjax">models</span> (VLMs), making it difficult to balance global spatial coverage and fine-grained local geometry. We propose CoReMem, a coverage-aware multi-resolution spatial memory framework that enabl&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01187v1-abstract-full').style.display = 'inline'; document.getElementById('2612.01187v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.01187v1-abstract-full" style="display: none;">
+        Vision-language navigation (VLN) requires agents to integrate spatial information across time under partial observability. However, accumulated environmental information poses a challenge to the bounded context of vision-language <span class="search-hit mathjax">models</span> (VLMs), making it difficult to balance global spatial coverage and fine-grained local geometry. We propose CoReMem, a coverage-aware multi-resolution spatial memory framework that enables effective utilization of long-term spatial information under a fixed representation budget through structured bird&#39;s-eye-view (BEV) representations and adaptive spatial organization. CoReMem incrementally fuses cross-view RGB-depth (RGB-D) observations in a unified <span class="search-hit mathjax">world</span> coordinate system to construct persistent multi-resolution BEV memory. We introduce a coverage-guided coarse-to-fine spatial allocation mechanism that preserves the structure of explored environments while adaptively refining local geometry within a fixed node budget. In addition, an object-centric semantic memory with ownership-consistent region organization, together with a type-aware spatial interaction encoder, integrates multi-scale geometric structures and cross-view semantic relationships into compact spatial representations that condition a frozen vision-language navigation policy. Experiments on Room-to-Room Continuous Environments (R2R-CE) and Room-Across-Room (RxR-CE) unseen validation splits achieve success rate/path-length-weighted success (SR/SPL) of 63.8%/57.6% and 61.8%/53.5%, respectively.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01187v1-abstract-full').style.display = 'none'; document.getElementById('2612.01187v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.01165">arXiv:2612.01165</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.01165">pdf</a>, <a href="https://arxiv.org/ps/2612.01165">ps</a>, <a href="https://arxiv.org/format/2612.01165">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Information Theory">cs.IT</span>
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Machine Learning">cs.LG</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Approaching the Bit Limit: Lossless Latent Compression with Rate-Verifiable Environments
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Chao%2C+Y">Yu-Chieh Chao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Lu%2C+W">Weyl Lu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+Y">Yubei Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Ding%2C+Z">Zhi Ding</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.01165v1-abstract-short" style="display: inline;">
+        &hellip;to match the full complexity of natural images; rather, they provide rate-verifiable testbeds for developing and diagnosing compression methods before transferring them to real-<span class="search-hit mathjax">world</span> data. Within this framework, we propose Progressive Lossless Latent Compression (PLLC), a unified latent-space method that compresses latent representations of downstream task&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01165v1-abstract-full').style.display = 'inline'; document.getElementById('2612.01165v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.01165v1-abstract-full" style="display: none;">
+        Classical compression theory follows a rate-verification paradigm: prove a lower bound on the achievable coding rate, then design codes that approach this bound. Learned image compression has largely advanced through empirical comparison instead, partly because the entropy of natural images is unknown and the distance to the optimal rate cannot be directly measured. This paper proposes a step toward bringing rate verification back into learned compression. We construct a series of simple controlled visual environments whose task-relevant semantic entropy is exactly computable, making it possible to evaluate learned compressors by their distance to a known lower bound. These environments are not intended to match the full complexity of natural images; rather, they provide rate-verifiable testbeds for developing and diagnosing compression methods before transferring them to real-<span class="search-hit mathjax">world</span> data. Within this framework, we propose Progressive Lossless Latent Compression (PLLC), a unified latent-space method that compresses latent representations of downstream task <span class="search-hit mathjax">models</span>. PLLC first learns a quantized bottleneck that meets reference performance, defined as the downstream performance of the original task <span class="search-hit mathjax">model</span> before the compression module is inserted. It then progressively strengthens rate regularization. In controlled classification and segmentation environments, this strategy preserves reference performance at coding rates approaching the known semantic entropy lower bounds. We then apply PLLC to real-<span class="search-hit mathjax">world</span> Caltech-101 classification and Cityscapes segmentation, where the exact minimum rates for preserving task performance are unknown. On both benchmarks, PLLC compresses the latent representations while maintaining the original task <span class="search-hit mathjax">models</span>&#39; downstream performance.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01165v1-abstract-full').style.display = 'none'; document.getElementById('2612.01165v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">9 pages for main paper, 9 pages for appendix, NeurIPS 2026 template</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.01109">arXiv:2612.01109</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.01109">pdf</a>, <a href="https://arxiv.org/ps/2612.01109">ps</a>, <a href="https://arxiv.org/format/2612.01109">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        TouchMem: Improving Embodied Coding Agents with Tactile Memory
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+J">Jizhong Li</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Shi%2C+M">Mufan Shi</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Min%2C+N">Nan Min</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhou%2C+D">DaLi Zhou</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Lu%2C+S">Shunlin Lu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Ye%2C+Z">Ziyi Ye</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wu%2C+Z">Zuxuan Wu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Jiang%2C+Y">Yu-Gang Jiang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.01109v1-abstract-short" style="display: inline;">
+        Code-as-Policies enables vision-language <span class="search-hit mathjax">models</span> (VLMs) to perform robotic manipulation by generating code that coordinates perception and control. However, existing coding agents typically rely on visual and proprioceptive signals, while lacking mechanisms to manage and reuse tactile information for contact-rich manipulation. We introduce TouchMem, a robotic&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01109v1-abstract-full').style.display = 'inline'; document.getElementById('2612.01109v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.01109v1-abstract-full" style="display: none;">
+        Code-as-Policies enables vision-language <span class="search-hit mathjax">models</span> (VLMs) to perform robotic manipulation by generating code that coordinates perception and control. However, existing coding agents typically rely on visual and proprioceptive signals, while lacking mechanisms to manage and reuse tactile information for contact-rich manipulation. We introduce TouchMem, a robotic manipulation framework built on CaP-X that enables VLM-based coding agents to acquire, remember, and reuse tactile manipulation skills. Corresponding to these three operations, TouchMem integrates three components: tactile representation, memory compression, and memory retrieval. Specifically, the representation module acquires contact information by encoding raw sensor readings into compact physical features for code generation. Memory compression remembers interaction histories under a limited context budget as concise contact records and reusable skills, while memory retrieval reuses relevant records and skills verified against online sensor feedback for closed-loop control. To validate TouchMem, we build TouchMem-Bench, an eight-task simulation benchmark, and compare different representations and memory mechanisms across this benchmark and two real-<span class="search-hit mathjax">world</span> robot tasks. Experiments show that TouchMem reaches 86.3% and 77.5% average success in representation and memory evaluations on TouchMem-Bench, while also outperforming baselines on real-<span class="search-hit mathjax">world</span> tasks.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01109v1-abstract-full').style.display = 'none'; document.getElementById('2612.01109v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">28 pages, 12 figures, 8 tables (including supplementary material)</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.01027">arXiv:2612.01027</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.01027">pdf</a>, <a href="https://arxiv.org/ps/2612.01027">ps</a>, <a href="https://arxiv.org/format/2612.01027">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        AlignVLA: Action and Progress Alignment for Robust Vision-Language-Action <span class="search-hit mathjax">Models</span>
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Cui%2C+J">JunLin Cui</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Ren%2C+M">Min Ren</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Xiang%2C+L">Liuyu Xiang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Xu%2C+Z">Zhenbo Xu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=He%2C+Z">Zhaofeng He</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.01027v1-abstract-short" style="display: inline;">
+        Vision-Language-Action (VLA) <span class="search-hit mathjax">models</span> trained on large amounts of robotic demonstrations show considerable potential for generalizing manipulation skills to complex environment tasks. However, their performance often degrades sharply under perturbations, limiting reliable operation in changing conditions. This paper introduces AlignVLA, a perturbation alignmen&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01027v1-abstract-full').style.display = 'inline'; document.getElementById('2612.01027v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.01027v1-abstract-full" style="display: none;">
+        Vision-Language-Action (VLA) <span class="search-hit mathjax">models</span> trained on large amounts of robotic demonstrations show considerable potential for generalizing manipulation skills to complex environment tasks. However, their performance often degrades sharply under perturbations, limiting reliable operation in changing conditions. This paper introduces AlignVLA, a perturbation alignment framework for robust robotic manipulation. Its core insight is that different perturbations affect expert demonstrations and their perturbed trajectories in different ways, requiring distinct alignment objectives. Uniform treatment of perturbations can hinder adaptation, while AlignVLA applies action and progress consistency selectively to preserve behavioral stability without suppressing necessary action changes. Combined with diffusion behavior cloning, these objectives encourage consistent behavior under irrelevant changes while allowing actions to adapt when control requirements change. Extensive experiments demonstrate strong performance and generalization across standard simulation benchmarks and real <span class="search-hit mathjax">world</span> scenarios. AlignVLA outperforms previous methods on both standard tasks and perturbed scenarios, demonstrating the effectiveness of exploiting perturbation relationships for robust VLA learning.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01027v1-abstract-full').style.display = 'none'; document.getElementById('2612.01027v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00250">arXiv:2612.00250</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00250">pdf</a>, <a href="https://arxiv.org/ps/2612.00250">ps</a>, <a href="https://arxiv.org/format/2612.00250">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Audio and Speech Processing">eess.AS</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Evaluating Synthetic Datasets for Sound Event Localization <span class="search-hit mathjax">Models</span>
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Ick%2C+C">Christopher Ick</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wu%2C+Y">Yi Wu</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Fuentes%2C+M">Magdalena Fuentes</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=McFee%2C+B">Brian McFee</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00250v1-abstract-short" style="display: inline;">
+        Localization for acoustic sound events in 3D space remains an outstanding challenge for data-driven <span class="search-hit mathjax">models</span>. Despite the promising advances in deep neural network systems for understanding spatial audio, the lack of high quality annotated spatial audio data is a constant bottleneck in training these&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00250v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00250v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00250v1-abstract-full" style="display: none;">
+        Localization for acoustic sound events in 3D space remains an outstanding challenge for data-driven <span class="search-hit mathjax">models</span>. Despite the promising advances in deep neural network systems for understanding spatial audio, the lack of high quality annotated spatial audio data is a constant bottleneck in training these <span class="search-hit mathjax">models</span>. Recent literature suggests using simulations to augment limited spatial audio datasets, showing strong generalization to real-<span class="search-hit mathjax">world</span> evaluation. However, the limits and conditions for these generalization terms are relatively unexplored. In this paper, we evaluate synthetic spatial audio data for training localization <span class="search-hit mathjax">models</span> across various constrained settings. We demonstrate a <span class="search-hit mathjax">model&#39;s</span> ability to generalize to real-<span class="search-hit mathjax">world</span> data when trained on synthetic data at a variety of simulation conditions. We show <span class="search-hit mathjax">model</span> performance as a function of depth of simulation, spatial density, and how performance can vary based on room geometry. Through these studies, we offer practical insights on both synthetic training data, as well as practical considerations for creating high-quality training datasets for localization <span class="search-hit mathjax">models</span>.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00250v1-abstract-full').style.display = 'none'; document.getElementById('2612.00250v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">4+1 pages and references, 3 figures, 2 tables</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00225">arXiv:2612.00225</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00225">pdf</a>, <a href="https://arxiv.org/ps/2612.00225">ps</a>, <a href="https://arxiv.org/format/2612.00225">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Machine Learning">cs.LG</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        HERON: Electrocardiogram Reconstruction from Photoplethysmography with Multimodal Conditioning
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Koyama%2C+S">Shuitsu Koyama</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Suzuki%2C+S">Shuntaro Suzuki</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Nagashima%2C+S">Shunya Nagashima</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00225v1-abstract-short" style="display: inline;">
+        Photoplethysmography (PPG) is a leading non-invasive technique for continuous cardiovascular monitoring, and generative <span class="search-hit mathjax">models</span> have recently enabled the reconstruction of electrocardiogram (ECG) waveforms from it. However, existing methods condition only on PPG, discarding the accelerometer and temperature channels that wearable devices record alongside it,&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00225v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00225v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00225v1-abstract-full" style="display: none;">
+        Photoplethysmography (PPG) is a leading non-invasive technique for continuous cardiovascular monitoring, and generative <span class="search-hit mathjax">models</span> have recently enabled the reconstruction of electrocardiogram (ECG) waveforms from it. However, existing methods condition only on PPG, discarding the accelerometer and temperature channels that wearable devices record alongside it, although motion artifacts and temperature variation are important sources of PPG degradation. We propose a modality-masked conditioning mechanism for flow-matching ECG reconstruction, which injects temporally aligned channels (PPG and acceleration) into the sequence stream and slowly varying channels (temperature) into the timestep embedding, with an availability mask so that a single <span class="search-hit mathjax">model</span> serves PPG together with any subset of the auxiliary channels. We evaluate it on four real-<span class="search-hit mathjax">world</span> PPG datasets under a subject-disjoint protocol against six retrained prior methods. The proposed method achieved a lower heart rate error than all six baselines on every dataset.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00225v1-abstract-full').style.display = 'none'; document.getElementById('2612.00225v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00802">arXiv:2612.00802</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00802">pdf</a>, <a href="https://arxiv.org/ps/2612.00802">ps</a>, <a href="https://arxiv.org/format/2612.00802">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        <span class="search-hit mathjax">World</span> Decision <span class="search-hit mathjax">Model</span>: Decision-Aware <span class="search-hit mathjax">World</span> <span class="search-hit mathjax">Modeling</span> for Reliable Long-Horizon Agents
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Shen%2C+B">Bo Shen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhang%2C+J">Junjie Zhang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Gao%2C+P">Peijie Gao</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zeng%2C+Y">Yongjie Zeng</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Hong%2C+S">Shixin Hong</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Chang%2C+L">Lifeng Chang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+D">Dehui Li</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00802v1-abstract-short" style="display: inline;">
+        &hellip;actions that appear benign in isolation can combine across steps into data exposure or scope violations. Reviewing every action creates an approval bottleneck. We introduce the <span class="search-hit mathjax">World</span> Decision&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00802v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00802v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00802v1-abstract-full" style="display: none;">
+        In long-horizon coding and computer-use workflows, actions that appear benign in isolation can combine across steps into data exposure or scope violations. Reviewing every action creates an approval bottleneck. We introduce the <span class="search-hit mathjax">World</span> Decision <span class="search-hit mathjax">Model</span> (WDM), an actor-independent runtime monitoring framework grounded in decision-aware <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">modeling</span>. <span class="search-hit mathjax">World</span> represents task context as a Decision-Sufficient State (DSS) capturing decision-relevant entities, provenance, and authorization scope; Dynamics updates DSS and predicts candidate-action effects via parallel typed decision queries; and Decision evaluates the predicted state in a single behavioral-decision call. Across consecutive agent steps, Chain-of-Decision (CoD) propagates DSS and observed tool outcomes without requiring extra post-execution <span class="search-hit mathjax">model</span> calls. We train WDM-4B and WDM-27B via two-stage general decision training and step-level state-risk training on agent trajectories, and integrate them into an isolated sidecar scaffold supporting both offline trajectory-level audit and online pre-action step-level monitoring. Across four archived-trajectory benchmarks, WDM-27B leads all evaluated closed-source and open-weight baselines on all six macro-averaged metrics, achieving 91.03% AUROC and 73.81% TPR at FPR $\le 5\%$. Ablations and failure analysis show how monitoring depends on available environmental evidence and where missing information limits judgments from offline trajectories, motivating online evaluation with environment probing.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00802v1-abstract-full').style.display = 'none'; document.getElementById('2612.00802v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00725">arXiv:2612.00725</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00725">pdf</a>, <a href="https://arxiv.org/ps/2612.00725">ps</a>, <a href="https://arxiv.org/format/2612.00725">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        PuzzleMixEscape: Let Multimodal Large Language <span class="search-hit mathjax">Models</span> Explore, Think, and Act
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Chen%2C+R">Ran Chen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+H">Haodong Wang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Huang%2C+H">Haojian Huang</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00725v1-abstract-short" style="display: inline;">
+        As multimodal large language <span class="search-hit mathjax">models</span> (MLLMs) move from static perception into embodied agents, they must do more than interpret a curated frame: they must actively explore an environment, synthesize scattered clues, and act reliably as their own interventions reshape the&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00725v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00725v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00725v1-abstract-full" style="display: none;">
+        As multimodal large language <span class="search-hit mathjax">models</span> (MLLMs) move from static perception into embodied agents, they must do more than interpret a curated frame: they must actively explore an environment, synthesize scattered clues, and act reliably as their own interventions reshape the <span class="search-hit mathjax">world</span>. Yet existing benchmarks rarely disentangle whether an agent fails to find evidence, reason over it, or execute multi-stage dependencies. We introduce PuzzleMixEscape, an interactive 3D escape-room benchmark of 94 levels spanning six core capabilities and four difficulty tiers that cross exploration scope with puzzle complexity. Across six frontier MLLMs, we uncover a striking knowing--doing chasm: <span class="search-hit mathjax">models</span> readily solve standalone puzzles---and reach up to 81.8% escape rates when clues are localized---yet collapse to 9.1% when complex puzzles must be solved alongside extensive exploration, whereas human players escape every level. Trajectory diagnostics show that <span class="search-hit mathjax">models</span> usually locate key clues and act purposefully, but struggle to perceive failed physical actions visually and to sustain multi-stage plans. To mitigate long-horizon state loss, we propose CoordMem, an evidence-grounded memory architecture that decouples memory curation from action selection; selectively surfacing task-relevant context lifts escape rate by +4.2%, whereas dumping full memory yields zero gain.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00725v1-abstract-full').style.display = 'none'; document.getElementById('2612.00725v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">Technical report. 30 pages, 6 figures, 5 tables</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00716">arXiv:2612.00716</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00716">pdf</a>, <a href="https://arxiv.org/ps/2612.00716">ps</a>, <a href="https://arxiv.org/format/2612.00716">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        EvoGauss: A Multimodal Structured Gaussian Evolution <span class="search-hit mathjax">World</span> <span class="search-hit mathjax">Model</span> For Occupancy Forecasting and Planning
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Ning%2C+K">Kanglin Ning</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Wang%2C+X">Xingtao Wang</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+W">Wenrui Li</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Dong%2C+K">Kaiyuan Dong</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Gong%2C+Y">Yu Gong</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Fan%2C+X">Xiaopeng Fan</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00716v1-abstract-short" style="display: inline;">
+        Occupancy-based <span class="search-hit mathjax">world</span>&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00716v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00716v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00716v1-abstract-full" style="display: none;">
+        Occupancy-based <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">models</span> connect three-dimensional scene understanding with future prediction and planning for autonomous driving. Current methods have two limitations: limited perception quality leaves scene initialization incomplete, while the lack of explicit local rigidity constraints permits structural drift during prediction. We propose EvoGauss a multimodal structured Gaussian evolution <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">model</span> that addresses scene initialization and predictive consistency within a unified framework. EvoGauss reuses semantic Gaussians and encoder features from camera--LiDAR perception, then recurrently evolves scene geometry and semantics together with ego-trajectory prediction. We further design a local consistency training objective that penalizes relative-distance changes within reliable source neighborhoods while allowing common translation and rotation. On Occ3D-nuScenes, EvoGauss achieves state-of-the-art performance among the compared sensor-input <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">models</span>, with 33.54\% mean mIoU and 57.38\% mean IoU over 1/2/3\,s under camera-mask evaluation at 9.21 FPS on a single RTX 4090.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00716v1-abstract-full').style.display = 'none'; document.getElementById('2612.00716v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">Under review in a computer vision conference</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.00711">arXiv:2612.00711</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.00711">pdf</a>, <a href="https://arxiv.org/ps/2612.00711">ps</a>, <a href="https://arxiv.org/format/2612.00711">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Machine Learning">cs.LG</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        ReKAP: Residual Koopman Adaptation of Pretrained <span class="search-hit mathjax">World</span> <span class="search-hit mathjax">Models</span>
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Qin%2C+Y">Yinhong Qin</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Narayanan%2C+S+S+K+S">Sriram S. K. S. Narayanan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Vaidya%2C+U">Umesh Vaidya</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Zhao%2C+L">Luyang Zhao</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.00711v1-abstract-short" style="display: inline;">
+        A pretrained <span class="search-hit mathjax">world</span>&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00711v1-abstract-full').style.display = 'inline'; document.getElementById('2612.00711v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.00711v1-abstract-full" style="display: none;">
+        A pretrained <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">model</span> can become inaccurate when a robot changes policy, encounters new terrain, or carries an unknown load. Retraining the <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">model</span> can be costly, raising two research questions: when is lightweight online correction sufficient to adapt a pretrained <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">model</span>, and when does improved prediction translate into better robot performance? To explore these questions, we introduce a compact error-feedback predictor that is fitted by ridge regression and adapted using recursive least squares, with corrected states fed back into the <span class="search-hit mathjax">model&#39;s</span> recurrent history. Our experiments first evaluate the effectiveness of online correction for quadruped locomotion. On simulated ANYmal D and Unitree Go1, affine correction reduces the cumulative squared base-state error over 50-step forecasts by 62% and 49% respectively under a held-out policy. However, the benefits of correction are not universal. Under friction shifts, gains depend on the robot and prediction horizon; terrain changes can make correction harmful at longer horizons. Nonlinear polynomial, RBF, and Koopman-autoencoder dictionaries do not consistently improve on affine correction, whereas access to the <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">model&#39;s</span> hidden state improves prediction. Beyond forecasting accuracy, we further investigate whether correction improves downstream planning and policy adaptation. In Franka FR3 planning, correction reduces the number of unsafe plans accepted under an unknown payload, with the greatest closed-loop benefits under compliant control or slower replanning. For policy adaptation, polynomial correction improves ANYmal return with a frozen <span class="search-hit mathjax">model</span> and 24-step imagination, but retraining or longer imagination reduces its additional benefit. These results identify useful operating conditions for online correction and distinguish improved forecasting from improved control.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.00711v1-abstract-full').style.display = 'none'; document.getElementById('2612.00711v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 30 November, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">21 pages, 7 figures. Submitted to L4DC 2027</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.01869">arXiv:2612.01869</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.01869">pdf</a>, <a href="https://arxiv.org/ps/2612.01869">ps</a>, <a href="https://arxiv.org/format/2612.01869">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Beyond Single Goal Images: Learning Goal Metrics for LeWorldModel Planning
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=H%C3%B6ftmann%2C+M">Marc Höftmann</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Robine%2C+J">Jan Robine</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Harmeling%2C+S">Stefan Harmeling</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.01869v1-abstract-short" style="display: inline;">
+        &hellip;along goal-reaching trajectories, and preferences for demonstrated action sequences over corrupted alternatives. The resulting cost integrates naturally into the existing latent <span class="search-hit mathjax">model</span>-predictive-control procedure without modifying the&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01869v1-abstract-full').style.display = 'inline'; document.getElementById('2612.01869v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.01869v1-abstract-full" style="display: none;">
+        A single goal image shows both task-relevant information and incidental visual details, although many visually different outcomes may solve the same task. We extend LeWorldModel (LeWM) to plan toward sets of successful outcomes by separating predictive representations from goal-specific cost evaluation. We freeze the encoder and action-conditioned latent dynamics and learn a goal projector, used as either a linear map or a nonlinear network. The distance between a projected latent vector and the mean of projected goal examples defines the planning cost. Training combines compactness of successful examples with distribution regularization, temporal ordering along goal-reaching trajectories, and preferences for demonstrated action sequences over corrupted alternatives. The resulting cost integrates naturally into the existing latent <span class="search-hit mathjax">model</span>-predictive-control procedure without modifying the <span class="search-hit mathjax">world</span> <span class="search-hit mathjax">model</span>. Across three <span class="search-hit mathjax">world</span>-<span class="search-hit mathjax">model</span> seeds, the nonlinear projector achieves mean success rates of $90.8\%$, $100.0\%$, and $52.3\%$ on Push-T, Two-Rooms, and OGBench-Cube, respectively. It surpasses both single-goal-image LeWorldModel planning and latent 1-nearest-neighbor goal-set planning, improving over the latter by $15.2$, $26.7$, and $10.0$ percentage points under the same evaluation protocol. These results support learning task-specific planning costs while preserving a shared predictive representation.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01869v1-abstract-full').style.display = 'none'; document.getElementById('2612.01869v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.03156">arXiv:2612.03156</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.03156">pdf</a>, <a href="https://arxiv.org/ps/2612.03156">ps</a>, <a href="https://arxiv.org/format/2612.03156">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Computer Vision and Pattern Recognition">cs.CV</span>
+        
+          
+            <span class="tag is-small is-grey tooltip is-tooltip-top" data-tooltip="Artificial Intelligence">cs.AI</span>
+          
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        EventBridgeVLM: Always-On Events, On-Demand RGB for Efficient Video-Language Understanding
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Lan%2C+H">Hongbo Lan</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+J">Junbo Li</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Du%2C+J">Jiaying Du</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=An%2C+Z">Zhenlin An</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Li%2C+M">Minghan Li</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Shangguan%2C+L">Longfei Shangguan</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.03156v1-abstract-short" style="display: inline;">
+        Future personal agents will rely on battery-powered edge devices to capture visual input and on vision-language <span class="search-hit mathjax">models</span> (VLMs) to interpret these visual signals. Most methods for improving video-VLM efficiency reduce the visual tokens the VLM processes after RGB capture. However, the edge device still keeps capturing and encoding redundant frames that the VLM&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03156v1-abstract-full').style.display = 'inline'; document.getElementById('2612.03156v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.03156v1-abstract-full" style="display: none;">
+        Future personal agents will rely on battery-powered edge devices to capture visual input and on vision-language <span class="search-hit mathjax">models</span> (VLMs) to interpret these visual signals. Most methods for improving video-VLM efficiency reduce the visual tokens the VLM processes after RGB capture. However, the edge device still keeps capturing and encoding redundant frames that the VLM never uses, resulting in significant computation and energy waste. We introduce EventBridgeVLM, a novel VLM paradigm that keeps a low-power event camera active and uses its stream both to decide when to capture RGB frames and to represent the motion between them. EventBridgeVLM adopts a lightweight event encoder to track visual changes since the last RGB frame and trigger a new capture when the accumulated change signals one. Upon each trigger, it compresses the events recorded since the previous capture into compact tokens, further interleaves these event tokens with the RGB tokens in temporal order and feed them to the VLM for online inference. Across six video QA benchmarks, EventBridgeVLM achieves comparable accuracy (53.7% vs. 54.2%) at only 0.3 FPS using 24% of the visual tokens of a 2 FPS RGB baseline, while outperforming a 1 FPS baseline on all temporal benchmarks with less than half the tokens. It also transfers to real-<span class="search-hit mathjax">world</span> GenX320-RGB data without fine-tuning, with only a 0.7% sim-to-real gap, demonstrating the potential for low-power, always-on visual perception.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03156v1-abstract-full').style.display = 'none'; document.getElementById('2612.03156v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 1 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.01941">arXiv:2612.01941</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.01941">pdf</a>, <a href="https://arxiv.org/ps/2612.01941">ps</a>, <a href="https://arxiv.org/format/2612.01941">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Probability">math.PR</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Poisson processes governed by Inverse extremal processes with continuous time
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Jordanova%2C+P+K">Pavlina K. Jordanova</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Mitov%2C+K+V">Kosto V. Mitov</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.01941v2-abstract-short" style="display: inline;">
+        Homogeneous Poisson processes are widely used for <span class="search-hit mathjax">modeling</span> of real-&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01941v2-abstract-full').style.display = 'inline'; document.getElementById('2612.01941v2-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.01941v2-abstract-full" style="display: none;">
+        Homogeneous Poisson processes are widely used for <span class="search-hit mathjax">modeling</span> of real-<span class="search-hit mathjax">world</span> phenomena, however, they impose a too restrictive set of conditions, like equal variances and homogeneity of the additive increments. This work introduces a new counting process obtained by subordinating an ordinary Poisson process by an inverse continuous time extremal process. The univariate time intersections, the distribution of the additive increments, and the conditional and bivariate joint probability laws are investigated. It turns out that these processes have independent,but not homogeneous additive increments. This makes their class more flexible for <span class="search-hit mathjax">modeling</span> real-<span class="search-hit mathjax">world</span> phenomena.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.01941v2-abstract-full').style.display = 'none'; document.getElementById('2612.01941v2-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; <span class="has-text-black-bis has-text-weight-semibold">v1</span> submitted 1 December, 2026;
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+      <p class="comments is-size-7">
+        
+
+        
+          <span class="has-text-black-bis has-text-weight-semibold">MSC Class:</span>
+          60G70; 60G51
+        
+
+        
+      </p>
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.03643">arXiv:2612.03643</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.03643">pdf</a>, <a href="https://arxiv.org/ps/2612.03643">ps</a>, <a href="https://arxiv.org/format/2612.03643">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Biomolecules">q-bio.BM</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        EbX: Explanation-Guided Acquisition for Active Learning under Expensive Oracles
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Vogt%2C+Y">Yannick Vogt</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Farhadyar%2C+K">Kiana Farhadyar</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Naouar%2C+M">Mehdi Naouar</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Kalweit%2C+M">Maria Kalweit</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Kalweit%2C+G">Gabriel Kalweit</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.03643v1-abstract-short" style="display: inline;">
+        In many real-<span class="search-hit mathjax">world</span> search problems, obtaining ground-truth labels is expensive. Biological sequence design is one such problem, where the positions governing function are often unknown a priori. Although general active learning methods apply to this setting, the leading approaches on protein design benchmarks rely on hand-designed, domain-specific features.&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03643v1-abstract-full').style.display = 'inline'; document.getElementById('2612.03643v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.03643v1-abstract-full" style="display: none;">
+        In many real-<span class="search-hit mathjax">world</span> search problems, obtaining ground-truth labels is expensive. Biological sequence design is one such problem, where the positions governing function are often unknown a priori. Although general active learning methods apply to this setting, the leading approaches on protein design benchmarks rely on hand-designed, domain-specific features. We introduce ExploreByExplaining (EbX), a learned alternative to the alanine scan used by SILO, the strongest method in our comparison. Viewing this scan as a removal-based explanation, EbX replaces its application-specific alanine substitutions with Shapley-based attribution from a learned, mask-aware <span class="search-hit mathjax">model</span>. Across 8 protein environments and 11 baselines, without additional hyperparameter tuning, EbX significantly improves on SILO in 3 environments, with significant deterioration in none, for both the best proposed fitness and the mean fitness of the top 100 proposed sequences. A learned, residue-independent removal-based score is therefore a valid replacement for protein-specific alanine scanning, and needs no predefined replacement residue.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03643v1-abstract-full').style.display = 'none'; document.getElementById('2612.03643v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+    <p class="comments is-size-7">
+      <span class="has-text-black-bis has-text-weight-semibold">Comments:</span>
+      <span class="has-text-grey-dark mathjax">6 pages, 1 figure, 1 table. Submitted to ESANN 2027</span>
+    </p>
+    
+
+    
+
+    
+  </li>
+
+  <li class="arxiv-result">
+    <div class="is-marginless">
+      <p class="list-title is-inline-block"><a href="https://arxiv.org/abs/2612.03427">arXiv:2612.03427</a>
+        <span>&nbsp;[<a href="https://arxiv.org/pdf/2612.03427">pdf</a>, <a href="https://arxiv.org/ps/2612.03427">ps</a>, <a href="https://arxiv.org/format/2612.03427">other</a>]&nbsp;</span>
+      </p>
+      <div class="tags is-inline-block">
+        <span class="tag is-small is-link tooltip is-tooltip-top" data-tooltip="Robotics">cs.RO</span>
+        </div>
+      
+    </div>
+    
+    <p class="title is-5 mathjax">
+      
+        Safe Recovery from Uncertainty for Learned Robot Policies using Jacobian Descent
+      
+    </p>
+    <p class="authors">
+      <span class="has-text-black-bis has-text-weight-semibold">Authors:</span>
+      
+      <a href="/search/?searchtype=author&amp;query=Empleo%2C+W+P">Wilbert Peter Empleo</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Quesada%2C+A+M+M">Angel Manuel Montejo Quesada</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Shen%2C+C">Chengyandan Shen</a>, 
+      
+      <a href="/search/?searchtype=author&amp;query=Iturrate%2C+I">Iñigo Iturrate</a>
+      
+    </p>
+    
+    <p class="abstract mathjax">
+      <span class="search-hit">Abstract</span>:
+      <span class="abstract-short has-text-grey-dark mathjax" id="2612.03427v1-abstract-short" style="display: inline;">
+        &hellip;gradient descent towards lower uncertainty in-distribution (ID) states. Yet this approach fails under ambiguity in the observation dimensions, which is common in many real-<span class="search-hit mathjax">world</span> tasks. We&hellip;
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03427v1-abstract-full').style.display = 'inline'; document.getElementById('2612.03427v1-abstract-short').style.display = 'none';">&#9661; More</a>
+      </span>
+      <span class="abstract-full has-text-grey-dark mathjax" id="2612.03427v1-abstract-full" style="display: none;">
+        Generalization to states outside of the training data distribution (OOD) is a major challenge in robot learning, as policy performance tends to degrade in these states and can violate safety. Existing work in uncertainty-aware robot learning proposes to recover by performing gradient descent towards lower uncertainty in-distribution (ID) states. Yet this approach fails under ambiguity in the observation dimensions, which is common in many real-<span class="search-hit mathjax">world</span> tasks. We <span class="search-hit mathjax">model</span> recovery as Jacobian multi-objective optimization, allowing us to resolve dimensional ambiguity using a learnable aggregator function. We show how Hamilton-Jacobi reachability can provide formal guarantees that the recovery will converge to ID states in finite time, given that the initial OOD state is within a reachable set. We also investigate the influence of uncertainty representation on recovery -- a point which has been neglected in prior work. Our evaluation shows that recovery is highly dependent on a smooth uncertainty landscape: ensemble <span class="search-hit mathjax">models</span> and Gaussian processes (GP) successfully recover, while evidential deep learning (EDL), which shows discontinuous gradient fields, fails. Empirical results across multiple experiments in simulation and on a real robot platform show that our proposed Jacobian-descent strategy successfully disambiguates entangled observation dimensions where gradient-descent fails, improving policy performance by 58 -- 77\% in OOD scenarios without additional data collection, corrective sampling, or retraining.
+        <a class="is-size-7" style="white-space: nowrap;" onclick="document.getElementById('2612.03427v1-abstract-full').style.display = 'none'; document.getElementById('2612.03427v1-abstract-short').style.display = 'inline';">&#9651; Less</a>
+      </span>
+    </p>
+    
+
+    <p class="is-size-7"><span class="has-text-black-bis has-text-weight-semibold">Submitted</span> 2 December, 2026; 
+      <span class="has-text-black-bis has-text-weight-semibold">originally announced</span> December 2026.
+      
+    </p>
+    
+
+    
+
+    
+  </li>
+
+</ol>
+
+
+  <nav class="pagination is-small is-centered breathe-horizontal" role="navigation" aria-label="pagination">
+    
+    <a href=""
+      class="pagination-previous is-invisible">Previous
+    </a>
+    
+    
+      <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=25"
+        class="pagination-next" >Next
+      </a>
+    
+    <ul class="pagination-list">
+
+      <li>
+        <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=0"
+          class="pagination-link is-current"
+          aria-label="Goto page 1">1
+        </a>
+      </li>
+
+      
+                                     
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=25"
+              class="pagination-link "
+              aria-label="Page 2"
+              aria-current="page">2
+            </a>
+          </li>
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=50"
+              class="pagination-link "
+              aria-label="Page 3"
+              aria-current="page">3
+            </a>
+          </li>
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=75"
+              class="pagination-link "
+              aria-label="Page 4"
+              aria-current="page">4
+            </a>
+          </li>
+          
+          <li>
+            <a href="/search/?query=world+models&amp;searchtype=all&amp;abstracts=show&amp;size=25&amp;order=&amp;start=100"
+              class="pagination-link "
+              aria-label="Page 5"
+              aria-current="page">5
+            </a>
+          </li>
+          
+          <li><span class="pagination-ellipsis">&hellip;</span></li>
+        
+      
+    </ul>
+  </nav>
+  
+
+  
+
+
+      <div class="is-hidden-tablet">
+        <!-- feedback for mobile only -->
+        <span class="help" style="display: inline-block;"><a href="https://github.com/arXiv/arxiv-search/releases">Search v0.5.6 released 2020-02-24</a>&nbsp;&nbsp;</span>
+      </div>
+    </div>
+
+  </main>
+  <footer>
+    <footer class="ds-site-footer">
+  <div class="ds-site-footer-grid">
+    <div class="ds-site-footer-main">
+      <div class="ds-site-footer-ack">
+        We gratefully acknowledge support from our <a href="https://info.arxiv.org/about/major_funders.html"><strong>major funders</strong></a>,
+        <a href="https://info.arxiv.org/about/ourmembers.html"><strong>member institutions</strong></a><span class="ack-member-inline" hidden>, <strong></strong></span>,
+        and all contributors.
+      </div>
+      <nav class="ds-site-footer-links" aria-label="Site navigation">
+        <a href="https://info.arxiv.org/about">About</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://info.arxiv.org/help">Help</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://info.arxiv.org/help/contact.html">Contact</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://info.arxiv.org/help/subscribe.html">Subscribe</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://info.arxiv.org/help/license/index.html">Copyright</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://info.arxiv.org/help/policies/privacy_policy.html">Privacy</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://info.arxiv.org/help/web_accessibility.html">Accessibility</a> <span class="ds-site-footer-sep" aria-hidden="true">&middot;</span>
+        <a href="https://status.arxiv.org/" target="_blank" rel="noopener noreferrer">Operational Status<span class="is-sr-only"> (opens in new tab)</span></a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+  </footer>
+  <script src="https://static.arxiv.org/static/base/1.0.0a5/js/member_acknowledgement.js"></script>
+  </body>
+</html>
