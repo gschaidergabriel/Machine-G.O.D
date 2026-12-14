@@ -2,20 +2,14 @@
 """EntityTube GET route handlers (stdlib only)."""
 import json
 import os
-import re
 import time
 import urllib.parse
 from pathlib import Path
 from typing import Any
 
 
-VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
-
-
-def _validate_video_id(vid: str) -> str:
-    if not vid or not VIDEO_ID_RE.match(vid):
-        raise ValueError("invalid video id")
-    return vid
+from mgd_tube_items import validate_video_id, youtube_id
+from mgd_tube_media import is_public_http_url, sanitize_key
 
 
 def _parse_query(query_string: str) -> dict[str, list[str]]:
@@ -31,6 +25,7 @@ class GetHandler:
         ranker,
         media,
         vlc,
+        items=None,
     ):
         self.store = store
         self.sources = sources
@@ -38,6 +33,7 @@ class GetHandler:
         self.ranker = ranker
         self.media = media
         self.vlc = vlc
+        self.items = items
 
     def handle_get(self, path: str, query: str) -> tuple[int, str, Any]:
         q = _parse_query(query)
@@ -89,6 +85,10 @@ class GetHandler:
             },
         }
 
+    def _register(self, items) -> None:
+        if self.items is not None:
+            self.items.put_many(items)
+
     def _search(self, q: dict) -> tuple[int, str, dict]:
         query = q.get("q", [""])[0].strip()
         if not query:
@@ -97,6 +97,7 @@ class GetHandler:
         only = q.get("only", [None])[0]
         only_list = only.split(",") if only else None
         items = self.sources.search_all(query, langs=langs, only=only_list)
+        self._register(items)
         return 200, "application/json", {"items": items}
 
     def _home(self, q: dict) -> tuple[int, str, dict]:
@@ -109,18 +110,27 @@ class GetHandler:
                 item["personalized"] = any(
                     t.lower() in item.get("title", "").lower() for t in history_titles
                 )
+        self._register(items)
         return 200, "application/json", {"items": items}
 
     def _video(self, q: dict) -> tuple[int, str, dict]:
         vid = q.get("id", [""])[0].strip()
         if not vid:
             return 400, "application/json", {"error": "id required"}
-        _validate_video_id(vid)
-        item = self.sources.item_for_url(f"https://youtube.com/watch?v={vid}")
-        if not item:
-            item = self.sources.item_for_url(f"https://youtu.be/{vid}")
+        validate_video_id(vid)
+        stored = self.items.get(vid) if self.items is not None else None
+        yt_id = youtube_id(vid)
+        item = None
+        if stored and stored.get("url"):
+            item = self.sources.item_for_url(stored["url"])
+        elif yt_id:
+            item = self.sources.item_for_url(f"https://youtube.com/watch?v={yt_id}")
+            if not item:
+                item = self.sources.item_for_url(f"https://youtu.be/{yt_id}")
+        item = item or stored
         if not item:
             return 404, "application/json", {"error": "video not found"}
+        self._register([item])
         related = self._related(item)
         return 200, "application/json", {"video": item, "related": related}
 
@@ -138,27 +148,35 @@ class GetHandler:
                 out.append(r)
             if len(out) >= 12:
                 break
+        self._register(out)
         return out
 
     def _thumb(self, q: dict) -> tuple[int, str, Any]:
         vid = q.get("id", [""])[0].strip()
         if not vid:
             return 400, "application/json", {"error": "id required"}
-        _validate_video_id(vid)
+        validate_video_id(vid)
         thumb_dir = Path(self.store.dir) / "thumbs"
         thumb_dir.mkdir(parents=True, exist_ok=True)
-        cache_file = thumb_dir / f"{vid}.jpg"
+        cache_file = thumb_dir / f"{sanitize_key(vid)}.jpg"
         if cache_file.exists() and cache_file.stat().st_size > 200:
             with open(cache_file, "rb") as f:
                 data = f.read()
             return 200, "image/jpeg", data
-        urls = [
-            f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-            f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
-        ]
+        item = self.items.get(vid) if self.items is not None else None
+        urls = []
+        if item and is_public_http_url(item.get("thumb")):
+            urls.append(item["thumb"])
+        yt_id = youtube_id(vid)
+        if yt_id and (vid.startswith("youtube:") or len(yt_id) == 11):
+            urls.extend([
+                f"https://i.ytimg.com/vi/{yt_id}/mqdefault.jpg",
+                f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg",
+            ])
+        get = getattr(self.sources, "http_get_public", self.sources.http_get)
         for url in urls:
             try:
-                data = self.sources.http_get(url, timeout=10.0)
+                data = get(url, timeout=10.0)
                 if len(data) > 200:
                     with open(cache_file, "wb") as f:
                         f.write(data)
@@ -171,7 +189,7 @@ class GetHandler:
         vid = q.get("id", [""])[0].strip()
         if not vid:
             return 400, "application/json", {"error": "id required"}
-        _validate_video_id(vid)
+        validate_video_id(vid)
         try:
             url = self.media.resolve(vid)
         except Exception:
@@ -189,6 +207,7 @@ class GetHandler:
             items = self.sources.search_all(query, timeout=5.0)
         else:
             return 400, "application/json", {"error": "id or q required"}
+        self._register(items)
         return 200, "application/json", {"items": items}
 
     def _channels(self, q: dict) -> tuple[int, str, dict]:
@@ -205,10 +224,12 @@ class GetHandler:
 
     def _playlists(self, q: dict) -> tuple[int, str, dict]:
         pls = self.store.list_playlists()
+        self._register(item for playlist in pls for item in playlist["items"])
         return 200, "application/json", {"playlists": pls}
 
     def _history(self, q: dict) -> tuple[int, str, dict]:
         items = self.store.history()
+        self._register(items)
         return 200, "application/json", {"items": items}
 
     def _subs(self, q: dict) -> tuple[int, str, dict]:
@@ -271,6 +292,7 @@ class GetHandler:
                 item["score"] = r["score"]
                 item["why"] = r["why"]
                 items.append(item)
+        self._register(items)
         return 200, "application/json", {"items": items}
 
     def _taste_status(self, q: dict) -> tuple[int, str, dict]:
@@ -294,7 +316,10 @@ class GetHandler:
 
 
 def handle_get(app, path: str, query: str) -> tuple[int, str, Any]:
-    handler = GetHandler(app.store, app.sources, app.rec, app.ranker, app.media, app.vlc)
+    handler = GetHandler(
+        app.store, app.sources, app.rec, app.ranker, app.media, app.vlc,
+        items=getattr(app, "items", None),
+    )
     return handler.handle_get(path, query)
 
 

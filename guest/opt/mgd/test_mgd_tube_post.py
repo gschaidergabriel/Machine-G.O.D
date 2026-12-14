@@ -467,7 +467,7 @@ def test_nn_train_invalid_epochs():
 def test_invalid_video_id():
     with tempfile.TemporaryDirectory() as td:
         app = FakeApp(Path(td))
-        status, resp = app._post_handler.handle_post(app, "/tube/vlc/play", {"id": "bad"})
+        status, resp = app._post_handler.handle_post(app, "/tube/vlc/play", {"id": "bad/id"})
         assert status == 400
 
 
@@ -496,3 +496,34 @@ def test_handle_post_no_handler():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_multi_platform_posts_register_videos(tmp_path):
+    from mgd_tube_items import ItemRegistry
+
+    app = FakeApp(tmp_path)
+    app._post_handler.items = ItemRegistry(tmp_path)
+    playlist = app.store.create_playlist("Test")
+    video = {
+        "id": "dailymotion:x1", "title": "Title", "channel": "Channel", "duration": 100,
+        "thumb": "", "source": "dailymotion", "url": "https://www.dailymotion.com/video/x1",
+    }
+    status, _ = app._post_handler.handle_post(
+        app, "/tube/playlists/add", {"pid": playlist["id"], "video": video},
+    )
+    assert status == 200
+    assert app._post_handler.items.get(video["id"]) == video
+    updated = {**video, "title": "Updated"}
+    status, _ = app._post_handler.handle_post(app, "/tube/history", {"video": updated})
+    assert status == 200
+    assert app._post_handler.items.get(video["id"]) == updated
+
+
+def test_vlc_prefers_explicit_url_when_id_is_present(tmp_path):
+    app = FakeApp(tmp_path)
+    url = "https://example.com/video.mp4"
+    status, _ = app._post_handler.handle_post(
+        app, "/tube/vlc/play", {"id": "dailymotion:x1", "url": url},
+    )
+    assert status == 200
+    assert app.vlc.last_url == url

@@ -212,7 +212,7 @@ def test_video_not_found(app):
 
 
 def test_thumb(app):
-    status, ctype, body = handle_get(app, "/tube/thumb", "id=abc123")
+    status, ctype, body = handle_get(app, "/tube/thumb", "id=dQw4w9WgXcQ")
     assert status == 200
     assert ctype == "image/jpeg"
     assert isinstance(body, bytes)
@@ -348,3 +348,45 @@ def test_404(app):
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+def test_search_registers_video_for_details_and_related(app, monkeypatch):
+    from mgd_tube_items import ItemRegistry
+
+    app.items = ItemRegistry(app.store.dir)
+    video = {"id": "dailymotion:x1", "title": "Test", "url": "https://www.dailymotion.com/video/x1"}
+    related = {"id": "bilibili:219190097", "title": "Related"}
+    monkeypatch.setattr(app.sources, "search_all", lambda query, **kwargs: [video, related])
+    assert handle_get(app, "/tube/search", "q=test")[0] == 200
+    assert app.items.get(video["id"]) == video
+
+    urls = []
+    monkeypatch.setattr(app.sources, "item_for_url", lambda url: urls.append(url))
+    status, _, body = handle_get(app, "/tube/video", "id=dailymotion:x1")
+    assert status == 200
+    assert urls == [video["url"]]
+    assert body == {"video": video, "related": [related]}
+
+
+@pytest.mark.parametrize("address, expected_status", [("93.184.216.34", 200), ("127.0.0.1", 404), ("192.168.1.1", 404), ("169.254.169.254", 404)])
+def test_registry_thumb(app, monkeypatch, address, expected_status):
+    from mgd_tube_items import ItemRegistry
+
+    app.items = ItemRegistry(app.store.dir)
+    thumb = f"http://{address}/thumbnail.jpg"
+    app.items.put_many([{"id": "dailymotion:x1", "thumb": thumb}])
+    fetched = []
+    image = b"\xff\xd8\xff" + b"x" * 500
+
+    def http_get(url, timeout):
+        fetched.append(url)
+        return image
+
+    monkeypatch.setattr(app.sources, "http_get", http_get)
+    status, _, body = handle_get(app, "/tube/thumb", "id=dailymotion:x1")
+    assert status == expected_status
+    if status == 200:
+        assert fetched == [thumb]
+        assert body == image
+        assert (Path(app.store.dir) / "thumbs" / "dailymotion_x1.jpg").read_bytes() == image
+    else:
+        assert fetched == []

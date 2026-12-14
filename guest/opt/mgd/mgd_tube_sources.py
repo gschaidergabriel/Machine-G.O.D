@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any
 
 
+from mgd_tube_media import (
+    PublicHTTPHandler, PublicHTTPRedirectHandler, PublicHTTPSHandler, is_public_http_url,
+)
+
 def parse_m3u(text: str) -> list[dict[str, str]]:
     """Parse M3U playlist text into list of channel dicts."""
     channels = []
@@ -134,17 +138,30 @@ class Sources:
             return self._settings()
         return {}
 
-    def http_get(self, url: str, timeout: float = 10.0, proxy: str | None = None) -> bytes:
+    def http_get_public(self, url: str, timeout: float = 10.0) -> bytes:
+        return self.http_get(url, timeout=timeout, public_only=True)
+
+    def http_get(
+        self, url: str, timeout: float = 10.0, proxy: str | None = None,
+        *, public_only: bool = False,
+    ) -> bytes:
         parsed = urllib.parse.urlparse(url)
         if parsed.hostname and parsed.hostname.endswith(".onion"):
             s = self.settings()
             if not s.get("onion_enabled"):
                 raise PermissionError("Onion access disabled")
             proxy = "socks5h://127.0.0.1:9050"
+        if public_only and not is_public_http_url(url):
+            raise PermissionError("thumbnail requires a public HTTP URL")
         if self._http_get:
             return self._http_get(url, timeout, proxy)
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        if proxy:
+        if public_only:
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}), PublicHTTPRedirectHandler(),
+                PublicHTTPHandler(), PublicHTTPSHandler(),
+            )
+        elif proxy:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
         else:
             opener = urllib.request.build_opener()

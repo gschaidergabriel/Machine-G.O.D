@@ -8,15 +8,9 @@ from pathlib import Path
 from typing import Any
 
 
-VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+from mgd_tube_items import validate_video_id
 MAX_NAME_LEN = 80
 MAX_BODY_SIZE = 64 * 1024
-
-
-def _validate_video_id(vid: str) -> str:
-    if not vid or not VIDEO_ID_RE.match(vid):
-        raise ValueError("invalid video id")
-    return vid
 
 
 def _validate_name(name: str, max_len: int = MAX_NAME_LEN) -> str:
@@ -57,6 +51,7 @@ class PostHandler:
         resolve_url_fn,
         settings_fn,
         event_log_fn,
+        items=None,
     ):
         self.store = store
         self.vlc = vlc
@@ -66,6 +61,7 @@ class PostHandler:
         self._resolve_url = resolve_url_fn
         self._settings = settings_fn
         self._log_event = event_log_fn
+        self.items = items
 
     def handle_post(self, app, path: str, body: dict) -> tuple[int, dict]:
         routes = {
@@ -130,7 +126,8 @@ class PostHandler:
             raise ValueError("id or url required")
 
         if vid:
-            vid = _validate_video_id(vid)
+            vid = validate_video_id(vid)
+        if not url:
             url = self._resolve_url(vid)
             if not url:
                 raise ValueError("cannot resolve video id")
@@ -190,8 +187,10 @@ class PostHandler:
         for k in required:
             if k not in video:
                 raise ValueError(f"video missing required field: {k}")
-        _validate_video_id(video["id"])
+        validate_video_id(video["id"])
         self.store.add_to_playlist(pid, video)
+        if self.items is not None:
+            self.items.put_many([video])
         return 200, {"ok": True, "pid": pid, "video_id": video["id"]}
 
     def _playlists_remove(self, body: dict) -> tuple[int, dict]:
@@ -199,7 +198,7 @@ class PostHandler:
         vid = body.get("id", "").strip()
         if not pid:
             raise ValueError("pid required")
-        _validate_video_id(vid)
+        validate_video_id(vid)
         self.store.remove_from_playlist(pid, vid)
         return 200, {"ok": True, "pid": pid, "video_id": vid}
 
@@ -218,8 +217,10 @@ class PostHandler:
         for k in required:
             if k not in video:
                 raise ValueError(f"video missing required field: {k}")
-        _validate_video_id(video["id"])
+        validate_video_id(video["id"])
         self.store.add_history(video)
+        if self.items is not None:
+            self.items.put_many([video])
         return 200, {"ok": True, "video_id": video["id"]}
 
     def _history_clear(self, body: dict) -> tuple[int, dict]:
@@ -234,7 +235,7 @@ class PostHandler:
             raise ValueError("type required")
         if not vid:
             raise ValueError("id required")
-        _validate_video_id(vid)
+        validate_video_id(vid)
 
         item = {
             "id": vid,
@@ -307,7 +308,7 @@ class PostHandler:
         self.ranker.learn(slate, [reward])
 
     def _like(self, body: dict) -> tuple[int, dict]:
-        vid = _validate_video_id(body.get("id", ""))
+        vid = validate_video_id(body.get("id", ""))
         self._record_event({"type": "like", "id": vid, "value": 1})
         return 200, {"ok": True, "video_id": vid}
 

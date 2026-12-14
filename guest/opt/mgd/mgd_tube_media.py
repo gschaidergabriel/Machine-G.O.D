@@ -1,8 +1,12 @@
+import http.client
+import ipaddress
+import json
 import os
 import re
-import json
+import socket
 import time
 import threading
+import urllib.parse
 import urllib.request
 import urllib.error
 from http.server import BaseHTTPRequestHandler
@@ -25,6 +29,78 @@ KEY_SANITIZE_RE = re.compile(r'[^A-Za-z0-9_.-]')
 
 def sanitize_key(key: str) -> str:
     return KEY_SANITIZE_RE.sub('_', key)
+
+
+def _public_addresses(host: str, port: int | None) -> list[tuple]:
+    addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    for _, _, _, _, sockaddr in addresses:
+        address = ipaddress.ip_address(sockaddr[0])
+        if not address.is_global or address.is_multicast:
+            raise PermissionError("thumbnail requires a public address")
+    return addresses
+
+
+def is_public_http_url(url: str | None) -> bool:
+    if not isinstance(url, str):
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        return bool(
+            parsed.scheme in ("http", "https")
+            and parsed.hostname
+            and _public_addresses(parsed.hostname, parsed.port)
+        )
+    except (OSError, ValueError):
+        return False
+
+
+def _connect_public(address, timeout, source_address):
+    # Connect to a checked address without resolving the hostname again.
+    last_error = OSError("no public address for thumbnail host")
+    for family, kind, protocol, _, sockaddr in _public_addresses(*address):
+        try:
+            sock = socket.socket(family, kind, protocol)
+            try:
+                sock.settimeout(timeout)
+                if source_address:
+                    sock.bind(source_address)
+                sock.connect(sockaddr)
+                return sock
+            except BaseException:
+                sock.close()
+                raise
+        except OSError as error:
+            last_error = error
+    raise last_error
+
+
+class PublicHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_public
+
+
+class PublicHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_public
+
+
+class PublicHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(PublicHTTPConnection, req)
+
+
+class PublicHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(PublicHTTPSConnection, req, context=self._context)
+
+
+class PublicHTTPRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_public_http_url(newurl):
+            raise PermissionError("thumbnail redirect requires a public HTTP URL")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def detect_magic(data: bytes) -> Optional[str]:
@@ -83,7 +159,7 @@ def thumb_path(
 
 
 class StreamProxy:
-    def __init__(self, resolve: Callable[[str], str], cache_dir: str):
+    def __init__(self, resolve: Callable[[str], str | None], cache_dir: str):
         self._resolve = resolve
         self._cache_dir = Path(cache_dir)
         self._cache_dir.mkdir(parents=True, exist_ok=True)
@@ -91,13 +167,15 @@ class StreamProxy:
         self._lock = threading.Lock()
         self._cache = atomic_read_json(self._cache_file) or {}
 
-    def resolve(self, id: str) -> str:
+    def resolve(self, id: str) -> str | None:
         now = time.time()
         with self._lock:
             entry = self._cache.get(id)
-            if entry and now - entry['ts'] < CACHE_TTL:
+            if entry and entry['url'] and now - entry['ts'] < CACHE_TTL:
                 return entry['url']
         url = self._resolve(id)
+        if not url:
+            return None
         with self._lock:
             self._cache[id] = {'url': url, 'ts': now}
             atomic_write_json(self._cache_file, self._cache)
@@ -106,6 +184,8 @@ class StreamProxy:
     def serve(self, handler: BaseHTTPRequestHandler, id: str) -> None:
         try:
             url = self.resolve(id)
+            if not url:
+                raise RuntimeError("resolve failed")
         except Exception as e:
             handler.send_response(502)
             handler.send_header('Content-Type', 'application/json')

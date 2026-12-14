@@ -15,12 +15,12 @@ from mgd_tube_store import Store
 from mgd_tube_sources import Sources
 import mgd_tube_rec as rec_module
 from mgd_tube_nn import Ranker
+from mgd_tube_items import VIDEO_ID_RE, ItemRegistry, youtube_id
 from mgd_tube_media import StreamProxy
 from mgd_tube_vlc import Vlc
 from mgd_tube_get import GetHandler, handle_get
 from mgd_tube_post import PostHandler, handle_post
 
-VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 MAX_BODY_SIZE = 1024 * 1024  # 1 MB
 ALLOWED_ORIGIN_RE = re.compile(r"^http://(127\.0\.0\.1|localhost):\d+$")
 
@@ -31,6 +31,7 @@ class App:
     def __init__(self, data_dir: Path, ytdlp_bin: str, vlc_bin: str):
         self.data_dir = data_dir
         self.store = Store(data_dir)
+        self.items = ItemRegistry(data_dir)
         self.sources = Sources(data_dir, ytdlp=ytdlp_bin)
         self.rec = rec_module
         self.ranker = Ranker(str(data_dir))
@@ -45,23 +46,32 @@ class App:
             self._resolve_media,
             self._get_settings,
             self._log_event,
+            items=self.items,
         )
 
-    def _resolve_media(self, vid: str) -> str:
-        item = self.sources.item_for_url(f"https://youtube.com/watch?v={vid}")
-        if not item:
-            item = self.sources.item_for_url(f"https://youtu.be/{vid}")
-        if not item:
-            raise RuntimeError("video not found")
-        # Return the direct media URL via sources.run (yt-dlp -g)
+    def _resolve_media(self, vid: str) -> str | None:
+        if not VIDEO_ID_RE.fullmatch(vid):
+            return None
+        item = self.items.get(vid)
+        source_url = item.get("url") if item else None
+        if not source_url:
+            yt_id = youtube_id(vid)
+            if not yt_id:
+                return None
+            source_url = f"https://youtube.com/watch?v={yt_id}"
         try:
-            out = self.sources.run([self.sources.ytdlp, "-g", "-f", "best[ext=mp4][height<=720]/best", item["url"]], timeout=30.0)
-            url = out.strip().splitlines()[0]
-            if url:
-                return url
+            if urlparse(source_url).scheme not in ("http", "https"):
+                return None
+            out = self.sources.run(
+                [self.sources.ytdlp, "-g", "-f", "best[ext=mp4][height<=720]/best", source_url],
+                timeout=30.0,
+            )
+            urls = out.strip().splitlines()
+            if urls and urlparse(urls[0]).scheme in ("http", "https"):
+                return urls[0]
         except Exception:
             pass
-        return item["url"]
+        return None
 
     def _get_settings(self) -> dict:
         return self.store.get_settings()
@@ -142,11 +152,10 @@ class EntityTubeHandler(BaseHTTPRequestHandler):
         try:
             if self.command == "GET":
                 status, ctype, body = handle_get(self.app, path, query)
-                if path.startswith("/tube/stream"):
-                    vid = parse_qs(query).get("id", [""])[0]
-                    if vid and VIDEO_ID_RE.match(vid):
-                        self.app.media.serve(self, vid)
-                        return
+                if path == "/tube/stream" and status == 200:
+                    vid = parse_qs(query)["id"][0].strip()
+                    self.app.media.serve(self, vid)
+                    return
                 if isinstance(body, (dict, list)):
                     self._send_json(status, body)
                 else:
