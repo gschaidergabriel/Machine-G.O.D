@@ -33,4 +33,9 @@ try:
         r = subprocess.run([node, "--check", f.name], capture_output=True, text=True); os.unlink(f.name)
         if r.returncode: bad.append(f"inline script {i} syntax: " + next((l for l in r.stderr.splitlines() if "Error" in l), r.stderr[-160:])[:160])
 except Exception as e: bad.append(f"page parse: {e}")
+# studio chat box (input + Apply) must never be display:none (a hidden composer once shipped; JS-driven tests did not notice)
+scss = os.path.join(A, "studio.css")
+if os.path.isfile(scss):
+    for sel, body in re.findall(r"([^{}]*\.mgs-chat-(?:bottom|input-wrap|input|apply)[^{}]*)\{([^}]*)\}", open(scss).read()):
+        if re.search(r"display\s*:\s*none", body): bad.append("studio.css hides the chat composer: " + sel.strip()[:60])
 print("\n".join(bad) if bad else "UI-CHECK-PASS"); sys.exit(1 if bad else 0)

@@ -285,7 +285,7 @@
 .mgs-zoom-display {
   position: absolute;
   bottom: 12px;
-  right: 12px;
+  left: 172px;
   background: rgba(10, 10, 13, 0.8);
   padding: 4px 10px;
   border-radius: 4px;
@@ -306,31 +306,22 @@
 }
 
 .mgs-chat-bottom {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 320px;
+  flex-shrink: 0;
   background: var(--mgs-gray-900);
   border-top: 1px solid var(--mgs-gray-700);
   display: flex;
   flex-direction: column;
-  z-index: 10001;
-  box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
-}
-
-@media (min-width: 901px) {
-  .mgs-chat-bottom {
-    display: none !important;
-  }
 }
 
 @media (max-width: 900px) {
-  .mgs-chat {
-    display: none !important;
-  }
   .mgs-main {
     flex-direction: column;
+  }
+  .mgs-chat {
+    width: auto;
+    max-height: 45vh;
+    border-left: 0;
+    border-top: 1px solid var(--mgs-gray-700);
   }
 }
 

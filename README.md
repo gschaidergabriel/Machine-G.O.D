@@ -25,6 +25,18 @@ GUI: `http://127.0.0.1:8861` (host forward to guest port 8851).
 - Voice, UI, phone bridge: `docs/VOICE-*.md`, `docs/UI-*.md`, [docs/PHONE_BRIDGE_SPEC.md](docs/PHONE_BRIDGE_SPEC.md)
 - **GRF self-model (2026-12-14): [docs/GRF_SELF_MODEL.md](docs/GRF_SELF_MODEL.md)**
 
+## AI image studio
+
+Brush a mask, say what to change in a side chat, and Machine God has ChatGPT edit or create the image in the background (one job at a time, with a live timer and a locked chat while it runs). Drop any file on the console chat and say what to do with it. Full explanation, how it works and what is not verified: [docs/IMAGE-STUDIO.md](docs/IMAGE-STUDIO.md).
+
+![studio with mask](docs/img/studio-2-mask.png)
+
+![timer while ChatGPT works](docs/img/studio-3-timer-locked.png)
+
+![result compared with the original](docs/img/studio-4-result-compare.png)
+
+*(Screenshots: real UI against a mock API with drawn sample images; no real ChatGPT image has been generated yet.)*
+
 ## GRF self-model
 
 Nine parts that give Machine G.O.D. a measured model of its own state, all stdlib Python in `guest/opt/mgd/mgd_grf*.py`:
