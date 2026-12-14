@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""GRF self-state broadcast for the guest hook. Stdlib only, <=160 lines."""
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+
+def off() -> bool:
+    if os.environ.get("MGD_SELF_BROADCAST") == "off":
+        return True
+    home = Path.home()
+    if (home / ".mgd" / "gwt" / "SELF_BROADCAST_OFF").exists():
+        return True
+    grf_state_dir = Path(os.environ.get("MGD_GRF_STATE", str(home / ".brain" / "grf")))
+    if (grf_state_dir / "KILL").exists():
+        return True
+    return False
+
+
+def _grf_state_dir() -> Path:
+    return Path(os.environ.get("MGD_GRF_STATE", str(Path.home() / ".brain" / "grf")))
+
+
+def _fmt_iso(ts: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+
+
+def _weakest_cell(meta_grid: dict) -> str | None:
+    cells = meta_grid.get("cells", {})
+    if not cells:
+        return None
+    best = None
+    for name, c in cells.items():
+        mean = c.get("mean", 1.0)
+        a = c.get("a", 0)
+        b = c.get("b", 0)
+        ev = int(a + b)
+        if best is None or mean < best[0] or (mean == best[0] and ev < best[1]):
+            best = (mean, ev, name)
+    if best:
+        mean, ev, name = best
+        return f"weakest cell: {name} (mean {mean:.3f}, evidence {ev})"
+    return None
+
+
+def _load_prev(path: str) -> dict:
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return {"cur": {}, "prev": {}}
+
+
+def _save_prev(path: str, data: dict) -> None:
+    try:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def self_line(grf: dict, prev_path: str) -> str:
+    last = grf.get("last")
+    if not last:
+        return ""
+    ts = last.get("ts")
+    if ts is None:
+        return ""
+    parts = last.get("parts", {})
+    lines = []
+    lines.append(f"## GRF self-state (source /api/grf, step [grf ts={_fmt_iso(ts)}])")
+    narrative = parts.get("narrative", {})
+    regime = narrative.get("regime")
+    text = narrative.get("text")
+    if regime and text:
+        lines.append(f"{regime} {text}")
+    elif regime:
+        lines.append(regime)
+    elif text:
+        lines.append(text)
+    z_self = parts.get("self_model", {}).get("z_self")
+    if z_self and len(z_self) == 4:
+        lines.append("z_self: " + ", ".join(f"{v:.3f}" for v in z_self))
+    z_hat = narrative.get("z_hat_next")
+    if z_hat and len(z_hat) == 4:
+        lines.append("predicted next z: " + ", ".join(f"{v:.3f}" for v in z_hat))
+    valence = parts.get("valence", {})
+    tonic = valence.get("tonic_da")
+    V = valence.get("V")
+    r = valence.get("r")
+    if tonic is not None and V is not None and r is not None:
+        lines.append(f"valence tonic_da {tonic:.3f}, V {V:.3f}, r {r:.3f}")
+    meta = parts.get("meta_grid", {})
+    conf = meta.get("confidence_self")
+    if conf is not None:
+        lines.append(f"meta_grid confidence_self {conf:.3f}")
+    wc = _weakest_cell(meta)
+    if wc:
+        lines.append(wc)
+    agenda = parts.get("agenda", {})
+    action = agenda.get("action")
+    budget = agenda.get("budget_left")
+    if action and budget is not None:
+        lines.append(f"agenda {action}, budget_left {budget}")
+    interest = parts.get("interest", {})
+    topics = interest.get("topics", [])
+    reason = interest.get("reason")
+    if topics:
+        lines.append(f"top interest: {topics[0][0]}")
+    if reason:
+        lines.append(f"interest reason: {reason}")
+    opinion = parts.get("opinion", {})
+    subject = opinion.get("subject")
+    haltung = opinion.get("haltung")
+    sicherheit = opinion.get("sicherheit")
+    if subject and haltung and sicherheit is not None:
+        lines.append(f"opinion {subject}: {haltung[:160]} (sicherheit {sicherheit:.3f})")
+    sleep = grf.get("last_sleep")
+    if sleep:
+        sts = sleep.get("ts")
+        s = sleep.get("sleep", {})
+        n = s.get("n")
+        held = s.get("held_out")
+        lb = s.get("loss_before")
+        la = s.get("loss_after")
+        if sts is not None and n is not None and held is not None and lb is not None and la is not None:
+            improved = "improved" if la < lb else "not improved"
+            lines.append(f"last sleep: {_fmt_iso(sts)}, n={n}, held_out={held}, loss {lb:.4f}->{la:.4f} {improved}")
+    prev_data = _load_prev(prev_path)
+    cur = prev_data.get("cur", {})
+    prev = prev_data.get("prev", {})
+    if cur.get("ts") != ts:
+        new_cur = {"ts": ts, "z_self": z_self, "tonic_da": tonic, "regime": regime}
+        if cur:
+            prev_data["prev"] = cur
+        prev_data["cur"] = new_cur
+        _save_prev(prev_path, prev_data)
+    # continuity line uses the loaded cur as "previous step" (if it exists and differs)
+    if cur and cur.get("ts") is not None and cur.get("ts") != ts:
+        prev_ts = cur.get("ts")
+        dt = ts - prev_ts
+        prev_z = cur.get("z_self")
+        prev_tonic = cur.get("tonic_da")
+        prev_regime = cur.get("regime")
+        if prev_z and z_self and len(prev_z) == 4 and len(z_self) == 4 and tonic is not None and prev_tonic is not None:
+            dz = [z_self[i] - prev_z[i] for i in range(4)]
+            lines.append(f"since previous step [grf ts={_fmt_iso(prev_ts)}] ({dt:.0f}s): dz=[{', '.join(f'{v:.3f}' for v in dz)}], dtonic={tonic - prev_tonic:+.3f}, {('regime ' + str(prev_regime) + ' -> ' + str(regime)) if regime != prev_regime else 'regime unchanged'}")
+    lines.append("These are measured organ values of this system, not feelings. When you report on them, cite [grf ts=...]; when something is not in this block, say you do not know.")
+    out = "\n".join(lines)
+    return out[:1400]
+
+
+DONTKNOW_RE = re.compile(r"wei(ß|ss) (ich )?nicht|don'?t know|do not know|keinen zugriff|no access|nicht bekannt", re.IGNORECASE)
+
+
+def chat_event(prompt: str, answer: str, state_dir: str = None) -> None:
+    if off():
+        return
+    sd = Path(state_dir) if state_dir else _grf_state_dir()
+    try:
+        sd.mkdir(parents=True, exist_ok=True)
+        path = sd / "chat_events.jsonl"
+        dontknow = len(DONTKNOW_RE.findall(answer))
+        cites = answer.count("[grf ts=")
+        record = {"ts": time.time(), "prompt_len": len(prompt), "answer_len": len(answer), "dontknow": dontknow, "cites_grf": cites}
+        with open(path, "a") as f:
+            f.write(json.dumps(record) + "\n")
+    except Exception:
+        pass

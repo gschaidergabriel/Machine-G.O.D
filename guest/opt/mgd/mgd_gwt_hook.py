@@ -91,7 +91,7 @@ def _post(url: str, body: dict, timeout: int = 3) -> dict:
         return json.loads(resp.read().decode())
 
 
-def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
+def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn, selffn=None) -> str:
     """Main hook entry. mode in {prompt, stop}. Returns stdout string (JSON for active injection, empty otherwise)."""
     try:
         sid = _sanitize_sid(event.get("session_id", "default"))
@@ -109,9 +109,15 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
                 except Exception:
                     resp = _post(f"{base_url}/api/gwt/cycle", body)
             else:
-                resp = _post(f"{base_url}/api/gwt/cycle", body)
-            if resp.get("mode") == "active" and resp.get("injected") and resp.get("line"):
-                return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": resp["line"]}})
+                try:
+                    resp = _post(f"{base_url}/api/gwt/cycle", body)
+                except Exception:
+                    resp = {}   # GWT down: the self-state slot is independent of it
+            gwt_line = resp["line"] if resp.get("mode") == "active" and resp.get("injected") and resp.get("line") else ""
+            self_line = selffn() if selffn else ""
+            parts = [p for p in (gwt_line, self_line) if p]
+            if parts:
+                return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(parts)}})
             return ""
         elif mode == "stop":
             pend = load_pending(state_dir, sid, pop=True)
@@ -121,6 +127,11 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
             answer = last_answer(transcript_path)
             if not answer:
                 return ""
+            try:
+                import mgd_grf_broadcast as gb
+                gb.chat_event(pend["prompt"], answer)   # GRF state dir, where features() reads it
+            except Exception:
+                pass
             body = {"prompt": pend["prompt"], "answer": answer, "cands": pend["cands"]}
             _post(f"{base_url}/api/gwt/learn", body)
             return ""
@@ -139,7 +150,25 @@ def main() -> int:
         event = {}
     base_url = os.environ.get("MGD_GUI_URL", "http://127.0.0.1:8851")
     state_dir = os.environ.get("MGD_GWT_STATE", str(STATE_DIR))
-    out = run(mode, event, base_url, state_dir, run_rl2)
+    selffn = None
+    if mode == "prompt":
+        try:
+            import sys as _sys
+            _sys.path.insert(0, str(Path(__file__).parent))
+            import mgd_grf_broadcast as gb
+            if not gb.off():
+                def _selffn():
+                    try:
+                        req = urllib.request.Request(f"{base_url}/api/grf", headers={"X-MGD": "1"})
+                        with urllib.request.urlopen(req, timeout=2) as resp:
+                            grf = json.loads(resp.read().decode())
+                        return gb.self_line(grf, str(Path(state_dir) / "grf_prev.json"))
+                    except Exception:
+                        return ""
+                selffn = _selffn
+        except Exception:
+            pass
+    out = run(mode, event, base_url, state_dir, run_rl2, selffn)
     if out:
         sys.stdout.write(out)
     return 0
