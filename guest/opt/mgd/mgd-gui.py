@@ -1713,7 +1713,8 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
  const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
  ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
- S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
+ S[t]={term,fit,ws,send};{const host=document.getElementById(t=="mg"?"mgt":"p-"+t);let rq=0;if(host&&window.ResizeObserver)new ResizeObserver(()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(host.clientWidth>40&&host.clientHeight>40&&S[t]&&S[t].ws===ws)send()})}).observe(host)}   // refit whenever the pane changes size (tab switch, banner folding): a stale 1-row fit made the console unscrollable
+ if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
 let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false,STREAM_CAT="",STREAM_Q="",STREAM_COUNTS={},STREAM_SEEN=0,STREAM_UNREAD=0;
 try{STREAM_SEEN=parseInt(localStorage.getItem("mg.stream.seen")||"0",10)||0}catch(e){}
 function setUnread(n){STREAM_UNREAD=n;const t=document.querySelector('.tab[data-t="stream"]');if(!t)return;let b=t.querySelector(".ub");if(!n){if(b)b.remove();return}if(!b){b=document.createElement("i");b.className="ub";b.setAttribute("aria-label","unread thoughts");t.appendChild(b)}b.textContent=n>99?"99+":String(n)}
