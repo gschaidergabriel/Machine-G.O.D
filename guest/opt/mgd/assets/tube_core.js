@@ -12,7 +12,8 @@
   }
 
   async function api(path, opts={}){
-    const res = await fetch(API_BASE + '/tube' + path, { headers: HEADERS, credentials: 'include', ...opts });
+    path = path.replace(/^\/tube(?=\/)/, '');
+    const res = await fetch(API_BASE + '/tube' + path, { headers: HEADERS, ...opts });
     if(!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   }
