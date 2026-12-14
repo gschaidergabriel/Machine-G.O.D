@@ -31,10 +31,58 @@
   const $ = (id) => root.getElementById(id);
   const box = $("m"), inp = $("i"), btn = $("s"), st = $("st");
   let job = null, after = 0, timer = null, shown = false, loaded = false;
+  let turnTimer = null;
 
   const ask = (msg) => new Promise((ok) => { try { chrome.runtime.sendMessage(msg, (r) => ok(r || {error: "extension restarted, reload the page"})); } catch (e) { ok({error: "extension restarted, reload the page"}); } });
   const add = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; box.appendChild(d); box.scrollTop = box.scrollHeight; return d; };
-  const busy = (on) => { btn.textContent = on ? "Stop" : "Send"; btn.className = on ? "stop" : ""; st.textContent = on ? "working ..." : ""; };
+  const busy = (on) => { btn.textContent = on ? "Stop" : "Send"; btn.className = on ? "stop" : ""; st.textContent = on ? "working ..." : ""; if (on) startTurnPoll(); else stopTurnPoll(); };
+
+  function fmt(s) {
+    if (s == null) return "";
+    s = Math.max(0, Math.round(s));
+    if (s < 60) return s + "s";
+    return Math.floor(s / 60) + "m " + (s % 60) + "s";
+  }
+
+  function startTurnPoll() {
+    stopTurnPoll();
+    async function poll() {
+      try {
+        const r = await ask({t: "turn"});
+        if (!r.active) { st.textContent = "working ..."; return; }
+        const rem = r.remaining_s;
+        const n = r.basis?.n ?? 0;
+        const f = r.basis?.typical_factor ?? 0;
+        const revs = r.revisions ?? 0;
+        const reason = r.last_reason ?? "";
+        let txt = "~" + fmt(rem) + " left  ·  estimate";
+        if (n) txt += " from " + n + " turns";
+        if (f) txt += " · typical error x" + f.toFixed(1);
+        if (revs > 1) txt += "  ·  revised " + revs + "x, last: " + reason;
+        st.textContent = txt;
+        st.title = "Countdown = Machine God's own learned guess of how long this reply takes. It updates live as it works (tool calls, overrun) and gets more accurate over time. It is an estimate, not a deadline.";
+        if (r.overrun) {
+          st.textContent += "  ·  taking longer than its estimate - new guess ~" + fmt(rem);
+          st.style.color = "#e8a838";
+        } else {
+          st.style.color = "";
+        }
+      } catch (e) {
+        // ignore
+      }
+      turnTimer = setTimeout(poll, 2000);
+    }
+    poll();
+  }
+
+  function stopTurnPoll() {
+    if (turnTimer) { clearTimeout(turnTimer); turnTimer = null; }
+    st.style.color = "";
+    if (st.textContent.startsWith("~") || st.textContent.includes("estimate")) {
+      st.textContent = "working ...";
+      st.title = "";
+    }
+  }
 
   async function loop() {
     clearTimeout(timer);
