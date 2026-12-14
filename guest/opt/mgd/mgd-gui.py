@@ -1999,8 +1999,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             u = urlparse(self.path)
+            v = __import__("mgd_video").handle("GET", u.path, {k: x[0] for k, x in parse_qs(u.query).items()}, lambda: b"")
+            if v:
+                return self.reply(v[0], v[1])
             if u.path == "/":
-                self.reply(200, __import__("mgd_chromeview").inject(sessions()[0].inject(PAGE)), "text/html; charset=utf-8")
+                self.reply(200, __import__("mgd_tube_ui").inject(__import__("mgd_chromeview").inject(sessions()[0].inject(PAGE))), "text/html; charset=utf-8")
             elif u.path == "/api/search":
                 self.reply(200, omni_search(parse_qs(u.query).get("q", [""])[0]))
             elif u.path == "/health":
@@ -2113,6 +2116,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-MGD") != "1":
             return self.reply(404, {"error": "not found"})
         q = parse_qs(u.query)
+        v = __import__("mgd_video").handle("POST", u.path, {k: x[0] for k, x in q.items()}, lambda: self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)))
+        if v:
+            return self.reply(v[0], v[1])
         if u.path in JSON_POSTS:
             body = self.json_body()
             return None if body is None else self.reply(*JSON_POSTS[u.path](body))
