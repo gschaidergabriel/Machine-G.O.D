@@ -14,6 +14,7 @@ import os
 import sqlite3
 import time
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 PULSE_DB = "/home/mg/.brain/agentzero/unified.db"
@@ -229,7 +230,7 @@ class TimeSense:
                 f.writelines(lines[-LOG_CAP:])
             os.replace(tmp, p)
 
-    def on_prompt(self, prompt, now, pulse=None, clock=None):
+    def on_prompt(self, prompt, now, pulse=None, clock=None, transcript=None):
         pulse = pulse or {"ok": False}
         f = feats(len(prompt or ""), _local_hour(now, clock), pulse.get("dilation"), pulse.get("activity", 0.0))
 
@@ -238,7 +239,7 @@ class TimeSense:
             D.restore(st.get("dur"))
             pred = D.predict("chat_turn", f)
             prev = st.get("last_prompt_ts")
-            st["pending"] = {"t0": now, "f": f, "pred_s": pred}
+            st["pending"] = {"t0": now, "f": f, "pred_s": pred, "tp": transcript}
             st["last_prompt_ts"] = now
             return pred, prev
         pred, prev = self._update(fn)
@@ -264,6 +265,12 @@ class TimeSense:
         pend = self._update(lambda st: st.pop("pending", None))
         if not pend:
             return None
+        # observe turn_remaining at each checkpoint of the finished turn
+        tp = pend.get("tp")
+        if tp:
+            checkpoints = _tool_checkpoints(tp, pend["t0"], now)
+            for t, k, name in checkpoints:
+                self.observe("turn_remaining", feats_r(t - pend["t0"], k, pend.get("pred_s")), now - t, now)
         return self.observe("chat_turn", pend["f"], max(0.05, now - pend["t0"]), now)
 
     def summary(self):
@@ -273,6 +280,75 @@ class TimeSense:
         rec = sorted(st.get("recent", []))
         return {"n": st.get("n", 0), "skill": D.skill("chat_turn"), "median_factor": math.exp(rec[len(rec) // 2]) if rec else None,
                 "last": st.get("last_obs")}
+
+    def turn_status(self, now):
+        """Return dict with live countdown info; never raises."""
+        try:
+            st = self._load()
+            pend = st.get("pending")
+            if not pend:
+                return {"active": False, "last": st.get("last_obs")}
+            t0 = pend.get("t0", now)
+            pred_s = pend.get("pred_s")
+            tp = pend.get("tp")
+            elapsed = max(0.0, now - t0)
+            checkpoints = _tool_checkpoints(tp, t0, now) if tp else []
+            k = len(checkpoints)
+            last_tool = checkpoints[-1][2] if checkpoints else None
+
+            # load durations skill for turn_remaining
+            D = Durations()
+            D.restore(st.get("dur"))
+            learned = D.k.get("turn_remaining", {}).get("n", 0) >= 5
+
+            remaining = None
+            reason = "start"
+            if learned:
+                f = feats_r(elapsed, k, pred_s)
+                remaining = D.predict("turn_remaining", f)
+                reason = "learned model"
+            else:
+                if pred_s and elapsed < pred_s:
+                    remaining = pred_s - elapsed
+                    reason = "start"
+                else:
+                    s = self.summary()
+                    F = max(1.3, s.get("median_factor") or 1.5)
+                    remaining = max(5.0, elapsed * (F - 1))
+                    reason = "longer than estimated"
+
+            # revision log
+            rev = pend.get("rev", [])
+            last_eta = rev[-1]["remaining_s"] if rev else None
+            if last_eta is None or abs(remaining - last_eta) > max(5.0, 0.15 * last_eta):
+                rev.append({"t": now, "remaining_s": remaining, "reason": reason})
+                # persist rev
+                self._update(lambda s: s.setdefault("pending", {}).update({"rev": rev}) or s)
+
+            eta = now + remaining
+            overrun = bool(pred_s and elapsed > pred_s)
+            basis = {
+                "n": st.get("n", 0),
+                "typical_factor": self.summary().get("median_factor"),
+                "skill": D.skill("chat_turn"),
+                "learned_live": learned,
+            }
+            return {
+                "active": True,
+                "t0": t0,
+                "elapsed_s": elapsed,
+                "pred_s": pred_s,
+                "remaining_s": remaining,
+                "eta": eta,
+                "n_tools": k,
+                "last_tool": last_tool,
+                "overrun": overrun,
+                "revisions": len(rev),
+                "last_reason": reason,
+                "basis": basis,
+            }
+        except Exception:
+            return {"active": False, "last": None}
 
     def context_line(self, now, pulse, clock, pred_s, prev_prompt_ts=None):
         L = ["## Time (source: host clock + mg-pulse, measured)"]
@@ -308,13 +384,66 @@ def _local_hour(now, clock):
     return time.gmtime(now + off).tm_hour
 
 
-def prompt_block(prompt, now=None):
+def _parse_iso_ts(ts_str):
+    try:
+        if ts_str.endswith("Z"):
+            ts_str = ts_str[:-1] + "+00:00"
+        return datetime.fromisoformat(ts_str).replace(tzinfo=timezone.utc).timestamp()
+    except Exception:
+        return None
+
+
+def _tool_checkpoints(path, t0, now):
+    """Read last 512KB of transcript JSONL; return [(t, k, name)] for tool_use blocks with t0 <= t <= now."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            read_size = min(size, 512 * 1024)
+            f.seek(size - read_size)
+            data = f.read().decode("utf-8", errors="ignore")
+    except Exception:
+        return []
+    lines = data.strip().split("\n")
+    checkpoints = []
+    k = 0
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        if rec.get("type") != "assistant":
+            continue
+        ts_str = rec.get("timestamp")
+        if not ts_str:
+            continue
+        t = _parse_iso_ts(ts_str)
+        if t is None or t < t0 or t > now:
+            continue
+        for block in rec.get("message", {}).get("content", []):
+            if block.get("type") == "tool_use":
+                k += 1
+                checkpoints.append((t, k, block.get("name", "tool")))
+    return checkpoints
+
+
+def feats_r(elapsed, k, pred):
+    """Feature vector for turn_remaining: [1, log1p(elapsed), log1p(k), log(pred) if pred else log1p(elapsed)]."""
+    return [
+        1.0,
+        math.log1p(max(0.0, elapsed)),
+        math.log1p(max(0, k)),
+        math.log(pred) if pred and pred > 0 else math.log1p(max(0.0, elapsed)),
+    ]
+
+
+def prompt_block(prompt, now=None, transcript=None):
     """Hook entry: never raises; '' when off or broken."""
     if off():
         return ""
     try:
         now = time.time() if now is None else now
-        return TimeSense().on_prompt(prompt, now, read_pulse(now=now), host_clock(now=now))
+        return TimeSense().on_prompt(prompt, now, read_pulse(now=now), host_clock(now=now), transcript)
     except Exception:
         return ""
 
