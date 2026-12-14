@@ -127,6 +127,8 @@ class PostHandler:
 
         if vid:
             vid = validate_video_id(vid)
+        if not url and vid and vid.startswith("youtube:"):
+            url = "https://www.youtube.com/watch?v=" + vid.split(":", 1)[1]  # VLC resolves YouTube itself
         if not url:
             url = self._resolve_url(vid)
             if not url:
