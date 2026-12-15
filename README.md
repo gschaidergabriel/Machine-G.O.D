@@ -25,6 +25,15 @@ GUI: `http://127.0.0.1:8861` (host forward to guest port 8851).
 - Voice, UI, phone bridge: `docs/VOICE-*.md`, `docs/UI-*.md`, [docs/PHONE_BRIDGE_SPEC.md](docs/PHONE_BRIDGE_SPEC.md)
 - **GRF self-model (2026-12-14): [docs/GRF_SELF_MODEL.md](docs/GRF_SELF_MODEL.md)**
 
+## EntityTube
+
+![EntityTube start page](docs/entitytube/screenshots/home.png)
+
+**EntityTube** is Machine God's built-in video app: a YouTube-style viewer with structured shelves, an embedded
+watch page with related videos, hover previews, a mini-player, keyboard shortcuts and 18 UI languages (RTL
+included). It pulls from PeerTube, Dailymotion, Bilibili and YouTube, keeps history and taste profile on your machine
+and has no ads or accounts. See [docs/entitytube/README.md](docs/entitytube/README.md).
+
 ## GRF self-model
 
 Nine parts that give Machine G.O.D. a measured model of its own state, all stdlib Python in `guest/opt/mgd/mgd_grf*.py`:
