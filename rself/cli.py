@@ -1,7 +1,7 @@
 """retina-ich: consent, enrolment, status, preferences, forget. One user (Gabriel), one machine."""
 import argparse, json, os, sys, time, subprocess
 import numpy as np
-from . import common, voiceid, prefs, reflect, persons, traits
+from . import common, voiceid, prefs, reflect, persons, fusion, traits
 
 def rec_mic(seconds):
     p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", "@DEFAULT_SOURCE@", "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
@@ -26,6 +26,8 @@ def main():
     pl = s.add_parser("person-list")
     ps = s.add_parser("person-show"); ps.add_argument("id", type=int)
     prn = s.add_parser("person-rename"); prn.add_argument("id", type=int); prn.add_argument("name")
+    pn = s.add_parser("person-note"); pn.add_argument("id", type=int); pn.add_argument("trait"); pn.add_argument("value"); pn.add_argument("score", type=float)
+    s.add_parser("person-lens").add_argument("id", type=int)
     pd = s.add_parser("person-del"); pd.add_argument("id", type=int)
     x = a.parse_args()
     if x.c == "consent-grant":
@@ -102,6 +104,11 @@ def main():
     elif x.c == "person-rename":
         ok = persons.rename(x.id, x.name)
         print("renamed" if ok else "not found")
+    elif x.c == "person-note":
+        c = common.db(); c.execute("INSERT INTO prior(person_id,trait,value,score,ts,source) VALUES(?,?,?,?,?,?)", (x.id, x.trait, x.value, x.score, common.now(), "described")); c.commit(); c.close(); print("noted (tentative prior)")
+    elif x.c == "person-lens":
+        for t, res in fusion.fuse(x.id).items():
+            for r in res: print(t, r)
     elif x.c == "person-del":
         ok = persons.delete_person(x.id)
         print("deleted" if ok else "not found")

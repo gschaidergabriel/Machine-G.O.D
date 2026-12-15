@@ -2,7 +2,7 @@
 plus activity sensing and face vector listener. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
 import asyncio, os, queue, sys, threading, time, json
 import numpy as np
-from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces, traits
+from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces, traits, fusion
 
 BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
 
@@ -131,7 +131,7 @@ def main():
                 s = activity.sample(saves, time.time() - voice_ts if voice_ts else 1e9)
                 tracker.step(s)
         if time.time() - t_ref > 300:
-            t_ref = time.time(); reflect.reflect()
+            t_ref = time.time(); reflect.reflect(); fusion.fuse_all()
 
 if __name__ == "__main__":
     main()
