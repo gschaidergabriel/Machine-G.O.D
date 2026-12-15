@@ -1,6 +1,6 @@
 """Face vector listener. Receives 128-d SFace embeddings via abstract AF_UNIX datagram socket."""
 import os, socket, struct, threading, time
-from . import common, persons
+from . import common, persons, passive
 
 SOCKET_NAME = "\0retina-self-face"
 EXPECTED_BYTES = 512  # 128 * 4 bytes (float32)
@@ -31,7 +31,9 @@ def listener(stop_event):
 
             try:
                 vec = struct.unpack("f" * 128, data)
-                persons.assign_face(vec, source="camera", backend="sface-2021dec")
+                pid, name, score, action = persons.assign_face(vec, source="camera", backend="sface-2021dec")
+                if name == "gabriel" and action == "matched":
+                    passive.note_owner_face(time.time())
             except Exception:
                 pass
     finally:

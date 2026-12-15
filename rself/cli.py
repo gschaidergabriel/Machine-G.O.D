@@ -1,7 +1,7 @@
 """retina-ich: consent, enrolment, status, preferences, forget. One user (Gabriel), one machine."""
 import argparse, json, os, sys, time, subprocess
 import numpy as np
-from . import common, voiceid, prefs, reflect, persons, fusion, traits
+from . import common, voiceid, prefs, reflect, persons, fusion, traits, passive
 
 def rec_mic(seconds):
     p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", "@DEFAULT_SOURCE@", "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
@@ -29,6 +29,8 @@ def main():
     pn = s.add_parser("person-note"); pn.add_argument("id", type=int); pn.add_argument("trait"); pn.add_argument("value"); pn.add_argument("score", type=float)
     s.add_parser("person-lens").add_argument("id", type=int)
     pd = s.add_parser("person-del"); pd.add_argument("id", type=int)
+    co = s.add_parser("claim-owner"); co.add_argument("person_id", type=int)
+    s.add_parser("passive-status")
     x = a.parse_args()
     if x.c == "consent-grant":
         os.makedirs(common.STATE, mode=0o700, exist_ok=True)
@@ -112,6 +114,26 @@ def main():
     elif x.c == "person-del":
         ok = persons.delete_person(x.id)
         print("deleted" if ok else "not found")
+    elif x.c == "claim-owner":
+        # Explicit path for machines without face signal: copy auto person's voice vectors to owner voiceprint
+        c = common.db()
+        # Get the auto person's voice vectors
+        rows = c.execute("SELECT backend, vec FROM personvec WHERE person_id=? AND modality='voice'", (x.person_id,)).fetchall()
+        if not rows:
+            print("no voice vectors for that person")
+            c.close()
+            sys.exit(1)
+        # Add each vector to owner voiceprint via voiceid.add-equivalent insertion
+        for backend, vec_blob in rows:
+            vec = np.frombuffer(vec_blob, np.float32)
+            c.execute("INSERT INTO voiceprint(who,ts,backend,dim,vec,kind,note) VALUES(?,?,?,?,?,?,?)",
+                      ("gabriel", common.now(), backend, len(vec), vec_blob, "enrol", "claim-owner"))
+        c.commit(); c.close()
+        persons.delete_person(x.person_id)
+        print(f"claimed owner: moved {len(rows)} voice vectors from person {x.person_id} to gabriel")
+    elif x.c == "passive-status":
+        status = passive.get_status()
+        print(json.dumps({"passive_clips": status, "total": sum(status.values())}))
     elif x.c == "forget":
         c = common.db(); t = {"voice": ["voiceprint"], "face": ["faceprint", "drift"], "prefs": ["pref"], "utterances": ["utterance"], "all": ["voiceprint", "faceprint", "drift", "pref", "utterance", "staging", "reflection"]}[x.what]
         for tb in t: c.execute(f"DELETE FROM {tb}")

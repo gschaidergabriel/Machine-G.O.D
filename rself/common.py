@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS drift(id INTEGER PRIMARY KEY, ts REAL, modality TEXT,
 CREATE TABLE IF NOT EXISTS trait(id INTEGER PRIMARY KEY, person_id INT, trait TEXT, value TEXT, score REAL, ts REAL, source TEXT, evid TEXT);
 CREATE TABLE IF NOT EXISTS prior(id INTEGER PRIMARY KEY, person_id INT, trait TEXT, value TEXT, score REAL, ts REAL, source TEXT);
 CREATE TABLE IF NOT EXISTS lens(person_id INT, trait TEXT, value TEXT, post REAL, unc REAL, sharp REAL, n_indep INT, contra INT, ts REAL);
+CREATE TABLE IF NOT EXISTS passive_clip(ts REAL PRIMARY KEY, vec BLOB, score REAL, state TEXT);
 CREATE INDEX IF NOT EXISTS trait_person_trait_value ON trait(person_id, trait, value);
 """
 

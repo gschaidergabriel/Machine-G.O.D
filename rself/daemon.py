@@ -2,7 +2,7 @@
 plus activity sensing and face vector listener. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
 import asyncio, os, queue, sys, threading, time, json
 import numpy as np
-from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces, traits, fusion
+from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces, traits, fusion, passive
 
 BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
 
@@ -111,7 +111,16 @@ def main():
                         speaker, score = "unknown", 0.0
                 else:
                     speaker, score = "unknown", 0.0
-                if echo_flag(pcm, t0, sys_env): flags += " echo_of_system"
+                if echo_flag(pcm, t0, sys_env):
+                    flags += " echo_of_system"
+                else:
+                    # Non-echo mic utterance: passive owner-voice learning if >= 2.0s speech
+                    dur_s = len(pcm) / 16000.0
+                    if dur_s >= 2.0:
+                        try:
+                            passive.learn(pcm, t0)
+                        except Exception:
+                            pass
                 if speaker == "gabriel": voice_ts = time.time()
             else:
                 speaker = "system"
