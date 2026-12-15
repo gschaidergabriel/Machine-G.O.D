@@ -302,6 +302,15 @@ body.dragging .ct,body.dragging .cmpw,body.dragging .drawer{transition:none}
 .act .h{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
 .act .n{font-weight:700;color:var(--ink);font-size:15px}
 .act .d{font:13px var(--mono);color:var(--muted);margin-top:4px;word-break:break-all;max-height:3.4em;overflow:hidden}
+.loophead{position:sticky;top:0;z-index:2;padding:8px 0 10px;background:linear-gradient(var(--bg2),transparent)}
+.loopchips{display:flex;gap:8px}.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font-size:13px;cursor:pointer}
+.chip.on{color:#fff;border-color:transparent;background:linear-gradient(120deg,var(--accent-a),var(--accent-b))}
+.loopstat{margin-top:8px;font:12px var(--mono);color:var(--muted)}
+.loopline{padding:11px 13px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:var(--glass);border-left:3px solid var(--crimson)}
+.loopline.dim{border-left-color:var(--line);opacity:.82}
+.loopline .h{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted)}.loopline .h .kd{font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.06em;margin-right:auto}
+.loopline .tx{margin-top:6px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}.loopline .tx.clip{max-height:4.6em;overflow:hidden}
+.mini{padding:2px 9px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
 .kv{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:5px 12px;font-size:14px}
 .kv .k{color:var(--muted);word-wrap:anywhere}.kv .v{font-family:var(--mono);word-wrap:anywhere}
 .kv .sec{grid-column:1/-1;margin-top:12px;font-size:14px;font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.06em}
@@ -402,6 +411,7 @@ body.hdr-min .nb-mean{font-size:13px;padding:0 10px}
 
 /* ===== intro hooks (body.intro-pre / intro-throw / intro-done); the thrown panels are driven by WAAPI in app.js, CSS keyframes are the fallback ===== */
 body.intro-pre [data-fly]{opacity:0;transform:scale(.4);pointer-events:none}
+body.intro-pre:not(.intro-gl):not(.intro-leg)::before{content:"";position:fixed;inset:0;z-index:2147482900;background:#06030d;pointer-events:none} /* first paint is black: no glimpse of the finished UI while WebGL warms up */
 body.intro-gl [data-fly]{transform:none!important;transition:none!important} /* intro v2 measures the real panel rects and shows the panels through cut-outs */
 @keyframes fly-in{from{transform:translate(var(--fx,0px),var(--fy,0px)) scale(.15) rotate(var(--fr,-8deg))}to{transform:none}}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}
@@ -425,6 +435,28 @@ body.intro-done [data-fly]{pointer-events:auto}
 @media (max-width:560px){.brand-t{font-size:22px}.hdr{gap:8px}}
 
 /* ===== reduced motion ===== */
+
+/* ===== BREAKOUT: Stil des Intros (Plus-Feld, Portal, Plus-Schrift, Eckmarken, Karmesin) ===== */
+:root{--plusmask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='5'%3E%3Cpath d='M2.5 .2v4.6M.2 2.5h4.6' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E")}
+.plusfield{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 11v6M11 14h6' stroke='%23b79cff' stroke-opacity='.42' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-image:radial-gradient(ellipse 85% 75% at 50% 62%,#000 0%,rgba(0,0,0,.35) 55%,transparent 100%);mask-image:radial-gradient(ellipse 85% 75% at 50% 62%,#000 0%,rgba(0,0,0,.35) 55%,transparent 100%);animation:plusbreath 7s ease-in-out infinite}
+.portal{position:fixed;left:50%;top:63%;width:min(78vw,980px);height:36vh;transform:translate(-50%,-50%);z-index:0;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(255,77,94,.17),rgba(122,77,255,.11) 52%,transparent 78%);filter:blur(22px);animation:portalpulse 6.5s ease-in-out infinite}
+@keyframes plusbreath{0%,100%{opacity:.42}50%{opacity:.7}}
+@keyframes portalpulse{0%,100%{opacity:.7;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes eyeflick{0%,90%,100%{opacity:1}93%{opacity:.2}96%{opacity:.85}}
+body:not(.hdr-min) .brand-t,.hero h1{-webkit-mask-image:var(--plusmask);mask-image:var(--plusmask);-webkit-mask-size:5px 5px;mask-size:5px 5px}
+.hdr::before,.pill::before,.drawer::before{content:"";position:absolute;inset:7px;border-radius:inherit;pointer-events:none;z-index:1;opacity:.6;background:linear-gradient(var(--crimson),var(--crimson)) 0 0/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 0 0/1.5px 13px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 0/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 0/1.5px 13px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 0 100%/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 0 100%/1.5px 13px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 100%/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 100%/1.5px 13px no-repeat}
+.pill::before{inset:5px;opacity:.38}.pill:focus-within::before{opacity:.85}
+.emblem .sg-w svg,.hero .lg svg,.msg.asst .av svg{filter:drop-shadow(0 0 12px rgba(255,77,94,.5))}
+.hero .lg{width:124px;height:108px}
+.sk-eye{animation:eyeflick 5.5s linear infinite}
+.btn.pri:hover,.send:hover:not(:disabled){box-shadow:0 0 0 5px var(--sel),0 12px 28px -8px var(--crimson)}
+.fx:focus-visible{outline:2px solid var(--crimson);outline-offset:2px}
+::selection{background:rgba(255,77,94,.38)}
+*{scrollbar-width:thin;scrollbar-color:rgba(183,156,255,.35) transparent}
+*::-webkit-scrollbar{width:9px;height:9px}*::-webkit-scrollbar-thumb{border-radius:9px;background:linear-gradient(var(--accent-a),var(--accent-b));opacity:.6}
+.rn.on{box-shadow:inset 3px 0 0 var(--crimson)}
+.pal,.sheet{box-shadow:0 0 0 1px rgba(255,77,94,.22),var(--shadow)}
+.toast{border-color:rgba(255,77,94,.3)}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  .aurora i,.brand-t,.emblem .sg-w,.hero .lg{animation:none!important}
@@ -436,9 +468,10 @@ body.intro-done [data-fly]{pointer-events:auto}
 <body class="intro-pre">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="mgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent-a)"/><stop offset=".55" style="stop-color:var(--accent-b)"/><stop offset="1" style="stop-color:var(--accent-d)"/></linearGradient></defs></svg>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="plusfield" aria-hidden="true"></div><div class="portal" aria-hidden="true"></div>
 <div class="shell">
  <header class="hdr glass bf" id="hdr" data-fly style="--i:1">
-  <button class="emblem mag fx" id="emblem" aria-expanded="true" data-i18n-title="t_banner"><span class="sg-w" id="emblemSg"><svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" stroke="url(#mgG)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M16 5h16l7 7v16l-7 9H16l-7-9V12z"/><path d="M12 15h24M17 15v-3M22 15v-3M27 15v-3M32 15v-3"/><path d="M4 22h5M39 22h5M5 29h4M39 29h4"/><path d="M18 32h12"/><path d="M17 37v6h14v-6"/><circle cx="18" cy="24" r="3" style="fill:var(--accent-b);stroke:none"/><circle cx="30" cy="24" r="3" style="fill:var(--accent-b);stroke:none"/></svg></span></button>
+  <button class="emblem mag fx" id="emblem" aria-expanded="true" data-i18n-title="t_banner"><span class="sg-w" id="emblemSg"><svg viewBox="0 0 39 34" width="100%" height="100%" fill="none" stroke-linecap="round" aria-hidden="true" focusable="false"><path stroke="url(#mgG)" stroke-width=".26" opacity="0.32" d=""/><path stroke="url(#mgG)" stroke-width=".26" opacity="0.62" d="M8.5 2.15v.7M8.15 2.5h.7M10.5 2.15v.7M10.15 2.5h.7M11.5 2.15v.7M11.15 2.5h.7M13.5 2.15v.7M13.15 2.5h.7M14.5 2.15v.7M14.15 2.5h.7M17.5 2.15v.7M17.15 2.5h.7M18.5 2.15v.7M18.15 2.5h.7M20.5 2.15v.7M20.15 2.5h.7M21.5 2.15v.7M21.15 2.5h.7M23.5 2.15v.7M23.15 2.5h.7M24.5 2.15v.7M24.15 2.5h.7M26.5 2.15v.7M26.15 2.5h.7M27.5 2.15v.7M27.15 2.5h.7M28.5 2.15v.7M28.15 2.5h.7M30.5 2.15v.7M30.15 2.5h.7M7.5 3.15v.7M7.15 3.5h.7M8.5 3.15v.7M8.15 3.5h.7M9.5 3.15v.7M9.15 3.5h.7M10.5 3.15v.7M10.15 3.5h.7M13.5 3.15v.7M13.15 3.5h.7M14.5 3.15v.7M14.15 3.5h.7M15.5 3.15v.7M15.15 3.5h.7M16.5 3.15v.7M16.15 3.5h.7M21.5 3.15v.7M21.15 3.5h.7M24.5 3.15v.7M24.15 3.5h.7M25.5 3.15v.7M25.15 3.5h.7M26.5 3.15v.7M26.15 3.5h.7M27.5 3.15v.7M27.15 3.5h.7M30.5 3.15v.7M30.15 3.5h.7M31.5 3.15v.7M31.15 3.5h.7M10.5 4.15v.7M10.15 4.5h.7M11.5 4.15v.7M11.15 4.5h.7M12.5 4.15v.7M12.15 4.5h.7M13.5 4.15v.7M13.15 4.5h.7M14.5 4.15v.7M14.15 4.5h.7M15.5 4.15v.7M15.15 4.5h.7M16.5 4.15v.7M16.15 4.5h.7M17.5 4.15v.7M17.15 4.5h.7M21.5 4.15v.7M21.15 4.5h.7M22.5 4.15v.7M22.15 4.5h.7M23.5 4.15v.7M23.15 4.5h.7M24.5 4.15v.7M24.15 4.5h.7M21.5 5.15v.7M21.15 5.5h.7M4.5 6.15v.7M4.15 6.5h.7M7.5 6.15v.7M7.15 6.5h.7M8.5 6.15v.7M8.15 6.5h.7M9.5 6.15v.7M9.15 6.5h.7M12.5 6.15v.7M12.15 6.5h.7M13.5 6.15v.7M13.15 6.5h.7M14.5 6.15v.7M14.15 6.5h.7M16.5 6.15v.7M16.15 6.5h.7M17.5 6.15v.7M17.15 6.5h.7M21.5 6.15v.7M21.15 6.5h.7M22.5 6.15v.7M22.15 6.5h.7M23.5 6.15v.7M23.15 6.5h.7M25.5 6.15v.7M25.15 6.5h.7M26.5 6.15v.7M26.15 6.5h.7M27.5 6.15v.7M27.15 6.5h.7M30.5 6.15v.7M30.15 6.5h.7M31.5 6.15v.7M31.15 6.5h.7M32.5 6.15v.7M32.15 6.5h.7M4.5 7.15v.7M4.15 7.5h.7M5.5 7.15v.7M5.15 7.5h.7M7.5 7.15v.7M7.15 7.5h.7M8.5 7.15v.7M8.15 7.5h.7M10.5 7.15v.7M10.15 7.5h.7M12.5 7.15v.7M12.15 7.5h.7M13.5 7.15v.7M13.15 7.5h.7M15.5 7.15v.7M15.15 7.5h.7M16.5 7.15v.7M16.15 7.5h.7M21.5 7.15v.7M21.15 7.5h.7M22.5 7.15v.7M22.15 7.5h.7M24.5 7.15v.7M24.15 7.5h.7M25.5 7.15v.7M25.15 7.5h.7M27.5 7.15v.7M27.15 7.5h.7M28.5 7.15v.7M28.15 7.5h.7M30.5 7.15v.7M30.15 7.5h.7M31.5 7.15v.7M31.15 7.5h.7M33.5 7.15v.7M33.15 7.5h.7M4.5 8.15v.7M4.15 8.5h.7M5.5 8.15v.7M5.15 8.5h.7M7.5 8.15v.7M7.15 8.5h.7M9.5 8.15v.7M9.15 8.5h.7M11.5 8.15v.7M11.15 8.5h.7M13.5 8.15v.7M13.15 8.5h.7M15.5 8.15v.7M15.15 8.5h.7M17.5 8.15v.7M17.15 8.5h.7M21.5 8.15v.7M21.15 8.5h.7M22.5 8.15v.7M22.15 8.5h.7M23.5 8.15v.7M23.15 8.5h.7M24.5 8.15v.7M24.15 8.5h.7M25.5 8.15v.7M25.15 8.5h.7M26.5 8.15v.7M26.15 8.5h.7M27.5 8.15v.7M27.15 8.5h.7M28.5 8.15v.7M28.15 8.5h.7M30.5 8.15v.7M30.15 8.5h.7M32.5 8.15v.7M32.15 8.5h.7M34.5 8.15v.7M34.15 8.5h.7M21.5 9.15v.7M21.15 9.5h.7M4.5 10.15v.7M4.15 10.5h.7M5.5 10.15v.7M5.15 10.5h.7M6.5 10.15v.7M6.15 10.5h.7M8.5 10.15v.7M8.15 10.5h.7M9.5 10.15v.7M9.15 10.5h.7M10.5 10.15v.7M10.15 10.5h.7M12.5 10.15v.7M12.15 10.5h.7M13.5 10.15v.7M13.15 10.5h.7M16.5 10.15v.7M16.15 10.5h.7M17.5 10.15v.7M17.15 10.5h.7M21.5 10.15v.7M21.15 10.5h.7M23.5 10.15v.7M23.15 10.5h.7M24.5 10.15v.7M24.15 10.5h.7M25.5 10.15v.7M25.15 10.5h.7M27.5 10.15v.7M27.15 10.5h.7M28.5 10.15v.7M28.15 10.5h.7M29.5 10.15v.7M29.15 10.5h.7M31.5 10.15v.7M31.15 10.5h.7M32.5 10.15v.7M32.15 10.5h.7M33.5 10.15v.7M33.15 10.5h.7M4.5 11.15v.7M4.15 11.5h.7M5.5 11.15v.7M5.15 11.5h.7M6.5 11.15v.7M6.15 11.5h.7M18.5 11.15v.7M18.15 11.5h.7M19.5 11.15v.7M19.15 11.5h.7M20.5 11.15v.7M20.15 11.5h.7M33.5 11.15v.7M33.15 11.5h.7M34.5 11.15v.7M34.15 11.5h.7M4.5 12.15v.7M4.15 12.5h.7M5.5 12.15v.7M5.15 12.5h.7M6.5 12.15v.7M6.15 12.5h.7M18.5 12.15v.7M18.15 12.5h.7M19.5 12.15v.7M19.15 12.5h.7M20.5 12.15v.7M20.15 12.5h.7M32.5 12.15v.7M32.15 12.5h.7M33.5 12.15v.7M33.15 12.5h.7M34.5 12.15v.7M34.15 12.5h.7M5.5 13.15v.7M5.15 13.5h.7M6.5 13.15v.7M6.15 13.5h.7M20.5 13.15v.7M20.15 13.5h.7M32.5 13.15v.7M32.15 13.5h.7M2.5 14.15v.7M2.15 14.5h.7M6.5 14.15v.7M6.15 14.5h.7M18.5 14.15v.7M18.15 14.5h.7M19.5 14.15v.7M19.15 14.5h.7M32.5 14.15v.7M32.15 14.5h.7M33.5 14.15v.7M33.15 14.5h.7M34.5 14.15v.7M34.15 14.5h.7M36.5 14.15v.7M36.15 14.5h.7M4.5 15.15v.7M4.15 15.5h.7M6.5 15.15v.7M6.15 15.5h.7M19.5 15.15v.7M19.15 15.5h.7M31.5 15.15v.7M31.15 15.5h.7M32.5 15.15v.7M32.15 15.5h.7M34.5 15.15v.7M34.15 15.5h.7M4.5 16.15v.7M4.15 16.5h.7M6.5 16.15v.7M6.15 16.5h.7M8.5 16.15v.7M8.15 16.5h.7M18.5 16.15v.7M18.15 16.5h.7M19.5 16.15v.7M19.15 16.5h.7M20.5 16.15v.7M20.15 16.5h.7M31.5 16.15v.7M31.15 16.5h.7M33.5 16.15v.7M33.15 16.5h.7M2.5 17.15v.7M2.15 17.5h.7M4.5 17.15v.7M4.15 17.5h.7M6.5 17.15v.7M6.15 17.5h.7M7.5 17.15v.7M7.15 17.5h.7M9.5 17.15v.7M9.15 17.5h.7M18.5 17.15v.7M18.15 17.5h.7M20.5 17.15v.7M20.15 17.5h.7M29.5 17.15v.7M29.15 17.5h.7M30.5 17.15v.7M30.15 17.5h.7M32.5 17.15v.7M32.15 17.5h.7M34.5 17.15v.7M34.15 17.5h.7M36.5 17.15v.7M36.15 17.5h.7M2.5 18.15v.7M2.15 18.5h.7M5.5 18.15v.7M5.15 18.5h.7M6.5 18.15v.7M6.15 18.5h.7M7.5 18.15v.7M7.15 18.5h.7M10.5 18.15v.7M10.15 18.5h.7M11.5 18.15v.7M11.15 18.5h.7M12.5 18.15v.7M12.15 18.5h.7M15.5 18.15v.7M15.15 18.5h.7M16.5 18.15v.7M16.15 18.5h.7M17.5 18.15v.7M17.15 18.5h.7M21.5 18.15v.7M21.15 18.5h.7M24.5 18.15v.7M24.15 18.5h.7M25.5 18.15v.7M25.15 18.5h.7M26.5 18.15v.7M26.15 18.5h.7M28.5 18.15v.7M28.15 18.5h.7M29.5 18.15v.7M29.15 18.5h.7M30.5 18.15v.7M30.15 18.5h.7M33.5 18.15v.7M33.15 18.5h.7M34.5 18.15v.7M34.15 18.5h.7M36.5 18.15v.7M36.15 18.5h.7M2.5 19.15v.7M2.15 19.5h.7M5.5 19.15v.7M5.15 19.5h.7M6.5 19.15v.7M6.15 19.5h.7M7.5 19.15v.7M7.15 19.5h.7M8.5 19.15v.7M8.15 19.5h.7M9.5 19.15v.7M9.15 19.5h.7M10.5 19.15v.7M10.15 19.5h.7M11.5 19.15v.7M11.15 19.5h.7M16.5 19.15v.7M16.15 19.5h.7M17.5 19.15v.7M17.15 19.5h.7M21.5 19.15v.7M21.15 19.5h.7M22.5 19.15v.7M22.15 19.5h.7M27.5 19.15v.7M27.15 19.5h.7M28.5 19.15v.7M28.15 19.5h.7M29.5 19.15v.7M29.15 19.5h.7M30.5 19.15v.7M30.15 19.5h.7M31.5 19.15v.7M31.15 19.5h.7M32.5 19.15v.7M32.15 19.5h.7M33.5 19.15v.7M33.15 19.5h.7M36.5 19.15v.7M36.15 19.5h.7M2.5 20.15v.7M2.15 20.5h.7M4.5 20.15v.7M4.15 20.5h.7M6.5 20.15v.7M6.15 20.5h.7M7.5 20.15v.7M7.15 20.5h.7M8.5 20.15v.7M8.15 20.5h.7M9.5 20.15v.7M9.15 20.5h.7M22.5 20.15v.7M22.15 20.5h.7M23.5 20.15v.7M23.15 20.5h.7M24.5 20.15v.7M24.15 20.5h.7M25.5 20.15v.7M25.15 20.5h.7M26.5 20.15v.7M26.15 20.5h.7M27.5 20.15v.7M27.15 20.5h.7M28.5 20.15v.7M28.15 20.5h.7M29.5 20.15v.7M29.15 20.5h.7M30.5 20.15v.7M30.15 20.5h.7M31.5 20.15v.7M31.15 20.5h.7M32.5 20.15v.7M32.15 20.5h.7M34.5 20.15v.7M34.15 20.5h.7M36.5 20.15v.7M36.15 20.5h.7M2.5 21.15v.7M2.15 21.5h.7M4.5 21.15v.7M4.15 21.5h.7M9.5 21.15v.7M9.15 21.5h.7M10.5 21.15v.7M10.15 21.5h.7M11.5 21.15v.7M11.15 21.5h.7M12.5 21.15v.7M12.15 21.5h.7M15.5 21.15v.7M15.15 21.5h.7M16.5 21.15v.7M16.15 21.5h.7M22.5 21.15v.7M22.15 21.5h.7M23.5 21.15v.7M23.15 21.5h.7M26.5 21.15v.7M26.15 21.5h.7M27.5 21.15v.7M27.15 21.5h.7M28.5 21.15v.7M28.15 21.5h.7M29.5 21.15v.7M29.15 21.5h.7M34.5 21.15v.7M34.15 21.5h.7M36.5 21.15v.7M36.15 21.5h.7M4.5 22.15v.7M4.15 22.5h.7M34.5 22.15v.7M34.15 22.5h.7M36.5 22.15v.7M36.15 22.5h.7M10.5 23.15v.7M10.15 23.5h.7M12.5 23.15v.7M12.15 23.5h.7M14.5 23.15v.7M14.15 23.5h.7M15.5 23.15v.7M15.15 23.5h.7M17.5 23.15v.7M17.15 23.5h.7M19.5 23.15v.7M19.15 23.5h.7M21.5 23.15v.7M21.15 23.5h.7M22.5 23.15v.7M22.15 23.5h.7M23.5 23.15v.7M23.15 23.5h.7M24.5 23.15v.7M24.15 23.5h.7M26.5 23.15v.7M26.15 23.5h.7M28.5 23.15v.7M28.15 23.5h.7M29.5 23.15v.7M29.15 23.5h.7M18.5 24.15v.7M18.15 24.5h.7M19.5 24.15v.7M19.15 24.5h.7M20.5 24.15v.7M20.15 24.5h.7M21.5 24.15v.7M21.15 24.5h.7M10.5 25.15v.7M10.15 25.5h.7M28.5 25.15v.7M28.15 25.5h.7M10.5 26.15v.7M10.15 26.5h.7M10.5 27.15v.7M10.15 27.5h.7M10.5 28.15v.7M10.15 28.5h.7M12.5 30.15v.7M12.15 30.5h.7M13.5 30.15v.7M13.15 30.5h.7M15.5 30.15v.7M15.15 30.5h.7M16.5 30.15v.7M16.15 30.5h.7M18.5 30.15v.7M18.15 30.5h.7M19.5 30.15v.7M19.15 30.5h.7M21.5 30.15v.7M21.15 30.5h.7M22.5 30.15v.7M22.15 30.5h.7M24.5 30.15v.7M24.15 30.5h.7M25.5 30.15v.7M25.15 30.5h.7M27.5 30.15v.7M27.15 30.5h.7M13.5 31.15v.7M13.15 31.5h.7M15.5 31.15v.7M15.15 31.5h.7M17.5 31.15v.7M17.15 31.5h.7M19.5 31.15v.7M19.15 31.5h.7M21.5 31.15v.7M21.15 31.5h.7M23.5 31.15v.7M23.15 31.5h.7M25.5 31.15v.7M25.15 31.5h.7M26.5 31.15v.7M26.15 31.5h.7M13.5 32.15v.7M13.15 32.5h.7M15.5 32.15v.7M15.15 32.5h.7M16.5 32.15v.7M16.15 32.5h.7M18.5 32.15v.7M18.15 32.5h.7M20.5 32.15v.7M20.15 32.5h.7M21.5 32.15v.7M21.15 32.5h.7M23.5 32.15v.7M23.15 32.5h.7M16.5 33.15v.7M16.15 33.5h.7M17.5 33.15v.7M17.15 33.5h.7M20.5 33.15v.7M20.15 33.5h.7M21.5 33.15v.7M21.15 33.5h.7M24.5 33.15v.7M24.15 33.5h.7"/><path stroke="url(#mgG)" stroke-width=".26" opacity="1" d="M8.5 1.15v.7M8.15 1.5h.7M9.5 1.15v.7M9.15 1.5h.7M10.5 1.15v.7M10.15 1.5h.7M11.5 1.15v.7M11.15 1.5h.7M12.5 1.15v.7M12.15 1.5h.7M13.5 1.15v.7M13.15 1.5h.7M14.5 1.15v.7M14.15 1.5h.7M15.5 1.15v.7M15.15 1.5h.7M16.5 1.15v.7M16.15 1.5h.7M17.5 1.15v.7M17.15 1.5h.7M18.5 1.15v.7M18.15 1.5h.7M19.5 1.15v.7M19.15 1.5h.7M20.5 1.15v.7M20.15 1.5h.7M21.5 1.15v.7M21.15 1.5h.7M22.5 1.15v.7M22.15 1.5h.7M23.5 1.15v.7M23.15 1.5h.7M24.5 1.15v.7M24.15 1.5h.7M25.5 1.15v.7M25.15 1.5h.7M26.5 1.15v.7M26.15 1.5h.7M27.5 1.15v.7M27.15 1.5h.7M28.5 1.15v.7M28.15 1.5h.7M29.5 1.15v.7M29.15 1.5h.7M30.5 1.15v.7M30.15 1.5h.7M7.5 2.15v.7M7.15 2.5h.7M15.5 2.15v.7M15.15 2.5h.7M25.5 2.15v.7M25.15 2.5h.7M31.5 2.15v.7M31.15 2.5h.7M6.5 3.15v.7M6.15 3.5h.7M19.5 3.15v.7M19.15 3.5h.7M22.5 3.15v.7M22.15 3.5h.7M28.5 3.15v.7M28.15 3.5h.7M32.5 3.15v.7M32.15 3.5h.7M5.5 4.15v.7M5.15 4.5h.7M19.5 4.15v.7M19.15 4.5h.7M25.5 4.15v.7M25.15 4.5h.7M26.5 4.15v.7M26.15 4.5h.7M33.5 4.15v.7M33.15 4.5h.7M3.5 5.15v.7M3.15 5.5h.7M4.5 5.15v.7M4.15 5.5h.7M5.5 5.15v.7M5.15 5.5h.7M6.5 5.15v.7M6.15 5.5h.7M7.5 5.15v.7M7.15 5.5h.7M8.5 5.15v.7M8.15 5.5h.7M9.5 5.15v.7M9.15 5.5h.7M10.5 5.15v.7M10.15 5.5h.7M11.5 5.15v.7M11.15 5.5h.7M12.5 5.15v.7M12.15 5.5h.7M13.5 5.15v.7M13.15 5.5h.7M14.5 5.15v.7M14.15 5.5h.7M15.5 5.15v.7M15.15 5.5h.7M16.5 5.15v.7M16.15 5.5h.7M19.5 5.15v.7M19.15 5.5h.7M22.5 5.15v.7M22.15 5.5h.7M23.5 5.15v.7M23.15 5.5h.7M24.5 5.15v.7M24.15 5.5h.7M25.5 5.15v.7M25.15 5.5h.7M26.5 5.15v.7M26.15 5.5h.7M27.5 5.15v.7M27.15 5.5h.7M28.5 5.15v.7M28.15 5.5h.7M29.5 5.15v.7M29.15 5.5h.7M30.5 5.15v.7M30.15 5.5h.7M31.5 5.15v.7M31.15 5.5h.7M32.5 5.15v.7M32.15 5.5h.7M33.5 5.15v.7M33.15 5.5h.7M34.5 5.15v.7M34.15 5.5h.7M35.5 5.15v.7M35.15 5.5h.7M3.5 6.15v.7M3.15 6.5h.7M11.5 6.15v.7M11.15 6.5h.7M19.5 6.15v.7M19.15 6.5h.7M34.5 6.15v.7M34.15 6.5h.7M35.5 6.15v.7M35.15 6.5h.7M3.5 7.15v.7M3.15 7.5h.7M6.5 7.15v.7M6.15 7.5h.7M9.5 7.15v.7M9.15 7.5h.7M19.5 7.15v.7M19.15 7.5h.7M29.5 7.15v.7M29.15 7.5h.7M32.5 7.15v.7M32.15 7.5h.7M35.5 7.15v.7M35.15 7.5h.7M3.5 8.15v.7M3.15 8.5h.7M6.5 8.15v.7M6.15 8.5h.7M8.5 8.15v.7M8.15 8.5h.7M19.5 8.15v.7M19.15 8.5h.7M29.5 8.15v.7M29.15 8.5h.7M31.5 8.15v.7M31.15 8.5h.7M35.5 8.15v.7M35.15 8.5h.7M3.5 9.15v.7M3.15 9.5h.7M4.5 9.15v.7M4.15 9.5h.7M5.5 9.15v.7M5.15 9.5h.7M6.5 9.15v.7M6.15 9.5h.7M7.5 9.15v.7M7.15 9.5h.7M8.5 9.15v.7M8.15 9.5h.7M9.5 9.15v.7M9.15 9.5h.7M10.5 9.15v.7M10.15 9.5h.7M11.5 9.15v.7M11.15 9.5h.7M12.5 9.15v.7M12.15 9.5h.7M13.5 9.15v.7M13.15 9.5h.7M14.5 9.15v.7M14.15 9.5h.7M15.5 9.15v.7M15.15 9.5h.7M16.5 9.15v.7M16.15 9.5h.7M19.5 9.15v.7M19.15 9.5h.7M22.5 9.15v.7M22.15 9.5h.7M23.5 9.15v.7M23.15 9.5h.7M24.5 9.15v.7M24.15 9.5h.7M25.5 9.15v.7M25.15 9.5h.7M26.5 9.15v.7M26.15 9.5h.7M27.5 9.15v.7M27.15 9.5h.7M28.5 9.15v.7M28.15 9.5h.7M29.5 9.15v.7M29.15 9.5h.7M30.5 9.15v.7M30.15 9.5h.7M31.5 9.15v.7M31.15 9.5h.7M32.5 9.15v.7M32.15 9.5h.7M33.5 9.15v.7M33.15 9.5h.7M34.5 9.15v.7M34.15 9.5h.7M35.5 9.15v.7M35.15 9.5h.7M3.5 10.15v.7M3.15 10.5h.7M14.5 10.15v.7M14.15 10.5h.7M19.5 10.15v.7M19.15 10.5h.7M35.5 10.15v.7M35.15 10.5h.7M3.5 11.15v.7M3.15 11.5h.7M35.5 11.15v.7M35.15 11.5h.7M2.5 12.15v.7M2.15 12.5h.7M3.5 12.15v.7M3.15 12.5h.7M35.5 12.15v.7M35.15 12.5h.7M36.5 12.15v.7M36.15 12.5h.7M3.5 13.15v.7M3.15 13.5h.7M4.5 13.15v.7M4.15 13.5h.7M35.5 13.15v.7M35.15 13.5h.7M3.5 14.15v.7M3.15 14.5h.7M5.5 14.15v.7M5.15 14.5h.7M35.5 14.15v.7M35.15 14.5h.7M3.5 15.15v.7M3.15 15.5h.7M18.5 15.15v.7M18.15 15.5h.7M35.5 15.15v.7M35.15 15.5h.7M3.5 16.15v.7M3.15 16.5h.7M34.5 16.15v.7M34.15 16.5h.7M35.5 16.15v.7M35.15 16.5h.7M3.5 17.15v.7M3.15 17.5h.7M33.5 17.15v.7M33.15 17.5h.7M35.5 17.15v.7M35.15 17.5h.7M3.5 18.15v.7M3.15 18.5h.7M8.5 18.15v.7M8.15 18.5h.7M22.5 18.15v.7M22.15 18.5h.7M31.5 18.15v.7M31.15 18.5h.7M35.5 18.15v.7M35.15 18.5h.7M4.5 19.15v.7M4.15 19.5h.7M12.5 19.15v.7M12.15 19.5h.7M23.5 19.15v.7M23.15 19.5h.7M34.5 19.15v.7M34.15 19.5h.7M5.5 20.15v.7M5.15 20.5h.7M16.5 20.15v.7M16.15 20.5h.7M33.5 20.15v.7M33.15 20.5h.7M6.5 21.15v.7M6.15 21.5h.7M14.5 21.15v.7M14.15 21.5h.7M32.5 21.15v.7M32.15 21.5h.7M7.5 22.15v.7M7.15 22.5h.7M8.5 22.15v.7M8.15 22.5h.7M9.5 22.15v.7M9.15 22.5h.7M10.5 22.15v.7M10.15 22.5h.7M11.5 22.15v.7M11.15 22.5h.7M12.5 22.15v.7M12.15 22.5h.7M13.5 22.15v.7M13.15 22.5h.7M14.5 22.15v.7M14.15 22.5h.7M15.5 22.15v.7M15.15 22.5h.7M23.5 22.15v.7M23.15 22.5h.7M24.5 22.15v.7M24.15 22.5h.7M25.5 22.15v.7M25.15 22.5h.7M26.5 22.15v.7M26.15 22.5h.7M27.5 22.15v.7M27.15 22.5h.7M28.5 22.15v.7M28.15 22.5h.7M29.5 22.15v.7M29.15 22.5h.7M30.5 22.15v.7M30.15 22.5h.7M31.5 22.15v.7M31.15 22.5h.7M2.5 23.15v.7M2.15 23.5h.7M4.5 23.15v.7M4.15 23.5h.7M8.5 23.15v.7M8.15 23.5h.7M9.5 23.15v.7M9.15 23.5h.7M16.5 23.15v.7M16.15 23.5h.7M30.5 23.15v.7M30.15 23.5h.7M34.5 23.15v.7M34.15 23.5h.7M36.5 23.15v.7M36.15 23.5h.7M9.5 24.15v.7M9.15 24.5h.7M10.5 24.15v.7M10.15 24.5h.7M11.5 24.15v.7M11.15 24.5h.7M12.5 24.15v.7M12.15 24.5h.7M13.5 24.15v.7M13.15 24.5h.7M14.5 24.15v.7M14.15 24.5h.7M15.5 24.15v.7M15.15 24.5h.7M16.5 24.15v.7M16.15 24.5h.7M22.5 24.15v.7M22.15 24.5h.7M23.5 24.15v.7M23.15 24.5h.7M24.5 24.15v.7M24.15 24.5h.7M25.5 24.15v.7M25.15 24.5h.7M26.5 24.15v.7M26.15 24.5h.7M27.5 24.15v.7M27.15 24.5h.7M28.5 24.15v.7M28.15 24.5h.7M29.5 24.15v.7M29.15 24.5h.7M9.5 25.15v.7M9.15 25.5h.7M11.5 25.15v.7M11.15 25.5h.7M12.5 25.15v.7M12.15 25.5h.7M14.5 25.15v.7M14.15 25.5h.7M15.5 25.15v.7M15.15 25.5h.7M17.5 25.15v.7M17.15 25.5h.7M18.5 25.15v.7M18.15 25.5h.7M20.5 25.15v.7M20.15 25.5h.7M21.5 25.15v.7M21.15 25.5h.7M23.5 25.15v.7M23.15 25.5h.7M24.5 25.15v.7M24.15 25.5h.7M26.5 25.15v.7M26.15 25.5h.7M27.5 25.15v.7M27.15 25.5h.7M29.5 25.15v.7M29.15 25.5h.7M9.5 26.15v.7M9.15 26.5h.7M11.5 26.15v.7M11.15 26.5h.7M12.5 26.15v.7M12.15 26.5h.7M14.5 26.15v.7M14.15 26.5h.7M15.5 26.15v.7M15.15 26.5h.7M17.5 26.15v.7M17.15 26.5h.7M18.5 26.15v.7M18.15 26.5h.7M20.5 26.15v.7M20.15 26.5h.7M21.5 26.15v.7M21.15 26.5h.7M23.5 26.15v.7M23.15 26.5h.7M24.5 26.15v.7M24.15 26.5h.7M26.5 26.15v.7M26.15 26.5h.7M27.5 26.15v.7M27.15 26.5h.7M28.5 26.15v.7M28.15 26.5h.7M29.5 26.15v.7M29.15 26.5h.7M9.5 27.15v.7M9.15 27.5h.7M29.5 27.15v.7M29.15 27.5h.7M9.5 28.15v.7M9.15 28.5h.7M11.5 28.15v.7M11.15 28.5h.7M12.5 28.15v.7M12.15 28.5h.7M14.5 28.15v.7M14.15 28.5h.7M15.5 28.15v.7M15.15 28.5h.7M17.5 28.15v.7M17.15 28.5h.7M18.5 28.15v.7M18.15 28.5h.7M20.5 28.15v.7M20.15 28.5h.7M21.5 28.15v.7M21.15 28.5h.7M23.5 28.15v.7M23.15 28.5h.7M24.5 28.15v.7M24.15 28.5h.7M26.5 28.15v.7M26.15 28.5h.7M27.5 28.15v.7M27.15 28.5h.7M29.5 28.15v.7M29.15 28.5h.7M9.5 29.15v.7M9.15 29.5h.7M11.5 29.15v.7M11.15 29.5h.7M12.5 29.15v.7M12.15 29.5h.7M14.5 29.15v.7M14.15 29.5h.7M15.5 29.15v.7M15.15 29.5h.7M17.5 29.15v.7M17.15 29.5h.7M18.5 29.15v.7M18.15 29.5h.7M20.5 29.15v.7M20.15 29.5h.7M21.5 29.15v.7M21.15 29.5h.7M23.5 29.15v.7M23.15 29.5h.7M24.5 29.15v.7M24.15 29.5h.7M26.5 29.15v.7M26.15 29.5h.7M27.5 29.15v.7M27.15 29.5h.7M29.5 29.15v.7M29.15 29.5h.7M10.5 30.15v.7M10.15 30.5h.7M28.5 30.15v.7M28.15 30.5h.7M11.5 31.15v.7M11.15 31.5h.7M27.5 31.15v.7M27.15 31.5h.7M12.5 32.15v.7M12.15 32.5h.7M26.5 32.15v.7M26.15 32.5h.7M13.5 33.15v.7M13.15 33.5h.7M25.5 33.15v.7M25.15 33.5h.7"/><path class="sk-eye" stroke="#ff4d5e" stroke-width=".34" d="M9.5 13.15v.7M9.15 13.5h.7M10.5 13.15v.7M10.15 13.5h.7M11.5 13.15v.7M11.15 13.5h.7M12.5 13.15v.7M12.15 13.5h.7M13.5 13.15v.7M13.15 13.5h.7M14.5 13.15v.7M14.15 13.5h.7M15.5 13.15v.7M15.15 13.5h.7M23.5 13.15v.7M23.15 13.5h.7M24.5 13.15v.7M24.15 13.5h.7M25.5 13.15v.7M25.15 13.5h.7M26.5 13.15v.7M26.15 13.5h.7M27.5 13.15v.7M27.15 13.5h.7M28.5 13.15v.7M28.15 13.5h.7M29.5 13.15v.7M29.15 13.5h.7M10.5 14.15v.7M10.15 14.5h.7M11.5 14.15v.7M11.15 14.5h.7M12.5 14.15v.7M12.15 14.5h.7M13.5 14.15v.7M13.15 14.5h.7M14.5 14.15v.7M14.15 14.5h.7M24.5 14.15v.7M24.15 14.5h.7M25.5 14.15v.7M25.15 14.5h.7M26.5 14.15v.7M26.15 14.5h.7M27.5 14.15v.7M27.15 14.5h.7M28.5 14.15v.7M28.15 14.5h.7M11.5 15.15v.7M11.15 15.5h.7M12.5 15.15v.7M12.15 15.5h.7M13.5 15.15v.7M13.15 15.5h.7M25.5 15.15v.7M25.15 15.5h.7M26.5 15.15v.7M26.15 15.5h.7M27.5 15.15v.7M27.15 15.5h.7"/></svg></span></button>
   <div class="brand"><div class="brand-row"><h1 class="brand-t">MACHINE G.O.D.</h1><button type="button" class="nbadge" id="nbadge" hidden aria-haspopup="dialog"><span class="nb-main"><span class="nb-name" id="nbName"></span><span class="nb-id" id="nbId"></span></span><span class="nb-mean" id="nbMean" aria-hidden="true"></span></button></div><p class="brand-s" data-i18n="tagline">Deine KI-Werkbank auf diesem Rechner</p></div>
   <div class="hdr-r">
    <span class="status" id="status" role="status"><i class="sdot"></i><span id="stLab">Verbinde …</span></span>
@@ -469,6 +502,7 @@ body.intro-done [data-fly]{pointer-events:auto}
    <div class="dtop"><div class="dtabs" role="tablist" id="dtabs"></div><button class="ib sm fx" id="bDclose" data-i18n-title="close"></button></div>
    <div class="pane on" id="p-act" role="tabpanel"></div>
    <div class="pane" id="p-org" role="tabpanel"></div>
+   <div class="pane" id="p-loop" role="tabpanel"></div>
    <div class="pane fr" id="p-con" role="tabpanel"><div class="conhead"><span id="conLbl"></span><a id="aClassic" href="#" target="_blank" rel="noopener" data-i18n="classic_new">In neuem Tab öffnen</a></div></div>
    <div class="pane" id="p-enc" role="tabpanel"></div>
    <div class="pane" id="p-set" role="tabpanel"></div>
@@ -1057,6 +1091,67 @@ if (typeof module !== "undefined") module.exports = { createStore };
 
 </script>
 <script>
+/* Wortliste der Oberflaeche (Gabriel 2026-12-15): Bewusstseinsstrom -> "Loop", Gedanke -> "Reflexion",
+   selbstsimulierte Verhaltensschleifen -> "Probelauf" (dritter Begriff ist eine Annahme, hier aendern).
+   Gilt nur fuer Oberflaechentexte der Stream-Ansicht, nie fuer Chat- oder Nutzertext. */
+(function (root) {
+  'use strict';
+  var TERMS = {
+    de: { loop: 'Loop', reflection: 'Reflexion', reflections: 'Reflexionen', rehearsal: 'Probelauf', rehearsals: 'Probeläufe' },
+    en: { loop: 'Loop', reflection: 'Reflection', reflections: 'Reflections', rehearsal: 'Rehearsal', rehearsals: 'Rehearsals' }
+  };
+  // Reihenfolge zaehlt: laengere Wendungen zuerst
+  var RULES = [
+    [/self[- ]simulated\s+behaviou?ral\s+loops?/gi, 'rehearsal', 0],
+    [/selbst[- ]?simulierte[nrs]?\s+verhaltens(?:schleifen?|loops?)/gi, 'rehearsal', 0],
+    [/consciousness[- ]stream/gi, 'loop', 0],
+    [/bewusstseins[- ]?(?:strom|stream)/gi, 'loop', 0],
+    [/\bthoughts\b/gi, 'reflections', 0],
+    [/\bthought\b/gi, 'reflection', 0],
+    [/\bgedanken\b/gi, 'reflections', 0],
+    [/\bgedanke[ns]?\b/gi, 'reflection', 0]
+  ];
+  // Klassische Ansichten sind englisch: deutsche Fassung der bekannten Texte (exakt, getrimmt) und Satzmuster
+  var DE_EXACT = {
+    'Console': 'Konsole', 'Search': 'Suche', 'Omni Brain': 'Omni-Gehirn', 'Free API': 'Freie API', 'Stream': 'Loop', 'Settings': 'Einstellungen',
+    'Consciousness Stream': 'Loop', 'Consciousness stream': 'Loop', 'Pause': 'Pause', 'Resume': 'Fortsetzen', 'Show more': 'Mehr zeigen', 'Show less': 'Weniger zeigen',
+    'copy': 'kopieren', 'copied': 'kopiert', 'just now': 'gerade eben', 'all': 'alle', 'unread thoughts': 'ungelesene Reflexionen',
+    'filter thoughts...': 'Reflexionen filtern …', 'filter thoughts': 'Reflexionen filtern', 'thought categories': 'Kategorien der Reflexionen',
+    'copy this thought': 'Diese Reflexion kopieren', 'no thought matches this filter': 'Keine Reflexion passt zum Filter',
+    'no thoughts yet: the daemon thinks one thought every three minutes': 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal'
+  };
+  var DE_RE = [
+    [/^no thoughts recorded yet \((.*)\)$/i, 'Noch keine Reflexionen aufgezeichnet ($1)'],
+    [/^(\d+) min ago$/i, 'vor $1 Min.'], [/^(\d+) s ago$/i, 'vor $1 s'], [/^(\d+) llm calls?$/i, '$1 LLM-Aufrufe']
+  ];
+  function de(text) {
+    var s = String(text), k = s.trim(), i, m;
+    if (Object.prototype.hasOwnProperty.call(DE_EXACT, k)) return s.replace(k, DE_EXACT[k]);
+    for (i = 0; i < DE_RE.length; i++) if (DE_RE[i][0].test(k)) return s.replace(k, k.replace(DE_RE[i][0], DE_RE[i][1]));
+    return null;
+  }
+  var SCOPE = '#p-stream, .tab[data-t="stream"], .stream-head, .stream-filters, #p-loop';
+
+  function caseLike(src, word, lang) {
+    if (lang !== 'en' && src !== src.toUpperCase()) return word;   // deutsche Nomen bleiben gross
+    if (src === src.toUpperCase() && src.length > 1) return word.toUpperCase();
+    if (src.charAt(0) === src.charAt(0).toLowerCase()) return word.charAt(0).toLowerCase() + word.slice(1);
+    return word;
+  }
+  function rewrite(text, lang) {
+    if (text == null || text === '') return text;
+    var terms = TERMS[lang === 'en' ? 'en' : 'de'], s = String(text), i, d;
+    if (lang !== 'en' && (d = de(s)) != null) return d;
+    for (i = 0; i < RULES.length; i++) s = s.replace(RULES[i][0], function (m) { return caseLike(m, terms[RULES[i][1]], lang); });
+    return s;
+  }
+  // "Gedanken" im Deutschen ist auch Plural, "gedanke" selten; wird oben behandelt.
+  function term(key, lang) { return TERMS[lang === 'en' ? 'en' : 'de'][key]; }
+  var api = { rewrite: rewrite, de: de, term: term, TERMS: TERMS, SCOPE: SCOPE };
+  root.MGVocab = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Machine God Desk: front end logic. Needs mdRender (md.js), createStore (store.js) and MGPalette (palette.js) loaded before.
    No network except same-origin /api/* and /ui-assets/*. ES2019. */
 (function () {
@@ -1075,12 +1170,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Anhänge kommen bald', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
       working: 'Arbeitet …', retry: 'Nochmal', idle: 'bereit', work: 'arbeitet', queued: 'wartet', send: 'Senden', stop: 'Stopp',
-      tab_act: 'Aktivität', tab_org: 'Gehirn', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
+      tab_act: 'Aktivität', tab_org: 'Gehirn', tab_loop: 'Loop', loop_refl: 'Reflexionen', loop_log: 'Protokoll', loop_none: 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal.', loop_unavail: 'Loop nicht erreichbar: ', loop_copy: 'Kopieren', loop_copied: 'Kopiert', loop_more: 'Mehr', loop_less: 'Weniger', loop_beat: 'Takt', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
       deleted: 'Sitzung gelöscht', undo: 'Rückgängig', restored: 'Sitzung wiederhergestellt', copy: 'Kopieren', copied: 'Kopiert', copy_fail: 'Kopieren fehlgeschlagen', model_set: 'Modell: {0}', model_na: 'Modell nicht verfügbar', omni_down: 'Omni Brain ist aus: Antworten schlagen fehl',
       busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?',
       del_all_confirm: 'Alle in diesem Browser gespeicherten Sitzungen löschen? (Machine God behält sein eigenes Gedächtnis.)', all_deleted: 'Alle lokalen Sitzungen gelöscht',
@@ -1097,12 +1192,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attachments are coming soon', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_dev: 'Devices', nav_brain: 'Brain', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
       working: 'Working …', retry: 'Retry', idle: 'idle', work: 'working', queued: 'queued', send: 'Send', stop: 'Stop',
-      tab_act: 'Activity', tab_org: 'Brain', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
+      tab_act: 'Activity', tab_org: 'Brain', tab_loop: 'Loop', loop_refl: 'Reflections', loop_log: 'Log', loop_none: 'No reflections yet: the daemon reflects once every three minutes.', loop_unavail: 'Loop unavailable: ', loop_copy: 'Copy', loop_copied: 'Copied', loop_more: 'More', loop_less: 'Less', loop_beat: 'Beat', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
       deleted: 'Session deleted', undo: 'Undo', restored: 'Session restored', copy: 'Copy', copied: 'Copied', copy_fail: 'Copy failed', model_set: 'Model: {0}', model_na: 'model unavailable', omni_down: 'Omni Brain is down: answers will fail',
       busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?',
       del_all_confirm: 'Delete all sessions stored in this browser? (Machine God keeps its own memory.)', all_deleted: 'All local sessions deleted',
@@ -1146,6 +1241,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     files: '<path d="M3.5 8.4V6.5a2 2 0 0 1 2-2h3.3l2 2.2h7.7a2 2 0 0 1 2 2v.2"/><path class="f" d="M2.6 10.8a1.6 1.6 0 0 1 1.6-1.9h15.6a1.6 1.6 0 0 1 1.6 1.9l-1.1 6.6a2 2 0 0 1-2 1.7H5.7a2 2 0 0 1-2-1.7z"/><path class="a a-pulse" d="M9 14h6"/>',
     'image-studio': '<rect class="f" x="3.5" y="5" width="17" height="14.5" rx="3"/><path d="M4.3 16.8l4.2-4.2 3.2 3 2.6-2.3 5.6 4.8"/><path class="f a a-twinkle" stroke-width="1.3" d="M16.2 6.6l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
     devices: '<rect class="f" x="2.8" y="5.5" width="12.4" height="8.6" rx="1.6"/><path d="M1.5 17.6h12.6"/><rect class="f" x="16.8" y="8.4" width="5.2" height="10.8" rx="1.5"/><path class="a a-blink" stroke-width="2.2" d="M19.4 16.4h.01"/>',
+    loop: '<path class="f" d="M5.2 12a6.8 6.8 0 0 1 11.6-4.8L19 9.4"/><path d="M19.2 5.4v4h-4"/><path class="f" d="M18.8 12a6.8 6.8 0 0 1-11.6 4.8L5 14.6"/><path d="M4.8 18.6v-4h4"/><circle class="a a-pulse" cx="12" cy="12" r="1.7"/>',
     brain: '<path class="f" d="M12 5.3c-1.2-1.3-3.6-1.2-4.6.3-1.9.2-3 2-2.4 3.7-1.3 1-1.4 3-.3 4.2-.5 1.8.7 3.6 2.6 3.7.8 1.6 3.3 2 4.7.6z"/><path class="f" d="M12 5.3c1.2-1.3 3.6-1.2 4.6.3 1.9.2 3 2 2.4 3.7 1.3 1 1.4 3 .3 4.2.5 1.8-.7 3.6-2.6 3.7-.8 1.6-3.3 2-4.7.6z"/><path class="a a-pulse" stroke-width="1.5" d="M8.4 10.2c1 .2 1.7.9 1.8 1.9M15.6 10.2c-1 .2-1.7.9-1.8 1.9M8.9 14.9c.8-.1 1.4-.6 1.6-1.3M15.1 14.9c-.8-.1-1.4-.6-1.6-1.3"/>',
     terminal: '<rect class="f" x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 10.2l3 2.4-3 2.4"/><path class="a a-blink" d="M12.5 15H17"/>',
     settings: '<path d="M4 7h7.8M18.2 7H20M4 17h1.8M12.2 17H20"/><circle class="f a a-slide" style="--dx:-2.5px" cx="15" cy="7" r="2.6"/><circle class="f a a-slide" style="--dx:2.5px" cx="9" cy="17" r="2.6"/>',
@@ -1158,7 +1254,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -1175,10 +1271,8 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (!plain && GRAD[name]) { w.style.setProperty('--g1', GRAD[name][0]); w.style.setProperty('--g2', GRAD[name][1]); }
     return w;
   }
-  function probeAssets() {
-    var lg = new Image(); lg.alt = ''; lg.onload = function () { var h = $('#emblemSg'); h.textContent = ''; h.appendChild(lg); }; lg.src = '/ui-assets/logo-emblem.png'; // a 404 keeps the SVG
-  }
-  var LOGO = '<svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" stroke="url(#mgG)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M16 5h16l7 7v16l-7 9H16l-7-9V12z"/><path d="M12 15h24M17 15v-3M22 15v-3M27 15v-3M32 15v-3"/><path d="M4 22h5M39 22h5M5 29h4M39 29h4"/><path d="M18 32h12"/><path d="M17 37v6h14v-6"/><circle cx="18" cy="24" r="3" style="fill:var(--accent-b);stroke:none"/><circle cx="30" cy="24" r="3" style="fill:var(--accent-b);stroke:none"/></svg>';
+  function probeAssets() { /* das Skelett aus dem Intro ist das Emblem: kein Bild-Tausch mehr */ }
+  var LOGO = '<svg viewBox="0 0 39 34" width="100%" height="100%" fill="none" stroke-linecap="round" aria-hidden="true" focusable="false"><path stroke="url(#mgG)" stroke-width=".26" opacity="0.32" d=""/><path stroke="url(#mgG)" stroke-width=".26" opacity="0.62" d="M8.5 2.15v.7M8.15 2.5h.7M10.5 2.15v.7M10.15 2.5h.7M11.5 2.15v.7M11.15 2.5h.7M13.5 2.15v.7M13.15 2.5h.7M14.5 2.15v.7M14.15 2.5h.7M17.5 2.15v.7M17.15 2.5h.7M18.5 2.15v.7M18.15 2.5h.7M20.5 2.15v.7M20.15 2.5h.7M21.5 2.15v.7M21.15 2.5h.7M23.5 2.15v.7M23.15 2.5h.7M24.5 2.15v.7M24.15 2.5h.7M26.5 2.15v.7M26.15 2.5h.7M27.5 2.15v.7M27.15 2.5h.7M28.5 2.15v.7M28.15 2.5h.7M30.5 2.15v.7M30.15 2.5h.7M7.5 3.15v.7M7.15 3.5h.7M8.5 3.15v.7M8.15 3.5h.7M9.5 3.15v.7M9.15 3.5h.7M10.5 3.15v.7M10.15 3.5h.7M13.5 3.15v.7M13.15 3.5h.7M14.5 3.15v.7M14.15 3.5h.7M15.5 3.15v.7M15.15 3.5h.7M16.5 3.15v.7M16.15 3.5h.7M21.5 3.15v.7M21.15 3.5h.7M24.5 3.15v.7M24.15 3.5h.7M25.5 3.15v.7M25.15 3.5h.7M26.5 3.15v.7M26.15 3.5h.7M27.5 3.15v.7M27.15 3.5h.7M30.5 3.15v.7M30.15 3.5h.7M31.5 3.15v.7M31.15 3.5h.7M10.5 4.15v.7M10.15 4.5h.7M11.5 4.15v.7M11.15 4.5h.7M12.5 4.15v.7M12.15 4.5h.7M13.5 4.15v.7M13.15 4.5h.7M14.5 4.15v.7M14.15 4.5h.7M15.5 4.15v.7M15.15 4.5h.7M16.5 4.15v.7M16.15 4.5h.7M17.5 4.15v.7M17.15 4.5h.7M21.5 4.15v.7M21.15 4.5h.7M22.5 4.15v.7M22.15 4.5h.7M23.5 4.15v.7M23.15 4.5h.7M24.5 4.15v.7M24.15 4.5h.7M21.5 5.15v.7M21.15 5.5h.7M4.5 6.15v.7M4.15 6.5h.7M7.5 6.15v.7M7.15 6.5h.7M8.5 6.15v.7M8.15 6.5h.7M9.5 6.15v.7M9.15 6.5h.7M12.5 6.15v.7M12.15 6.5h.7M13.5 6.15v.7M13.15 6.5h.7M14.5 6.15v.7M14.15 6.5h.7M16.5 6.15v.7M16.15 6.5h.7M17.5 6.15v.7M17.15 6.5h.7M21.5 6.15v.7M21.15 6.5h.7M22.5 6.15v.7M22.15 6.5h.7M23.5 6.15v.7M23.15 6.5h.7M25.5 6.15v.7M25.15 6.5h.7M26.5 6.15v.7M26.15 6.5h.7M27.5 6.15v.7M27.15 6.5h.7M30.5 6.15v.7M30.15 6.5h.7M31.5 6.15v.7M31.15 6.5h.7M32.5 6.15v.7M32.15 6.5h.7M4.5 7.15v.7M4.15 7.5h.7M5.5 7.15v.7M5.15 7.5h.7M7.5 7.15v.7M7.15 7.5h.7M8.5 7.15v.7M8.15 7.5h.7M10.5 7.15v.7M10.15 7.5h.7M12.5 7.15v.7M12.15 7.5h.7M13.5 7.15v.7M13.15 7.5h.7M15.5 7.15v.7M15.15 7.5h.7M16.5 7.15v.7M16.15 7.5h.7M21.5 7.15v.7M21.15 7.5h.7M22.5 7.15v.7M22.15 7.5h.7M24.5 7.15v.7M24.15 7.5h.7M25.5 7.15v.7M25.15 7.5h.7M27.5 7.15v.7M27.15 7.5h.7M28.5 7.15v.7M28.15 7.5h.7M30.5 7.15v.7M30.15 7.5h.7M31.5 7.15v.7M31.15 7.5h.7M33.5 7.15v.7M33.15 7.5h.7M4.5 8.15v.7M4.15 8.5h.7M5.5 8.15v.7M5.15 8.5h.7M7.5 8.15v.7M7.15 8.5h.7M9.5 8.15v.7M9.15 8.5h.7M11.5 8.15v.7M11.15 8.5h.7M13.5 8.15v.7M13.15 8.5h.7M15.5 8.15v.7M15.15 8.5h.7M17.5 8.15v.7M17.15 8.5h.7M21.5 8.15v.7M21.15 8.5h.7M22.5 8.15v.7M22.15 8.5h.7M23.5 8.15v.7M23.15 8.5h.7M24.5 8.15v.7M24.15 8.5h.7M25.5 8.15v.7M25.15 8.5h.7M26.5 8.15v.7M26.15 8.5h.7M27.5 8.15v.7M27.15 8.5h.7M28.5 8.15v.7M28.15 8.5h.7M30.5 8.15v.7M30.15 8.5h.7M32.5 8.15v.7M32.15 8.5h.7M34.5 8.15v.7M34.15 8.5h.7M21.5 9.15v.7M21.15 9.5h.7M4.5 10.15v.7M4.15 10.5h.7M5.5 10.15v.7M5.15 10.5h.7M6.5 10.15v.7M6.15 10.5h.7M8.5 10.15v.7M8.15 10.5h.7M9.5 10.15v.7M9.15 10.5h.7M10.5 10.15v.7M10.15 10.5h.7M12.5 10.15v.7M12.15 10.5h.7M13.5 10.15v.7M13.15 10.5h.7M16.5 10.15v.7M16.15 10.5h.7M17.5 10.15v.7M17.15 10.5h.7M21.5 10.15v.7M21.15 10.5h.7M23.5 10.15v.7M23.15 10.5h.7M24.5 10.15v.7M24.15 10.5h.7M25.5 10.15v.7M25.15 10.5h.7M27.5 10.15v.7M27.15 10.5h.7M28.5 10.15v.7M28.15 10.5h.7M29.5 10.15v.7M29.15 10.5h.7M31.5 10.15v.7M31.15 10.5h.7M32.5 10.15v.7M32.15 10.5h.7M33.5 10.15v.7M33.15 10.5h.7M4.5 11.15v.7M4.15 11.5h.7M5.5 11.15v.7M5.15 11.5h.7M6.5 11.15v.7M6.15 11.5h.7M18.5 11.15v.7M18.15 11.5h.7M19.5 11.15v.7M19.15 11.5h.7M20.5 11.15v.7M20.15 11.5h.7M33.5 11.15v.7M33.15 11.5h.7M34.5 11.15v.7M34.15 11.5h.7M4.5 12.15v.7M4.15 12.5h.7M5.5 12.15v.7M5.15 12.5h.7M6.5 12.15v.7M6.15 12.5h.7M18.5 12.15v.7M18.15 12.5h.7M19.5 12.15v.7M19.15 12.5h.7M20.5 12.15v.7M20.15 12.5h.7M32.5 12.15v.7M32.15 12.5h.7M33.5 12.15v.7M33.15 12.5h.7M34.5 12.15v.7M34.15 12.5h.7M5.5 13.15v.7M5.15 13.5h.7M6.5 13.15v.7M6.15 13.5h.7M20.5 13.15v.7M20.15 13.5h.7M32.5 13.15v.7M32.15 13.5h.7M2.5 14.15v.7M2.15 14.5h.7M6.5 14.15v.7M6.15 14.5h.7M18.5 14.15v.7M18.15 14.5h.7M19.5 14.15v.7M19.15 14.5h.7M32.5 14.15v.7M32.15 14.5h.7M33.5 14.15v.7M33.15 14.5h.7M34.5 14.15v.7M34.15 14.5h.7M36.5 14.15v.7M36.15 14.5h.7M4.5 15.15v.7M4.15 15.5h.7M6.5 15.15v.7M6.15 15.5h.7M19.5 15.15v.7M19.15 15.5h.7M31.5 15.15v.7M31.15 15.5h.7M32.5 15.15v.7M32.15 15.5h.7M34.5 15.15v.7M34.15 15.5h.7M4.5 16.15v.7M4.15 16.5h.7M6.5 16.15v.7M6.15 16.5h.7M8.5 16.15v.7M8.15 16.5h.7M18.5 16.15v.7M18.15 16.5h.7M19.5 16.15v.7M19.15 16.5h.7M20.5 16.15v.7M20.15 16.5h.7M31.5 16.15v.7M31.15 16.5h.7M33.5 16.15v.7M33.15 16.5h.7M2.5 17.15v.7M2.15 17.5h.7M4.5 17.15v.7M4.15 17.5h.7M6.5 17.15v.7M6.15 17.5h.7M7.5 17.15v.7M7.15 17.5h.7M9.5 17.15v.7M9.15 17.5h.7M18.5 17.15v.7M18.15 17.5h.7M20.5 17.15v.7M20.15 17.5h.7M29.5 17.15v.7M29.15 17.5h.7M30.5 17.15v.7M30.15 17.5h.7M32.5 17.15v.7M32.15 17.5h.7M34.5 17.15v.7M34.15 17.5h.7M36.5 17.15v.7M36.15 17.5h.7M2.5 18.15v.7M2.15 18.5h.7M5.5 18.15v.7M5.15 18.5h.7M6.5 18.15v.7M6.15 18.5h.7M7.5 18.15v.7M7.15 18.5h.7M10.5 18.15v.7M10.15 18.5h.7M11.5 18.15v.7M11.15 18.5h.7M12.5 18.15v.7M12.15 18.5h.7M15.5 18.15v.7M15.15 18.5h.7M16.5 18.15v.7M16.15 18.5h.7M17.5 18.15v.7M17.15 18.5h.7M21.5 18.15v.7M21.15 18.5h.7M24.5 18.15v.7M24.15 18.5h.7M25.5 18.15v.7M25.15 18.5h.7M26.5 18.15v.7M26.15 18.5h.7M28.5 18.15v.7M28.15 18.5h.7M29.5 18.15v.7M29.15 18.5h.7M30.5 18.15v.7M30.15 18.5h.7M33.5 18.15v.7M33.15 18.5h.7M34.5 18.15v.7M34.15 18.5h.7M36.5 18.15v.7M36.15 18.5h.7M2.5 19.15v.7M2.15 19.5h.7M5.5 19.15v.7M5.15 19.5h.7M6.5 19.15v.7M6.15 19.5h.7M7.5 19.15v.7M7.15 19.5h.7M8.5 19.15v.7M8.15 19.5h.7M9.5 19.15v.7M9.15 19.5h.7M10.5 19.15v.7M10.15 19.5h.7M11.5 19.15v.7M11.15 19.5h.7M16.5 19.15v.7M16.15 19.5h.7M17.5 19.15v.7M17.15 19.5h.7M21.5 19.15v.7M21.15 19.5h.7M22.5 19.15v.7M22.15 19.5h.7M27.5 19.15v.7M27.15 19.5h.7M28.5 19.15v.7M28.15 19.5h.7M29.5 19.15v.7M29.15 19.5h.7M30.5 19.15v.7M30.15 19.5h.7M31.5 19.15v.7M31.15 19.5h.7M32.5 19.15v.7M32.15 19.5h.7M33.5 19.15v.7M33.15 19.5h.7M36.5 19.15v.7M36.15 19.5h.7M2.5 20.15v.7M2.15 20.5h.7M4.5 20.15v.7M4.15 20.5h.7M6.5 20.15v.7M6.15 20.5h.7M7.5 20.15v.7M7.15 20.5h.7M8.5 20.15v.7M8.15 20.5h.7M9.5 20.15v.7M9.15 20.5h.7M22.5 20.15v.7M22.15 20.5h.7M23.5 20.15v.7M23.15 20.5h.7M24.5 20.15v.7M24.15 20.5h.7M25.5 20.15v.7M25.15 20.5h.7M26.5 20.15v.7M26.15 20.5h.7M27.5 20.15v.7M27.15 20.5h.7M28.5 20.15v.7M28.15 20.5h.7M29.5 20.15v.7M29.15 20.5h.7M30.5 20.15v.7M30.15 20.5h.7M31.5 20.15v.7M31.15 20.5h.7M32.5 20.15v.7M32.15 20.5h.7M34.5 20.15v.7M34.15 20.5h.7M36.5 20.15v.7M36.15 20.5h.7M2.5 21.15v.7M2.15 21.5h.7M4.5 21.15v.7M4.15 21.5h.7M9.5 21.15v.7M9.15 21.5h.7M10.5 21.15v.7M10.15 21.5h.7M11.5 21.15v.7M11.15 21.5h.7M12.5 21.15v.7M12.15 21.5h.7M15.5 21.15v.7M15.15 21.5h.7M16.5 21.15v.7M16.15 21.5h.7M22.5 21.15v.7M22.15 21.5h.7M23.5 21.15v.7M23.15 21.5h.7M26.5 21.15v.7M26.15 21.5h.7M27.5 21.15v.7M27.15 21.5h.7M28.5 21.15v.7M28.15 21.5h.7M29.5 21.15v.7M29.15 21.5h.7M34.5 21.15v.7M34.15 21.5h.7M36.5 21.15v.7M36.15 21.5h.7M4.5 22.15v.7M4.15 22.5h.7M34.5 22.15v.7M34.15 22.5h.7M36.5 22.15v.7M36.15 22.5h.7M10.5 23.15v.7M10.15 23.5h.7M12.5 23.15v.7M12.15 23.5h.7M14.5 23.15v.7M14.15 23.5h.7M15.5 23.15v.7M15.15 23.5h.7M17.5 23.15v.7M17.15 23.5h.7M19.5 23.15v.7M19.15 23.5h.7M21.5 23.15v.7M21.15 23.5h.7M22.5 23.15v.7M22.15 23.5h.7M23.5 23.15v.7M23.15 23.5h.7M24.5 23.15v.7M24.15 23.5h.7M26.5 23.15v.7M26.15 23.5h.7M28.5 23.15v.7M28.15 23.5h.7M29.5 23.15v.7M29.15 23.5h.7M18.5 24.15v.7M18.15 24.5h.7M19.5 24.15v.7M19.15 24.5h.7M20.5 24.15v.7M20.15 24.5h.7M21.5 24.15v.7M21.15 24.5h.7M10.5 25.15v.7M10.15 25.5h.7M28.5 25.15v.7M28.15 25.5h.7M10.5 26.15v.7M10.15 26.5h.7M10.5 27.15v.7M10.15 27.5h.7M10.5 28.15v.7M10.15 28.5h.7M12.5 30.15v.7M12.15 30.5h.7M13.5 30.15v.7M13.15 30.5h.7M15.5 30.15v.7M15.15 30.5h.7M16.5 30.15v.7M16.15 30.5h.7M18.5 30.15v.7M18.15 30.5h.7M19.5 30.15v.7M19.15 30.5h.7M21.5 30.15v.7M21.15 30.5h.7M22.5 30.15v.7M22.15 30.5h.7M24.5 30.15v.7M24.15 30.5h.7M25.5 30.15v.7M25.15 30.5h.7M27.5 30.15v.7M27.15 30.5h.7M13.5 31.15v.7M13.15 31.5h.7M15.5 31.15v.7M15.15 31.5h.7M17.5 31.15v.7M17.15 31.5h.7M19.5 31.15v.7M19.15 31.5h.7M21.5 31.15v.7M21.15 31.5h.7M23.5 31.15v.7M23.15 31.5h.7M25.5 31.15v.7M25.15 31.5h.7M26.5 31.15v.7M26.15 31.5h.7M13.5 32.15v.7M13.15 32.5h.7M15.5 32.15v.7M15.15 32.5h.7M16.5 32.15v.7M16.15 32.5h.7M18.5 32.15v.7M18.15 32.5h.7M20.5 32.15v.7M20.15 32.5h.7M21.5 32.15v.7M21.15 32.5h.7M23.5 32.15v.7M23.15 32.5h.7M16.5 33.15v.7M16.15 33.5h.7M17.5 33.15v.7M17.15 33.5h.7M20.5 33.15v.7M20.15 33.5h.7M21.5 33.15v.7M21.15 33.5h.7M24.5 33.15v.7M24.15 33.5h.7"/><path stroke="url(#mgG)" stroke-width=".26" opacity="1" d="M8.5 1.15v.7M8.15 1.5h.7M9.5 1.15v.7M9.15 1.5h.7M10.5 1.15v.7M10.15 1.5h.7M11.5 1.15v.7M11.15 1.5h.7M12.5 1.15v.7M12.15 1.5h.7M13.5 1.15v.7M13.15 1.5h.7M14.5 1.15v.7M14.15 1.5h.7M15.5 1.15v.7M15.15 1.5h.7M16.5 1.15v.7M16.15 1.5h.7M17.5 1.15v.7M17.15 1.5h.7M18.5 1.15v.7M18.15 1.5h.7M19.5 1.15v.7M19.15 1.5h.7M20.5 1.15v.7M20.15 1.5h.7M21.5 1.15v.7M21.15 1.5h.7M22.5 1.15v.7M22.15 1.5h.7M23.5 1.15v.7M23.15 1.5h.7M24.5 1.15v.7M24.15 1.5h.7M25.5 1.15v.7M25.15 1.5h.7M26.5 1.15v.7M26.15 1.5h.7M27.5 1.15v.7M27.15 1.5h.7M28.5 1.15v.7M28.15 1.5h.7M29.5 1.15v.7M29.15 1.5h.7M30.5 1.15v.7M30.15 1.5h.7M7.5 2.15v.7M7.15 2.5h.7M15.5 2.15v.7M15.15 2.5h.7M25.5 2.15v.7M25.15 2.5h.7M31.5 2.15v.7M31.15 2.5h.7M6.5 3.15v.7M6.15 3.5h.7M19.5 3.15v.7M19.15 3.5h.7M22.5 3.15v.7M22.15 3.5h.7M28.5 3.15v.7M28.15 3.5h.7M32.5 3.15v.7M32.15 3.5h.7M5.5 4.15v.7M5.15 4.5h.7M19.5 4.15v.7M19.15 4.5h.7M25.5 4.15v.7M25.15 4.5h.7M26.5 4.15v.7M26.15 4.5h.7M33.5 4.15v.7M33.15 4.5h.7M3.5 5.15v.7M3.15 5.5h.7M4.5 5.15v.7M4.15 5.5h.7M5.5 5.15v.7M5.15 5.5h.7M6.5 5.15v.7M6.15 5.5h.7M7.5 5.15v.7M7.15 5.5h.7M8.5 5.15v.7M8.15 5.5h.7M9.5 5.15v.7M9.15 5.5h.7M10.5 5.15v.7M10.15 5.5h.7M11.5 5.15v.7M11.15 5.5h.7M12.5 5.15v.7M12.15 5.5h.7M13.5 5.15v.7M13.15 5.5h.7M14.5 5.15v.7M14.15 5.5h.7M15.5 5.15v.7M15.15 5.5h.7M16.5 5.15v.7M16.15 5.5h.7M19.5 5.15v.7M19.15 5.5h.7M22.5 5.15v.7M22.15 5.5h.7M23.5 5.15v.7M23.15 5.5h.7M24.5 5.15v.7M24.15 5.5h.7M25.5 5.15v.7M25.15 5.5h.7M26.5 5.15v.7M26.15 5.5h.7M27.5 5.15v.7M27.15 5.5h.7M28.5 5.15v.7M28.15 5.5h.7M29.5 5.15v.7M29.15 5.5h.7M30.5 5.15v.7M30.15 5.5h.7M31.5 5.15v.7M31.15 5.5h.7M32.5 5.15v.7M32.15 5.5h.7M33.5 5.15v.7M33.15 5.5h.7M34.5 5.15v.7M34.15 5.5h.7M35.5 5.15v.7M35.15 5.5h.7M3.5 6.15v.7M3.15 6.5h.7M11.5 6.15v.7M11.15 6.5h.7M19.5 6.15v.7M19.15 6.5h.7M34.5 6.15v.7M34.15 6.5h.7M35.5 6.15v.7M35.15 6.5h.7M3.5 7.15v.7M3.15 7.5h.7M6.5 7.15v.7M6.15 7.5h.7M9.5 7.15v.7M9.15 7.5h.7M19.5 7.15v.7M19.15 7.5h.7M29.5 7.15v.7M29.15 7.5h.7M32.5 7.15v.7M32.15 7.5h.7M35.5 7.15v.7M35.15 7.5h.7M3.5 8.15v.7M3.15 8.5h.7M6.5 8.15v.7M6.15 8.5h.7M8.5 8.15v.7M8.15 8.5h.7M19.5 8.15v.7M19.15 8.5h.7M29.5 8.15v.7M29.15 8.5h.7M31.5 8.15v.7M31.15 8.5h.7M35.5 8.15v.7M35.15 8.5h.7M3.5 9.15v.7M3.15 9.5h.7M4.5 9.15v.7M4.15 9.5h.7M5.5 9.15v.7M5.15 9.5h.7M6.5 9.15v.7M6.15 9.5h.7M7.5 9.15v.7M7.15 9.5h.7M8.5 9.15v.7M8.15 9.5h.7M9.5 9.15v.7M9.15 9.5h.7M10.5 9.15v.7M10.15 9.5h.7M11.5 9.15v.7M11.15 9.5h.7M12.5 9.15v.7M12.15 9.5h.7M13.5 9.15v.7M13.15 9.5h.7M14.5 9.15v.7M14.15 9.5h.7M15.5 9.15v.7M15.15 9.5h.7M16.5 9.15v.7M16.15 9.5h.7M19.5 9.15v.7M19.15 9.5h.7M22.5 9.15v.7M22.15 9.5h.7M23.5 9.15v.7M23.15 9.5h.7M24.5 9.15v.7M24.15 9.5h.7M25.5 9.15v.7M25.15 9.5h.7M26.5 9.15v.7M26.15 9.5h.7M27.5 9.15v.7M27.15 9.5h.7M28.5 9.15v.7M28.15 9.5h.7M29.5 9.15v.7M29.15 9.5h.7M30.5 9.15v.7M30.15 9.5h.7M31.5 9.15v.7M31.15 9.5h.7M32.5 9.15v.7M32.15 9.5h.7M33.5 9.15v.7M33.15 9.5h.7M34.5 9.15v.7M34.15 9.5h.7M35.5 9.15v.7M35.15 9.5h.7M3.5 10.15v.7M3.15 10.5h.7M14.5 10.15v.7M14.15 10.5h.7M19.5 10.15v.7M19.15 10.5h.7M35.5 10.15v.7M35.15 10.5h.7M3.5 11.15v.7M3.15 11.5h.7M35.5 11.15v.7M35.15 11.5h.7M2.5 12.15v.7M2.15 12.5h.7M3.5 12.15v.7M3.15 12.5h.7M35.5 12.15v.7M35.15 12.5h.7M36.5 12.15v.7M36.15 12.5h.7M3.5 13.15v.7M3.15 13.5h.7M4.5 13.15v.7M4.15 13.5h.7M35.5 13.15v.7M35.15 13.5h.7M3.5 14.15v.7M3.15 14.5h.7M5.5 14.15v.7M5.15 14.5h.7M35.5 14.15v.7M35.15 14.5h.7M3.5 15.15v.7M3.15 15.5h.7M18.5 15.15v.7M18.15 15.5h.7M35.5 15.15v.7M35.15 15.5h.7M3.5 16.15v.7M3.15 16.5h.7M34.5 16.15v.7M34.15 16.5h.7M35.5 16.15v.7M35.15 16.5h.7M3.5 17.15v.7M3.15 17.5h.7M33.5 17.15v.7M33.15 17.5h.7M35.5 17.15v.7M35.15 17.5h.7M3.5 18.15v.7M3.15 18.5h.7M8.5 18.15v.7M8.15 18.5h.7M22.5 18.15v.7M22.15 18.5h.7M31.5 18.15v.7M31.15 18.5h.7M35.5 18.15v.7M35.15 18.5h.7M4.5 19.15v.7M4.15 19.5h.7M12.5 19.15v.7M12.15 19.5h.7M23.5 19.15v.7M23.15 19.5h.7M34.5 19.15v.7M34.15 19.5h.7M5.5 20.15v.7M5.15 20.5h.7M16.5 20.15v.7M16.15 20.5h.7M33.5 20.15v.7M33.15 20.5h.7M6.5 21.15v.7M6.15 21.5h.7M14.5 21.15v.7M14.15 21.5h.7M32.5 21.15v.7M32.15 21.5h.7M7.5 22.15v.7M7.15 22.5h.7M8.5 22.15v.7M8.15 22.5h.7M9.5 22.15v.7M9.15 22.5h.7M10.5 22.15v.7M10.15 22.5h.7M11.5 22.15v.7M11.15 22.5h.7M12.5 22.15v.7M12.15 22.5h.7M13.5 22.15v.7M13.15 22.5h.7M14.5 22.15v.7M14.15 22.5h.7M15.5 22.15v.7M15.15 22.5h.7M23.5 22.15v.7M23.15 22.5h.7M24.5 22.15v.7M24.15 22.5h.7M25.5 22.15v.7M25.15 22.5h.7M26.5 22.15v.7M26.15 22.5h.7M27.5 22.15v.7M27.15 22.5h.7M28.5 22.15v.7M28.15 22.5h.7M29.5 22.15v.7M29.15 22.5h.7M30.5 22.15v.7M30.15 22.5h.7M31.5 22.15v.7M31.15 22.5h.7M2.5 23.15v.7M2.15 23.5h.7M4.5 23.15v.7M4.15 23.5h.7M8.5 23.15v.7M8.15 23.5h.7M9.5 23.15v.7M9.15 23.5h.7M16.5 23.15v.7M16.15 23.5h.7M30.5 23.15v.7M30.15 23.5h.7M34.5 23.15v.7M34.15 23.5h.7M36.5 23.15v.7M36.15 23.5h.7M9.5 24.15v.7M9.15 24.5h.7M10.5 24.15v.7M10.15 24.5h.7M11.5 24.15v.7M11.15 24.5h.7M12.5 24.15v.7M12.15 24.5h.7M13.5 24.15v.7M13.15 24.5h.7M14.5 24.15v.7M14.15 24.5h.7M15.5 24.15v.7M15.15 24.5h.7M16.5 24.15v.7M16.15 24.5h.7M22.5 24.15v.7M22.15 24.5h.7M23.5 24.15v.7M23.15 24.5h.7M24.5 24.15v.7M24.15 24.5h.7M25.5 24.15v.7M25.15 24.5h.7M26.5 24.15v.7M26.15 24.5h.7M27.5 24.15v.7M27.15 24.5h.7M28.5 24.15v.7M28.15 24.5h.7M29.5 24.15v.7M29.15 24.5h.7M9.5 25.15v.7M9.15 25.5h.7M11.5 25.15v.7M11.15 25.5h.7M12.5 25.15v.7M12.15 25.5h.7M14.5 25.15v.7M14.15 25.5h.7M15.5 25.15v.7M15.15 25.5h.7M17.5 25.15v.7M17.15 25.5h.7M18.5 25.15v.7M18.15 25.5h.7M20.5 25.15v.7M20.15 25.5h.7M21.5 25.15v.7M21.15 25.5h.7M23.5 25.15v.7M23.15 25.5h.7M24.5 25.15v.7M24.15 25.5h.7M26.5 25.15v.7M26.15 25.5h.7M27.5 25.15v.7M27.15 25.5h.7M29.5 25.15v.7M29.15 25.5h.7M9.5 26.15v.7M9.15 26.5h.7M11.5 26.15v.7M11.15 26.5h.7M12.5 26.15v.7M12.15 26.5h.7M14.5 26.15v.7M14.15 26.5h.7M15.5 26.15v.7M15.15 26.5h.7M17.5 26.15v.7M17.15 26.5h.7M18.5 26.15v.7M18.15 26.5h.7M20.5 26.15v.7M20.15 26.5h.7M21.5 26.15v.7M21.15 26.5h.7M23.5 26.15v.7M23.15 26.5h.7M24.5 26.15v.7M24.15 26.5h.7M26.5 26.15v.7M26.15 26.5h.7M27.5 26.15v.7M27.15 26.5h.7M28.5 26.15v.7M28.15 26.5h.7M29.5 26.15v.7M29.15 26.5h.7M9.5 27.15v.7M9.15 27.5h.7M29.5 27.15v.7M29.15 27.5h.7M9.5 28.15v.7M9.15 28.5h.7M11.5 28.15v.7M11.15 28.5h.7M12.5 28.15v.7M12.15 28.5h.7M14.5 28.15v.7M14.15 28.5h.7M15.5 28.15v.7M15.15 28.5h.7M17.5 28.15v.7M17.15 28.5h.7M18.5 28.15v.7M18.15 28.5h.7M20.5 28.15v.7M20.15 28.5h.7M21.5 28.15v.7M21.15 28.5h.7M23.5 28.15v.7M23.15 28.5h.7M24.5 28.15v.7M24.15 28.5h.7M26.5 28.15v.7M26.15 28.5h.7M27.5 28.15v.7M27.15 28.5h.7M29.5 28.15v.7M29.15 28.5h.7M9.5 29.15v.7M9.15 29.5h.7M11.5 29.15v.7M11.15 29.5h.7M12.5 29.15v.7M12.15 29.5h.7M14.5 29.15v.7M14.15 29.5h.7M15.5 29.15v.7M15.15 29.5h.7M17.5 29.15v.7M17.15 29.5h.7M18.5 29.15v.7M18.15 29.5h.7M20.5 29.15v.7M20.15 29.5h.7M21.5 29.15v.7M21.15 29.5h.7M23.5 29.15v.7M23.15 29.5h.7M24.5 29.15v.7M24.15 29.5h.7M26.5 29.15v.7M26.15 29.5h.7M27.5 29.15v.7M27.15 29.5h.7M29.5 29.15v.7M29.15 29.5h.7M10.5 30.15v.7M10.15 30.5h.7M28.5 30.15v.7M28.15 30.5h.7M11.5 31.15v.7M11.15 31.5h.7M27.5 31.15v.7M27.15 31.5h.7M12.5 32.15v.7M12.15 32.5h.7M26.5 32.15v.7M26.15 32.5h.7M13.5 33.15v.7M13.15 33.5h.7M25.5 33.15v.7M25.15 33.5h.7"/><path class="sk-eye" stroke="#ff4d5e" stroke-width=".34" d="M9.5 13.15v.7M9.15 13.5h.7M10.5 13.15v.7M10.15 13.5h.7M11.5 13.15v.7M11.15 13.5h.7M12.5 13.15v.7M12.15 13.5h.7M13.5 13.15v.7M13.15 13.5h.7M14.5 13.15v.7M14.15 13.5h.7M15.5 13.15v.7M15.15 13.5h.7M23.5 13.15v.7M23.15 13.5h.7M24.5 13.15v.7M24.15 13.5h.7M25.5 13.15v.7M25.15 13.5h.7M26.5 13.15v.7M26.15 13.5h.7M27.5 13.15v.7M27.15 13.5h.7M28.5 13.15v.7M28.15 13.5h.7M29.5 13.15v.7M29.15 13.5h.7M10.5 14.15v.7M10.15 14.5h.7M11.5 14.15v.7M11.15 14.5h.7M12.5 14.15v.7M12.15 14.5h.7M13.5 14.15v.7M13.15 14.5h.7M14.5 14.15v.7M14.15 14.5h.7M24.5 14.15v.7M24.15 14.5h.7M25.5 14.15v.7M25.15 14.5h.7M26.5 14.15v.7M26.15 14.5h.7M27.5 14.15v.7M27.15 14.5h.7M28.5 14.15v.7M28.15 14.5h.7M11.5 15.15v.7M11.15 15.5h.7M12.5 15.15v.7M12.15 15.5h.7M13.5 15.15v.7M13.15 15.5h.7M25.5 15.15v.7M25.15 15.5h.7M26.5 15.15v.7M26.15 15.5h.7M27.5 15.15v.7M27.15 15.5h.7"/></svg>';
 
   /* ---------- api ---------- */
   function api(path, opt) {
@@ -1247,6 +1341,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'classic', kw: 'image studio bild' },
     { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'classic', kw: 'devices geräte handy' },
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
+    { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
     { id: 'term', icon: 'terminal', k: 'nav_term', kind: 'classic', kw: 'terminal konsole shell' },
     { id: 'set', icon: 'settings', k: 'nav_set', kind: 'tab', tab: 'set', kw: 'settings einstellungen' }
   ];
@@ -1579,7 +1674,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
   /* ---------- right drawer ---------- */
   var encOk = false;     // /api/name/peers answered with a non-empty list
   function tabList() {
-    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'con', k: 'tab_con' }];
+    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }, { id: 'con', k: 'tab_con' }];
     if (encOk) l.push({ id: 'enc', k: 'tab_enc' });
     l.push({ id: 'set', k: 'tab_set' }); return l;
   }
@@ -1607,7 +1702,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     Object.keys(o).forEach(function (k) {
       var v = o[k];
       if (v && typeof v === 'object' && !Array.isArray(v)) { box.appendChild(el('div', 'sec', prefix + k)); kvRows(box, v, ''); }
-      else { box.appendChild(el('div', 'k', k)); box.appendChild(el('div', 'v', Array.isArray(v) ? (v.length ? v.join(', ') : '[]') : String(v))); }
+      else { box.appendChild(el('div', 'k', window.MGVocab ? window.MGVocab.rewrite(k, LANG) : k)); box.appendChild(el('div', 'v', Array.isArray(v) ? (v.length ? v.join(', ') : '[]') : String(v))); }
     });
   }
   function loadOrgans() {
@@ -1618,7 +1713,36 @@ if (typeof module !== "undefined") module.exports = { createStore };
       var g = el('div', 'kv'); kvRows(g, d, ''); p.appendChild(g);
     });
   }
-  function consoleUrl() { return location.port === '8861' ? '/' : (classicPort && /^\d+$/.test(classicPort) ? 'http://' + location.hostname + ':' + classicPort + '/' : ''); }
+  /* ---------- Loop: Reflexionen + Protokoll des Daemons (/api/cdaemon, /api/cdaemon/stream) ---------- */
+  var loopKind = 'reflection', loopSig = '', loopOpen = {};
+  function ago(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
+  function renderLoop() {
+    var p = $('#p-loop'); if (!drawerOpen() || !p.classList.contains('on')) return;
+    var q = '/api/cdaemon/stream?' + (loopKind === 'reflection' ? 'kind=reflection&' : '') + 'limit=60';
+    Promise.all([api('/api/cdaemon'), api(q)]).then(function (r) {
+      var st = r[0] || {}, d = r[1] || {}, items = d.items || [], sig = loopKind + ':' + (d.last || 0) + ':' + items.length + ':' + (st.error ? 'e' : 'o') + LANG;
+      if (sig === loopSig) return; loopSig = sig; p.textContent = '';
+      if (st.error && d.error) { p.appendChild(el('div', 'note', t('loop_unavail') + (d.error || st.error))); return; }
+      var head = el('div', 'loophead'), chips = el('div', 'loopchips');
+      [['reflection', t('loop_refl')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; renderLoop(); }; chips.appendChild(b); });
+      head.appendChild(chips);
+      var stat = []; ['state', 'phase', 'paused', 'ticks', 'ignitions', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(k + ' ' + st[k]); });
+      if (stat.length) head.appendChild(el('div', 'loopstat', stat.join(' · ')));
+      p.appendChild(head);
+      if (!items.length) { p.appendChild(el('div', 'note', t('loop_none'))); return; }
+      items.slice().reverse().forEach(function (it) {
+        var line = el('div', 'loopline' + (it.kind === 'reflection' ? '' : ' dim')), h = el('div', 'h'), tx = el('div', 'tx' + (loopOpen[it.id] ? '' : ' clip'), String(it.text || ''));
+        h.appendChild(el('span', 'kd', String(it.kind || ''))); h.appendChild(el('span', null, ago(it.ts)));
+        var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { try { navigator.clipboard.writeText(String(it.text || '')); cp.textContent = t('loop_copied'); } catch (e) { /* kein Zugriff */ } };
+        var mo = el('button', 'fx mini', loopOpen[it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen[it.id] = !loopOpen[it.id]; loopSig = ''; renderLoop(); };
+        h.appendChild(cp); if (String(it.text || '').length > 160) h.appendChild(mo);
+        line.appendChild(h); line.appendChild(tx); p.appendChild(line);
+      });
+    });
+  }
+  setInterval(function () { if (curTab === 'loop') renderLoop(); }, 4000);
+  var classicRoute = false;   // der Rust-Server liefert /classic/ mit Skin; sonst wie bisher
+  function consoleUrl() { return location.port === '8861' ? '/' : classicRoute ? '/classic/' : (classicPort && /^\d+$/.test(classicPort) ? 'http://' + location.hostname + ':' + classicPort + '/' : ''); }
   function loadConsole() {
     var p = $('#p-con'), u = consoleUrl(); $('#aClassic').href = u || '#';
     if (p.querySelector('iframe') || p.querySelector('.note')) return;
@@ -1652,9 +1776,10 @@ if (typeof module !== "undefined") module.exports = { createStore };
   function openTabNow(tab) {
     curTab = tab;
     document.querySelectorAll('#dtabs button').forEach(function (b) { var on = b.getAttribute('data-t') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    ['act', 'org', 'con', 'enc', 'set'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === tab); });
+    ['act', 'org', 'loop', 'con', 'enc', 'set'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === tab); });
     if (tab === 'act') renderActivity();
     if (tab === 'org') loadOrgans();
+    if (tab === 'loop') { loopSig = ''; renderLoop(); }
     if (tab === 'con') loadConsole();
     if (tab === 'enc') renderEnc();
     if (tab === 'set') renderSettings();
@@ -1670,6 +1795,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     view = 'chat'; markRail();
   }
   function toggleDrawer() { if (drawerOpen()) closeDrawer(); else openDrawer(); }
+  try { fetch('/classic/', { method: 'HEAD' }).then(function (r) { if (!r.ok) return; classicRoute = true; $('#aClassic').href = '/classic/'; var f = document.querySelector('#p-con iframe'); if (f && f.getAttribute('src') !== '/classic/') f.src = '/classic/'; }).catch(function () { /* kein Skin-Route */ }); } catch (e) { /* ignore */ }
   setInterval(loadOrgans, 10000);
   setInterval(loadAuth, 15000);
 
@@ -3061,6 +3187,91 @@ if (typeof module !== "undefined") module.exports = { createStore };
   }
 })(typeof window !== 'undefined' ? window : null);
 
+/* Intro-Vertonung: reine WebAudio-Synthese (keine Dateien). Die Cue-Liste kommt aus dem Zeitplan der
+   Simulation (intro2.js), damit Ton und Bild exakt zusammenfallen. cues() ist rein und testbar. */
+(function (root) {
+  'use strict';
+  var doc = root.document;
+
+  // Cue = [Zeit s, Art, Staerke]. Arten: tick, creak, boom, crunch, slam, punch, whoosh, land, swell, chord
+  function cues(T, sched) {
+    var out = [], i, k;
+    for (i = 0; i < 14; i++) out.push([T.print + i * 0.062 + (i % 3) * 0.011, 'tick', 0.35 + 0.03 * i]);
+    out.push([T.print, 'swell', 0.8]);
+    out.push([T.struggle, 'creak', 0.8]); out.push([T.struggle + 0.55, 'creak', 1]);
+    out.push([T.free, 'boom', 1]);
+    (sched.slams || []).forEach(function (s) { out.push([s, 'slam', 0.7]); });
+    (sched.eatT || []).forEach(function (e, n) { out.push([e - 0.18, 'whoosh', 0.5]); out.push([e, 'crunch', 0.85 + 0.03 * n]); });
+    out.push([T.punch - 0.35, 'swell', 1]);
+    out.push([T.hit, 'punch', 1]);
+    out.push([T.pull - 0.1, 'whoosh', 1]);
+    (sched.cardTl || []).forEach(function (l, n) { if (isFinite(l) && l < 1e8) out.push([l, 'land', n === 3 ? 1 : 0.7]); });
+    out.push([T.retreat, 'chord', 1]);
+    k = out.filter(function (c) { return isFinite(c[0]) && c[0] >= 0 && c[0] <= T.done; });
+    k.sort(function (a, b) { return a[0] - b[0]; });
+    return k;
+  }
+
+  function muted() { try { return !!root.localStorage.getItem('mgdesk.mute'); } catch (e) { return false; } }
+
+  function start(T, sched) {
+    var AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC || muted()) return null;
+    var born = root.performance ? root.performance.now() : 0, ctx = new AC(), master = ctx.createGain(), comp = ctx.createDynamicsCompressor(), t0;
+    master.gain.value = 0.0; master.connect(comp); comp.connect(ctx.destination);
+    var nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0), n;
+    for (n = 0; n < d.length; n++) d[n] = Math.random() * 2 - 1;
+
+    function noise(at, dur, f0, f1, q, g, type) {
+      var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), v = ctx.createGain();
+      s.buffer = nb; s.loop = true; f.type = type || 'bandpass'; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + dur);
+      v.gain.setValueAtTime(0.0001, at); v.gain.exponentialRampToValueAtTime(g, at + Math.min(0.03, dur / 3)); v.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      s.connect(f); f.connect(v); v.connect(master); s.start(at); s.stop(at + dur + 0.05);
+    }
+    function tone(at, dur, f0, f1, g, type, sweepEnd) {
+      var o = ctx.createOscillator(), v = ctx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + (sweepEnd || dur));
+      v.gain.setValueAtTime(0.0001, at); v.gain.exponentialRampToValueAtTime(g, at + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(v); v.connect(master); o.start(at); o.stop(at + dur + 0.05);
+    }
+    var voices = {
+      tick: function (at, s) { tone(at, 0.05, 1800 + Math.random() * 1400, 700, 0.07 * s, 'square'); noise(at, 0.04, 5000, 3000, 6, 0.04 * s); },
+      swell: function (at, s) { tone(at, 2.2, 38, 70, 0.25 * s, 'sawtooth', 2.2); noise(at, 2.2, 200, 1800, 1.2, 0.07 * s); },
+      creak: function (at, s) { tone(at, 0.9, 110, 55, 0.12 * s, 'sawtooth'); noise(at, 0.9, 900, 300, 9, 0.09 * s); },
+      boom: function (at, s) { tone(at, 1.6, 90, 28, 0.9 * s, 'sine'); tone(at, 0.5, 220, 40, 0.3 * s, 'triangle'); noise(at, 0.9, 1800, 120, 0.8, 0.45 * s, 'lowpass'); },
+      slam: function (at, s) { tone(at, 0.35, 130, 35, 0.7 * s, 'sine'); noise(at, 0.15, 3000, 500, 0.7, 0.25 * s); },
+      crunch: function (at, s) { var i; for (i = 0; i < 5; i++) noise(at + i * 0.028, 0.09, 2600 - i * 300, 400, 2.5, 0.28 * s); tone(at, 0.5, 70, 32, 0.8 * s, 'sine'); tone(at + 0.02, 0.22, 640, 90, 0.18 * s, 'square'); },
+      whoosh: function (at, s) { noise(at, 0.55, 300, 5200, 1.6, 0.25 * s); },
+      punch: function (at, s) { tone(at, 1.4, 120, 24, 1.0 * s, 'sine'); noise(at, 1.1, 5000, 90, 0.7, 0.7 * s, 'lowpass'); tone(at, 0.9, 55, 27, 0.5 * s, 'sawtooth'); },
+      land: function (at, s) { tone(at, 0.28, 520, 160, 0.25 * s, 'triangle'); tone(at, 0.4, 90, 40, 0.45 * s, 'sine'); noise(at, 0.12, 4000, 1200, 2, 0.1 * s); },
+      chord: function (at, s) { [220, 277.2, 329.6, 440, 554.4].forEach(function (f, i) { tone(at + i * 0.045, 2.0, f, f * 1.003, 0.2 * s, 'sine'); tone(at + i * 0.045, 1.6, f * 2, f * 2.004, 0.08 * s, 'triangle'); }); noise(at, 1.2, 1500, 9000, 0.7, 0.06 * s, 'highpass'); }
+    };
+    function arm() {
+      var el = Math.max(0, ((root.performance ? root.performance.now() : 0) - born) / 1000);   // spaeter Start (Autoplay-Sperre): verpasste Cues entfallen, Rest bleibt synchron
+      t0 = ctx.currentTime + 0.06 - el;
+      master.gain.setValueAtTime(0.0001, ctx.currentTime); master.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 0.25);
+      cues(T, sched).forEach(function (c) { var f = voices[c[1]]; if (f && c[0] >= el) f(t0 + c[0], c[2]); });
+    }
+    var armed = false;
+    function go() { if (armed) return; armed = true; arm(); }
+    function unlock() { if (ctx.state === 'suspended') ctx.resume().then(function () { if (ctx.state === 'running') go(); }).catch(function () {}); else go(); }
+    var gest = ['pointerdown', 'keydown'];
+    function onG() { unlock(); }
+    gest.forEach(function (e) { root.addEventListener(e, onG, { once: true, capture: true }); });
+    if (ctx.state === 'running') go(); else unlock();
+    return {
+      ctx: ctx, armed: function () { return armed; },
+      stop: function (fade) {
+        try { var now = ctx.currentTime; master.gain.cancelScheduledValues(now); master.gain.setValueAtTime(master.gain.value, now); master.gain.linearRampToValueAtTime(0.0001, now + (fade || 0.25)); setTimeout(function () { try { ctx.close(); } catch (e) {} }, (fade || 0.25) * 1000 + 100); } catch (e) {}
+        gest.forEach(function (e) { root.removeEventListener(e, onG, true); });
+      }
+    };
+  }
+  root.MGIntroSound = { cues: cues, start: start, muted: muted };
+  if (typeof module !== 'undefined') module.exports = root.MGIntroSound;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Machine God Desk — intro v2 "BREAKOUT" (WebGL2).
    The ASCII skull of the banner prints like a terminal banner, fights its way out of the banner with its cable
    tentacles, eats a few computers, punches a hole into the screen and pulls the UI panels out of that hole.
@@ -3469,7 +3680,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
       step: step, frame: frame, time: function () { return t; },
       // inspection for tests
       skullAt: skullAt, cardAt: cardAt, holeR: holeR, tipOf: function (i, tt) { var s = skullAt(tt, {}); return tipOf(i, tt, s, anchor(i, s)); }, compHome: compHome,
-      sched: { mealG: mealG, eatT: eatT, cardTe: cardTe, cardTl: cardTl, tlFirst: tlFirst, slots: slots, HC: HC, P3: P3 }
+      sched: { slams: SLAMS, mealG: mealG, eatT: eatT, cardTe: cardTe, cardTl: cardTl, tlFirst: tlFirst, slots: slots, HC: HC, P3: P3 }
     };
   }
 
@@ -3583,13 +3794,14 @@ if (typeof module !== "undefined") module.exports = { createStore };
     return { x: b.left, y: b.top, w: b.width, h: b.height };
   }
   function legacyPlay(opts) {
-    state.engine = 'legacy';
+    state.engine = 'legacy'; doc.body.classList.add('intro-leg');
     if (legacy && typeof legacy.play === 'function') return legacy.play(opts);
     if (opts && opts.onDone) opts.onDone();
   }
   function finish(fade) {
     if (!cur) return; var c = cur; cur = null;
     state.playing = false; state.phase = 'done';
+    if (c.sound) try { c.sound.stop(fade ? 0.2 : 0.35); } catch (e) { /* ignore */ }
     cancelAnimationFrame(c.raf); root.removeEventListener('keydown', c.onKey, true); root.removeEventListener('resize', c.onSkip); doc.removeEventListener('visibilitychange', c.onVis);
     doc.body.classList.remove('intro-pre', 'intro-gl');
     if (c.hint.parentNode) c.hint.parentNode.removeChild(c.hint);
@@ -3608,6 +3820,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     var sim = createSim(W, H, R, 7), hint = doc.createElement('div');
     hint.textContent = 'Esc'; hint.style.cssText = 'position:fixed;right:18px;bottom:14px;z-index:2147483001;font:600 12px/1 ui-monospace,monospace;letter-spacing:.08em;color:rgba(255,255,255,.38);pointer-events:none;border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:5px 7px';
     var c = cur = { cv: cv, g: g, opts: opts, hint: hint, raf: 0, last: 0, revealed: false };
+    try { c.sound = root.MGIntroSound && root.MGIntroSound.start(T, sim.sched); state.sound = c.sound; } catch (e) { c.sound = null; }   // Ton ist Zugabe, nie Pflicht
     var st = state.stats = { frames: 0, avgMs: 0, maxMs: 0, points: 0, dpr: dpr };
     state.playing = true; state.engine = 'gl'; state.phase = 'print';
     g.draw(sim.frame(), dpr); body.appendChild(cv); body.appendChild(hint);
