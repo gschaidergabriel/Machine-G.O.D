@@ -3,10 +3,10 @@
 Goal: maximum wow, lighter, bigger type, modern, convenient. Implementation by Sonnet agents against this spec.
 
 ## 1. Look
-- Light "aurora glass": page `#eef0f8` -> `#f7f1ff` soft mesh gradient (3 blurred blobs: violet `#7a5cff`, coral `#ff5d73`, cyan `#3fd0ff`, 18% opacity, slow drift 40 s).
-- Surfaces: glass cards `rgba(255,255,255,.62)` + `backdrop-filter: blur(22px) saturate(1.4)`, 1 px inner border `rgba(255,255,255,.8)`, outer shadow `0 18px 50px -18px rgba(70,50,160,.35)`, radius 20 px.
-- Ink `#15121f`, muted `#6b6784`. Accent gradient `linear-gradient(135deg,#6a4cff,#ff4d6d)`. Success `#18b97a`, warn `#f5a524`, danger `#ee3d55`.
-- Dark mode = same tokens inverted (`prefers-color-scheme` + toggle), default LIGHT.
+- REVISED 2026-12-15 (Gabriel: "too light; rather dark, only lighter than black, with intense gradients"). DEFAULT = DARK "aurora obsidian": never pure black. Page base `#15131f` -> `#1d1730` (deep indigo charcoal), over it an INTENSE mesh gradient: 4 large blurred blobs violet `#7a4dff`, magenta `#ff2e88`, crimson `#ff4d5e`, cyan `#22d3ff` at 38-55% opacity, slow drift 40 s, plus a faint film-grain/noise overlay (3% opacity, static data-URI) so the gradients do not band.
+- Surfaces: dark glass `rgba(255,255,255,.07)` + `backdrop-filter: blur(22px) saturate(1.5)`, 1 px border `rgba(255,255,255,.13)`, gradient hairline on focus/hover (`conic-gradient` violet->magenta->cyan), outer shadow `0 24px 60px -20px rgba(0,0,0,.6)` + coloured glow `0 0 40px -12px rgba(122,77,255,.45)`, radius 20 px.
+- Ink `#f3f1fb`, muted `#a8a3c2` (contrast >= 4.5:1 on the surfaces). Accent gradient `linear-gradient(135deg,#7a4dff 0%,#ff2e88 55%,#ff8a3d 100%)`; headings and key buttons use gradient fills/text. Success `#2fe0a0`, warn `#ffb547`, danger `#ff4d5e`.
+- Optional lighter theme behind the toggle only (dusk: base `#2a2540`, same gradients); it is NOT the default and `prefers-color-scheme` is ignored. No white/near-white theme.
 - Type: base 17 px (was ~13), line-height 1.55; chat text 18 px; h1 40/44, h2 28/34, labels 14 px caps +.06em. Font stack: `"Inter var","Inter","SF Pro Display",system-ui,"Segoe UI",sans-serif`; headings weight 700-800 with `letter-spacing:-.02em`; mono `"JetBrains Mono","Fira Code",ui-monospace`. Use bundled woff2 if present, else system stack (guest may be offline).
 - All tokens are CSS custom properties in one `:root` block (`--bg --ink --muted --accent-a --accent-b --glass --radius --ease-spring`), no hard-coded colours elsewhere.
 
