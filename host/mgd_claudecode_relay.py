@@ -2,12 +2,12 @@
 """Host relay 127.0.0.1:8880 in front of the omnipool (8799): the guest's door to models, plus the UI group "claudecode".
 Everything that is not a claudecode-* call passes through byte for byte. Keys live only here on the host, never in the VM.
   claudecode-default       free route (FREE_MODEL on the omnipool), never paid
-  claudecode-intelligence  paid route; on failure the free route
+  claudecode-intelligence  paid route (the host's logged-in `claude` CLI, no API key); on failure the free route
   claudecode-auto          free first, paid only when free fails; after LEARN_N free failures in a row it goes straight to paid,
                            probing the free route every PROBE_EVERY calls (Gabriel 2026-12-15: no cap, Claude as little as possible)
 Every claudecode call is one row per route tried in strategy_ledger.
 Pass-through streams chunk by chunk. shortcut: claudecode-* answers are buffered (one route may be retried on another); upgrade if they need live tokens."""
-import http.server, json, os, sqlite3, sys, threading, time, urllib.error, urllib.request
+import http.server, json, os, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 FREE_MODEL, LEARN_N, PROBE_EVERY = "omnipool-code", 3, 5
 MAX_BODY = 8 * 1024 * 1024
@@ -177,19 +177,31 @@ def make_server(upstream, db_path, paid, host="127.0.0.1", port=0):
     return http.server.ThreadingHTTPServer((host, port), H)
 
 
-def paid_claude(path, body):
-    """Paid route: Anthropic API with the host's key (env only, never logged, never sent to the guest)."""
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    if not key:
-        raise RuntimeError("ANTHROPIC_API_KEY not set")
-    body = dict(body, model=os.environ.get("MGD_CLAUDECODE_PAID_MODEL", "claude-opus-5-5"))
-    req = urllib.request.Request("https://api.anthropic.com" + path, data=json.dumps(body).encode(),
-                                 headers={"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"})
-    try:
-        with urllib.request.urlopen(req, timeout=600) as r:
-            return r.status, r.read(), r.headers.get("Content-Type", "application/json")
-    except urllib.error.HTTPError as e:
-        return e.code, e.read() or b"", e.headers.get("Content-Type", "application/json")
+def _text(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict))
+
+
+def paid_cli(path, body):
+    """Paid route over the host's logged-in `claude` CLI (subscription login, Gabriel 2026-12-15): no API key anywhere,
+    hooks and tools off, the conversation on stdin. Raises on any CLI failure so the caller falls back to free."""
+    sys_txt = _text(body.get("system", "")) or "\n".join(_text(m.get("content")) for m in body.get("messages", []) if m.get("role") == "system")
+    turns = "\n\n".join("%s: %s" % (m.get("role", "user"), _text(m.get("content"))) for m in body.get("messages", []) if m.get("role") != "system")
+    prompt = ("System: %s\n\n" % sys_txt if sys_txt else "") + turns
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}
+    cmd = ["claude", "-p", "--output-format", "json", "--no-session-persistence", "--tools", "", "--settings", json.dumps({"disableAllHooks": True})]
+    model = os.environ.get("MGD_CLAUDECODE_CLI_MODEL")
+    if model:
+        cmd += ["--model", model]
+    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600, env=env, cwd=tempfile.gettempdir())
+    out = json.loads(r.stdout)
+    if r.returncode != 0 or out.get("is_error") or not str(out.get("result", "")).strip():
+        raise RuntimeError("claude cli failed")
+    text = out["result"]
+    if path.endswith("/chat/completions"):
+        return 200, {"object": "chat.completion", "model": "claudecode-cli", "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
+    return 200, {"type": "message", "role": "assistant", "model": "claudecode-cli", "content": [{"type": "text", "text": text}], "stop_reason": "end_turn"}
 
 
 def main():
@@ -198,7 +210,7 @@ def main():
     db = os.path.join(os.environ.get("MGD_IMMUNE_HOST_DIR", os.path.expanduser("~/mgd/immune")), "unified.db")
     os.makedirs(os.path.dirname(db), exist_ok=True)
     port = int(os.environ.get("MGD_CLAUDECODE_PORT", "8880"))
-    make_server(os.environ.get("MGD_OMNI_URL", "http://127.0.0.1:8799"), db, paid_claude, "127.0.0.1", port).serve_forever()
+    make_server(os.environ.get("MGD_OMNI_URL", "http://127.0.0.1:8799"), db, paid_cli, "127.0.0.1", port).serve_forever()
 
 
 if __name__ == "__main__":
