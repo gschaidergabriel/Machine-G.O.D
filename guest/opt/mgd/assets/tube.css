@@ -196,7 +196,7 @@
 .tube-chan-avatar { inline-size: clamp(3rem, 9vw, 6rem); }
 .tube-chan-about, .tube-desc { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.tube-watch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 30%); gap: 1.25rem; }
+.tube-watch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 28%); gap: 1.25rem; }
 .tube-watch-main, .tube-watch-side { min-inline-size: 0; }
 .tube-player-wrap { border-radius: .8rem; overflow: hidden; background: var(--tube-panel); }
 .tube-video, .tube-panel video {
@@ -383,7 +383,7 @@
 .tube-cards#tube-dock .tube-btn { min-block-size: 2rem; padding: .2rem .5rem; font-size: .8rem; }
 .tube-cards .tube-dismiss { margin-inline-start: auto; }
 
-@media (max-width: 60rem) {
+@media (max-width: 46rem) {
   .tube-watch { grid-template-columns: minmax(0, 1fr); }
   .tube-related-row { grid-template-columns: minmax(0, min(42%, 12rem)) minmax(0, 1fr); }
 }

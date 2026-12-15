@@ -40,7 +40,7 @@ bar.innerHTML='<b style="color:#ff2d37">EntityTube</b><span style="flex:1;opacit
 var b=document.createElement("button");b.textContent="Go to browser ↗";b.style.cssText="background:#c81e28;color:#fff;border:0;padding:6px 14px;cursor:pointer";
 b.onclick=function(){fetch(location.protocol+"//"+location.hostname+":8872/tube/open-browser",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:"{}"}).then(function(r){if(!r.ok)throw 0}).catch(function(){window.open(H,"_blank")})};
 bar.appendChild(b);var f=document.createElement("iframe");f.src=H;f.style.cssText="flex:1;border:0;width:100%;background:#000";f.allow="autoplay;fullscreen";
-p.appendChild(bar);p.appendChild(f);}};})();
+p.appendChild(bar);p.appendChild(f);document.querySelectorAll(".tab").forEach(function(x){if(x!==t)x.addEventListener("click",function(){try{f.contentWindow.postMessage("mgd-tube-pause","*")}catch(e){}})});}};})();
 """
 
 TAB_MARKER = '<div class="tab" data-t="tube">EntityTube</div>'

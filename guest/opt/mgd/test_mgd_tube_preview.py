@@ -101,3 +101,9 @@ def test_css_has_reduced_motion_and_no_external_urls_or_blue():
     assert "prefers-reduced-motion: reduce" in css and ".tube-preview" in css
     assert "http://" not in css and "https://" not in css and "@import" not in css
     assert "blue" not in css.lower()
+
+
+def test_watch_remembers_playback_settings():
+    src = (ASSETS / "tube_watch.js").read_text(encoding="utf-8")
+    for needle in ("volumechange", "ratechange", "'tube:pos'", "dblclick", "autonext", "textTracks"):
+        assert needle in src, needle

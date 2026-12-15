@@ -53,7 +53,7 @@
       });
       vid.onplay = () => api('/tube/event', { method: 'POST', body: JSON.stringify({ type: 'play', id: v.id }) }).catch(()=>{});
       vid.onended = () => {
-        if(state.autoplay && side.dataset.nextId) nav('watch', { id: side.dataset.nextId });
+        if(ET.prefs.get('autonext') !== false && side.dataset.nextId) nav('watch', { id: side.dataset.nextId });
       };
       pw.append(vid);
       ET.state.player = { vid, id, title: v.title };
@@ -64,7 +64,7 @@
       }
 
       const vr = el('div', { class: 'tube-vlc-row' });
-      [['play_vlc', false], ['play_vlc_full', true], ['play_here', null]].forEach(([k, fs]) => {
+      [['play_vlc', false], ['play_vlc_full', true]].forEach(([k, fs]) => {
         const b = el('button', { class: 'tube-btn tube-btn-vlc' + (fs===null?' tube-btn-secondary':'') }, [t('watch.' + k)]);
         b.onclick = fs===null ? () => vid.play().catch(()=>{}) : () => playVlc(v.id, fs);
         if(fs === false){
@@ -75,7 +75,36 @@
         }
         vr.append(b);
       });
+      // remembered volume, speed, subtitles, resume position; double-click toggles fullscreen
+      const P = ET.prefs, posKey = 'tube:pos';
+      const readPos = () => { try { return JSON.parse(localStorage.getItem(posKey) || '{}'); } catch(e) { return {}; } };
+      const writePos = (t0) => { const m = readPos(); if(t0 > 5 && vid.duration && t0 < vid.duration - 10) m[id] = Math.floor(t0); else delete m[id];
+        const k = Object.keys(m); if(k.length > 200) delete m[k[0]]; try { localStorage.setItem(posKey, JSON.stringify(m)); } catch(e) {} };
+      if(P.get('vol') != null) vid.volume = P.get('vol');
+      if(P.get('muted') != null) vid.muted = !!P.get('muted');
+      if(P.get('rate')) vid.defaultPlaybackRate = vid.playbackRate = P.get('rate');
+      vid.addEventListener('volumechange', () => { P.set('vol', vid.volume); P.set('muted', vid.muted); });
+      vid.addEventListener('ratechange', () => P.set('rate', vid.playbackRate));
+      let lastSave = 0;
+      vid.addEventListener('timeupdate', () => { const n = Date.now(); if(n - lastSave > 5000){ lastSave = n; writePos(vid.currentTime); } });
+      vid.addEventListener('pause', () => writePos(vid.currentTime));
+      vid.addEventListener('ended', () => writePos(0));
+      vid.addEventListener('loadedmetadata', () => {
+        const saved = readPos()[id];
+        if(saved && !(Number(params.t) > 0) && !(resume != null)) vid.currentTime = saved;
+        const want = P.get('subs');
+        for(const tr of vid.textTracks) tr.mode = (want && tr.language === want) ? 'showing' : 'disabled';
+      }, { once: true });
+      vid.textTracks.addEventListener && vid.textTracks.addEventListener('change', () => {
+        const on = [...vid.textTracks].find(x => x.mode === 'showing'); P.set('subs', on ? on.language : '');
+      });
+      vid.addEventListener('dblclick', () => { if(document.fullscreenElement) document.exitFullscreen(); else vid.requestFullscreen && vid.requestFullscreen(); });
+      const au = el('label', { class: 'tube-autonext' }, [
+        el('input', { type: 'checkbox', checked: P.get('autonext') !== false, onchange: e => P.set('autonext', e.target.checked) }), ' Autoplay'
+      ]);
       vid.src = ET.apiBase + '/tube/stream?id=' + encodeURIComponent(id); // the id the card used; v.id can carry a source prefix the stream rejects
+      vid.addEventListener('loadedmetadata', () => { vid.play().catch(() => {}); }, { once: true });
+      vr.append(au);
       pw.append(vr);
 
       const cw = el('div', { class: 'tube-vlc-ctl', hidden: true });

@@ -93,12 +93,14 @@
     return { view, params };
   }
 
+  let routeToken = 0;
   async function router(){
     const { view, params } = parseHash();
     const main = document.getElementById('tube-main');
     const ux = window.EntityTube.ux;
     const fresh = !!(ux && ux.fresh);
     if(ux){ ux.fresh = false; ux.beforeRoute(view); }
+    if(fresh){ try { sessionStorage.removeItem('tube:n:' + location.hash); } catch(e) {} }
     const shell = document.getElementById('tube-root');
     const gridView = ['home', 'search', 'channel', 'history'].includes(view);
     const place = ()=>{
@@ -108,13 +110,18 @@
     };
     if(ux) await ux.swap(place); else place();
     if(shell) shell.classList.add('is-loading');
+    // render into a detached box: a slow earlier route must never overwrite a newer one
+    const box = el('div');
+    const mine = ++routeToken;
     try{
       const fn = routes[view] || routes.home;
-      await fn(main, params);
+      await fn(box, params);
     }catch(e){
-      main.innerHTML = '';
-      main.appendChild(errorPanel(EntityTube.t('common.error') + ': ' + e.message));
+      box.innerHTML = '';
+      box.appendChild(errorPanel(EntityTube.t('common.error') + ': ' + e.message));
     }
+    if(mine !== routeToken) return;
+    main.replaceChildren(...box.childNodes);
     if(shell) shell.classList.remove('is-loading');
     if(ux){ ux.apply(); ux.restoreScroll(fresh); }
   }
@@ -166,8 +173,11 @@
       ])
     ]);
 
+    const UI_LANGS = 'en de fr es it pt nl pl ru uk tr ar he fa hi ja ko zh'.split(' ');
     const langPanel = el('div', { id: 'tube-lang-panel', class: 'tube-lang-panel hidden' }, [
-      el('input', { type: 'text', id: 'tube-lang-filter', placeholder: EntityTube.t('lang.filter'), class: 'tube-lang-filter' }),
+      el('select', { id: 'tube-ui-quick', class: 'tube-lang-filter', 'aria-label': EntityTube.t('lang.label'), onchange: e=>{ LANG.ui = e.target.value; saveLang(); location.reload(); } },
+        UI_LANGS.map(c=>{ const l = (window.TUBE_LANGS || []).find(x=>x.code===c); return el('option', { value: c, selected: LANG.ui===c }, [l ? l.native + ' (' + l.en + ')' : c]); })),
+      el('input', { type: 'text', id: 'tube-lang-filter', placeholder: EntityTube.t('lang.filter'), class: 'tube-lang-filter', oninput: ()=>renderLangList() }),
       el('div', { id: 'tube-lang-list', class: 'tube-lang-list' })
     ]);
 
@@ -181,7 +191,7 @@
         const uiSel = LANG.ui === l.code;
         const contSel = LANG.content.includes(l.code);
         const row = el('label', { class: 'tube-lang-row' + (uiSel?' ui-sel':'') + (contSel?' cont-sel':'') }, [
-          el('input', { type: 'radio', name: 'tube-ui-lang', value: l.code, checked: uiSel, onchange: ()=>{ LANG.ui=l.code; saveLang(); updateLangUI(); } }),
+          el('input', { type: 'radio', name: 'tube-ui-lang', value: l.code, checked: uiSel, onchange: ()=>{ LANG.ui=l.code; saveLang(); location.reload(); } }),
           el('input', { type: 'checkbox', class: 'tube-lang-cont', value: l.code, checked: contSel, onchange: e=>{ if(e.target.checked){ if(LANG.content.length<10) LANG.content.push(l.code); else e.target.checked=false; } else LANG.content=LANG.content.filter(c=>c!==l.code); saveLang(); updateLangUI(); } }),
           el('span', { class: 'tube-lang-name' }, [l.en + ' (' + l.native + ')']),
           l.rtl ? el('span', { class: 'tube-lang-rtl' }, ['RTL']) : null
@@ -204,6 +214,7 @@
         renderLangList();
       }
     });
+    langPanel.addEventListener('click', e=>e.stopPropagation());
     document.addEventListener('click', ()=> langPanel.classList.add('hidden'));
 
     const densBtn = el('button', { class: 'tube-btn tube-btn-icon tube-dens-btn', type: 'button', 'aria-label': EntityTube.t('settings.density'),

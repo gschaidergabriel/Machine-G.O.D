@@ -99,17 +99,45 @@
     ]);
   }
 
+  const BATCH = 12;
   function fill(target, items, list){
-    target.replaceChildren(...(items.length
-      ? items.map((item, i) => { const node = video(item, list); node.style.setProperty('--i', Math.min(i, 15)); return node; })
-      : [message('common.empty', 'No videos found.')]));
+    if(!items.length){ target.replaceChildren(message('common.empty', 'No videos found.')); return; }
+    let shown = 0;
+    const nKey = 'tube:n:' + location.hash;
+    let want = Number(sessionStorage.getItem(nKey)) || 0;
+    const more = el('button', { class: 'tube-btn tube-more', type: 'button' }, [t('watch.show_more')]);
+    function next(){
+      const take = Math.max(BATCH, want - shown); want = 0;
+      const chunk = items.slice(shown, shown + take).map((item, i) => { const node = video(item, list); node.style.setProperty('--i', i); return node; });
+      shown += chunk.length;
+      try { sessionStorage.setItem(nKey, String(shown)); } catch(e) {}
+      more.remove();
+      target.append(...chunk);
+      if(shown < items.length){ target.append(more); watch(); }
+    }
+    let io = null;
+    function watch(){
+      if(io) io.disconnect();
+      if(!('IntersectionObserver' in window)) return;
+      io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)) next(); }, { rootMargin: '400px' });
+      io.observe(more);
+    }
+    more.onclick = next;
+    target.replaceChildren();
+    next();
   }
 
   async function load(target, url, list){
+    const key = 'tube:c:' + url;
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch(e) {}
+    if(cached && cached.length) fill(target, cached, list); // instant paint from the last visit, refreshed below
     try {
       const { items } = await api(url);
-      fill(target, items, list);
+      try { localStorage.setItem(key, JSON.stringify(items.slice(0, 48))); } catch(e) {}
+      if(!cached || JSON.stringify(cached.map(i => i.id)) !== JSON.stringify(items.slice(0, 48).map(i => i.id))) fill(target, items, list);
     } catch {
+      if(cached && cached.length) return;
       target.replaceChildren(message('common.error', 'Something went wrong.', true));
     }
   }

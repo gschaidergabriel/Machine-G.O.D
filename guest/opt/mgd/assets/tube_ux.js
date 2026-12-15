@@ -38,9 +38,11 @@
   // ---- view transition (wraps only the skeleton swap, never the network wait) ----
   ux.swap = function(fn){
     return new Promise(function(resolve){
-      const run = function(){ try { fn(); } finally { resolve(); } };
-      if(document.startViewTransition && !reduced()){
+      let ran = false;
+      const run = function(){ if(ran) return; ran = true; try { fn(); } finally { resolve(); } };
+      if(document.startViewTransition && !reduced() && !document.hidden){
         try {
+          setTimeout(run, 150); // a stalled transition (hidden page) must never block navigation
           const vt = document.startViewTransition(run);
           ['ready', 'finished', 'updateCallbackDone'].forEach(function(k){ if(vt[k] && vt[k].catch) vt[k].catch(function(){}); });
           return;
@@ -180,6 +182,13 @@
     ux.apply();
     if(window.EntityTubePreview) window.EntityTubePreview.wire($('tube-main'), { pref: function(){ return data.preview; }, base: ET.apiBase });
     document.addEventListener('keydown', onKey);
+    // the MGD GUI hides this iframe when another tab is opened: stop playback then
+    window.addEventListener('message', function(e){
+      if(e.data !== 'mgd-tube-pause') return;
+      const pl = ET.state.player; if(pl && pl.vid) pl.vid.pause();
+      closeMini();
+      document.querySelectorAll('video').forEach(function(v){ v.pause(); });
+    });
   };
 
   ET.prefs = prefs;

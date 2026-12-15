@@ -30,7 +30,7 @@
 .tube-list { display: grid; gap: 1rem; }
 
 /* masthead */
-.tube-masthead { background: color-mix(in srgb, var(--tube-bg) 86%, transparent); backdrop-filter: blur(10px); }
+.tube-masthead { background: var(--tube-bg); }
 .tube-logo { gap: .6rem; }
 .tube-tools { display: flex; align-items: center; gap: .5rem; }
 .tube-badge { transition: filter .25s; }
@@ -91,9 +91,12 @@
   padding: .4rem;
   border-radius: .9rem;
   transition: transform .2s var(--tube-ease), background-color .2s;
-  animation: tube-rise .45s var(--tube-ease) backwards;
-  animation-delay: calc(var(--i, 0) * 35ms);
+  animation: tube-rise .3s var(--tube-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 20ms);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 17rem;
 }
+.tube-more { grid-column: 1 / -1; justify-self: center; margin-block: 1rem; }
 .tube-shell .tube-card { display: grid; align-content: start; gap: .5rem; }
 .tube-shell .tube-list-row { gap: 1rem; }
 @keyframes tube-rise { from { opacity: 0; transform: translateY(10px); } }
@@ -246,3 +249,6 @@ button.tube-chan:hover { color: var(--tube-text); }
   #p-tube .tube-card:hover, #p-tube .tube-list-row:hover, #p-tube .tube-thumb img { transform: none !important; }
   .tube-preview { display: none !important; }
 }
+
+.tube-autonext { display: inline-flex; align-items: center; gap: .35rem; color: var(--tube-muted); cursor: pointer; }
+.tube-autonext input { accent-color: var(--tube-accent); }
