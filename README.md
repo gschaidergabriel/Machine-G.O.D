@@ -28,3 +28,8 @@ No raw audio/video is written anywhere. ASR = resident omega-voice service (toke
 
 ## Persons (Gabriel 2026-12-15: a profile for every person it sees or hears, ever-growing)
 Mic utterances (not echo, >=2 s) are matched to `person` profiles (`persons.py`): owner via voiceid, others by cosine to the centroid of up to 30 stored vectors (JOIN 0.60, NEW 0.40 defaults, UNTUNED on real people; band between = ambiguous, nothing stored). System-channel voices are NOT profiled (they are video/audio output, not people present). Profiles hold vectors + counts only; `retina-ich person-list|person-rename ID NAME|person-del ID`. Sightings go through staging/reflection like everything else. Faces of other people are NOT profiled yet: that needs new face embeddings from sichtd (`SICHT_EIGNER`/SFace), see Honest limits. Note: this builds profiles of third parties; local only, deletable, pause switches apply.
+
+## Passive owner-voice learning, local ASR, deployment on a second machine
+- Passive learning (`rself/passive.py`): a mic utterance counts only when the owner's face was matched within +-3 s. Not yet enrolled: candidates are collected and promoted after 5 mutually consistent clips. Enrolled: only near-verified clips (score >= thr-0.05, floor 0.5) are added, max 1 per 60 s, max 40. Foreign voices next to the owner are rejected. Machines without a face signal use `retina-ich claim-owner PERSON_ID` (explicit).
+- ASR: if omega-voice is missing, `rself/asr_local.py` runs faster-whisper in a separate venv (`~/.local/share/rself-asr-venv`) as a warm subprocess. Verified: protocol tests and model load; real-speech transcription there is not yet measured.
+- Limits: a synthetic-voice test cannot prove real separation; thresholds are untuned on real people.

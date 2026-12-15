@@ -70,3 +70,15 @@ EXPECT: NET_VOICE_OK
 ## N2 stranger face from the net (Einstein photo, public domain)
 CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_net_samples.py face
 EXPECT: NET_FACE_OK
+
+## P2 passive owner-voice learning (face-gated, near-verified, claim-owner)
+CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_passive.py
+EXPECT: PASSIVE_OK
+
+## A1 local ASR fallback protocol (faster-whisper subprocess)
+CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_asr_local.py
+EXPECT: ASRLOCAL_OK
+
+## F1 lens fusion rules
+CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_fusion.py
+EXPECT: FUSION_OK
