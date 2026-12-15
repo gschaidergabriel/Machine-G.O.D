@@ -37,7 +37,9 @@ for mark, f in parts:
     if f == "app.js":
         js = re.sub(r"var LOGO = '.*?';", lambda _m: "var LOGO = '" + logo + "';", js, count=1)  # Avatare/Hero = Skelett
     if f == "app.js" and os.path.exists(src("vocab.js")):
-        js = rd("vocab.js") + "\n" + js  # Wortliste (Loop/Reflexion/Probelauf) vor der App
+        js = rd("vocab.js") + "\n" + js
+    if f == "app.js" and os.path.exists(src("omni.js")):
+        js = rd("omni.js") + "\n" + js  # Omnisearchy (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
     if f == "intro.js" and js and os.path.exists(src("intro2.js")):
         js += "\n" + (rd("introsound.js") if os.path.exists(src("introsound.js")) else "") + "\n" + rd("intro2.js")  # v2 wraps the old intro and keeps it as fallback
     js = js.replace("</script", "<\\/script")
@@ -52,3 +54,8 @@ sk = os.path.join(d, "skin"); os.makedirs(sk, exist_ok=True)
 open(os.path.join(sk, "classic.css"), "w", encoding="utf-8").write(rd("classic.css"))
 open(os.path.join(sk, "classic.js"), "w", encoding="utf-8").write(rd("vocab.js") + "\n" + rd("classic.js"))
 print("built skin/classic.{css,js}")
+
+# Android-Werkbank: Seite und Stil kommen aus dem Gast-Asset und werden vom Skin im Modulmodus geladen (kein VM-Deploy noetig)
+for n in ("android.js", "android.css"):
+    open(os.path.join(sk, n), "w", encoding="utf-8").write(open(os.path.join(d, "..", "guest", "opt", "mgd", "assets", n), encoding="utf-8").read())
+print("copied skin/android.{js,css}")

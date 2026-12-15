@@ -179,6 +179,8 @@
     }).catch(function () { misses++; }).then(function () { setTimeout(poll, misses > 3 ? 30000 : 4000); });
   }
 
+  window.mgdAndroid = { open: open };
+
   function init() {
     var cb = $("#cb"); if (!cb || $("#ab")) return;
     var b = el("button", "", "Android Workstation"); b.id = "ab"; b.type = "button"; b.title = "Virtual Android phone, app development and phone connection";

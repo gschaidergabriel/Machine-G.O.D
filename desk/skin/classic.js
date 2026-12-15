@@ -105,3 +105,22 @@
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+/* Modulmodus: /classic/#mod=studio|android blendet die klassische Huelle aus und zeigt nur die Seite (Bildstudio = KI-Photoshop, Android-Werkbank). */
+(function () {
+  'use strict';
+  var m = /[#&]mod=(studio|android)\b/.exec(location.hash); if (!m) return;
+  var mod = m[1], de = document.documentElement; de.classList.add('mgmod', 'mgmod-' + mod);
+  function when(cond, fn, n) { if (cond()) return fn(); if ((n || 0) > 300) return; setTimeout(function () { when(cond, fn, (n || 0) + 1); }, 100); }
+  if (mod === 'studio') {
+    when(function () { return window.mgdStudio && document.body; }, function () {
+      window.mgdStudio.open();
+      var root = document.querySelector('.mgs-overlay');   // Esc/Schliessen darf die Seite nicht leer lassen
+      if (root) new MutationObserver(function () { if (root.classList.contains('mgs-hidden')) { root.classList.remove('mgs-hidden'); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    });
+  } else {
+    var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = '/skin/android.css'; document.head.appendChild(c);
+    var s = document.createElement('script'); s.src = '/skin/android.js'; document.head.appendChild(s);
+    when(function () { return window.mgdAndroid && document.getElementById('panes'); }, function () { window.mgdAndroid.open(); });
+  }
+})();
