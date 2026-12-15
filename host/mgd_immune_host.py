@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Host immune entity for Machine God. Stdlib only."""
-import json, os, sqlite3, time
+import json, os, sqlite3, subprocess, sys, time, urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -8,6 +8,10 @@ BOOTSTRAP_BOUNDS = {"fehler": 4, "artikel_suchtext": 8, "durable_memory": 7}
 OWN_TABLES = {"pulse_meta", "pulse_epoch", "pulse_beat", "pulse_event", "pulse_beat_hour", "pulse_link", "dopamine_state", "f2_meinung", "grf_reading"}
 ENTITY = "mg-immune"
 OPEN = ("planned", "held", "needs_arm")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MGD_BIN_DEFAULT = os.path.join(HERE, "..", "bin", "mgd")
+REAL_IMAGES = ("data.img", "brain.img")
 
 class Immune:
     def __init__(self, state_dir: str):
@@ -155,8 +159,114 @@ class Immune:
             playbooks = {row[0]: {"tries": row[1], "successes": row[2]} for row in conn.execute("SELECT id, tries, successes FROM playbooks WHERE entity = ?", (ENTITY,))}
         return {"mode": mode, "incidents_open": incidents_open, "playbooks": playbooks}
 
+class RealEnv:
+    def __init__(self, mgd_home, gui_url='http://127.0.0.1:8861', dry=False, mgd_bin=None):
+        self.mgd_home = mgd_home
+        self.gui_url = gui_url
+        self.dry = dry
+        self.mgd_bin = mgd_bin or MGD_BIN_DEFAULT
+        self.planned: List[List[str]] = []
+
+    def _vm_alive(self):
+        try:
+            return os.path.exists("/proc/%d" % int(open(os.path.join(self.mgd_home, "eos", "run", "qemu.pid")).read().strip()))
+        except (ValueError, OSError):
+            return False
+
+    def _url(self, path):
+        return self.gui_url + path
+
+    def _get_json(self, path):
+        try:
+            with urllib.request.urlopen(self._url(path), timeout=3) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception:
+            return None
+
+    def probe(self):
+        pid_path = os.path.join(self.mgd_home, "eos", "run", "qemu.pid")
+        pid = None
+        if os.path.exists(pid_path):
+            try:
+                pid = int(open(pid_path).read().strip())
+            except (ValueError, OSError):
+                pid = None
+        vm_running = self._vm_alive()
+        stopped_on_purpose = not os.path.exists(pid_path)
+        health = False
+        try:
+            with urllib.request.urlopen(self._url("/health"), timeout=3) as r:
+                health = r.status == 200
+        except Exception:
+            health = False
+        needs_recovery = []
+        for img in () if vm_running else REAL_IMAGES:   # a mounted disk always shows needs_recovery
+            try:
+                out = subprocess.run(["dumpe2fs", "-h", os.path.join(self.mgd_home, img)], capture_output=True, text=True, timeout=30)
+                if "needs_recovery" in (out.stdout + out.stderr):
+                    needs_recovery.append(img)
+            except Exception:
+                pass
+        data = self._get_json("/api/brain")
+        brain_rows = data.get("rows", {}) if isinstance(data, dict) else {}
+        return {
+            "vm_running": vm_running,
+            "stopped_on_purpose": stopped_on_purpose,
+            "health": health,
+            "needs_recovery": needs_recovery,
+            "brain_rows": brain_rows,
+            "selftest_error": "",
+            "bridge_failures": 0,
+        }
+
+    def run(self, action):
+        kind = action.get("kind") if isinstance(action, dict) else None
+        if kind == "fsck":
+            image = action.get("image") if isinstance(action, dict) else None
+            if image not in REAL_IMAGES or self._vm_alive():   # never fsck a mounted disk: the running guest owns it
+                return False
+            cmds = [["e2fsck", "-fy", os.path.join(self.mgd_home, image)]]
+        elif kind == "vm_up":
+            cmds = [[self.mgd_bin, "up"]]
+        elif kind == "vm_restart":
+            cmds = [[self.mgd_bin, "down"], [self.mgd_bin, "up"]]
+        else:
+            return False
+        self.planned.extend(cmds)
+        if self.dry:
+            return True
+        ok = True
+        for cmd in cmds:
+            try:
+                rc = subprocess.run(cmd, timeout=300).returncode
+            except Exception:
+                rc = 1
+            if kind == "fsck":
+                ok = ok and rc in (0, 1)
+            else:
+                ok = ok and rc == 0
+        return ok
+
+
+def loop(immune, env, ticks=None, interval=60):
+    while True:
+        try:
+            immune.tick(env)
+        except Exception as exc:
+            print(exc)
+        if ticks is not None:
+            ticks -= 1
+            if ticks <= 0:
+                break
+        time.sleep(interval)
+
+
 def main():
     state_dir = os.environ.get("MGD_IMMUNE_HOST_DIR", str(Path.home() / "mgd" / "immune"))
+    if len(sys.argv) > 1 and sys.argv[1] == "run":
+        env = RealEnv(os.environ.get("MGD_HOME", os.path.expanduser("~/mgd")))
+        loop(Immune(state_dir), env)
+        return
     print(json.dumps(Immune(state_dir).status()))
 
 if __name__ == "__main__":
