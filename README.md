@@ -37,6 +37,25 @@ Brush a mask, say what to change in a side chat, and Machine God has ChatGPT edi
 
 *(Screenshots: real UI against a mock API with drawn sample images; no real ChatGPT image has been generated yet.)*
 
+## Logins: your accounts inside Machine God
+
+The **Logins** button copies the login cookies of the sites you tick from one of your own Chrome profiles into Machine God's Chrome, so those accounts (ChatGPT first) are signed in there. Machine God then sets itself up: it starts its Chrome with the Machine God browser extension, checks by page text whether ChatGPT is logged in, and reports the Codex bridge (`codex`, `chatgpt-task`, `pcbridge-gate`, `pcbridge-remote`), switching the Codex bridge on when the CLI is present.
+
+![pick profile and sites](docs/img/logins-1-pick.png)
+
+![self-setup report](docs/img/logins-2-selfsetup.png)
+
+How it stays safe (enforced on the host in `mgd_cookies.py`, not in the GUI):
+
+- Cookie values are never read, returned or logged: encrypted rows are copied inside SQLite. Audit lines hold profile, domain names and counts.
+- Only ticked domains are copied; passwords and history never are.
+- A native desktop dialog must be answered Yes by a human. No display, no answer or No means HTTP 403 and nothing is copied, so nothing in the VM can start a transfer.
+- Machine God's Chrome is stopped for the copy; the old Cookies file is saved as `Cookies.bak-<time>` and the transfer merges. One transfer at a time; if the copy fails the old cookies are kept.
+
+Not verified: copying real Chrome-encrypted (v11) cookies assumes both profiles share the same OS keyring key; the ChatGPT login check reads page text only. Details: [docs/IMAGE-STUDIO.md](docs/IMAGE-STUDIO.md#logins-move-your-browser-accounts-into-machine-god).
+
+*(Screenshots: the real panel against a mock API with an example profile; no real cookies are shown.)*
+
 ## GRF self-model
 
 Nine parts that give Machine God a measured model of its own state, all stdlib Python in `guest/opt/mgd/mgd_grf*.py`:
