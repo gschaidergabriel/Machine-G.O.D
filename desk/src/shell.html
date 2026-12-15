@@ -302,6 +302,15 @@ body.dragging .ct,body.dragging .cmpw,body.dragging .drawer{transition:none}
 .act .h{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
 .act .n{font-weight:700;color:var(--ink);font-size:15px}
 .act .d{font:13px var(--mono);color:var(--muted);margin-top:4px;word-break:break-all;max-height:3.4em;overflow:hidden}
+.loophead{position:sticky;top:0;z-index:2;padding:8px 0 10px;background:linear-gradient(var(--bg2),transparent)}
+.loopchips{display:flex;gap:8px}.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font-size:13px;cursor:pointer}
+.chip.on{color:#fff;border-color:transparent;background:linear-gradient(120deg,var(--accent-a),var(--accent-b))}
+.loopstat{margin-top:8px;font:12px var(--mono);color:var(--muted)}
+.loopline{padding:11px 13px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:var(--glass);border-left:3px solid var(--crimson)}
+.loopline.dim{border-left-color:var(--line);opacity:.82}
+.loopline .h{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted)}.loopline .h .kd{font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.06em;margin-right:auto}
+.loopline .tx{margin-top:6px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}.loopline .tx.clip{max-height:4.6em;overflow:hidden}
+.mini{padding:2px 9px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
 .kv{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:5px 12px;font-size:14px}
 .kv .k{color:var(--muted);word-wrap:anywhere}.kv .v{font-family:var(--mono);word-wrap:anywhere}
 .kv .sec{grid-column:1/-1;margin-top:12px;font-size:14px;font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.06em}
@@ -402,6 +411,7 @@ body.hdr-min .nb-mean{font-size:13px;padding:0 10px}
 
 /* ===== intro hooks (body.intro-pre / intro-throw / intro-done); the thrown panels are driven by WAAPI in app.js, CSS keyframes are the fallback ===== */
 body.intro-pre [data-fly]{opacity:0;transform:scale(.4);pointer-events:none}
+body.intro-pre:not(.intro-gl):not(.intro-leg)::before{content:"";position:fixed;inset:0;z-index:2147482900;background:#06030d;pointer-events:none} /* first paint is black: no glimpse of the finished UI while WebGL warms up */
 body.intro-gl [data-fly]{transform:none!important;transition:none!important} /* intro v2 measures the real panel rects and shows the panels through cut-outs */
 @keyframes fly-in{from{transform:translate(var(--fx,0px),var(--fy,0px)) scale(.15) rotate(var(--fr,-8deg))}to{transform:none}}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}
@@ -425,6 +435,28 @@ body.intro-done [data-fly]{pointer-events:auto}
 @media (max-width:560px){.brand-t{font-size:22px}.hdr{gap:8px}}
 
 /* ===== reduced motion ===== */
+
+/* ===== BREAKOUT: Stil des Intros (Plus-Feld, Portal, Plus-Schrift, Eckmarken, Karmesin) ===== */
+:root{--plusmask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='5'%3E%3Cpath d='M2.5 .2v4.6M.2 2.5h4.6' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E")}
+.plusfield{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 11v6M11 14h6' stroke='%23b79cff' stroke-opacity='.42' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-image:radial-gradient(ellipse 85% 75% at 50% 62%,#000 0%,rgba(0,0,0,.35) 55%,transparent 100%);mask-image:radial-gradient(ellipse 85% 75% at 50% 62%,#000 0%,rgba(0,0,0,.35) 55%,transparent 100%);animation:plusbreath 7s ease-in-out infinite}
+.portal{position:fixed;left:50%;top:63%;width:min(78vw,980px);height:36vh;transform:translate(-50%,-50%);z-index:0;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(255,77,94,.17),rgba(122,77,255,.11) 52%,transparent 78%);filter:blur(22px);animation:portalpulse 6.5s ease-in-out infinite}
+@keyframes plusbreath{0%,100%{opacity:.42}50%{opacity:.7}}
+@keyframes portalpulse{0%,100%{opacity:.7;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes eyeflick{0%,90%,100%{opacity:1}93%{opacity:.2}96%{opacity:.85}}
+body:not(.hdr-min) .brand-t,.hero h1{-webkit-mask-image:var(--plusmask);mask-image:var(--plusmask);-webkit-mask-size:5px 5px;mask-size:5px 5px}
+.hdr::before,.pill::before,.drawer::before{content:"";position:absolute;inset:7px;border-radius:inherit;pointer-events:none;z-index:1;opacity:.6;background:linear-gradient(var(--crimson),var(--crimson)) 0 0/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 0 0/1.5px 13px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 0/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 0/1.5px 13px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 0 100%/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 0 100%/1.5px 13px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 100%/13px 1.5px no-repeat,linear-gradient(var(--crimson),var(--crimson)) 100% 100%/1.5px 13px no-repeat}
+.pill::before{inset:5px;opacity:.38}.pill:focus-within::before{opacity:.85}
+.emblem .sg-w svg,.hero .lg svg,.msg.asst .av svg{filter:drop-shadow(0 0 12px rgba(255,77,94,.5))}
+.hero .lg{width:124px;height:108px}
+.sk-eye{animation:eyeflick 5.5s linear infinite}
+.btn.pri:hover,.send:hover:not(:disabled){box-shadow:0 0 0 5px var(--sel),0 12px 28px -8px var(--crimson)}
+.fx:focus-visible{outline:2px solid var(--crimson);outline-offset:2px}
+::selection{background:rgba(255,77,94,.38)}
+*{scrollbar-width:thin;scrollbar-color:rgba(183,156,255,.35) transparent}
+*::-webkit-scrollbar{width:9px;height:9px}*::-webkit-scrollbar-thumb{border-radius:9px;background:linear-gradient(var(--accent-a),var(--accent-b));opacity:.6}
+.rn.on{box-shadow:inset 3px 0 0 var(--crimson)}
+.pal,.sheet{box-shadow:0 0 0 1px rgba(255,77,94,.22),var(--shadow)}
+.toast{border-color:rgba(255,77,94,.3)}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  .aurora i,.brand-t,.emblem .sg-w,.hero .lg{animation:none!important}
@@ -436,6 +468,7 @@ body.intro-done [data-fly]{pointer-events:auto}
 <body class="<!--INTROCLASS-->">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="mgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent-a)"/><stop offset=".55" style="stop-color:var(--accent-b)"/><stop offset="1" style="stop-color:var(--accent-d)"/></linearGradient></defs></svg>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="plusfield" aria-hidden="true"></div><div class="portal" aria-hidden="true"></div>
 <div class="shell">
  <header class="hdr glass bf" id="hdr" data-fly style="--i:1">
   <button class="emblem mag fx" id="emblem" aria-expanded="true" data-i18n-title="t_banner"><span class="sg-w" id="emblemSg"><!--LOGO--></span></button>
@@ -469,6 +502,7 @@ body.intro-done [data-fly]{pointer-events:auto}
    <div class="dtop"><div class="dtabs" role="tablist" id="dtabs"></div><button class="ib sm fx" id="bDclose" data-i18n-title="close"></button></div>
    <div class="pane on" id="p-act" role="tabpanel"></div>
    <div class="pane" id="p-org" role="tabpanel"></div>
+   <div class="pane" id="p-loop" role="tabpanel"></div>
    <div class="pane fr" id="p-con" role="tabpanel"><div class="conhead"><span id="conLbl"></span><a id="aClassic" href="#" target="_blank" rel="noopener" data-i18n="classic_new">In neuem Tab öffnen</a></div></div>
    <div class="pane" id="p-enc" role="tabpanel"></div>
    <div class="pane" id="p-set" role="tabpanel"></div>

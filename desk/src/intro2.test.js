@@ -45,4 +45,8 @@ var s2 = m.createSim(700, 900, { hdr: { x: 0, y: 0, w: 700, h: 96 }, pill: { x: 
 assert.ok(f2.done); assert.strictEqual(s2.cardAt(0, 8).a, 0);
 // shaders are present and GLSL ES 3.00
 [m.VS_QUAD, m.FS_BACK, m.VS_PT, m.FS_PT].forEach(function (s) { assert.ok(/^#version 300 es/.test(s)); });
+// INTRO2_COVER: first paint must be covered until an engine takes over
+(function(){var fs=require('fs');var h=fs.readFileSync(__dirname+'/shell.html','utf8'),j=fs.readFileSync(__dirname+'/intro2.js','utf8');
+assert(/body\.intro-pre:not\(\.intro-gl\):not\(\.intro-leg\)::before\{[^}]*position:fixed;inset:0/.test(h),'cover rule missing');
+assert(/classList\.add\('intro-leg'\)/.test(j),'legacy path must lift the cover');})();
 console.log('INTRO2_TESTS_OK');
