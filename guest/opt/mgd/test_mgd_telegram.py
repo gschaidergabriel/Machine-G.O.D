@@ -168,3 +168,49 @@ def test_no_token_in_state(tmp_path):
         if p.is_file():
             assert "123:abc" not in p.read_text()
     assert hasattr(mgd_telegram, "main")
+
+
+def test_tg_retries_connection_reset(monkeypatch):
+    from urllib.error import URLError
+    calls = []
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, *a): return b'{"ok": true, "result": 1}'
+
+    def fake_urlopen(request, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise URLError(ConnectionResetError(104, "reset"))
+        return Resp()
+
+    monkeypatch.setattr(mgd_telegram, "urlopen", fake_urlopen)
+    monkeypatch.setattr(mgd_telegram.time, "sleep", lambda s: None)
+    assert mgd_telegram.bot_api("1:abc")("getMe", {}) == 1 and len(calls) == 3
+
+
+def test_failed_message_notifies_owner(tmp_path):
+    b, tg, chat = make(tmp_path, [[msg(41, 7, "hallo")]], polls=[], owner=7)
+
+    def boom(update):
+        raise RuntimeError("boom")
+
+    b.handle = boom
+    assert b.step() == 1
+    assert "nochmal" in tg.sent(7)[-1]
+
+
+def test_routed_text_does_not_reach_chat(tmp_path, monkeypatch):
+    monkeypatch.setenv("MGD_SICHT_BIN", str(tmp_path / "nobin"))
+    import importlib, mgd_sicht, mgd_telegram as t
+    importlib.reload(mgd_sicht); monkeypatch.setattr(t, "route", mgd_sicht.route)
+    b, tg, chat = make(tmp_path, [[msg(1, 7, "öffne beide Tore")]], owner=7)
+    b.step()
+    assert chat.sends == [] and "nicht eingerichtet" in tg.sent(7)[-1]
+
+
+def test_unrouted_text_still_goes_to_chat(tmp_path):
+    b, tg, chat = make(tmp_path, [[msg(1, 7, "wie wird das Wetter")]], polls=["Sonne"], owner=7)
+    b.step()
+    assert len(chat.sends) == 1 and tg.sent(7)[-1] == "Sonne"
