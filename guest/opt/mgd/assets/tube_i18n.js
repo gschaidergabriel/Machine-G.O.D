@@ -20,7 +20,9 @@
       'Settings|Einstellungen|Paramètres|Configuración|Impostazioni|Configurações|Instellingen|Ustawienia|Настройки|Налаштування|Ayarlar|الإعدادات|הגדרות|تنظیمات|सेटिंग्स|設定|설정|设置',
     'nav.taste':
       'Taste profile|Interessenprofil|Profil de goûts|Perfil de gustos|Profilo dei gusti|Perfil de preferências|Interesseprofiel|Profil zainteresowań|Профиль интересов|Профіль інтересів|İlgi profili|ملف الاهتمامات|פרופיל תחומי עניין|نمایهٔ علایق|रुचि प्रोफ़ाइल|興味プロファイル|취향 프로필|兴趣档案',
-    'common.loading':
+     'nav.toggle':
+      'Toggle sidebar|Sidebar umschalten|Basculer le menu|Alternar barra|Alterna sidebar|Alternar barra lateral|Sidebar togglen|Przełącz pasek|Переключить боковую панель|Перемкнути бічну панель|Kenar çubuğunu değiştir|تبديل الشريط الجانبي|החלף התצוגה הצדדית|نوار کناری را تغییر دهد|साइडबार टॉगल करें|サイドバーの切り替え|사이드바 토글|切换侧边栏',
+   'common.loading':
       'Loading…|Wird geladen…|Chargement…|Cargando…|Caricamento…|Carregando…|Laden…|Wczytywanie…|Загрузка…|Завантаження…|Yükleniyor…|جارٍ التحميل…|בטעינה…|در حال بارگیری…|लोड हो रहा है…|読み込み中…|불러오는 중…|正在加载…',
     'common.error':
       'Error|Fehler|Erreur|Error|Errore|Erro|Fout|Błąd|Ошибка|Помилка|Hata|خطأ|שגיאה|خطا|त्रुटि|エラー|오류|错误',
@@ -180,7 +182,22 @@
       'Interface language|Sprache der Oberfläche|Langue de l’interface|Idioma de la interfaz|Lingua dell’interfaccia|Idioma da interface|Interfacetaal|Język interfejsu|Язык интерфейса|Мова інтерфейсу|Arayüz dili|لغة الواجهة|שפת הממשק|زبان رابط کاربری|इंटरफ़ेस की भाषा|表示言語|인터페이스 언어|界面语言',
     'settings.learning':
       'Learning|Lernen|Apprentissage|Aprendizaje|Apprendimento|Aprendizado|Leren|Uczenie|Обучение|Навчання|Öğrenme|التعلّم|למידה|یادگیری|सीखना|学習|학습|学习',
+        'settings.appearance':
+      'Appearance|Aussehen|Apparence|Apariencia|Aspetto|Aparência|Uiterlijk|Wygląd|Внешний вид|Зовнішній вигляд|Görünüm|المظهر|מראה|ظاهره|स्वरूप|外観|외관|外观',
+    'settings.preview':
+      'Play a muted preview when hovering a video|Vorschau beim Überfahren mit der Maus anzeigen|Afficher une aperçu muet au survol dune vidéo|Reproducir una vista previa silenciosa al pasar el cursor sobre un video|Riproduci un riepilogo muto al passaggio del mouse su un video|Reproduzir uma visualização mudo ao passar o cursor sobre um vídeo|Ongang Preview bij hoveren|Odtwórz cichy podgląd przy najechaniu na wideo|Воспроизвести тихий превью при наведении на видео|Відтворити тихий перегляд під наведенням на відео|Video üzerine fareyle gelince sessiz ön izleme oynat|تشغيل معاينة مهملة عند تحريك الفأرة فوق الفيديو|הצג תצוגה מרוסקת כאשר מעבירים את העכבר על וידאו|پخش پیش‌نمایش ساکت هنگام رفع نشانگر روی ویدیو|ミュートプレビューを再生|클릭 시 무음 미리보기 재생|在�-hover时播放静音预览',
+    'settings.glow':
+      'Glow effect on hover|Glow-Effekt beim Überfahren|Effet d'aura au survol|Efecto de brillo al pasar el cursor|Effetto glow al passaggio del mouse|Efeito brilho ao passar o cursor|Glow-effect bij hoveren|Efekt podświetlenia przy najechaniu|Эффект подсвечивания при наведении|Ефект підсвічування при наведенні|Hover'da yayılan ışık efekti|تأثير التوهج عند تحريك الفأرة|היקף הדופק כאשר מעבירים את העכבר|در حالت hover، مؤثر روشنایی|पर बिंदु पर चमक प्रभाव|ホバー時のグロー効果|호버 시 글로우 효과|悬停时光晕效果',
+    'settings.density':
+      'Density|Dichte|Densité|Densidad|Densità|Densidade|Dichtheid|Gęstość|Плотность|Густота|Yoğunluk|الكثافة|גבה|چگالی|संधी|密度|밀도|密度',
+    'settings.density.compact':
+      'Compact|Kompakt|Compacte|Compacto|Compatto|Compacto| Compact |Kompakt|Compact|Compact|Yoğun|紧凑|יציב|فشرده|संकुचित|コンパクト|컴팩트|紧凑',
+    'settings.density.comfortable':
+      'Comfortable|Bequemlich|Confortable|Confortable|Comfortable|Confortável|Comfortabel|Wygodne|Удобный|Зручний|Rahat|مريح|נוח|راحت|सुविज़्ञतापूर्ण|快適|편안|舒适',
+    'settings.density.large':
+      'Large|Groß|Grand|Grande|Grande|Grande|Groot|Duży|Большой|Великий|Geniş|Bigger|גדול|بزرگ|महंगा|Groß|큰|大',
     'settings.learning_label':
+
       'Learn from my activity|Aus meiner Aktivität lernen|Apprendre de mon activité|Aprender de mi actividad|Impara dalla mia attività|Aprender com minha atividade|Leren van mijn activiteit|Ucz się na podstawie mojej aktywności|Учиться на моих действиях|Навчатися на моїх діях|Etkinliğimden öğren|التعلّم من نشاطي|למידה מהפעילות שלי|از فعالیت من یاد بگیر|मेरी गतिविधि से सीखें|自分の利用状況から学習する|내 활동에서 학습|根据我的活动学习',
     'settings.learning_hint':
       'Use your activity to personalize recommendations.|Deine Aktivität wird für persönliche Empfehlungen genutzt.|Utilisez votre activité pour personnaliser les recommandations.|Usa tu actividad para personalizar las recomendaciones.|Usa la tua attività per personalizzare i suggerimenti.|Use sua atividade para personalizar as recomendações.|Gebruik je activiteit om aanbevelingen te personaliseren.|Używaj swojej aktywności do personalizacji poleceń.|Использовать ваши действия для подбора рекомендаций.|Використовуйте свої дії для добору рекомендацій.|Önerileri kişiselleştirmek için etkinliğinizi kullanın.|استخدم نشاطك لتخصيص التوصيات.|שימוש בפעילות שלך להתאמה אישית של ההמלצות.|از فعالیت خود برای شخصی‌سازی پیشنهادها استفاده کنید.|सुझावों को वैयक्तिक बनाने के लिए अपनी गतिविधि का इस्तेमाल करें।|利用状況に基づいておすすめを調整します。|활동을 바탕으로 추천을 맞춤 설정합니다.|使用你的活动记录来个性化推荐。',
