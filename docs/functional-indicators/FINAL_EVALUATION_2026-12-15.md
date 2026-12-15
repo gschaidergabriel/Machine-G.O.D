@@ -80,3 +80,14 @@ It is still functional, not phenomenal. Most of the gain is the speaker reading 
 - Let the speaker voice the opinion organ's stance.
 - Run the world-off and broadcast-off ablations.
 - Repeat with more held-out prediction and counterfactual items.
+
+## 7. Addendum after the retest (same day)
+
+- Commits `1e01a81` and `6994311` were deployed to the VM (rollback `~/mgd/backups/patch-20261215-084144/ROLLBACK.sh`):
+  - the narrative now sits on the self-state header line;
+  - the "say you do not know" rule now applies only to Machine God's own state;
+  - world knowledge is allowed with an honest confidence;
+  - the opinion organ's stance may be voiced as such.
+- Gate G4 passed on the first try after the deploy. A spot check of B03 got "Canberra, 100 %" instead of the earlier refusal.
+- Calibration is not re-scored over the full instrument; this is one item. Opinion has not been rechecked.
+- All 10 gates in `~/mgd-cft/GATES.md` are met (`frank-gate done` rc 0).
