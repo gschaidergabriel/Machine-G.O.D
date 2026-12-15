@@ -1806,7 +1806,8 @@ document.getElementById("cb").onclick=async()=>{const b=document.getElementById(
 document.getElementById("sb").onclick=()=>{document.body.classList.toggle(innerWidth<=900?"so":"ns");setTimeout(()=>S[cur]&&S[cur].send&&S[cur].send(),50)};
 const TP=document.getElementById("time-pill");
 let tpState={active:false,lastObs:null,remain:0,eta:0,tickTimer:null,pollTimer:null,postTimer:null};
-function tpFormat(s){if(s<0)s=0;const m=Math.floor(s/60),sec=Math.floor(s%60);return m?`~${m} min ${sec} s left`:`~${sec} s left`}
+function tpDur(s){if(s<0)s=0;const m=Math.floor(s/60),sec=Math.floor(s%60);return m?`${m} min ${sec} s`:`${sec} s`}
+function tpFormat(s){return `~${tpDur(s)} left`}
 function tpDetail(d){if(!d||!d.basis)return"";const b=d.basis;return`Machine God's own estimate for this reply \u00b7 learned from ${b.n} past turns \u00b7 typical error x${b.typical_factor?b.typical_factor.toFixed(2):"?"}`}
 function tpRev(d){if(!d||d.revisions<=1)return"";return`revised ${d.revisions}x, last: ${d.last_reason||"?"}`}
 function tpBar(elapsed,remain){const tot=elapsed+remain;if(!tot)return 0;return Math.min(100,Math.max(0,(elapsed/tot)*100))}
@@ -1819,16 +1820,20 @@ function tpRender(d){
     const rev=tpRev(d);
     if(rev)html+=`<div class="rev">${rev}</div>`;
     html+=`<div class="bar"><i style="width:${tpBar(d.elapsed_s||0,rem)}%"></i></div>`;
-    if(d.overrun)html+=`<div class="overrun">taking longer than its estimate - new guess ~${tpFormat(rem)}</div>`;
+    if(d.overrun)html+=`<div class="overrun">taking longer than its estimate - new guess ~${tpDur(rem)} left</div>`;
     TP.innerHTML=html;
     tpState.remain=rem;tpState.eta=d.eta||0;tpState.lastObs=d;
+  }else if(tpState.doneUntil&&Date.now()<tpState.doneUntil){
+    return;
   }else if(tpState.lastObs&&tpState.remain>0){
-    const actual=Math.max(0,tpState.lastObs.elapsed_s||0);
-    const pred=tpState.lastObs.pred_s||0;
+    const L=d.last||{};
+    const actual=Math.max(0,L.actual_s!=null?L.actual_s:(tpState.lastObs.elapsed_s||0));
+    const pred=L.pred_s!=null?L.pred_s:(tpState.lastObs.pred_s||0);
+    tpState.remain=0;tpState.doneUntil=Date.now()+8000;
     TP.classList.add("on");
-    TP.innerHTML=`<div class="big">done in ${tpFormat(actual)} (estimated ${pred?tpFormat(pred):"?"})</div>`;
+    TP.innerHTML=`<div class="big">done in ${tpDur(actual)} (estimated ${pred?tpDur(pred):"?"})</div>`;
     if(tpState.postTimer)clearTimeout(tpState.postTimer);
-    tpState.postTimer=setTimeout(()=>{TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0},8000);
+    tpState.postTimer=setTimeout(()=>{TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0;tpState.doneUntil=0},8000);
   }else{
     TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0;
   }
@@ -1839,7 +1844,7 @@ function tpTick(){
   const big=TP.querySelector(".big");if(big)big.textContent=tpFormat(tpState.remain);
   const barI=TP.querySelector(".bar i");if(barI)barI.style.width=tpBar((tpState.lastObs?.elapsed_s||0)+1,tpState.remain)+"%";
   if(tpState.eta&&Date.now()/1000>=tpState.eta&&!tpState.lastObs?.overrun){
-    const ov=TP.querySelector(".overrun");if(!ov){const d=document.createElement("div");d.className="overrun";TP.appendChild(d)}TP.querySelector(".overrun").textContent="taking longer than its estimate - new guess ~"+tpFormat(tpState.remain);
+    const ov=TP.querySelector(".overrun");if(!ov){const d=document.createElement("div");d.className="overrun";TP.appendChild(d)}TP.querySelector(".overrun").textContent="taking longer than its estimate - new guess ~"+tpDur(tpState.remain)+" left";
   }
 }
 async function tpPoll(){
