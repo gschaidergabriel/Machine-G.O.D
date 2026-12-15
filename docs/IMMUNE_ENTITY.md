@@ -71,7 +71,7 @@ In the UI there is a mode "Claude Code + auto omnipool" with three variants: def
 - **P4 UI mode:** model group `claudecode` with the 3 variants through the host relay, plus the strategy ledger. Gate: each variant answers a chat round trip, and intelligence logs strategy + cost.
 
 ## Gabriel's decisions (2026-12-15)
-- Budget: small cap. At most 5 Claude Code escalations per day; free omnipool models first; every paid call is logged in budget_ledger.
+- Budget (Gabriel 2026-12-15, "NO CAP BUT AS LESS AS POSSIBLE"): no hard daily cap; Claude Code is the last rung after smallH and the omnipool coder, every paid call is logged in budget_ledger, and an optional `CLAUDE_CAP` file (a number) in the state dir restores a daily cap.
 - Start mode: shadow first. A playbook is armed once it has passed an injected-fault test (file `ARMED`). The brain rebuild has its own arm file (`ARMED_brain_rebuild`) because it deletes rows.
 - Order: P1 (outside + memory) first.
 

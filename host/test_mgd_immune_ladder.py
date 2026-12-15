@@ -68,8 +68,19 @@ def test_claude_is_the_last_step_and_costs_budget():
     assert q(d, "SELECT kind FROM budget_ledger") == [("claude",)]
 
 
-def test_budget_exhausted_stops_before_claude():
+def test_no_daily_cap_by_default_but_every_claude_call_is_ledgered():
+    # Spec change by Gabriel 2026-12-15 ("NO CAP BUT AS LESS AS POSSIBLE"): no hard cap; Claude stays the last rung.
     im, d, rid = mk()
+    for _ in range(20):
+        assert im.budget_take("claude", "earlier")
+    fx = FakeFixer(good={"claude"})
+    assert im.escalate(rid, fx) == "fixed"
+    assert q(d, "SELECT count(*) FROM budget_ledger WHERE kind='claude'")[0][0] == 21
+
+
+def test_optional_cap_file_still_stops_before_claude():
+    im, d, rid = mk()
+    open(os.path.join(d, "CLAUDE_CAP"), "w").write("5\n")
     for _ in range(5):
         im.budget_take("claude", "earlier")
     fx = FakeFixer(good={"claude"})

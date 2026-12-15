@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Host immune entity for Machine God. Stdlib only."""
-import http.server, json, os, sqlite3, subprocess, sys, threading, time, urllib.request
+import http.server, json, os, py_compile, re, sqlite3, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -140,12 +140,19 @@ class Immune:
             if self._should_skip_playbook(pb_id):
                 self._create_repair_request(pb_id)
 
+    def _claude_cap(self):
+        try:
+            return int(open(os.path.join(self.state_dir, "CLAUDE_CAP")).read().strip())
+        except (OSError, ValueError):
+            return None
+
     def budget_take(self, kind: str, why: str, worker: str = "host") -> bool:
         if kind != "claude": return True
         today_start = time.time() - (time.time() % 86400)
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            if conn.execute("SELECT count(*) FROM budget_ledger WHERE entity = ? AND kind = ? AND created_at >= ?", (ENTITY, kind, today_start)).fetchone()[0] >= 5:
+            cap = self._claude_cap()                # None = no cap (Gabriel 2026-12-15); Claude stays the last rung
+            if cap is not None and conn.execute("SELECT count(*) FROM budget_ledger WHERE entity = ? AND kind = ? AND created_at >= ?", (ENTITY, kind, today_start)).fetchone()[0] >= cap:
                 return False
             conn.execute("INSERT INTO budget_ledger (entity, worker, kind, why, created_at) VALUES (?, ?, ?, ?, ?)", (ENTITY, worker, kind, why, time.time()))
         return True
@@ -326,6 +333,176 @@ class RealEnv:
             else:
                 ok = ok and rc == 0
         return ok
+
+
+class RealFixer:
+    def __init__(self, repo: str, state_dir: str, dry: bool = False, ask=None, mgd_bin: Optional[str] = None):
+        self.repo = repo
+        self.state_dir = Path(state_dir).expanduser()
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.dry = dry
+        self.ask = ask
+        self.mgd_bin = mgd_bin or os.path.join(repo, "bin", "mgd")
+        self.planned: List[List[str]] = []
+        self.last_diagnosis = ""
+        self._worktrees: List[str] = []
+
+    def _post_omnipool(self, prompt: str) -> str:
+        url = "http://127.0.0.1:8799/v1/chat/completions"
+        data = json.dumps({"model": "omnipool-smallh", "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "X-Omnipool": "1"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                resp = json.loads(r.read().decode("utf-8"))
+                return resp.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+        except Exception:
+            return ""
+
+    def attempt(self, step: str, request: Dict[str, Any]):
+        req_id = request.get("id", 0)
+        symptom = request.get("symptom", "")
+        evidence = request.get("evidence", "")
+
+        if step == "smallh":
+            prompt = f"Symptom: {symptom}\nEvidence: {evidence}\nDiagnose the root cause concisely."
+            self.last_diagnosis = (self.ask or self._post_omnipool)(prompt)
+            return None
+
+        if step not in ("pool_code", "claude"):
+            return None
+
+        import time as _time
+        ts = int(_time.time() * 1000)
+        wt_name = f"req{req_id}-{step}-{ts}"
+        wt_path = str(self.state_dir / "work" / wt_name)
+        Path(wt_path).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", self.repo, "worktree", "add", "--detach", wt_path, "HEAD"], check=True, capture_output=True)
+        self._worktrees.append(wt_path)
+
+        diagnosis_part = f"\nPrevious diagnosis: {self.last_diagnosis}" if self.last_diagnosis else ""
+        task = (
+            f"Fix the root cause with the smallest change.\n"
+            f"Symptom: {symptom}\nEvidence: {evidence}{diagnosis_part}\n"
+            f"Add or update a test_<module>.py next to any changed guest/opt/mgd module.\n"
+            f"Never touch secrets/hooks/vault. Do not commit."
+        )
+
+        if step == "pool_code":
+            cmd = ["frank-agent", "-C", wt_path, task]
+        else:
+            cmd = ["claude", "-p", task, "--permission-mode", "acceptEdits"]
+
+        try:
+            subprocess.run(cmd, cwd=wt_path, timeout=1500, capture_output=True, text=True)
+        except Exception:
+            pass
+
+        status_out = subprocess.run(["git", "-C", wt_path, "status", "--porcelain"], capture_output=True, text=True).stdout
+        if not status_out.strip():
+            return None
+
+        changed, untracked = [], []
+        for line in status_out.splitlines():
+            if len(line) > 3:                       # porcelain: "XY path"
+                changed.append(line[3:])
+                if line[:2] == "??":
+                    untracked.append(line[3:])
+
+        diff_out = subprocess.run(["git", "-C", wt_path, "diff"], capture_output=True, text=True).stdout
+        for f in untracked:
+            try:
+                content = open(os.path.join(wt_path, f)).read()
+                diff_out += f"\n--- /dev/null\n+++ b/{f}\n@@ -0,0 +1,{len(content.splitlines())} @@\n"
+                for cl in content.splitlines():
+                    diff_out += f"+{cl}\n"
+            except Exception:
+                pass
+
+        return {"step": step, "wt": wt_path, "files": sorted(changed), "diff": diff_out}
+
+    def gate(self, fix: Optional[Dict[str, Any]]) -> bool:
+        if not fix:
+            return False
+        wt = fix.get("wt")
+        files = fix.get("files", [])
+        for f in files:
+            if f.endswith(".py"):
+                try:
+                    py_compile.compile(os.path.join(wt, f), doraise=True)
+                except Exception:
+                    return False
+        guest_files = [f for f in files if f.startswith("guest/opt/mgd/") and f.endswith(".py") and not f.startswith("guest/opt/mgd/test_")]
+        for f in guest_files:
+            mod_name = os.path.basename(f)[:-3]
+            test_file = f"test_{mod_name}.py"
+            test_path = os.path.join(wt, "guest/opt/mgd", test_file)
+            if not os.path.exists(test_path):
+                return False
+            try:
+                rc = subprocess.run(["python3", test_file], cwd=os.path.join(wt, "guest/opt/mgd"), timeout=300).returncode
+                if rc != 0:
+                    return False
+            except Exception:
+                return False
+        return True
+
+    def deploy(self, fix: Dict[str, Any]) -> Dict[str, str]:
+        if not (self.state_dir / "ARMED_deploy").exists():
+            raise RuntimeError("deploy needs ARMED_deploy")
+
+        wt = fix.get("wt")
+        files = fix.get("files", [])
+        guest_files = [f for f in files if f.startswith("guest/")]
+
+        patch_args = ["%s:/%s" % (os.path.join(wt, f), f[len("guest/"):]) for f in guest_files]
+        cmds = [[self.mgd_bin, "down"], ["python3", os.path.join(self.repo, "image", "patch_image.py")] + patch_args, [self.mgd_bin, "up"]]
+        self.planned.extend(cmds)
+        if self.dry:
+            return {"rollback": "dry"}
+
+        rollback_path = ""
+        for cmd in cmds:                            # only this deploy's commands; stop on the first failure
+            out = subprocess.run(cmd, timeout=600, capture_output=True, text=True)
+            m = re.search(r"rollback: (\S+)", out.stdout)
+            if m:
+                rollback_path = m.group(1)
+            if out.returncode != 0:
+                if rollback_path:                   # image already patched: undo before reporting
+                    self.rollback({"rollback": rollback_path})
+                raise RuntimeError("deploy step failed rc=%d: %s" % (out.returncode, " ".join(cmd[:2])))
+        if not rollback_path:
+            raise RuntimeError("patch_image reported no rollback path")
+        return {"rollback": rollback_path}
+
+    def rollback(self, handle: Dict[str, str]):
+        rb = handle.get("rollback", "")
+        if self.dry or rb == "dry":
+            return
+        if not rb or not os.path.isfile(rb):
+            raise RuntimeError("no rollback script: %r" % rb)
+        cmds = [[self.mgd_bin, "down"], ["bash", rb], [self.mgd_bin, "up"]]
+        self.planned.extend(cmds)
+        for cmd in cmds:
+            subprocess.run(cmd, timeout=600)
+
+    def check(self, request: Dict[str, Any]) -> bool:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8861/health", timeout=5) as r:
+                return r.status == 200
+        except Exception:
+            return False
+
+    def cleanup(self):
+        for wt in self._worktrees:
+            try:
+                subprocess.run(["git", "-C", self.repo, "worktree", "remove", "--force", wt], capture_output=True)
+            except Exception:
+                pass
+        try:
+            subprocess.run(["git", "-C", self.repo, "worktree", "prune"], capture_output=True)
+        except Exception:
+            pass
+        self._worktrees.clear()
 
 
 _MAX_BODY = 65536
