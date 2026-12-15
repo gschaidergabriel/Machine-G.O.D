@@ -8,6 +8,7 @@ BOOTSTRAP_BOUNDS = {"fehler": 4, "artikel_suchtext": 8, "durable_memory": 7}
 OWN_TABLES = {"pulse_meta", "pulse_epoch", "pulse_beat", "pulse_event", "pulse_beat_hour", "pulse_link", "dopamine_state", "f2_meinung", "grf_reading"}
 ENTITY = "mg-immune"
 OPEN = ("planned", "held", "needs_arm")
+LADDER = ("smallh", "pool_code", "claude")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MGD_BIN_DEFAULT = os.path.join(HERE, "..", "bin", "mgd")
@@ -143,10 +144,72 @@ class Immune:
         if kind != "claude": return True
         today_start = time.time() - (time.time() % 86400)
         with sqlite3.connect(self.db_path) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             if conn.execute("SELECT count(*) FROM budget_ledger WHERE entity = ? AND kind = ? AND created_at >= ?", (ENTITY, kind, today_start)).fetchone()[0] >= 5:
                 return False
             conn.execute("INSERT INTO budget_ledger (entity, worker, kind, why, created_at) VALUES (?, ?, ?, ?, ?)", (ENTITY, worker, kind, why, time.time()))
         return True
+
+    def escalate(self, request_id: int, fixer) -> str:
+        with sqlite3.connect(self.db_path) as conn:
+            row = conn.execute("SELECT state FROM repair_requests WHERE id = ?", (request_id,)).fetchone()
+        if not row:
+            return "not_found"
+        if row[0] == "closed":
+            return "closed"
+
+        mode = self._mode()
+        if mode == "off":
+            return "off"
+        if mode == "hold":
+            return "held"
+        if mode == "shadow":
+            self._incident(f"request:{request_id}", "planned")
+            return "planned"
+
+        with sqlite3.connect(self.db_path) as conn:
+            req_row = conn.execute("SELECT entity, worker, playbook, symptom, evidence, priority FROM repair_requests WHERE id = ?", (request_id,)).fetchone()
+        if not req_row:
+            return "not_found"
+        request_dict = {"id": request_id, "entity": req_row[0], "worker": req_row[1], "playbook": req_row[2], "symptom": req_row[3], "evidence": req_row[4], "priority": req_row[5]}
+
+        playbook = f"request:{request_id}"
+        for step in LADDER:
+            if step == "claude" and not self.budget_take("claude", f"request {request_id}"):
+                return "budget_exhausted"
+
+            try:
+                fix = fixer.attempt(step, request_dict)
+            except Exception as exc:   # a crashing worker is a step without a fix, not the end of the ladder
+                fix = None
+                self._log_attempt(playbook, {"kind": "attempt", "error": str(exc)[:300]}, "error", worker=step)
+            if fix is None:
+                self._log_attempt(playbook, {"kind": "attempt"}, "no_fix", worker=step)
+                continue
+
+            if not fixer.gate(fix):
+                self._log_attempt(playbook, {"kind": "gate"}, "gate_failed", worker=step)
+                continue
+
+            handle = None
+            try:
+                handle = fixer.deploy(fix)
+                healthy = fixer.check(request_dict)
+            except Exception as exc:
+                healthy = False
+                self._log_attempt(playbook, {"kind": "deploy", "error": str(exc)[:300]}, "error", worker=step)
+            if healthy:
+                self._log_attempt(playbook, {"kind": "deploy"}, "fixed", worker=step)
+                self.close_request(request_id, f"fixed by {step}", worker=step)
+                return "fixed"
+            else:
+                if handle is not None:
+                    fixer.rollback(handle)
+                self._log_attempt(playbook, {"kind": "rollback"}, "rolled_back", worker=step)
+                self._incident(playbook, "rolled_back", worker=step)
+                continue
+
+        return "failed"
 
     def report_fault(self, symptom: str, evidence: str, priority: int, worker: str = "frankenstein") -> int:
         with sqlite3.connect(self.db_path) as conn:
