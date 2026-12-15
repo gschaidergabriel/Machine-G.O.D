@@ -1,0 +1,12 @@
+[Unit]
+Description=Machine God immune entity, host side (shadow unless ~/mgd/immune/ARMED; AUS stops it)
+
+[Service]
+ExecStart=/usr/bin/python3 %h/mgd-immune-wt/host/mgd_immune_host.py run
+Environment=MGD_IMMUNE_HOST_DIR=%h/mgd/immune
+Nice=10
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
