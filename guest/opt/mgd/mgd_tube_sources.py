@@ -54,6 +54,29 @@ def parse_m3u(text: str) -> list[dict[str, str]]:
     return channels
 
 
+# home-page search terms per UI language: music, technology, science, gaming, news, documentary
+HOME_TERMS = {
+    "en": ["music", "technology", "science", "gaming", "news", "documentary"],
+    "de": ["Musik", "Technik", "Wissenschaft", "Gaming deutsch", "Nachrichten", "Dokumentation"],
+    "fr": ["musique", "technologie", "science", "jeux vidéo", "actualités", "documentaire"],
+    "es": ["música", "tecnología", "ciencia", "videojuegos", "noticias", "documental"],
+    "it": ["musica", "tecnologia", "scienza", "videogiochi", "notizie", "documentario"],
+    "pt": ["música", "tecnologia", "ciência", "jogos", "notícias", "documentário"],
+    "nl": ["muziek", "technologie", "wetenschap", "gaming", "nieuws", "documentaire"],
+    "pl": ["muzyka", "technologia", "nauka", "gry", "wiadomości", "dokument"],
+    "ru": ["музыка", "технологии", "наука", "игры", "новости", "документальный фильм"],
+    "uk": ["музика", "технології", "наука", "ігри", "новини", "документальний фільм"],
+    "tr": ["müzik", "teknoloji", "bilim", "oyun", "haberler", "belgesel"],
+    "ar": ["موسيقى", "تكنولوجيا", "علوم", "ألعاب", "أخبار", "وثائقي"],
+    "he": ["מוזיקה", "טכנולוגיה", "מדע", "משחקים", "חדשות", "דוקומנטרי"],
+    "fa": ["موسیقی", "فناوری", "علم", "بازی", "اخبار", "مستند"],
+    "hi": ["संगीत", "तकनीक", "विज्ञान", "गेमिंग", "समाचार", "वृत्तचित्र"],
+    "ja": ["音楽", "テクノロジー", "科学", "ゲーム", "ニュース", "ドキュメンタリー"],
+    "ko": ["음악", "기술", "과학", "게임", "뉴스", "다큐멘터리"],
+    "zh": ["音乐", "科技", "科学", "游戏", "新闻", "纪录片"],
+}
+
+
 class Sources:
     def __init__(
         self,
@@ -430,9 +453,7 @@ class Sources:
         return results
 
     def home_seed(self, langs: tuple[str, ...] = ()) -> list[dict]:
-        queries = ["music", "technology", "science", "gaming", "news", "documentary"]
-        if langs:
-            queries = [f"{q} {langs[0]}" for q in queries]
+        queries = HOME_TERMS.get(langs[0] if langs else "en") or HOME_TERMS["en"]
         all_items = []
         for q in queries:
             all_items.extend(self.search_all(q, langs, timeout=3.0))

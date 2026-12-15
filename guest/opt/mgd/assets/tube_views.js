@@ -128,7 +128,8 @@
   }
 
   async function load(target, url, list, render = fill){
-    const key = 'tube:c:' + url;
+    let lg = ''; try { lg = JSON.parse(localStorage.getItem('tube:lang')).content.join(); } catch(e) {}
+    const key = 'tube:c:' + url + '|' + lg;
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch(e) {}
     if(cached && cached.length) render(target, cached, list); // instant paint from the last visit, refreshed below

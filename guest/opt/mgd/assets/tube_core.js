@@ -13,6 +13,10 @@
 
   async function api(path, opts={}){
     path = path.replace(/^\/tube(?=\/)/, '');
+    if(!opts.method && /^\/(home|search|recs)(\?|$)/.test(path) && !/[?&]lang=/.test(path)){
+      const ls = (LANG.content || []).map(c => 'lang=' + encodeURIComponent(c)).join('&');
+      if(ls) path += (path.includes('?') ? '&' : '?') + ls;
+    }
     const res = await fetch(API_BASE + '/tube' + path, { headers: HEADERS, ...opts });
     if(!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
@@ -175,7 +179,7 @@
 
     const UI_LANGS = 'en de fr es it pt nl pl ru uk tr ar he fa hi ja ko zh'.split(' ');
     const langPanel = el('div', { id: 'tube-lang-panel', class: 'tube-lang-panel hidden' }, [
-      el('select', { id: 'tube-ui-quick', class: 'tube-lang-filter', 'aria-label': EntityTube.t('lang.label'), onchange: e=>{ LANG.ui = e.target.value; saveLang(); location.reload(); } },
+      el('select', { id: 'tube-ui-quick', class: 'tube-lang-filter', 'aria-label': EntityTube.t('lang.label'), onchange: e=>{ LANG.ui = e.target.value; LANG.content = [e.target.value]; saveLang(); location.reload(); } },
         UI_LANGS.map(c=>{ const l = (window.TUBE_LANGS || []).find(x=>x.code===c); return el('option', { value: c, selected: LANG.ui===c }, [l ? l.native + ' (' + l.en + ')' : c]); })),
       el('input', { type: 'text', id: 'tube-lang-filter', placeholder: EntityTube.t('lang.filter'), class: 'tube-lang-filter', oninput: ()=>renderLangList() }),
       el('div', { id: 'tube-lang-list', class: 'tube-lang-list' })
@@ -191,7 +195,7 @@
         const uiSel = LANG.ui === l.code;
         const contSel = LANG.content.includes(l.code);
         const row = el('label', { class: 'tube-lang-row' + (uiSel?' ui-sel':'') + (contSel?' cont-sel':'') }, [
-          el('input', { type: 'radio', name: 'tube-ui-lang', value: l.code, checked: uiSel, onchange: ()=>{ LANG.ui=l.code; saveLang(); location.reload(); } }),
+          el('input', { type: 'radio', name: 'tube-ui-lang', value: l.code, checked: uiSel, onchange: ()=>{ LANG.ui=l.code; LANG.content=[l.code]; saveLang(); location.reload(); } }),
           el('input', { type: 'checkbox', class: 'tube-lang-cont', value: l.code, checked: contSel, onchange: e=>{ if(e.target.checked){ if(LANG.content.length<10) LANG.content.push(l.code); else e.target.checked=false; } else LANG.content=LANG.content.filter(c=>c!==l.code); saveLang(); updateLangUI(); } }),
           el('span', { class: 'tube-lang-name' }, [l.en + ' (' + l.native + ')']),
           l.rtl ? el('span', { class: 'tube-lang-rtl' }, ['RTL']) : null
