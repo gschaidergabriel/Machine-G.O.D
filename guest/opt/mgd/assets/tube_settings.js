@@ -130,6 +130,7 @@
       const language = languages.find(item => item.code === code);
       return language ? language.en + ' (' + language.native + ')' : code;
     };
+    const prefs = window.EntityTube?.prefs;
 
     function render() {
       const selected = settings.langs || [];
@@ -162,9 +163,28 @@
           save({ onion_enabled: enabled });
         });
 
+      // Appearance group (local prefs, no server save)
+      const preview = prefs ? checkbox(label('settings.preview', 'Play a muted preview when hovering a video'),
+        prefs.get('preview'), event => { prefs.set('preview', event.target.checked); window.EntityTube.ux?.apply(); })
+        : hint(label('settings.preview', 'Play a muted preview when hovering a video'));
+      const glow = prefs ? checkbox(label('settings.glow', 'Glow effect on hover'),
+        prefs.get('glow'), event => { prefs.set('glow', event.target.checked); window.EntityTube.ux?.apply(); })
+        : hint(label('settings.glow', 'Glow effect on hover'));
+      const density = prefs ? el('select', {
+        onchange: event => { prefs.set('density', event.target.value); window.EntityTube.ux?.apply(); }
+      }, [
+        el('option', { value: 'compact' }, [label('settings.density.compact', 'Compact')]),
+        el('option', { value: 'comfortable' }, [label('settings.density.comfortable', 'Comfortable')]),
+        el('option', { value: 'large' }, [label('settings.density.large', 'Large')])
+      ]) : hint(label('settings.density', 'Density'));
+      if (prefs) density.value = prefs.get('density');
+
       content.textContent = '';
       container.firstChild.textContent = label('nav.settings', 'Settings');
       content.append(
+        group(label('settings.appearance', 'Appearance'), [
+          preview, glow, el('label', { class: 'tube-form-row' }, [label('settings.density', 'Density'), ' ', density])
+        ]),
         group(label('settings.content_langs', 'Content languages'), [
           hint(label('settings.content_langs_hint', 'Select up to 10 languages.', { max: maxLanguages })), grid
         ]),

@@ -7,13 +7,17 @@ ASSETS_DIR = Path(__file__).with_name("assets")
 ASSET_FILES = [
     "tube_langs.js",
     "tube_i18n.js",
+    "tube_i18n_ux.js",
     "tube_core.js",
     "tube_views.js",
     "tube_lib.js",
     "tube_watch.js",
     "tube_settings.js",
+    "tube_preview.js",
+    "tube_ux.js",
     "tube_cards.js",
     "tube.css",
+    "tube_ux.css",
 ]
 
 def _read_asset(name: str) -> str:
@@ -24,13 +28,19 @@ def _read_asset(name: str) -> str:
         return ""
 
 # Build concatenated assets (CSS first, then JS in dependency order)
-CSS = _read_asset("tube.css")
+CSS = _read_asset("tube.css") + "\n" + _read_asset("tube_ux.css")
 JS_PARTS = [_read_asset(n) for n in ASSET_FILES if n.endswith(".js")]
 COMBINED_JS = "\n".join(js for js in JS_PARTS if js)
 COMBINED_JS += """
 (function(){var t=document.querySelector('.tab[data-t="tube"]'),p=document.getElementById('p-tube');if(!t||!p)return;var done=false;
 t.onclick=function(){if(typeof act==="function")act("tube");else{document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===t)});document.querySelectorAll(".pane").forEach(function(x){x.classList.toggle("on",x===p)});}
-if(!done&&window.EntityTube){done=true;window.EntityTube.init(p);}};})();
+if(!done){done=true;var H=location.protocol+"//entitytube.localhost:8872/";
+var bar=document.createElement("div");bar.style.cssText="display:flex;align-items:center;gap:10px;padding:6px 12px;background:#111;border-bottom:1px solid #c81e28;color:#eee;font:13px sans-serif";
+bar.innerHTML='<b style="color:#ff2d37">EntityTube</b><span style="flex:1;opacity:.6">'+H+'</span>';
+var b=document.createElement("button");b.textContent="Go to browser ↗";b.style.cssText="background:#c81e28;color:#fff;border:0;padding:6px 14px;cursor:pointer";
+b.onclick=function(){fetch(location.protocol+"//"+location.hostname+":8872/tube/open-browser",{method:"POST",headers:{"X-MGD":"1","Content-Type":"application/json"},body:"{}"}).then(function(r){if(!r.ok)throw 0}).catch(function(){window.open(H,"_blank")})};
+bar.appendChild(b);var f=document.createElement("iframe");f.src=H;f.style.cssText="flex:1;border:0;width:100%;background:#000";f.allow="autoplay;fullscreen";
+p.appendChild(bar);p.appendChild(f);}};})();
 """
 
 TAB_MARKER = '<div class="tab" data-t="tube">EntityTube</div>'

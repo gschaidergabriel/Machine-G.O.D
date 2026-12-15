@@ -20,11 +20,13 @@ from mgd_tube_media import StreamProxy
 from mgd_tube_vlc import Vlc
 from mgd_tube_get import GetHandler, handle_get
 from mgd_tube_post import PostHandler, handle_post
+import mgd_tube_host as host
 
 MAX_BODY_SIZE = 1024 * 1024  # 1 MB
 ALLOWED_ORIGIN_RE = re.compile(r"^http://(127\.0\.0\.1|localhost):\d+$")
 
 NO_AUTH_PATHS = {"/tube/thumb", "/tube/stream"}
+NO_AUTH_EXACT = {"/", "/index.html"}
 
 
 class App:
@@ -95,7 +97,7 @@ class EntityTubeHandler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
 
     def _check_auth(self, path: str) -> bool:
-        if any(path.startswith(p) for p in NO_AUTH_PATHS) and self.command == "GET":
+        if self.command == "GET" and (path in NO_AUTH_EXACT or any(path.startswith(p) for p in NO_AUTH_PATHS)):
             return True
         return self.headers.get("X-MGD") == "1"
 
@@ -150,6 +152,18 @@ class EntityTubeHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if self.command == "GET" and path in NO_AUTH_EXACT:
+                self._send_bytes(200, "text/html; charset=utf-8", host.page())
+                return
+            if self.command == "POST" and path == "/tube/open-browser":
+                import subprocess
+                subprocess.Popen(["xdg-open", host.URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                self._send_json(200, {"opened": host.URL})
+                return
+            if self.command == "POST" and path == "/tube/startpage":
+                (self.app.data_dir / "startpage.yes").write_text("1")
+                self._send_json(200, host.apply(self.app.data_dir))
+                return
             if self.command == "GET":
                 status, ctype, body = handle_get(self.app, path, query)
                 if path == "/tube/stream" and status == 200:
@@ -198,6 +212,7 @@ def main() -> None:
     app = App(data_dir, ytdlp_bin, vlc_bin)
     EntityTubeHandler.app = app
 
+    host.start_watcher(data_dir)
     server = ThreadingHTTPServer(("127.0.0.1", port), EntityTubeHandler)
     print(f"EntityTube server listening on 127.0.0.1:{port}", file=sys.stderr)
     try:
