@@ -3,7 +3,7 @@
 
 Two loopback ports:
   user port  (default 8869): the Machine God page in the user's browser. Full control, incl. /android/approve.
-  agent port (default 8874): reached by the in-VM agent through guestfwd. No approve, no prompt answers, no forced phone start.
+  agent port (default 8876): reached by the in-VM agent through guestfwd. No approve, no prompt answers, no forced phone start.
 Nothing is downloaded before the user clicks Approve on the user port.
 
   python3 sync/mgd_android.py serve [USER_PORT [AGENT_PORT]]
@@ -18,6 +18,7 @@ from mgd_android_core import Workstation, default_sink  # noqa: E402
 
 USER_ONLY = {"/android/approve", "/android/prompt/dismiss"}
 GUI_PORT = os.environ.get("MGD_GUI_PORT", "8861")
+DESK_PORT = os.environ.get("MGD_DESK_PORT", "8874")   # the Desk page (127.0.0.1:8874) embeds the workstation page
 
 
 def routes(ws, mode):
@@ -75,7 +76,7 @@ def routes(ws, mode):
 
 def make_handler(ws, mode, port):
     get_routes, post_routes = routes(ws, mode)
-    origins = {f"http://127.0.0.1:{GUI_PORT}", f"http://localhost:{GUI_PORT}"}
+    origins = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (GUI_PORT, DESK_PORT)}
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
@@ -158,7 +159,7 @@ def main(argv):
         print(__doc__)
         return 2
     up = int(argv[2]) if len(argv) > 2 else int(os.environ.get("MGD_ANDROID_PORT", 8869))
-    ap = int(argv[3]) if len(argv) > 3 else int(os.environ.get("MGD_ANDROID_AGENT_PORT", 8874))
+    ap = int(argv[3]) if len(argv) > 3 else int(os.environ.get("MGD_ANDROID_AGENT_PORT", 8876))
     try:
         sink = default_sink() if not os.environ.get("MGD_ANDROID_NO_WELT_DB") else None
     except Exception as e:

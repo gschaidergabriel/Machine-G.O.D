@@ -17,9 +17,24 @@ new Function(js); // syntaktisch ladbar
 var texts = [{ v: 'Stream', p: { tagName: 'DIV', closest: function () { return null; }, matches: function () { return false; } } }];
 var doc = { documentElement: { setAttribute: function () {} }, body: null, createTreeWalker: function () { return { nextNode: function () { return null; } }; }, addEventListener: function () {} };
 var ctx = { window: {}, document: doc, localStorage: { getItem: function () { return null; } }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, requestAnimationFrame: function (f) { f(); }, MutationObserver: function () { this.observe = function () {}; } };
-var run = new Function('window', 'document', 'localStorage', 'NodeFilter', 'requestAnimationFrame', 'MutationObserver', js + '\nreturn window.MGVocab;');
-var V = run(ctx.window, doc, ctx.localStorage, ctx.NodeFilter, ctx.requestAnimationFrame, ctx.MutationObserver);
+var run = new Function('window', 'document', 'localStorage', 'NodeFilter', 'requestAnimationFrame', 'MutationObserver', 'location', js + '\nreturn window.MGVocab;');
+var V = run(ctx.window, doc, ctx.localStorage, ctx.NodeFilter, ctx.requestAnimationFrame, ctx.MutationObserver, { hash: '' });
 assert.strictEqual(V.rewrite('Stream', 'de'), 'Loop'); assert.strictEqual(V.rewrite('Settings', 'de'), 'Einstellungen');
+// Modulmodus: /classic/#mod=studio|android blendet die Huelle aus und oeffnet die Seite; ohne Hash passiert nichts
+(function () {
+  var added = [], opened = 0, d2 = { documentElement: { setAttribute: function () {}, classList: { add: function () { added.push([].slice.call(arguments).join(' ')); } } }, body: {}, head: { appendChild: function () {} }, createElement: function () { return {}; }, createTreeWalker: doc.createTreeWalker, addEventListener: function () {}, querySelector: function () { return null; }, getElementById: function () { return {}; } };
+  var win = { mgdStudio: { open: function () { opened++; } } };
+  var r2 = new Function('window', 'document', 'localStorage', 'NodeFilter', 'requestAnimationFrame', 'MutationObserver', 'location', 'setTimeout', js);
+  r2(win, d2, ctx.localStorage, ctx.NodeFilter, ctx.requestAnimationFrame, ctx.MutationObserver, { hash: '#mod=studio' }, function (f) { f(); });
+  assert(added.join('|').indexOf('mgmod') >= 0 && added.join('|').indexOf('mgmod-studio') >= 0, 'Modulmodus setzt mgmod-Klassen'); assert.strictEqual(opened, 1, 'Studio wird geoeffnet');
+  added = []; opened = 0; r2(win, d2, ctx.localStorage, ctx.NodeFilter, ctx.requestAnimationFrame, ctx.MutationObserver, { hash: '' }, function (f) { f(); });
+  assert.strictEqual(added.length, 0); assert.strictEqual(opened, 0, 'ohne Hash kein Modulmodus');
+})();
+// Desk: Modul-Ansichten (Bildstudio/Omnisearchy/EntityTube/Android) haben eine Buehne und eine Schienenansicht
+['id="wk"', 'id="wkBody"', 'body.wk-open .wk{display:block}'].forEach(function (k) { assert(html.indexOf(k) >= 0, 'Buehne: ' + k); });
+['nav_search', 'nav_tube', 'nav_android', "kind: 'mod'", '/classic/#mod=studio', '/classic/#mod=android', ':8872/'].forEach(function (k) { assert(html.indexOf(k) >= 0, 'Ansicht: ' + k); });
+assert(!/id: 'img'[^\n]*kind: 'classic'/.test(html), 'Bildstudio ist keine schmale Konsole mehr');
+assert(fs.existsSync(path.join(__dirname, '..', 'skin', 'android.js')) && /mgdAndroid/.test(fs.readFileSync(path.join(__dirname, '..', 'skin', 'android.js'), 'utf8')), 'Android-Seite im Skin, exportiert open');
 // Reduced-Motion-Schutz bleibt
 assert(/prefers-reduced-motion:reduce/.test(html) && /prefers-reduced-motion:reduce/.test(css));
 // Kontrast (WCAG): Text auf dem Grund, gedaempfter Text, Link und Akzent-Rot muessen lesbar bleiben

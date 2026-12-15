@@ -16,7 +16,7 @@
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Anhänge kommen bald', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_android: 'Android-Werkbank', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
@@ -28,7 +28,7 @@
       set_theme: 'Design', dusk: 'Dämmerung', dark: 'Dunkel', set_lang: 'Sprache', set_banner: 'Banner', banner_show: 'Anzeigen', set_classic: 'Klassische Konsole', open: 'Öffnen', set_clear: 'Lokale Sitzungen', clear: 'Alle löschen',
       pal_title: 'Befehlspalette', pal_ph: 'Suchen oder Befehl eingeben …', pal_empty: 'Nichts gefunden', pal_recent: 'Zuletzt', pal_foot: '↑↓ wählen · Enter ausführen · Esc schließen', g_sess: 'Sitzung', g_view: 'Ansicht', g_act: 'Aktion',
       a_new: 'Neuer Chat', a_theme: 'Design wechseln (Dunkel/Dämmerung)', a_drawer: 'Seitenfenster ein/aus', a_stop: 'Lauf stoppen', a_export: 'Sitzung exportieren (Markdown)', a_keys: 'Tastenkürzel anzeigen', a_lang: 'Sprache wechseln (Deutsch/English)', a_banner: 'Banner ein/aus', a_pin: 'Seitenleiste fixieren', a_delete: 'Aktuelle Sitzung löschen', a_focus: 'Zum Eingabefeld springen',
-      exported: 'Exportiert', k_palette: 'Befehlspalette', k_focus: 'Eingabefeld fokussieren', k_send: 'Senden', k_nl: 'Neue Zeile', k_new: 'Neue Sitzung', k_rail: 'Ansicht 1 bis 7 (Chat, Dateien, Bildstudio, Geräte, Gehirn, Terminal, Einstellungen)', k_pin: 'Seitenleiste fixieren', k_drawer: 'Seitenfenster ein/aus', k_stop: 'Schließen / Lauf stoppen', k_keys: 'Diese Übersicht',
+      exported: 'Exportiert', k_palette: 'Befehlspalette', k_focus: 'Eingabefeld fokussieren', k_send: 'Senden', k_nl: 'Neue Zeile', k_new: 'Neue Sitzung', k_rail: 'Ansicht 1 bis 9 (Chat, Dateien, Bildstudio, Omnisearchy, EntityTube, Android-Werkbank, Geräte, Gehirn, Loop)', k_pin: 'Seitenleiste fixieren', k_drawer: 'Seitenfenster ein/aus', k_stop: 'Schließen / Lauf stoppen', k_keys: 'Diese Übersicht',
       nm_title: 'Name und Identität', nm_origin: 'Herkunft', nm_meaning: 'Bedeutung', nm_self: 'So sieht er sich selbst', nm_id: 'Entitäts-ID', nm_copy_id: 'ID kopieren', nm_alias: 'Hört auf', nm_since: 'Gewählt seit', nm_badge: 'Name von Machine God', nm_lang: 'Sprache der Bedeutung',
       tab_enc: 'Begegnungen', enc_last: 'zuletzt gesehen', enc_msgs: 'Nachrichten', enc_back: 'Zurück', enc_events: 'Verlauf', enc_first: 'erstmals', enc_err: 'Profil nicht verfügbar: ', a_name: 'Name anzeigen', a_enc: 'Begegnungen'
     },
@@ -38,7 +38,7 @@
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attachments are coming soon', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_android: 'Android Workbench', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
@@ -50,7 +50,7 @@
       set_theme: 'Theme', dusk: 'Dusk', dark: 'Dark', set_lang: 'Language', set_banner: 'Banner', banner_show: 'Show', set_classic: 'Classic console', open: 'Open', set_clear: 'Local sessions', clear: 'Delete all',
       pal_title: 'Command palette', pal_ph: 'Search or type a command …', pal_empty: 'Nothing found', pal_recent: 'Recent', pal_foot: '↑↓ select · Enter run · Esc close', g_sess: 'Session', g_view: 'View', g_act: 'Action',
       a_new: 'New chat', a_theme: 'Toggle theme (dark/dusk)', a_drawer: 'Toggle side panel', a_stop: 'Stop run', a_export: 'Export session (Markdown)', a_keys: 'Show keyboard shortcuts', a_lang: 'Switch language (Deutsch/English)', a_banner: 'Toggle banner', a_pin: 'Pin sidebar', a_delete: 'Delete current session', a_focus: 'Focus the composer',
-      exported: 'Exported', k_palette: 'Command palette', k_focus: 'Focus the composer', k_send: 'Send', k_nl: 'New line', k_new: 'New session', k_rail: 'View 1 to 7 (Chat, Files, Image Studio, Devices, Brain, Terminal, Settings)', k_pin: 'Pin sidebar', k_drawer: 'Toggle side panel', k_stop: 'Close / stop run', k_keys: 'This overview',
+      exported: 'Exported', k_palette: 'Command palette', k_focus: 'Focus the composer', k_send: 'Send', k_nl: 'New line', k_new: 'New session', k_rail: 'View 1 to 9 (Chat, Files, Image Studio, Omnisearchy, EntityTube, Android Workbench, Devices, Brain, Loop)', k_pin: 'Pin sidebar', k_drawer: 'Toggle side panel', k_stop: 'Close / stop run', k_keys: 'This overview',
       nm_title: 'Name and identity', nm_origin: 'Origin', nm_meaning: 'Meaning', nm_self: 'How he sees himself', nm_id: 'Entity id', nm_copy_id: 'Copy id', nm_alias: 'Answers to', nm_since: 'Chosen since', nm_badge: 'Name of Machine God', nm_lang: 'Language of the meaning',
       tab_enc: 'Encounters', enc_last: 'last seen', enc_msgs: 'messages', enc_back: 'Back', enc_events: 'Timeline', enc_first: 'first seen', enc_err: 'Profile unavailable: ', a_name: 'Show name', a_enc: 'Encounters'
     }
@@ -92,6 +92,8 @@
     terminal: '<rect class="f" x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 10.2l3 2.4-3 2.4"/><path class="a a-blink" d="M12.5 15H17"/>',
     settings: '<path d="M4 7h7.8M18.2 7H20M4 17h1.8M12.2 17H20"/><circle class="f a a-slide" style="--dx:-2.5px" cx="15" cy="7" r="2.6"/><circle class="f a a-slide" style="--dx:2.5px" cx="9" cy="17" r="2.6"/>',
     search: '<circle class="f" cx="11" cy="11" r="6.2"/><path stroke-width="2.2" d="M20 20l-4.3-4.3"/><path class="a a-pulse" stroke-width="1.5" d="M8.2 10.4a3 3 0 0 1 2.2-2.2"/>',
+    tube: '<rect class="f" x="3" y="5.5" width="18" height="13" rx="4"/><path class="a a-pulse" d="M10.2 9.4v5.2l4.6-2.6z"/>',
+    android: '<rect class="f" x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M10.6 5.6h2.8"/><circle class="a a-pulse" cx="12" cy="18" r=".9"/>',
     send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     theme: '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     drawer: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/>',
@@ -100,7 +102,7 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], android: ['#5cf0a0', '#3ddcff'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -184,7 +186,10 @@
   var VIEWS = [
     { id: 'chat', icon: 'chat', k: 'nav_chat', kind: 'chat', kw: 'chat gespräch unterhaltung' },
     { id: 'files', icon: 'files', k: 'nav_files', kind: 'classic', kw: 'files dateien ordner' },
-    { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'classic', kw: 'image studio bild' },
+    { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'mod', kw: 'image studio bild photoshop ki bearbeiten', src: function () { return '/classic/#mod=studio'; } },
+    { id: 'search', icon: 'search', k: 'nav_search', kind: 'mod', kw: 'omnisearchy suche search google web', native: true },
+    { id: 'tube', icon: 'tube', k: 'nav_tube', kind: 'mod', kw: 'entitytube video tube youtube', src: function () { return location.protocol + '//' + location.hostname + ':8872/'; } },
+    { id: 'android', icon: 'android', k: 'nav_android', kind: 'mod', kw: 'android werkbank workbench phone handy app entwickler', src: function () { return '/classic/#mod=android'; } },
     { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'classic', kw: 'devices geräte handy' },
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
@@ -197,8 +202,8 @@
     VIEWS.forEach(function (v, i) {
       var b = el('button', 'rn fx'); b.type = 'button'; b.setAttribute('data-view', v.id);
       var ric = el('span', 'ric mag'), ig = icon(v.icon, 24); ric.appendChild(ig); b.appendChild(ric); b.style.setProperty('--g1', ig.style.getPropertyValue('--g1')); b.style.setProperty('--g2', ig.style.getPropertyValue('--g2'));
-      b.appendChild(el('span', 'rl', t(v.k))); b.appendChild(el('kbd', null, 'Alt ' + (i + 1)));
-      b.title = t(v.k) + ' (Alt+' + (i + 1) + ')'; b.setAttribute('aria-label', t(v.k));
+      b.appendChild(el('span', 'rl', t(v.k))); if (i < 9) b.appendChild(el('kbd', null, 'Alt ' + (i + 1)));
+      b.title = t(v.k) + (i < 9 ? ' (Alt+' + (i + 1) + ')' : ''); b.setAttribute('aria-label', t(v.k));
       b.onclick = function () { openView(v.id); };
       nav.appendChild(b);
     });
@@ -211,12 +216,35 @@
     var v = VIEWS.filter(function (x) { return x.id === id; })[0]; if (!v) return;
     body.classList.remove('rail-open');
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#rail')) document.activeElement.blur();
-    if (v.kind === 'chat') { view = 'chat'; closeDrawer(); $('#inp').focus(); markRail(); return; }
+    if (v.kind === 'chat') { closeMod(); view = 'chat'; closeDrawer(); $('#inp').focus(); markRail(); return; }
     view = id;
+    if (v.kind === 'mod') { closeDrawerQuiet(); openMod(v); markRail(); return; }
+    closeMod();
     if (v.kind === 'tab') openDrawer(v.tab);
     else { conLabel = v.k; $('#conLbl').textContent = t('classic_view', t(v.k)); openDrawer('con'); }
     markRail();
   }
+
+  /* ---------- Modul-Ansichten: ganze Buehne statt schmaler Konsole (Bildstudio, Omnisearchy, EntityTube, Android-Werkbank) ---------- */
+  var modCache = {};
+  function closeDrawerQuiet() { if (drawerOpen()) { body.classList.remove('rp-open'); var d = $('#drawer'); d.setAttribute('inert', ''); d.setAttribute('aria-hidden', 'true'); $('#bRp').classList.remove('on'); } }
+  function openMod(v) {
+    var wk = $('#wk'), host = $('#wkBody'); body.classList.add('wk-open'); wk.removeAttribute('inert'); wk.setAttribute('aria-hidden', 'false');
+    $('#wkLbl').textContent = t(v.k);
+    Array.prototype.forEach.call(host.children, function (c) { c.style.display = c.getAttribute('data-mod') === v.id ? '' : 'none'; });
+    var out = $('#wkOut'); var u = v.src ? v.src() : ''; out.href = u || '#'; out.style.display = u ? '' : 'none';
+    if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
+    var node;
+    if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: lang, theme: 'dark', api: '/api/search' }); }
+    else if (v.src) { node = document.createElement('iframe'); node.src = v.src(); node.title = t(v.k); node.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; fullscreen'); }
+    else { node = el('div', 'wk-native note', t('none')); }
+    node.setAttribute('data-mod', v.id); host.appendChild(node); modCache[v.id] = true;
+  }
+  function closeMod() {
+    if (!body.classList.contains('wk-open')) return;
+    body.classList.remove('wk-open'); var wk = $('#wk'); wk.setAttribute('inert', ''); wk.setAttribute('aria-hidden', 'true');
+  }
+  $('#wkBack').onclick = function () { openView('chat'); };
 
   /* ---------- sessions list (rail) ---------- */
   function renderList() {
@@ -948,7 +976,7 @@
     else if (a === 'drawer') toggleDrawer();
     else if (a === 'focus-composer') inp.focus();
     else if (a === 'sheet') openSheet();
-    else if (a.indexOf('rail:') === 0) openView(VIEWS[parseInt(a.slice(5), 10) - 1].id);
+    else if (a.indexOf('rail:') === 0) { var vv = VIEWS[parseInt(a.slice(5), 10) - 1]; if (vv) openView(vv.id); }
   });
   if (window.ResizeObserver) { new ResizeObserver(function () { document.documentElement.style.setProperty('--cmph', Math.round($('#cmpw').getBoundingClientRect().height) + 'px'); }).observe($('#cmpw')); }
 
