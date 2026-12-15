@@ -423,6 +423,12 @@ def frank_name():
         os.makedirs(d, exist_ok=True)
         _fname = mgd_name.Name(os.path.join(d, "name.db"), os.path.join(HOME, ".local", "share", "agentzero", "unified.db"),
                                os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf"), call, os.path.join(HOME, ".machine-god", "name"))
+        import mgd_idguard
+        try:
+            td = sessions()[1]._transcript_dir
+        except Exception:                               # noqa: BLE001
+            td = None
+        _fname.guard = mgd_idguard.Guard(_fname, td)    # the identity-collapse organ: scores his own outputs, damps and pulls back the drift
     return _fname
 
 
@@ -2093,6 +2099,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, frank_name().public())      # {} until he has chosen: the header shows nothing, no comment
             elif u.path == "/api/name/envelope":
                 self.reply(200, frank_name().envelope())    # the identity field for inter-Frank messages
+            elif u.path == "/api/name/guard":
+                self.reply(200, frank_name().guard.status())
             elif u.path == "/api/name/persona":
                 n = frank_name()
                 self.reply(200, {"persona": n.persona(), "maturity": n.measure(record=False), "last_choose": n.diag()})

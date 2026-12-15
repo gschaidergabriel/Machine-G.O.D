@@ -31,3 +31,13 @@ Scope: self-chosen second name, identity field, bounded drift. Name only from th
 
 - [x] N6: manual, browser check: name in the header next to FRANKENSTEIN, click shows the meaning, reverts after 20 s (exact evidence in the report)
   EVIDENCE: manual, in-app browser 2026-12-15: header "FRANKENSTEIN | Driftflare", name right of title on same row; click -> meaning popover present at 19 s, gone at 21.8 s, name unchanged
+
+- [x] N7: identity-collapse organ unit + A/B simulation (organ on cuts hard-collapse steps below half of organ off, and lowers mean deviation)
+  CHECK: python3 guest/opt/mgd/test_mgd_idguard.py
+  EXPECT: IDGUARD_TESTS_OK 6
+  EVIDENCE: automatic-evidence=v1; definition-sha256=830d89e5d64529a398024824049ddefeac18e6740b78945d026e14e471966078; exit=0; EXPECT=matched; output-sha256=f42ef857b9e71565d3ea1edd6c233278df9b1e4851e873123de0187c7379da12; output-bytes=146; shell=/bin/sh; cwd=/home/immortal369/mgd-name-wt; path=a512a57eae6b/18 entries
+
+- [x] N8: name module still green with the pressure parameter
+  CHECK: python3 guest/opt/mgd/test_mgd_name.py
+  EXPECT: NAME_TESTS_OK 8
+  EVIDENCE: automatic-evidence=v1; definition-sha256=3eaa481504089fa7ed51699632a2db68c5783e247bdb27b47aa81f15071b803e; exit=0; EXPECT=matched; output-sha256=7140227ced441a57f6481d2a95faddf1c8a10346f46ca66b0800a75094bb789b; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/mgd-name-wt; path=a512a57eae6b/18 entries

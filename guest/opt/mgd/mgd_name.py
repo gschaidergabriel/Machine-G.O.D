@@ -29,6 +29,7 @@ MAX_STEP = 0.02        # per dimension per step
 CAP = 0.35             # max distance from the golden vector per dimension
 STEP_GAP_S = 60
 EVENT_W = 0.3
+RESTORE = 1.0          # strength of the pull back to golden at full instability pressure
 
 
 def _clip(v, lo, hi):
@@ -43,7 +44,7 @@ class Name:
     def __init__(self, path, udb=None, grf_dir=None, call=None, flag_dir=None, now=time.time):
         """path: own sqlite file; udb: the entity's unified.db (read-only); grf_dir: GRF state dir; call(system, prompt)->text: the entity's model."""
         self.path, self.udb, self.grf_dir, self.call, self.now = path, udb, grf_dir, call, now
-        self.flag_dir = flag_dir
+        self.flag_dir, self.guard = flag_dir, None
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         self.c = sqlite3.connect(path, timeout=10, check_same_thread=False)
         self.c.executescript("""
@@ -279,7 +280,8 @@ class Name:
                 "autonomy": 1.0 if (ag.get("action") not in (None, "noop")) else -0.2,
                 "vigilance": {"turbulent": 1.0, "drifting": 0.2, "steady": -0.5}.get(na.get("regime"), 0.0)}
 
-    def drift_step(self, events=None):
+    def drift_step(self, events=None, pressure=0.0):
+        """pressure in [0,1] from the identity guard (mgd_idguard): damps the event drive by (1-p) and adds a restoring force p*RESTORE*(golden-cur)/CAP"""
         if self._flag("DRIFT_AUS"):
             return {"status": "off"}
         cur = self.seed_persona()
@@ -293,7 +295,9 @@ class Name:
         L = max(MIN_L, BASE_L * (AGE_DECAY ** n))
         gold, new = self._golden(), {}
         for d in DIMS:
-            delta = _clip(_clip(float(ev.get(d, 0.0)), -1, 1) * EVENT_W * L, -MAX_STEP, MAX_STEP)
+            drive = _clip(float(ev.get(d, 0.0)), -1, 1) * EVENT_W * (1.0 - pressure)
+            restore = pressure * RESTORE * (gold[d] - cur[d]) / CAP
+            delta = _clip((drive + restore) * L * (1.0 + 4.0 * pressure), -MAX_STEP, MAX_STEP)   # restoring force is not slowed by the age decay
             new[d] = round(_clip(_clip(cur[d] + delta, gold[d] - CAP, gold[d] + CAP), -1.0, 1.0), 6)
         self._kv("persona", json.dumps(new))
         self._kv("persona_n", str(n + 1))
@@ -324,7 +328,11 @@ class Name:
             out["choose"] = r.get("status")
             self._kv("last_choose", json.dumps({"ts": self.now(), "status": r.get("status"), "error": r.get("error")}))
             self.c.commit()
-        out["drift"] = self.drift_step().get("status") if self.state() else "after_name"
+        p = 0.0
+        if self.guard:                                  # identity organ (mgd_idguard): reads own outputs, returns the instability pressure
+            self.guard.feed()
+            p = out["pressure"] = self.guard.act()
+        out["drift"] = self.drift_step(pressure=p).get("status") if self.state() else "after_name"
         return out
 
     def public(self):
