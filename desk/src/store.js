@@ -177,6 +177,16 @@ function createStore(storage, key) {
         s.msgs.some(m => m.text.toLowerCase().includes(query))
       ).map(s => ({ ...s, msgs: [...s.msgs] }));
     },
+    restore(snap) {
+      // undo of remove(): re-inserts a session snapshot (same shape as get()); job is dropped
+      if (!snap || typeof snap.id !== "string" || !Array.isArray(snap.msgs)) return false;
+      if (data.sessions.some(s => s.id === snap.id)) return false;
+      data.sessions.push({ ...snap, job: null, msgs: snap.msgs.slice(-MAX_MESSAGES) });
+      data.active = snap.id;
+      trimSessions();
+      save();
+      return true;
+    },
     clearAll() {
       data = { v: 1, active: null, sessions: [] };
       memoryOnly = false;

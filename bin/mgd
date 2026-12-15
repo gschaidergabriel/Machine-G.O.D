@@ -7,7 +7,7 @@ MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/fro
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
 MAILPORT=${MGD_MAIL_PORT:-8866}
 FILESPORT=${MGD_FILES_PORT:-8868}   # files bridge: create/convert/viewer (sync/mgd_files.py serve)
-DESKPORT=${MGD_DESK_PORT:-8867}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
+DESKPORT=${MGD_DESK_PORT:-8874}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
 usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest" >&2; exit 1; }
