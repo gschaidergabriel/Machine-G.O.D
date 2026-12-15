@@ -188,7 +188,7 @@
   /* ---------- rail ---------- */
   var VIEWS = [
     { id: 'chat', icon: 'chat', k: 'nav_chat', kind: 'chat', kw: 'chat gespräch unterhaltung' },
-    { id: 'files', icon: 'files', k: 'nav_files', kind: 'classic', kw: 'files dateien ordner' },
+    { id: 'files', icon: 'files', k: 'nav_files', kind: 'mod', kw: 'files dateien ordner', native: 'files' },
     { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'mod', kw: 'image studio bild photoshop ki bearbeiten', src: function () { return '/classic/#mod=studio'; } },
     { id: 'search', icon: 'search', k: 'nav_search', kind: 'mod', kw: 'omnisearchy suche search google web', native: true },
     { id: 'tube', icon: 'tube', k: 'nav_tube', kind: 'mod', kw: 'entitytube video tube youtube', src: function () { return location.protocol + '//' + location.hostname + ':8872/'; } },
@@ -247,7 +247,8 @@
     var out = $('#wkOut'); var u = v.src ? v.src() : ''; out.href = u || '#'; out.style.display = u ? '' : 'none';
     if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
     var node;
-    if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
+    if (v.native === 'files') { node = filesPage(); }
+    else if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
     else if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
     else if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: LANG, theme: 'dark', api: '/api/search' }); }
     else if (v.src) { node = document.createElement('iframe'); node.src = v.src(); node.title = t(v.k); node.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; fullscreen'); }
@@ -562,7 +563,7 @@
   /* ---------- right drawer ---------- */
   var encOk = false;     // /api/name/peers answered with a non-empty list
   function tabList() {
-    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }, { id: 'con', k: 'tab_con' }];
+    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }];   // Konsole removed (Gabriel 2026-12-15: the old black UI is history)
     if (encOk) l.push({ id: 'enc', k: 'tab_enc' });
     l.push({ id: 'set', k: 'tab_set' }); return l;
   }
@@ -595,11 +596,22 @@
   }
   function loadOrgans() {
     if (!drawerOpen() || !$('#p-org').classList.contains('on')) return;
+    if (window.MGBrain) { window.MGBrain.render($('#p-org'), api, LANG); return; }
     api('/api/gwt/status').then(function (d) {
       var p = $('#p-org'); p.textContent = '';
       if (d.error) { p.appendChild(el('div', 'note', t('org_unavail') + d.error)); return; }
       var g = el('div', 'kv'); kvRows(g, d, ''); p.appendChild(g);
     });
+  }
+  function filesPage() {   // no old console: open a file by path; new files from Machine God arrive as cards in the chat
+    var de = LANG !== 'en', w = el('div', 'wk-native'), b = el('div', 'dv'), i = el('div', 'dv-in'), row = el('div', 'dv-row'), inp = el('input'), go = el('button', 'b pri', de ? 'Öffnen' : 'Open'), msg = el('div', 'dv-msg');
+    i.appendChild(el('h2', null, de ? 'Dateien' : 'Files')); i.appendChild(el('p', 'dv-sub', de ? 'Sag Machine God im Chat, welche Datei er anlegen oder umwandeln soll; fertige Dateien erscheinen dort als Karte. Hier öffnest du eine Datei direkt über ihren Pfad.' : 'Ask Machine God in the chat to create or convert a file; finished files appear there as a card. Here you open a file directly by its path.'));
+    inp.placeholder = '~/Schreibtisch/datei.pdf'; go.type = 'button';
+    go.onclick = function () { var v = inp.value.trim(); if (!v) return; msg.textContent = '…'; fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: v }) }).then(function (r) { return r.json(); }).then(function (d) { if (d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; } else { msg.className = 'dv-msg err'; msg.textContent = d.reason || d.error || '?'; } }, function (e) { msg.className = 'dv-msg err'; msg.textContent = e.message; }); };
+    inp.onkeydown = function (e) { if (e.key === 'Enter') go.onclick(); };
+    row.appendChild(inp); row.appendChild(go); i.appendChild(row); i.appendChild(msg); b.appendChild(i); w.appendChild(b);
+    if (window.MGDevices) window.MGDevices.css(document);
+    return w;
   }
   /* ---------- Loop: Reflexionen + Protokoll des Daemons (/api/cdaemon, /api/cdaemon/stream) ---------- */
   var loopKind = 'reflection', loopSig = '', loopOpen = {};
@@ -614,7 +626,9 @@
       var head = el('div', 'loophead'), chips = el('div', 'loopchips');
       [['reflection', t('loop_refl')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; renderLoop(); }; chips.appendChild(b); });
       head.appendChild(chips);
-      var stat = []; ['state', 'phase', 'paused', 'ticks', 'ignitions', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(k + ' ' + st[k]); });
+      var stat = [], LB = LANG === 'en' ? { frames: 'frames', focus: 'focus', mood: 'mood', pred_err: 'prediction error', llm_calls: 'LLM calls', stale: 'stalled' } : { frames: 'Takte', focus: 'Fokus', mood: 'Stimmung', pred_err: 'Vorhersagefehler', llm_calls: 'LLM-Aufrufe', stale: 'steht' };
+      ['frames', 'focus', 'mood', 'pred_err', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(LB[k] + ' ' + st[k]); });
+      if (st.loops) Object.keys(st.loops).forEach(function (k) { var a = Date.now() / 1000 - st.loops[k]; if (a > 900) stat.push(LB.stale + ': ' + k + ' ' + ago(st.loops[k])); });
       if (stat.length) head.appendChild(el('div', 'loopstat', stat.join(' · ')));
       p.appendChild(head);
       if (!items.length) { p.appendChild(el('div', 'note', t('loop_none'))); return; }
