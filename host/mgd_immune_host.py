@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Host immune entity for Machine God. Stdlib only."""
+import json, os, sqlite3, time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+BOOTSTRAP_BOUNDS = {"fehler": 4, "artikel_suchtext": 8, "durable_memory": 7}
+OWN_TABLES = {"pulse_meta", "pulse_epoch", "pulse_beat", "pulse_event", "pulse_beat_hour", "pulse_link", "dopamine_state", "f2_meinung", "grf_reading"}
+ENTITY = "mg-immune"
+OPEN = ("planned", "held", "needs_arm")
+
+class Immune:
+    def __init__(self, state_dir: str):
+        self.state_dir = Path(state_dir).expanduser()
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.db_path = self.state_dir / "unified.db"
+        self._init_db()
+        self._tick_count: Dict[str, int] = {}
+
+    def _init_db(self):
+        with sqlite3.connect(self.db_path) as conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, playbook TEXT NOT NULL, state TEXT NOT NULL, diagnosis TEXT, created_at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS repair_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, playbook TEXT NOT NULL, action_kind TEXT NOT NULL, action_json TEXT NOT NULL, outcome TEXT NOT NULL, created_at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS playbooks (id TEXT PRIMARY KEY, entity TEXT NOT NULL, worker TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, successes INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS body_state (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, signs_json TEXT NOT NULL, created_at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS repair_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, playbook TEXT, symptom TEXT NOT NULL, evidence TEXT, priority INTEGER NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS budget_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, kind TEXT NOT NULL, why TEXT, created_at REAL NOT NULL);
+            """)
+            for pb in ("vm_down", "gui_unhealthy", "journal_dirty", "brain_polluted", "selftest_disk_full", "bridge_init", "unknown"):
+                conn.execute("INSERT OR IGNORE INTO playbooks (id, entity, worker, tries, successes) VALUES (?, ?, ?, 0, 0)", (pb, ENTITY, "host"))
+
+    def _mode(self) -> str:
+        if (self.state_dir / "AUS").exists(): return "off"
+        if (self.state_dir / "HOLD").exists(): return "hold"
+        if (self.state_dir / "ARMED").exists(): return "armed"
+        return "shadow"
+
+    def _record_body_state(self, signs: Dict[str, Any], worker: str = "host"):
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("INSERT INTO body_state (entity, worker, signs_json, created_at) VALUES (?, ?, ?, ?)", (ENTITY, worker, json.dumps(signs), time.time()))
+
+    def _incident(self, playbook: str, state: str, diagnosis: Optional[str] = None, worker: str = "host") -> int:
+        with sqlite3.connect(self.db_path) as conn:
+            if state in OPEN and diagnosis is None:   # a lasting condition is one open incident, not one row per tick
+                row = conn.execute("SELECT id FROM incidents WHERE playbook=? AND state=?", (playbook, state)).fetchone()
+                if row: return row[0]
+            return conn.execute("INSERT INTO incidents (entity, worker, playbook, state, diagnosis, created_at) VALUES (?, ?, ?, ?, ?, ?)", (ENTITY, worker, playbook, state, diagnosis, time.time())).lastrowid
+
+    def _log_attempt(self, playbook: str, action: Dict[str, Any], outcome: str, worker: str = "host"):
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("INSERT INTO repair_attempts (entity, worker, playbook, action_kind, action_json, outcome, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (ENTITY, worker, playbook, action.get("kind", ""), json.dumps(action), outcome, time.time()))
+
+    def _update_playbook(self, playbook: str, success: bool):
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("UPDATE playbooks SET tries = tries + 1, successes = successes + ? WHERE id = ?", (1 if success else 0, playbook))
+
+    def _playbook_stats(self, playbook: str) -> tuple[int, int]:
+        with sqlite3.connect(self.db_path) as conn:
+            row = conn.execute("SELECT tries, successes FROM playbooks WHERE id = ?", (playbook,)).fetchone()
+            return row if row else (0, 0)
+
+    def _should_skip_playbook(self, playbook: str) -> bool:
+        tries, successes = self._playbook_stats(playbook)
+        return tries >= 3 and (successes / tries) < 0.3
+
+    def _create_repair_request(self, playbook: str, worker: str = "host"):
+        tries, successes = self._playbook_stats(playbook)
+        with sqlite3.connect(self.db_path) as conn:
+            if conn.execute("SELECT 1 FROM repair_requests WHERE playbook=? AND state='open'", (playbook,)).fetchone(): return
+            conn.execute("INSERT INTO repair_requests (entity, worker, playbook, symptom, evidence, priority, state, created_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)", (ENTITY, worker, playbook, f"playbook {playbook} failed repeatedly", f"tries={tries}, successes={successes}", 3, time.time()))
+
+    def _match_playbooks(self, signs: Dict[str, Any]) -> List[Dict[str, Any]]:
+        plays, vm_running, health, stopped_on_purpose = [], signs.get("vm_running", True), signs.get("health", True), signs.get("stopped_on_purpose", False)
+        needs_recovery, brain_rows, selftest_error, bridge_failures, unknown_signs = signs.get("needs_recovery", []), signs.get("brain_rows", {}), signs.get("selftest_error", ""), signs.get("bridge_failures", 0), signs.get("unknown_signs", [])
+        if not vm_running and not stopped_on_purpose:
+            plays.append({"id": "vm_down", "actions": [{"kind": "fsck", "image": "data.img"}, {"kind": "fsck", "image": "brain.img"}, {"kind": "vm_up"}], "check": lambda s: s.get("vm_running") is True})
+        if vm_running and health is False:
+            self._tick_count["gui_unhealthy"] = self._tick_count.get("gui_unhealthy", 0) + 1
+            if self._tick_count["gui_unhealthy"] >= 3:
+                plays.append({"id": "gui_unhealthy", "actions": [{"kind": "vm_restart"}], "check": lambda s: s.get("health") is True})
+        else:
+            self._tick_count.pop("gui_unhealthy", None)
+        if not vm_running and needs_recovery:
+            for img in needs_recovery:
+                plays.append({"id": "journal_dirty", "actions": [{"kind": "fsck", "image": img}], "check": lambda s, i=img: i not in s.get("needs_recovery", [])})
+        if any(brain_rows.get(k, 0) > BOOTSTRAP_BOUNDS.get(k, 0) * 10 for k in BOOTSTRAP_BOUNDS):
+            plays.append({"id": "brain_polluted", "actions": [], "check": lambda s: not any(s.get("brain_rows", {}).get(k, 0) > BOOTSTRAP_BOUNDS.get(k, 0) * 10 for k in BOOTSTRAP_BOUNDS)})
+        if "disk is full" in selftest_error.lower():
+            plays.append({"id": "selftest_disk_full", "actions": [], "check": lambda s: "disk is full" not in s.get("selftest_error", "").lower()})
+        if bridge_failures > 0:
+            plays.append({"id": "bridge_init", "actions": [], "check": lambda s: s.get("bridge_failures", 0) == 0})
+        for sign in unknown_signs:
+            plays.append({"id": "unknown", "actions": [], "check": lambda s: True, "diagnosis_sign": sign})
+        return plays
+
+    def tick(self, env: Any):
+        mode = self._mode()
+        if mode == "off": return
+        signs = env.probe()
+        self._record_body_state(signs)
+        for pb in self._match_playbooks(signs):
+            pb_id = pb["id"]
+            if self._should_skip_playbook(pb_id):
+                self._create_repair_request(pb_id); continue
+            if mode == "shadow":
+                self._incident(pb_id, "planned")
+                if pb_id == "unknown" and "diagnosis_sign" in pb:
+                    self._incident(pb_id, "planned", diagnosis=env.ask(f"Diagnose: {pb['diagnosis_sign']}"))
+                continue
+            if mode == "hold":
+                self._incident(pb_id, "held"); continue
+            if pb_id == "brain_polluted":
+                if not (self.state_dir / "ARMED_brain_rebuild").exists():
+                    self._incident(pb_id, "needs_arm"); continue
+                pb["actions"] = [{"kind": "brain_rebuild", "keep": list(OWN_TABLES), "backup": True}]
+            if pb_id == "unknown" and "diagnosis_sign" in pb:
+                self._incident(pb_id, "planned", diagnosis=env.ask(f"Diagnose: {pb['diagnosis_sign']}"))
+                self._update_playbook(pb_id, True); continue
+            if not pb["actions"]:   # incident-only sign (bridge_init, selftest_disk_full): nothing ran, so nothing to score; P3 escalates it
+                self._incident(pb_id, "planned"); continue
+            all_ok = True
+            for action in pb["actions"]:
+                ok = env.run(action)
+                self._log_attempt(pb_id, action, "ok" if ok else "failed")
+                if not ok: all_ok = False
+            if all_ok:
+                check_signs = env.probe()
+                healthy = pb.get("check", lambda s: True)(check_signs)
+                self._incident(pb_id, "fixed" if healthy else "failed")
+                self._update_playbook(pb_id, healthy)
+            else:
+                self._incident(pb_id, "failed")
+                self._update_playbook(pb_id, False)
+            if self._should_skip_playbook(pb_id):
+                self._create_repair_request(pb_id)
+
+    def budget_take(self, kind: str, why: str, worker: str = "host") -> bool:
+        if kind != "claude": return True
+        today_start = time.time() - (time.time() % 86400)
+        with sqlite3.connect(self.db_path) as conn:
+            if conn.execute("SELECT count(*) FROM budget_ledger WHERE entity = ? AND kind = ? AND created_at >= ?", (ENTITY, kind, today_start)).fetchone()[0] >= 5:
+                return False
+            conn.execute("INSERT INTO budget_ledger (entity, worker, kind, why, created_at) VALUES (?, ?, ?, ?, ?)", (ENTITY, worker, kind, why, time.time()))
+        return True
+
+    def report_fault(self, symptom: str, evidence: str, priority: int, worker: str) -> int:
+        with sqlite3.connect(self.db_path) as conn:
+            return conn.execute("INSERT INTO repair_requests (entity, worker, symptom, evidence, priority, state, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)", (ENTITY, worker, symptom, evidence, priority, time.time())).lastrowid
+
+    def status(self) -> Dict[str, Any]:
+        mode = self._mode()
+        with sqlite3.connect(self.db_path) as conn:
+            incidents_open = conn.execute("SELECT count(*) FROM incidents WHERE entity = ? AND state IN ('planned', 'held', 'needs_arm')", (ENTITY,)).fetchone()[0]
+            playbooks = {row[0]: {"tries": row[1], "successes": row[2]} for row in conn.execute("SELECT id, tries, successes FROM playbooks WHERE entity = ?", (ENTITY,))}
+        return {"mode": mode, "incidents_open": incidents_open, "playbooks": playbooks}
+
+def main():
+    state_dir = os.environ.get("MGD_IMMUNE_HOST_DIR", str(Path.home() / "mgd" / "immune"))
+    print(json.dumps(Immune(state_dir).status()))
+
+if __name__ == "__main__":
+    main()
