@@ -1,0 +1,10 @@
+[Unit]
+Description=MGD clean shutdown on the ACPI power button (no logind in the guest)
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/mgd/mgd-powerkey.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

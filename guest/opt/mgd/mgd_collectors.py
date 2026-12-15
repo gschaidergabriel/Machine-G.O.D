@@ -25,6 +25,8 @@ def _epq(post, status):
 
 
 def _retina(post, read):
+    if getattr(read, "okulus_gated", False):            # Andreas' order 2026-12-09: raw Retina text never goes to the router; Okulus (pre-stage) hands on only its verdict as okulus.urteil
+        return "skip: gated by Okulus (only its verdict travels)"
     seen = read()
     if not seen or not str(seen.get("text") or "").strip():
         return "skip: nothing seen"

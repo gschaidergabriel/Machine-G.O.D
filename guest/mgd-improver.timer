@@ -1,0 +1,11 @@
+[Unit]
+Description=MGD DB improver every ~22 minutes (same cadence as the host)
+
+[Timer]
+OnBootSec=20min
+OnUnitInactiveSec=22min
+RandomizedDelaySec=90
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

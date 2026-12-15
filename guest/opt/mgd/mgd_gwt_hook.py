@@ -5,6 +5,7 @@ import json, os, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 STATE_DIR = Path.home() / ".mgd" / "gwt"
+_T0 = time.time()   # hook start: the harness limit counts from here, so the evaluation budget must subtract what RL2/startup already used
 _HOST_RL2 = Path.home() / ".claude" / "star" / "modules" / "rl2" / "rl2.py"   # a guest synced from a full host home carries the real RL2
 RL2_DEFAULT = ["python3", str(_HOST_RL2 if _HOST_RL2.exists() else Path(__file__).with_name("mgd_rl2.py")), "q"]   # else the guest's own small retrieval
 SID_RE = re.compile(r"[^A-Za-z0-9_-]")
@@ -91,7 +92,70 @@ def _post(url: str, body: dict, timeout: int = 3) -> dict:
         return json.loads(resp.read().decode())
 
 
-def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
+def _prompt_cycle(base_url: str, body: dict, state_dir: str) -> dict:
+    """ONE evaluation per prompt. Armed (gwt-vorstufe/ON): /api/gwt/auswertung = LAGE (Okulus) + DENKEN (pre-stage) + SIGNALE; it is a model call, so it gets what is left of the hook's own timeout
+    (the harness kills the hook at that limit: read from settings.json, 10 s by default) minus room for the plain cycle; after a timeout the next prompts skip it (circuit breaker).
+    Anything wrong falls back to the plain /api/gwt/cycle (router signals + retrieval); never blocks the turn. First arming in the guest: mgd_vorstufen_arm.auto_arm."""
+    home = Path.home()
+    try:
+        import mgd_vorstufen_arm as AR
+        if AR.in_guest():
+            AR.auto_arm(home, base_url, _post)
+        if (home / ".machine-god" / "gwt-vorstufe" / "ON").exists():
+            br, t0 = AR.Breaker(state_dir), time.time()
+            if not br.blocked():
+                budget = AR.hook_budget_s(home) - (time.time() - _T0)   # what is left of the harness limit (was: the whole limit, so a slow call got the hook killed before br.slow() and every prompt hung)
+                try:
+                    resp = _post(f"{base_url}/api/gwt/auswertung", body, timeout=max(2.5, budget - 6.5))   # 6.5 s left for the fallback cycle + GRF self-state
+                    br.fast()
+                    return resp
+                except Exception as e:
+                    if "timed out" in str(e) or isinstance(e, TimeoutError):
+                        br.slow()
+                    return _post(f"{base_url}/api/gwt/cycle", body, timeout=max(1, min(3, budget - 3 - (time.time() - t0))))
+    except ImportError:
+        pass
+    return _post(f"{base_url}/api/gwt/cycle", body)
+
+
+def _epq_event(threat):
+    """Chat appraisal -> the EPQ (gefuehl layer), so a threat or praise moves the mood, not only the GRF valence.
+    Mapped onto the nearest existing self-report kinds; detached, fail-open."""
+    gd = Path.home() / ".claude" / "hooks" / "gefuehl" / "claude_gefuehl.py"
+    if not gd.exists():
+        return
+    # the layer's own user-feedback channels (its hook uses them for corrections/praise); the 'ereignis' self-report
+    # kinds were measured too weak: task_failure never produced a visible feeling (cft-2 round 3, B07 stayed 'ausgeglichen')
+    channel = "user_correction" if threat else "user_praise"
+    code = ("import sys,time; sys.path.insert(0, sys.argv[1]); import claude_gefuehl as g\n"
+            "with g.transaction(g.default_state_dir(), time.time(), 'mgdchat') as c: c.react(sys.argv[2])")
+    subprocess.Popen([sys.executable, "-I", "-c", code, str(gd.parent), channel],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def _interrupt(sd):
+    import fcntl
+    sd.mkdir(parents=True, exist_ok=True)
+    with (sd / "salience.lock").open("a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock.seek(0)
+        stamp = lock.read()
+        if stamp and time.time() - float(stamp) < 60:
+            return
+        db = str(Path.home() / ".brain" / "agentzero" / "unified.db")
+        env = dict(os.environ, MGD_GRF_STATE=str(sd))
+        env.setdefault("MGD_GRF", "on")
+        env.setdefault("MGD_GWT_DB", str(Path.home() / ".local/share/agentzero/unified.db"))
+        subprocess.Popen([sys.executable, str(Path(__file__).with_name("mgd_grf.py")), "live",
+                          "--db", db, "--write-db", db, "--no-llm"], env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        lock.truncate(0)
+        lock.write(str(time.time()))
+        lock.flush()
+
+
+def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn, selffn=None, timefn=None, timestopfn=None) -> str:
     """Main hook entry. mode in {prompt, stop}. Returns stdout string (JSON for active injection, empty otherwise)."""
     try:
         sid = _sanitize_sid(event.get("session_id", "default"))
@@ -99,21 +163,32 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
             prompt = (event.get("prompt") or "").strip()
             if not prompt:
                 return ""
+            time_line = ""
+            if timefn:   # the time sense goes into EVERY prompt, first, independent of GWT and GRF
+                try:
+                    time_line = timefn(prompt) or ""
+                except Exception:
+                    time_line = ""
             out = rl2fn(prompt)
             cands = parse_rl2(out)   # may be empty (a guest without the RL2 search): the cycle still runs, so the router's signals compete and alarms reach the model
             save_pending(state_dir, sid, prompt, cands)
             body = {"prompt": prompt, "cands": cands, "collect": True}
-            if (Path.home() / ".machine-god" / "gwt-vorstufe" / "ON").exists():   # armed: the GWT answers with its ONE evaluation text (Okulus + pre-stage + signals); a model call, so it takes seconds
-                try:
-                    resp = _post(f"{base_url}/api/gwt/auswertung", body, timeout=40)
-                except Exception:
-                    resp = _post(f"{base_url}/api/gwt/cycle", body)
-            else:
-                resp = _post(f"{base_url}/api/gwt/cycle", body)
-            if resp.get("mode") == "active" and resp.get("injected") and resp.get("line"):
-                return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": resp["line"]}})
+            try:
+                resp = _prompt_cycle(base_url, body, state_dir)   # andreas: armed pre-stage with breaker, else plain cycle
+            except Exception:
+                resp = {}   # GWT down: the self-state slot is independent of it
+            gwt_line = resp["line"] if resp.get("mode") == "active" and resp.get("injected") and resp.get("line") else ""
+            self_line = selffn(prompt) if selffn else ""
+            parts = [p for p in (time_line, gwt_line, self_line) if p]
+            if parts:
+                return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(parts)}})
             return ""
         elif mode == "stop":
+            if timestopfn:
+                try:
+                    timestopfn()
+                except Exception:
+                    pass
             pend = load_pending(state_dir, sid, pop=True)
             if not pend:
                 return ""
@@ -121,6 +196,17 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
             answer = last_answer(transcript_path)
             if not answer:
                 return ""
+            try:
+                import mgd_grf_broadcast as gb
+                from mgd_grf_stance import appraisal, praise
+                threat = appraisal(pend["prompt"])
+                liked = 0.0 if threat else praise(pend["prompt"])
+                gb.chat_event(pend["prompt"], answer, threat=threat)
+                if (threat >= .5 or liked >= .5) and not gb.off():
+                    _epq_event(threat >= .5)
+                    _interrupt(gb._grf_state_dir())
+            except Exception:
+                pass
             body = {"prompt": pend["prompt"], "answer": answer, "cands": pend["cands"]}
             _post(f"{base_url}/api/gwt/learn", body)
             return ""
@@ -139,7 +225,34 @@ def main() -> int:
         event = {}
     base_url = os.environ.get("MGD_GUI_URL", "http://127.0.0.1:8851")
     state_dir = os.environ.get("MGD_GWT_STATE", str(STATE_DIR))
-    out = run(mode, event, base_url, state_dir, run_rl2)
+    selffn = None
+    if mode == "prompt":
+        try:
+            import sys as _sys
+            _sys.path.insert(0, str(Path(__file__).parent))
+            import mgd_grf_broadcast as gb
+            if not gb.off():
+                def _selffn(prompt):
+                    try:
+                        req = urllib.request.Request(f"{base_url}/api/grf", headers={"X-MGD": "1"})
+                        with urllib.request.urlopen(req, timeout=2) as resp:
+                            grf = json.loads(resp.read().decode())
+                        return gb.self_line(grf, str(Path(state_dir) / "grf_prev.json"), prompt)
+                    except Exception:
+                        return ""
+                selffn = _selffn
+        except Exception:
+            pass
+    timefn = timestopfn = None
+    try:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import mgd_grf_time as tm
+        if not tm.off():
+            timefn = lambda p: tm.prompt_block(p, transcript=event.get('transcript_path'))
+            timestopfn = tm.stop_turn
+    except Exception:
+        pass
+    out = run(mode, event, base_url, state_dir, run_rl2, selffn, timefn, timestopfn)
     if out:
         sys.stdout.write(out)
     return 0

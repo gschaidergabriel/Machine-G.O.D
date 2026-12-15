@@ -18,6 +18,10 @@ import sqlite3
 import subprocess
 import sys
 import threading
+try:
+    import mgd_immune_link as link   # P2: guest half of the one immune entity (docs/IMMUNE_ENTITY.md)
+except Exception:
+    link = None
 import time
 import urllib.request
 
@@ -91,6 +95,9 @@ class ImmunDB:
         with self.lock:
             self.c.execute("INSERT INTO incidents VALUES (?,?,?,?)", (time.time(), svc, event, detail))
             self.c.commit()
+        ev = link.event_for(svc, event, detail) if link else None
+        if ev:   # the same event into the one entity's host DB (spooled if the host is away); never blocks the immune loop
+            threading.Thread(target=link.send, args=("/event", ev), daemon=True).start()
 
     def recent(self, n=20):
         rows = self.c.execute("SELECT ts, service, event, detail FROM incidents ORDER BY ts DESC LIMIT ?", (n,)).fetchall()
