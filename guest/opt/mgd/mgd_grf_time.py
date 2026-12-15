@@ -319,11 +319,18 @@ class TimeSense:
 
             # revision log
             rev = pend.get("rev", [])
-            last_eta = rev[-1]["remaining_s"] if rev else None
-            if last_eta is None or abs(remaining - last_eta) > max(5.0, 0.15 * last_eta):
-                rev.append({"t": now, "remaining_s": remaining, "reason": reason})
-                # persist rev
-                self._update(lambda s: s.setdefault("pending", {}).update({"rev": rev}) or s)
+            last = rev[-1] if rev else None   # compare the predicted END time, so plain counting down is not a revision
+            if last is None or abs((now + remaining) - (last["t"] + last["remaining_s"])) > max(5.0, 0.15 * last["remaining_s"]):
+                if last is not None and k > last.get("k", 0) and reason != "longer than estimated":
+                    reason = "tool call %d (%s)" % (k, last_tool)
+                rev.append({"t": now, "remaining_s": remaining, "reason": reason, "k": k})
+
+                def _keep(s, t0=t0):   # only into the same still-pending turn
+                    p = s.get("pending")
+                    if p and p.get("t0") == t0:
+                        p["rev"] = rev
+                self._update(_keep)
+            reason = rev[-1]["reason"] if rev else reason
 
             eta = now + remaining
             overrun = bool(pred_s and elapsed > pred_s)

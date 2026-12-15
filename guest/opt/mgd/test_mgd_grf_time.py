@@ -186,6 +186,19 @@ def test_turn_status_idle():
     assert "last" in result, result
 
 
+def test_turn_status_counting_is_not_a_revision():
+    """Plain counting down keeps the same end time: one revision ("start"); ending the turn clears it without a ghost pending."""
+    ts = TM.TimeSense(os.path.join(D, "norev"))
+    ts.on_prompt("x" * 50, T0, {"ok": False}, None)
+    ts.on_stop(T0 + 40)
+    ts.on_prompt("x" * 50, T0 + 100, {"ok": False}, None)
+    for dt in range(0, 30, 2):
+        r = ts.turn_status(T0 + 100 + dt)
+    assert r["active"] and r["revisions"] == 1 and r["last_reason"] == "start", r
+    ts.on_stop(T0 + 140)
+    assert ts.turn_status(T0 + 141)["active"] is False
+
+
 def test_turn_status_counts_tools():
     """Temp transcript with 3 tool_use after t0, 1 before -> n_tools=3."""
     tmp_base = tempfile.mkdtemp()
