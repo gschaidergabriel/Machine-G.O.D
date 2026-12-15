@@ -58,5 +58,49 @@ class T(unittest.TestCase):
         self.assertTrue(C.Setup(state=self.d / "state.json").state()["first_run_done"])
 
 
+    def _second_chrome(self, rows):
+        db = self.d / "Cookies2"
+        c = sqlite3.connect(db)
+        c.execute("CREATE TABLE meta(key TEXT, value TEXT)")
+        c.execute("INSERT INTO meta VALUES('version','24')")
+        c.execute("CREATE TABLE cookies(host_key TEXT,name TEXT,value TEXT,encrypted_value BLOB,path TEXT,expires_utc INT,is_secure INT,is_httponly INT,samesite INT)")
+        c.executemany("INSERT INTO cookies VALUES(?,?,?,'','/',?,1,1,1)", rows)
+        c.commit()
+        c.close()
+        self.profs.append({"id": "p3", "browser": "Fake Chrome", "profile": "Profile 2", "family": "chromium", "db": db, "app": "chrome"})
+
+    def test_two_profiles_never_mix_one_site(self):
+        # both profiles are logged in to a.example with different accounts: mixing their cookies breaks both logins, one profile must win per site
+        self._second_chrome([(".a.example", "sid", "OTHER-A", 13300000000000000), (".a.example", "extra", "OTHER-X", 13300000000000000),
+                             ("c.example", "z", "C", 13300000000000000)])
+        r = self.s.do_import(self.s.browsers()["nonce"], [{"id": "p1"}, {"id": "p3"}])
+        got = {(c["domain"], c["name"]): c["value"] for c in self.got}
+        self.assertEqual(got[(".a.example", "sid")], "SECRET-A")
+        self.assertNotIn((".a.example", "extra"), got)                 # nothing of the second account on that site
+        self.assertEqual(got[("c.example", "z")], "C")                 # sites only the second profile has still come over
+        self.assertEqual(r["conflicts"], 1)
+        self.assertNotIn("OTHER", json.dumps(r))
+
+    def test_expired_cookies_are_not_sent(self):
+        self._second_chrome([("old.example", "o", "OLD", 13000000000000000), ("new.example", "n", "NEW", 13300000000000000)])
+        self.s.do_import(self.s.browsers()["nonce"], [{"id": "p3"}])
+        self.assertEqual([c["name"] for c in self.got], ["n"])
+
+    def test_imported_counts_what_the_browser_kept(self):
+        # the old result reported cookies SENT; Chrome silently drops some, so the count must come from the browser
+        s = C.Setup(sink=lambda ck: len(ck) - 1, state=self.d / "state.json", profiles=lambda: self.profs)
+        r = s.do_import(s.browsers()["nonce"], [{"id": "p1"}])
+        self.assertEqual((r["imported"], r["sent"]), (1, 2))
+        self.assertEqual(s.state()["imported"], 1)
+
+    def test_listing_suggests_only_the_last_used_chrome_profile(self):
+        self._second_chrome([("c.example", "z", "C", 13300000000000000)])
+        (self.d / "Local State").write_text(json.dumps({"profile": {"last_used": "Profile 2"}}))
+        for p in self.profs:
+            p["root"] = self.d
+        b = {x["id"]: x["suggested"] for x in self.s.browsers()["browsers"]}
+        self.assertEqual(b, {"p1": False, "p2": False, "p3": True})
+
+
 if __name__ == "__main__":
     unittest.main()
