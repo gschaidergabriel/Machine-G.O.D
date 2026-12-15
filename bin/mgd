@@ -230,8 +230,10 @@ cmd_down() {
   # clean guest shutdown first (ACPI power button via QMP): the guest unmounts data/brain disks, so no ext4 journal is left to replay
   if [ -S "$RUN/qmp.sock" ] && "$ROOT/bin/mgd-qmp" "$RUN/qmp.sock" system_powerdown 2>/dev/null; then
     for _ in $(seq 1 120); do [ -d "/proc/$p" ] || break; sleep 0.5; done
+    [ -d "/proc/$p" ] || echo "down: guest powered off cleanly" >&2
   fi
   if [ -d "/proc/$p" ]; then
+    echo "down: no clean poweroff, killing qemu (journals replayed below)" >&2
     kill -TERM "$p" 2>/dev/null || true
     for _ in $(seq 1 20); do [ -d "/proc/$p" ] || break; sleep 0.5; done
     [ -d "/proc/$p" ] && kill -KILL "$p" 2>/dev/null || true
