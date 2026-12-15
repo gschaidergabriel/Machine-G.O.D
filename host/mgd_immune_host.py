@@ -14,6 +14,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MGD_BIN_DEFAULT = os.path.join(HERE, "..", "bin", "mgd")
 REAL_IMAGES = ("data.img", "brain.img")
 
+def _host_boot():
+    try:
+        return time.time() - float(open("/proc/uptime").read().split()[0])
+    except (OSError, ValueError):
+        return None
+
+
 class Immune:
     def __init__(self, state_dir: str):
         self.state_dir = Path(state_dir).expanduser()
@@ -32,7 +39,7 @@ class Immune:
                 CREATE TABLE IF NOT EXISTS repair_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, playbook TEXT, symptom TEXT NOT NULL, evidence TEXT, priority INTEGER NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS budget_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, worker TEXT NOT NULL, kind TEXT NOT NULL, why TEXT, created_at REAL NOT NULL);
             """)
-            for pb in ("vm_down", "gui_unhealthy", "journal_dirty", "brain_polluted", "selftest_disk_full", "bridge_init", "unknown"):
+            for pb in ("vm_down", "host_reboot", "gui_unhealthy", "journal_dirty", "brain_polluted", "selftest_disk_full", "bridge_init", "unknown"):
                 conn.execute("INSERT OR IGNORE INTO playbooks (id, entity, worker, tries, successes) VALUES (?, ?, ?, 0, 0)", (pb, ENTITY, "host"))
 
     def _mode(self) -> str:
@@ -86,6 +93,26 @@ class Immune:
             if conn.execute("SELECT 1 FROM repair_requests WHERE playbook=? AND state='open'", (playbook,)).fetchone(): return
             conn.execute("INSERT INTO repair_requests (entity, worker, playbook, symptom, evidence, priority, state, created_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)", (ENTITY, worker, playbook, f"playbook {playbook} failed repeatedly", f"tries={tries}, successes={successes}", 3, time.time()))
 
+    def _reboot_acted(self, host_boot) -> bool:
+        if not host_boot:
+            return False
+        with sqlite3.connect(self.db_path) as conn:
+            return bool(conn.execute("SELECT 1 FROM incidents WHERE playbook='host_reboot' AND created_at >= ? AND state != 'planned'", (host_boot,)).fetchone())
+
+    def _was_up_before_boot(self, host_boot) -> bool:
+        """True when the last body_state before this host boot saw the VM running and host_reboot has not acted since the boot."""
+        if not host_boot or self._reboot_acted(host_boot):
+            return False
+        with sqlite3.connect(self.db_path) as conn:
+            for (sj,) in conn.execute("SELECT signs_json FROM body_state WHERE created_at >= ?", (host_boot,)):
+                if '"vm_running": true' in sj:   # the VM already ran this boot: a later down is deliberate (patch window), never undo it
+                    return False
+            row = conn.execute("SELECT signs_json FROM body_state WHERE created_at < ? ORDER BY created_at DESC LIMIT 1", (host_boot,)).fetchone()
+        try:
+            return bool(row) and json.loads(row[0]).get("vm_running") is True
+        except ValueError:
+            return False
+
     def _match_playbooks(self, signs: Dict[str, Any]) -> List[Dict[str, Any]]:
         plays, vm_running, health, stopped_on_purpose = [], signs.get("vm_running", True), signs.get("health", True), signs.get("stopped_on_purpose", False)
         needs_recovery, brain_rows, selftest_error, bridge_failures, unknown_signs = signs.get("needs_recovery", []), signs.get("brain_rows", {}), signs.get("selftest_error", ""), signs.get("bridge_failures", 0), signs.get("unknown_signs", [])
@@ -97,7 +124,10 @@ class Immune:
                 plays.append({"id": "gui_unhealthy", "actions": [{"kind": "vm_restart"}], "check": lambda s: s.get("health") is True})
         else:
             self._tick_count.pop("gui_unhealthy", None)
-        if not vm_running and needs_recovery and stopped_on_purpose:   # on a crash vm_down already fscks both disks
+        reboot = not vm_running and stopped_on_purpose and self._was_up_before_boot(signs.get("host_boot"))
+        if reboot:   # laptop rebooted under a running VM (Gabriel 2026-12-15): bring it back once per boot; this fscks both disks too
+            plays.append({"id": "host_reboot", "actions": [{"kind": "fsck", "image": "data.img"}, {"kind": "fsck", "image": "brain.img"}, {"kind": "vm_up"}], "check": lambda s: s.get("vm_running") is True})
+        if not vm_running and needs_recovery and stopped_on_purpose and not reboot and not self._reboot_acted(signs.get("host_boot")):   # on a crash vm_down already fscks both disks
             for img in needs_recovery:
                 plays.append({"id": "journal_dirty", "actions": [{"kind": "fsck", "image": img}], "check": lambda s, i=img: i not in s.get("needs_recovery", [])})
         if any(brain_rows.get(k, 0) > BOOTSTRAP_BOUNDS.get(k, 0) * 10 for k in BOOTSTRAP_BOUNDS):
@@ -341,6 +371,7 @@ class RealEnv:
             "brain_rows": brain_rows,
             "selftest_error": "",
             "bridge_failures": 0,
+            "host_boot": _host_boot(),
         }
 
     def run(self, action):
