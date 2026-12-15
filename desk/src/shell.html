@@ -457,6 +457,14 @@ body:not(.hdr-min) .brand-t,.hero h1{-webkit-mask-image:var(--plusmask);mask-ima
 .rn.on{box-shadow:inset 3px 0 0 var(--crimson)}
 .pal,.sheet{box-shadow:0 0 0 1px rgba(255,77,94,.22),var(--shadow)}
 .toast{border-color:rgba(255,77,94,.3)}
+/* Modul-Ansichten (Bildstudio, Omnisearchy, EntityTube, Android-Werkbank): fuellen die ganze Buehne */
+.wk{position:absolute;z-index:23;left:var(--railw);right:0;top:10px;bottom:10px;display:none;border-radius:var(--radius) 0 0 var(--radius);overflow:hidden;background:#15131f;border:1px solid rgba(122,77,255,.38);box-shadow:0 18px 60px -20px rgba(0,0,0,.7);transition:left .45s var(--ease-out)}
+body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
+.wk-body{position:absolute;inset:0}.wk-body iframe,.wk-native{position:absolute;inset:0;width:100%;height:100%;border:0;background:#15131f}
+.wk-bar{position:absolute;right:16px;top:10px;z-index:4;display:flex;gap:6px;align-items:center;padding:3px 4px 3px 12px;border-radius:99px;background:rgba(21,19,31,.78);backdrop-filter:blur(10px);border:1px solid rgba(122,77,255,.4)}
+.wk-lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.wk-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:99px;border:0;background:transparent;color:var(--ink,#f1edff);font-size:14px;text-decoration:none;cursor:pointer}
+.wk-btn:hover{background:rgba(255,77,94,.25)}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  .aurora i,.brand-t,.emblem .sg-w,.hero .lg{animation:none!important}
@@ -497,6 +505,10 @@ body:not(.hdr-min) .brand-t,.hero h1{-webkit-mask-image:var(--plusmask);mask-ima
    <div class="tr" id="tr"><div class="col" id="col" role="log" aria-live="polite" aria-relevant="additions text" data-i18n-aria="chat_log"></div></div>
    <button class="jump glass fx" id="jump" data-i18n="jump">Zum Neuesten ↓</button>
   </main>
+  <section class="wk" id="wk" aria-hidden="true" inert>
+   <div class="wk-bar"><span class="wk-lbl" id="wkLbl"></span><a class="wk-btn fx" id="wkOut" href="#" target="_blank" rel="noopener" title="In neuem Tab öffnen" aria-label="In neuem Tab öffnen">↗</a><button class="wk-btn fx" id="wkBack" type="button" title="Zurück zum Chat" aria-label="Zurück zum Chat">✕</button></div>
+   <div class="wk-body" id="wkBody"></div>
+  </section>
   <aside class="drawer glass bf" id="drawer" aria-hidden="true" inert data-i18n-aria="drawer_label">
    <div class="dgrip" id="dgrip" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-aria="t_resize"></div>
    <div class="dtop"><div class="dtabs" role="tablist" id="dtabs"></div><button class="ib sm fx" id="bDclose" data-i18n-title="close"></button></div>
