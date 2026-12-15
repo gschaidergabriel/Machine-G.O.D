@@ -296,7 +296,7 @@ cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
   # one instance only: a second click while the first is booting or open starts nothing
   flock -n 9 || { note "Machine God is already starting" "The window opens by itself, no second one is started."; return 0; }
-  gui_open && { wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
+  gui_open && { files_up; android_up; setup_up; wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
   trap 'rc=$?; [ "$rc" -ne 0 ] && note "Machine God could not start" "Run: mgd open (log: $RUN/console.log)"; exit "$rc"' EXIT
   vm_pid >/dev/null || note "Machine God is starting" "The VM boots in up to 2 minutes, the window opens by itself."
   cmd_up
