@@ -741,6 +741,7 @@ def term_cmd(term):
     if lang:
         said.append("The user's preferred language is %s: use it unless they write in another language." % json.dumps(lang))
     said += profile_prompt(data)
+    said.append("You are the Machine God and you know your own interface (look, views, keys): it is written in /opt/mgd/knowledge/my-interface.md; read it when asked about your appearance or how to use the Desk.")
     return TERMS[term] + (["--append-system-prompt", " ".join(said)] if said else [])
 
 

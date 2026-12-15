@@ -2,8 +2,8 @@
 """Android workstation bridge (host side, stdlib only).
 
 Two loopback ports:
-  user port  (default 8869): the Machine God page in the user's browser. Full control, incl. /android/approve.
-  agent port (default 8876): reached by the in-VM agent through guestfwd. No approve, no prompt answers, no forced phone start.
+  user port  (default 8877): the Machine God page in the user's browser. Full control, incl. /android/approve.
+  agent port (default 8878): reached by the in-VM agent through guestfwd. No approve, no prompt answers, no forced phone start.
 Nothing is downloaded before the user clicks Approve on the user port.
 
   python3 sync/mgd_android.py serve [USER_PORT [AGENT_PORT]]
@@ -53,7 +53,8 @@ def routes(ws, mode):
         return go
 
     g = {"/android/status": status, "/android/events": events, "/android/sessions": lambda q, b: ws.sessions(),
-         "/android/phone": lambda q, b: ws.phone_state(), "/android/devices": lambda q, b: getattr(ws, "last_scan", {"devices": [], "prompts": []}),
+         "/android/phone": lambda q, b: ws.phone_state(), "/android/profile": lambda q, b: ws.profile_get(),
+         "/android/metrics": lambda q, b: ws.metrics(ai_load=float(q.get("ai", ["0"])[0] or 0)), "/android/devices": lambda q, b: getattr(ws, "last_scan", {"devices": [], "prompts": []}),
          "/android/geo": need_phone(lambda s, q, b: ws.geo(s)), "/android/welt": welt,
          "/android/files": lambda q, b: ws.file_list(q.get("path", [""])[0]),
          "/android/file": lambda q, b: {"text": ws.file_read(q["path"][0])},
@@ -61,7 +62,7 @@ def routes(ws, mode):
     p = {"/android/approve": lambda q, b: ws.approve(),
          "/android/session/new": lambda q, b: ws.session_new(str(b.get("name", "New session")), bool(b.get("own_phone"))),
          "/android/session/use": lambda q, b: ws.session_use(str(b.get("id", ""))),
-         "/android/phone/start": phone_start, "/android/phone/stop": lambda q, b: ws.phone_stop(),
+         "/android/phone/start": phone_start, "/android/profile/set": lambda q, b: ws.profile_set(str(b.get("id", ""))) if user else {"error": "owner only"}, "/android/phone/stop": lambda q, b: ws.phone_stop(),
          "/android/input": need_phone(lambda s, q, b: ws.tap(s, str(b.get("kind")), **{k: v for k, v in b.items() if k != "kind"})),
          "/android/prompt/dismiss": lambda q, b: ws.dismiss(str(b.get("id", ""))),
          "/android/geo/set": need_phone(lambda s, q, b: ws.set_geo(s, b["lat"], b["lon"])),
@@ -158,8 +159,8 @@ def main(argv):
     if len(argv) < 2 or argv[1] != "serve":
         print(__doc__)
         return 2
-    up = int(argv[2]) if len(argv) > 2 else int(os.environ.get("MGD_ANDROID_PORT", 8869))
-    ap = int(argv[3]) if len(argv) > 3 else int(os.environ.get("MGD_ANDROID_AGENT_PORT", 8876))
+    up = int(argv[2]) if len(argv) > 2 else int(os.environ.get("MGD_ANDROID_PORT", 8877))
+    ap = int(argv[3]) if len(argv) > 3 else int(os.environ.get("MGD_ANDROID_AGENT_PORT", 8878))
     try:
         sink = default_sink() if not os.environ.get("MGD_ANDROID_NO_WELT_DB") else None
     except Exception as e:
