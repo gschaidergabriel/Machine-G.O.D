@@ -100,6 +100,9 @@ opt/mgd/mgd_grf_opinion.py	/opt/mgd/mgd_grf_opinion.py	0755
 opt/mgd/mgd_grf_interest.py	/opt/mgd/mgd_grf_interest.py	0755
 opt/mgd/bin/mgd-show	/opt/mgd/bin/mgd-show	0755
 opt/mgd/mgd_media.py	/opt/mgd/mgd_media.py	0755
+opt/mgd/bin/mgd-file	/opt/mgd/bin/mgd-file	0755
+opt/mgd/mgd_claimguard.py	/opt/mgd/mgd_claimguard.py	0755
+opt/mgd/mgd_filecards.py	/opt/mgd/mgd_filecards.py	0755
 mgd-zwilling.service	/etc/systemd/system/mgd-zwilling.service	0644
 opt/mgd/bin/mgd-zwilling	/opt/mgd/bin/mgd-zwilling	0755
 opt/mgd/koerper_zwilling/LIMITS.md	/opt/mgd/koerper_zwilling/LIMITS.md	0644
