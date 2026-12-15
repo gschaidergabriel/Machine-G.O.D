@@ -1,0 +1,20 @@
+'use strict';
+var assert = require('assert'), V = require('./vocab.js');
+var eq = function (a, b) { assert.strictEqual(a, b); };
+eq(V.rewrite('Consciousness Stream', 'en'), 'Loop');
+eq(V.rewrite('Bewusstseinsstrom', 'de'), 'Loop');
+eq(V.rewrite('filter thoughts...', 'en'), 'filter reflections...');
+eq(V.rewrite('copy this thought', 'en'), 'copy this reflection');
+eq(V.rewrite('Thought', 'en'), 'Reflection');
+eq(V.rewrite('Gedanken filtern', 'de'), 'Reflexionen filtern');
+eq(V.rewrite('self-simulated behavioral loops', 'en'), 'rehearsal');
+eq(V.rewrite('Self-Simulated Behavioural Loop', 'en'), 'Rehearsal');
+eq(V.rewrite('selbstsimulierte Verhaltensschleifen', 'de'), 'Probelauf');
+eq(V.rewrite('Stream', 'de'), 'Loop'); eq(V.rewrite('Settings', 'de'), 'Einstellungen'); eq(V.rewrite('no thought matches this filter', 'de'), 'Keine Reflexion passt zum Filter');
+eq(V.rewrite('no thoughts recorded yet (db)', 'de'), 'Noch keine Reflexionen aufgezeichnet (db)'); eq(V.rewrite(' 5 min ago', 'de'), ' vor 5 Min.'); eq(V.rewrite('Stream', 'en'), 'Stream');
+eq(V.rewrite('THOUGHTS', 'en'), 'REFLECTIONS');
+eq(V.rewrite('streaming answer', 'en'), 'streaming answer');   // "stream" allein bleibt
+eq(V.rewrite('', 'de'), ''); eq(V.rewrite(null, 'de'), null);
+eq(V.term('rehearsals', 'de'), 'Probeläufe'); eq(V.term('loop', 'en'), 'Loop');
+assert(V.SCOPE.indexOf('#p-stream') >= 0);
+console.log('VOCAB_TESTS_OK');

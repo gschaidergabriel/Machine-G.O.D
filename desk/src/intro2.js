@@ -406,7 +406,7 @@
       step: step, frame: frame, time: function () { return t; },
       // inspection for tests
       skullAt: skullAt, cardAt: cardAt, holeR: holeR, tipOf: function (i, tt) { var s = skullAt(tt, {}); return tipOf(i, tt, s, anchor(i, s)); }, compHome: compHome,
-      sched: { mealG: mealG, eatT: eatT, cardTe: cardTe, cardTl: cardTl, tlFirst: tlFirst, slots: slots, HC: HC, P3: P3 }
+      sched: { slams: SLAMS, mealG: mealG, eatT: eatT, cardTe: cardTe, cardTl: cardTl, tlFirst: tlFirst, slots: slots, HC: HC, P3: P3 }
     };
   }
 
@@ -520,13 +520,14 @@
     return { x: b.left, y: b.top, w: b.width, h: b.height };
   }
   function legacyPlay(opts) {
-    state.engine = 'legacy';
+    state.engine = 'legacy'; doc.body.classList.add('intro-leg');
     if (legacy && typeof legacy.play === 'function') return legacy.play(opts);
     if (opts && opts.onDone) opts.onDone();
   }
   function finish(fade) {
     if (!cur) return; var c = cur; cur = null;
     state.playing = false; state.phase = 'done';
+    if (c.sound) try { c.sound.stop(fade ? 0.2 : 0.35); } catch (e) { /* ignore */ }
     cancelAnimationFrame(c.raf); root.removeEventListener('keydown', c.onKey, true); root.removeEventListener('resize', c.onSkip); doc.removeEventListener('visibilitychange', c.onVis);
     doc.body.classList.remove('intro-pre', 'intro-gl');
     if (c.hint.parentNode) c.hint.parentNode.removeChild(c.hint);
@@ -545,6 +546,7 @@
     var sim = createSim(W, H, R, 7), hint = doc.createElement('div');
     hint.textContent = 'Esc'; hint.style.cssText = 'position:fixed;right:18px;bottom:14px;z-index:2147483001;font:600 12px/1 ui-monospace,monospace;letter-spacing:.08em;color:rgba(255,255,255,.38);pointer-events:none;border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:5px 7px';
     var c = cur = { cv: cv, g: g, opts: opts, hint: hint, raf: 0, last: 0, revealed: false };
+    try { c.sound = root.MGIntroSound && root.MGIntroSound.start(T, sim.sched); state.sound = c.sound; } catch (e) { c.sound = null; }   // Ton ist Zugabe, nie Pflicht
     var st = state.stats = { frames: 0, avgMs: 0, maxMs: 0, points: 0, dpr: dpr };
     state.playing = true; state.engine = 'gl'; state.phase = 'print';
     g.draw(sim.frame(), dpr); body.appendChild(cv); body.appendChild(hint);
