@@ -1,0 +1,99 @@
+# LOOP: der 2-Stunden-Selbstverbesserungsloop von MGD (Paket E)
+
+Stand 2026-12-11. Funktionale Sprache: nichts hier behauptet oder misst Bewusstsein oder Erleben. Alle Bench-Zahlen kommen aus synthetischen Stroemen (feste Seeds); ein PASS ist ein Vorschlag fuer einen Patch, kein Beleg ueber das Live-System.
+
+## Zweck
+MGD loest alle 2 Stunden SELBST (systemd-Timer in der VM, `mgd-loop.timer`, `OnUnitActiveSec=2h`) einen Zyklus aus: lesen was zuletzt gemessen wurde, eine Hypothese mit biologischem Vorbild waehlen, die kleinste Aenderung NUR im Schatten anwenden, mit festen Seeds vorher/nachher messen und nur bei bestaetigtem Gewinn einen Patch fuer die Aufsicht ablegen. NULL und HARM werden mit Zahlen festgehalten. Kein Netz ausser dem Omnipool (127.0.0.1), kein lokales Modell, Laufzeit je Zyklus < 10 min (Zeitlimit 540 s im Code; gemessen < 1 s), `MemoryMax=600M` (gemessen 25 MB RSS).
+
+## Zyklus (Code: `guest/opt/mgd/mgd_loop.py`)
+1. **Lesen**: eigene Historie (`mg72_loop`), Zaehler der Organ-Tabellen `f3_*`/`gw_*`/`mg_*` (nur lesend, `mode=ro`), `BIO_GWT_STATUS.md` (Zaehler NULL/HARM/PASS), Aktivitaet je Zielorgan fliesst in die Auswahl ein.
+2. **Waehlen**: aus dem Register `loop/hypothesen.json` (Kopie im Zustand `~/.mgd/loop/hypothesen.json`): erste ungetestete Hypothese (Status offen/kandidat) nach `prio`, dann Organ-Aktivitaet, dann id. Sind alle getestet: Wiederholung der aeltesten mit neuem Seed-Block (Seeds + 100 * Laeufe). Hat der Zyklus zusaetzlich Omnipool und Schluessel, fragt er ueber `omni_picker`/`omni_llm` (Klasse reason) nach EINEM neuen Kandidaten; der Vorschlag wird gegen eine Whitelist (Schluessel + Zahlenbereiche je Adapter) und ein URL-Muster geprueft und nur als Status `kandidat`, `quelle_geprueft=false` eingereiht: er darf im Schatten gemessen werden, bekommt aber nie einen Patch (Link im Gast nicht pruefbar, das macht die Aufsicht). Sind keine offenen mehr da, bildet `combine` aus zwei angenommenen Overlays desselben Adapters eine Kombination `K...`.
+3. **Schatten**: die Aenderung ist ein Parameter-Overlay (oder ein Mechanismus, der nur in `loop/mgd_loop_bench.py` lebt) und laeuft in einem Bench-Adapter, der die ECHTEN Organ-Funktionen aufruft (`mgd_okulus_thalamus.step`, `mgd_gwt.compete/apply_reward`, `mgd_eea_math.q_step`, `mgd_cdaemon.epq_update`). Live-Dateien und Modulkonstanten werden nie geschrieben; jeder Zyklus vergleicht SHA-256 der Live-Dateien und die Konstanten vorher/nachher (`live_unchanged`).
+4. **Bench**: feste Seeds [0..4], vorher (Overlay leer) gegen nachher. Schwelle steht VOR dem Lauf im Register: `schwelle.main_rel` (Standard +3 % relativ, Nenner mind. `floor`), kein Waechter darf um mehr als seine Toleranz schlechter werden. Ein Waechter-Verstoss ist HARM, auch wenn die Hauptmetrik steigt.
+5. **Uebernahme**: nur PASS UND PASS auf zweiten, ungesehenen Seeds (+1000, Holdout): Status `vorschlag` + Patchdatei (`patches/<id>-<ts>.json`, Kopie nach `$MGD_LOOP_PATCH_DIR` = `docs/72h/berichte/loop-patches/`). Der vorhandene Immune-Mechanismus (`mgd_gwt_immune.py`) bedient nur seine eigenen Knoepfe (`claude_min_sig` usw.), nicht diese Overlays; deshalb Patch + eigener Settle: `mgd_loop.py apply ID` schreibt `overlay_live.json` (mit Sicherung `.vor-<ts>`), misst danach nochmal (Settle-Check) und rollt bei Verschlechterung automatisch zurueck; `mgd_loop.py rollback ID` stellt die Sicherung wieder her. Ein Zyklus wendet NIE selbst an. Kein Organ liest `overlay_live.json` heute: die Verdrahtung ist Sache der Aufsicht (siehe Grenzen).
+6. **Protokoll**: eine Zeile in der Tabelle `mg72_loop` (Spalten: zyklus, ts, hyp_id, verdict, main_name, before, after, rel, holdout_rel, guards, gelesen, patch, dauer_s, live_unchanged ...), ein Block `## Zyklus N — <ts>` in `~/.mgd/loop/protokoll.md` (und, wenn `MGD_LOOP_MD` gesetzt ist, in diese Datei). Die Aufsicht uebernimmt die Bloecke nach LOOP.md (`## Zyklus N`) und zaehlt die Zyklen live ueber `select count(*) from mg72_loop where modus='run'`.
+
+## Befehle
+`mgd_loop.py seed | status | once [--dry] | run [--no-propose] | apply ID | rollback ID | combine`  (`once --dry` schreibt nichts, auch keine DB; `run` = Zyklus mit Schreiben und optionalem Omnipool-Vorschlag).
+
+## Registerliste (Startkandidaten, Quellen am 11.12.2026 per HTTP 200 / Crossref-Titel geprueft)
+| id | Bio-Prinzip | Organ | Overlay | Adapter | Quelle |
+|---|---|---|---|---|---|
+| H01 | Habituation (Rankin 2009) | okulus_thalamus | `{"cfg": {"h_max": 0.95, "relay_z": 2.5, "tau_attack": 60}}` | thalamus | https://doi.org/10.1016/j.nlm.2008.09.012 |
+| H02 | Habituation | okulus_thalamus | `{"cfg": {"tau_release": 1800}}` | thalamus | https://doi.org/10.1016/j.nlm.2008.09.012 |
+| H03 | Predictive Coding (Rao & Ballard 1999) | okulus_thalamus | `{"mode": "seasonal"}` | thalamus | https://doi.org/10.1038/4580 |
+| H04 | Predictive Coding + Praezisionsgewicht (Feldman & Friston 2010) | okulus_thalamus | `{"cfg": {"mad_floor": 0.02}}` | thalamus | https://doi.org/10.3389/fnhum.2010.00215 |
+| H05 | Synaptische Skalierung (Turrigiano 2008) | gwt | `{"scale_target": 0.6}` | gwt | https://doi.org/10.1016/j.cell.2008.10.008 |
+| H06 | Neuromodulation Locus coeruleus (Yu & Dayan 2005) | gwt | `{"surprise_gain": 1.0}` | gwt | https://doi.org/10.1016/j.neuron.2005.04.026 |
+| H07 | Schlaf-Downscaling (SHY, Tononi & Cirelli 2014) | gwt | `{"decay": 1.0, "shy_every": 20, "shy_factor": 0.9}` | gwt | https://doi.org/10.1016/j.neuron.2013.12.025 |
+| H08 | Complementary Learning Systems / Replay (Konsolidierung) | gwt | `{"replay_k": 2}` | gwt | https://arxiv.org/abs/2201.12604 |
+| H09 | Asymmetrische LTD (schnelle Extinktion) | gwt | `{"alpha_down": 0.3}` | gwt | https://arxiv.org/abs/2012.10390 |
+| H10 | Replay-Konsolidierung im Schlaf | eea | `{"mode": "replay_fit"}` | eea | https://arxiv.org/abs/2007.09560 |
+| H11 | Neuromodulation | eea | `{"wts": [1, 1, 0.3]}` | eea | https://arxiv.org/abs/2411.06746 |
+| H12 | Allostase | epq | `{"allo_rate": 0.3, "allo_tau": 0.01}` | epq | https://arxiv.org/abs/2109.06580 |
+| H13 | Allostase, milde Dosis | epq | `{"allo_rate": 0.15, "allo_tau": 0.005}` | epq | https://arxiv.org/abs/2406.08471 |
+| H14 | Metaplastizitaet | epq | `{"lr_floor": 0.05}` | epq | https://arxiv.org/abs/2002.09571 |
+
+Recherche: Kandidatenliste zuerst ueber Free-Pool (`gen`) entworfen; die vom Free-Pool genannten arXiv-IDs waren zum grossen Teil erfunden (nicht aufgenommen). Aufgenommen sind nur Quellen, die ich per arXiv-API/Crossref gegen den Titel und per HTTP 200 geprueft habe. Zwei weitere Kandidaten-Links (ein GitHub-Repo, ein DOI) lieferten 404 und wurden gestrichen.
+
+## Bench-Adapter (loop/mgd_loop_bench.py)
+- `thalamus`: Strom sicht_neu bei dt=30 s (Ambient-Jitter, Uhr-Tick alle 20 Schritte, beschaeftigte Phasen, seltene Ereignisse, Bursts). Haupt: `event_recall` (hoeher besser). Waechter: `ambient_relay_rate` (Toleranz 0.01 absolut), `burst_recall` (0).
+- `gwt`: 6 Themen, je ein guter und ein gleich relevanter Ablenker, Drift bei Zug 200, ein selten gezeigtes Thema. Haupt: `adapt_retain_acc` (Mittel aus Anpassung nach dem Drift und Behalt des seltenen Themas). Waechter: `stable_acc` (0.02).
+- `eea`: Druck q (echte `q_step`) mit Zuendung per Hysterese, Vorfaelle gegen Rauschen (unlernbare Neuheit). Haupt `ignition_f1`, Waechter `recall` (0.05). `replay_fit` waehlt gamma und Neuheitsgewicht offline auf aufgezeichneten Trainings-Episoden und misst auf anderen Seeds.
+- `epq`: echte `epq_update`/`lr_next`; chronische Last auf Dimension 0 (Schritte 100-300). Haupt `sensitivity_in_chronic_load` (Antwort auf Testreiz unter Dauerlast / Antwort vorher), Waechter `acute_response_pre` (0.03), `recovery_abs_P_end` (0.05).
+
+## Protokollformat
+`## Zyklus N — <ISO-Zeit>` gefolgt von: Hypothese (Art neu|wiederholung), Bio-Prinzip/Organ/Quelle, Overlay + Schwelle, Messung (Hauptmetrik vorher/nachher/relativ), je Waechter vorher/nachher/Regression/Toleranz, Holdout, Ergebnis (**PASS|PASS_UNBESTAETIGT|NULL|HARM**) mit Entscheidung, Patchname, Gelesenes, Omnipool-Vorschlag, `Live-Dateien unveraendert`, Dauer.
+
+## Aktivierung im Gast (Aufsicht, Image-Welle)
+Dateien: `guest/opt/mgd/mgd_loop.py`, `guest/opt/mgd/test_mgd_loop.py`, `loop/mgd_loop_bench.py`, `loop/hypothesen.json`, `guest/mgd-loop.service`, `guest/mgd-loop.timer`.
+1. MANIFEST: die 6 Zeilen aus `docs/72h/berichte/loop-patches/MANIFEST.add` anhaengen (Tab-getrennt; `../loop/...` wird von `inject_welle.py` relativ zu `guest/` aufgeloest, `ensure_dir` legt `/opt/mgd/loop` an).
+2. Link wie bei mgd-improver: in `image/inject_welle.py` den Eintrag `("/etc/systemd/system/timers.target.wants/mgd-loop.timer", "../mgd-loop.timer")` zu `LINKS` (Text in `loop-patches/inject_welle.LINKS.patch.txt`). Weitere Dateien sind nicht noetig; `mgd-gui.py` bleibt unberuehrt.
+3. Nach der Welle in der VM: `python3 /opt/mgd/test_mgd_loop.py` (alle PASS erwartet), `systemctl status mgd-loop.timer` (naechster Lauf in 15 min nach Boot, dann alle 2 h), `python3 /opt/mgd/mgd_loop.py status`. Zustand liegt unter `/home/mg/.mgd/loop/`, DB-Tabelle `mg72_loop` entsteht beim ersten Lauf in der Gast-unified.db.
+4. Omnipool-Vorschlaege laufen nur, wenn `/home/mg/.secret/omni.key` existiert (Schluessel wird nur vom bestehenden `mgd_gwt_immune.omni_llm` gelesen, nie von `mgd_loop.py`). Der Dienst erlaubt AF_INET nur fuer localhost (`IPAddressDeny=any`, `IPAddressAllow=localhost`); mgd-improver hat nur AF_UNIX, weil es kein Modell ruft.
+5. Rueckweg: `systemctl disable --now mgd-loop.timer` (Zustand bleibt), oder die Welle ohne die 6 Zeilen.
+
+## Grenzen (ehrlich)
+- Streams sind synthetisch; die Bench-Zahlen beweisen nichts ueber Live-Verhalten. H10 (Replay-Fit, F1 0.50 -> 1.00) ist besonders optimistisch: Trainings- und Testseeds stammen aus demselben Generator.
+- Der Loop aendert kein Organ. Overlay-Parameter gelangen erst in ein Organ, wenn dieses `overlay_live.json` liest oder die Aufsicht den Patch einbaut; Mechanismen mit Code (Skalierung, Replay, Allostase, saisonales Residuum) brauchen eine Code-Aenderung im Organ.
+- `ambient_relay_rate` der Thalamus-Basis ist schon ~0.3 %: der gemessene Spielraum liegt beim Ereignis-Recall.
+
+## Protokoll
+## Zyklus 1 — 2026-12-11T17:00:31
+
+- Hypothese: H01 (neu): Kanal sicht_neu: relay_z 3.0->2.5, h_max 0.9->0.95, tau_attack 120->60
+- Bio-Prinzip: Habituation (Rankin 2009): staerkere Adaptation erlaubt niedrigere Relay-Schwelle; Organ: okulus_thalamus; Quelle: https://doi.org/10.1016/j.nlm.2008.09.012
+- Overlay (Schatten): `{"cfg": {"h_max": 0.95, "relay_z": 2.5, "tau_attack": 60}}`; Schwelle: main >= +3 %
+- Messung event_recall (Seeds [0, 1, 2, 3, 4]): vorher 0.833333, nachher 0.979167, relativ +17.5 %
+  - Waechter ambient_relay_rate: 0.002827 -> 0.005655 (Regression +0.0028, Toleranz 0.01)
+  - Waechter burst_recall: 1.0 -> 1.0 (Regression +0.0000, Toleranz 0.0)
+- Holdout (Seeds +1000): relativ +6.4 % -> PASS
+- Ergebnis: **PASS**; vorschlag (bestaetigt auf Holdout)
+- Patch fuer die Aufsicht: H01-20261211-170031.json
+- Gelesen: {"tabellen": 0, "verlauf": 0, "status_doc": {"null": 5, "harm": 3, "pass": 7}}; Omnipool-Vorschlag: skipped; Live-Dateien unveraendert: True; Dauer 0.03 s
+
+## Zyklus 2 — 2026-12-11T17:00:31
+
+- Hypothese: H05 (neu): Boost-Normalisierung je Wort, scale_target 0.6 (neuer Code in learn)
+- Bio-Prinzip: Synaptische Skalierung (Turrigiano 2008): Summe der Gewichte je Wort ueber Kandidaten bleibt <= Ziel; Organ: gwt; Quelle: https://doi.org/10.1016/j.cell.2008.10.008
+- Overlay (Schatten): `{"scale_target": 0.6}`; Schwelle: main >= +3 %
+- Messung adapt_retain_acc (Seeds [0, 1, 2, 3, 4]): vorher 0.967222, nachher 0.972778, relativ +0.6 %
+  - Waechter stable_acc: 1.0 -> 1.0 (Regression +0.0000, Toleranz 0.02)
+- Ergebnis: **NULL**; NULL -> getestet, nichts uebernommen
+- Gelesen: {"tabellen": 0, "verlauf": 1, "status_doc": {"null": 5, "harm": 3, "pass": 7}}; Omnipool-Vorschlag: skipped; Live-Dateien unveraendert: True; Dauer 0.27 s
+
+## Zyklus 3 — 2026-12-11T17:00:31
+
+- Hypothese: H10 (neu): gamma und Neuheitsgewicht per Replay auf Trainings-Episoden waehlen, auf anderen Seeds messen
+- Bio-Prinzip: Replay-Konsolidierung im Schlaf: Offline-Fit auf aufgezeichneten Episoden (Overfitted Brain); Organ: eea; Quelle: https://arxiv.org/abs/2007.09560
+- Overlay (Schatten): `{"mode": "replay_fit"}`; Schwelle: main >= +3 %
+- Messung ignition_f1 (Seeds [0, 1, 2, 3, 4]): vorher 0.498333, nachher 1.0, relativ +100.7 %
+  - Waechter recall: 0.533333 -> 1.0 (Regression -0.4667, Toleranz 0.05)
+- Holdout (Seeds +1000): relativ +125.8 % -> PASS
+- Ergebnis: **PASS**; vorschlag (bestaetigt auf Holdout)
+- Patch fuer die Aufsicht: H10-20261211-170031.json
+- Gelesen: {"tabellen": 0, "verlauf": 2, "status_doc": {"null": 5, "harm": 3, "pass": 7}}; Omnipool-Vorschlag: skipped; Live-Dateien unveraendert: True; Dauer 0.05 s
+
+(weitere Zyklen: die Aufsicht haengt hier die Bloecke an; Host-Probelauf mit 24 Zyklen auf Kopien: `loop/probe/protokoll-voll-24.md`)
+
+LOOP_RESULT: READY

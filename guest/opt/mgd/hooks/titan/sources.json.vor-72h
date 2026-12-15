@@ -1,0 +1,40 @@
+{
+ "_comment": "MGD guest: Titan-MX source list. Only hooks that exist in the VM. Host sources without a guest equivalent (sinne_hook, pool-regel, abruf_hook, notif, crush-vorlauf) are listed in docs/umzug/hooks.md. A missing script must never exit 2 (= block), hence the guards.",
+ "sources": [
+  {
+   "name": "merke_spur",
+   "cmd": "python3 /opt/mgd/hooks/von_gabriel/hooks/merke_spur.py hook",
+   "timeout": 5
+  },
+  {
+   "name": "raum_sicht_hook",
+   "cmd": "python3 /opt/mgd/hooks/von_gabriel/hooks/raum_sicht_hook.py",
+   "timeout": 5
+  },
+  {
+   "name": "hintergrund",
+   "cmd": "python3 -I /home/mg/.claude/star/tools/hintergrund.py --hook 2>/dev/null || true",
+   "timeout": 3
+  },
+  {
+   "name": "retrieval",
+   "cmd": "[ -f /home/mg/.claude/star/modules/retrieval_layer/retrieval_layer.py ] && RL_NO_NET=1 RL_RULE= python3 /home/mg/.claude/star/modules/retrieval_layer/retrieval_layer.py || true",
+   "timeout": 8,
+   "soft_s": 1.0
+  }
+ ],
+ "events": {
+  "SessionStart": [
+   {
+    "name": "udb",
+    "cmd": "python3 /opt/mgd/hooks/udb/udb_hook.py",
+    "timeout": 8
+   },
+   {
+    "name": "reentry",
+    "cmd": "python3 /opt/mgd/hooks/frank3/reentry.py",
+    "timeout": 8
+   }
+  ]
+ }
+}

@@ -1,0 +1,11 @@
+opt/mgd/mgd_overlay_live.py	/opt/mgd/mgd_overlay_live.py	0644
+opt/mgd/mgd_eea_pc.py	/opt/mgd/mgd_eea_pc.py	0644
+opt/mgd/mgd_eea_replay.py	/opt/mgd/mgd_eea_replay.py	0644
+opt/mgd/mgd_epq_allo.py	/opt/mgd/mgd_epq_allo.py	0644
+opt/mgd/test_mgd_overlay_live.py	/opt/mgd/test_mgd_overlay_live.py	0755
+opt/mgd/mgd_gwt.py	/opt/mgd/mgd_gwt.py	0644
+opt/mgd/mgd_eea.py	/opt/mgd/mgd_eea.py	0644
+opt/mgd/mgd_bio_habit.py	/opt/mgd/mgd_bio_habit.py	0644
+opt/mgd/mgd_loop.py	/opt/mgd/mgd_loop.py	0755
+../loop/mgd_loop_bench.py	/opt/mgd/loop/mgd_loop_bench.py	0644
+../loop/hypothesen.json	/opt/mgd/loop/hypothesen.json	0644

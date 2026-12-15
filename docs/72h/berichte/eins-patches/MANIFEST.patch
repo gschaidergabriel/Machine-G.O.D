@@ -1,0 +1,10 @@
+--- a/guest/MANIFEST	2026-12-11 16:52:35.337071328 +0100
++++ b/guest/MANIFEST	2026-12-11 17:25:50.897524707 +0100
+@@ -185,3 +185,7 @@
+ opt/mgd/test_mgd_wasend.py	/opt/mgd/test_mgd_wasend.py	0755
+ opt/mgd/mgd_acc.py	/opt/mgd/mgd_acc.py	0755
+ opt/mgd/test_mgd_acc.py	/opt/mgd/test_mgd_acc.py	0755
++opt/mgd/kern-regeln.md	/opt/mgd/kern-regeln.md	0644
++opt/mgd/output-styles/frankenstein-kern.md	/opt/mgd/output-styles/frankenstein-kern.md	0644
++opt/mgd/hooks/pool_regel.py	/opt/mgd/hooks/pool_regel.py	0755
++opt/mgd/hooks/chatgpt_tor_vm.py	/opt/mgd/hooks/chatgpt_tor_vm.py	0755

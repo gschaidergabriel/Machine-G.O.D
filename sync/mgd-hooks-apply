@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# mgd-hooks-apply: merge the ported-hook registrations (guest/opt/mgd/hooks/hooks_settings.json) into the STAGED guest settings.json (idempotent), run AFTER `mgd sync`
+# (mgd_sync.py regenerates the stage and drops the 22 hooks listed in NOT_PORTED.md) and BEFORE the data image is built. Touches only $MGD_HOME/stage, never the host ~/.claude.
+#   usage: mgd-hooks-apply [STAGED_SETTINGS]      default: ${MGD_HOME:-~/mgd}/stage/home-mg/.claude/settings.json
+set -e
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+S="${1:-${MGD_HOME:-$HOME/mgd}/stage/home-mg/.claude/settings.json}"
+[ -f "$S" ] || { echo "no staged settings: $S" >&2; exit 1; }
+cp -p "$S" "$S.before-hooks-apply"
+python3 "$HERE/mgd_hooks_settings.py" merge "$S" --out "$S"
+# EINS-WERDEN (72h): Gleichstand-Pruefung Host <-> Gast-Stage, nur lesend, bricht nie ab (Hinweis auf Lücken; Details docs/72h/EINS-WERDEN.md)
+if [ -f "$HOME/.claude/settings.json" ]; then
+  python3 "$HERE/../guest/opt/mgd/mgd_hooks_probe.py" --parity "$HOME/.claude/settings.json" --settings "$S" || echo "HINWEIS: Hook-Parität Host/Gast hat Lücken (siehe oben)"
+  python3 "$HERE/../guest/opt/mgd/mgd_hooks_probe.py" --kern --home "$(dirname "$(dirname "$S")")" | tail -4 || true
+fi

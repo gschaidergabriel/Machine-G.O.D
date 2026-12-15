@@ -47,6 +47,12 @@ def harness_key(app):
     return "op-%s-%s" % (app, hmac.new(core.settings()["app_key"].encode(), app.encode(), hashlib.sha256).hexdigest()[:24])
 
 
+def key_hint(app):
+    """what the UI/status may show of an application key: name prefix + last 4 characters, never the usable value"""
+    k = harness_key(app)
+    return k[:len("op-%s-" % app) + 2] + "..." + k[-4:]
+
+
 def app_of_key(k):
     return next((a for a in core.settings()["harness"] if k and hmac.compare_digest(k, harness_key(a))), None)
 
@@ -395,11 +401,25 @@ class H(BaseHTTPRequestHandler):
             return self.senden(429, {"error": 'too many applications; remove unused ones in the Connect tab'})
         scope = [str(x)[:40] for x in (d.get("scope") if isinstance(d.get("scope"), list) else [])][:6]
         e = s["harness"].get(name) or {"an": False, "klasse": "auto"}
+        # the key leaves this process exactly once per application (first registration of a not yet enabled name). Later calls get a hint only:
+        # POST /v1/register must not hand the key of an enabled or already served application to whoever asks. Lost key = owner rotates (omnipool-rotate).
+        neu = not e.get("key_ausgegeben") and not e.get("an")
+        upd = dict(e)
         if not e.get("an") and not e.get("angemeldet"):
-            core.save_settings({**s, "harness": {**s["harness"], name: {**e, "an": False, "angemeldet": time.time(), "scope": scope}}})
+            upd.update({"an": False, "angemeldet": time.time(), "scope": scope})
+        if neu:
+            upd["key_ausgegeben"] = time.time()
+        if upd != e or name not in s["harness"]:
+            core.save_settings({**s, "harness": {**s["harness"], name: upd}})
         st = "approved" if e.get("an") else "pending"
-        return self.senden(200, {"name": name, "key": harness_key(name), "status": st, "approve": base + "/#connect",
-                                 "poll": base + "/v1/register/" + name, "next": "Tell your user to approve this application in API-OMNI-BRAIN (Connect tab, one click), then use the key."})
+        out = {"name": name, "status": st, "approve": base + "/#connect", "poll": base + "/v1/register/" + name,
+               "next": "Tell your user to approve this application in API-OMNI-BRAIN (Connect tab, one click), then use the key."}
+        if neu:
+            out["key"] = harness_key(name)
+        else:
+            out["key_hint"] = key_hint(name)
+            out["next"] = "The key of this application was issued before and is not shown again; use the stored key file or ask your user to rotate it."
+        return self.senden(200, out)
 
     def reg_status(self, name):
         name = integrieren.clean_name(name)
@@ -504,7 +524,7 @@ class H(BaseHTTPRequestHandler):
             return self.senden(200, {"ok": True, "version": VERSION})
         if p == "status":
             rows = c.execute("SELECT slot, provider, hash8, status, n_models, checked FROM key ORDER BY provider, slot").fetchall()
-            hs = {a: {**v, "label": LABEL.get(a, a), "key": harness_key(a)} for a, v in s["harness"].items()}
+            hs = {a: {**v, "label": LABEL.get(a, a), "key": key_hint(a), "key_ausgegeben": bool(v.get("key_ausgegeben"))} for a, v in s["harness"].items()}
             return self.senden(200, {
                 "version": VERSION, "aus": core.aus(), "busy": gehirn.busy(), "lauf": {"laeuft": STATE["lauf"], "ts": STATE["ts"], "fehler": STATE["fehler"]},
                 "keys": [dict(zip(("slot", "provider", "hash8", "status", "n_models", "checked"), r), aus=r[0] in s["slot_aus"]) for r in rows],

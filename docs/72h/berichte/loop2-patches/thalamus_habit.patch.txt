@@ -1,0 +1,9 @@
+Bitte an den Besitzer von mgd_okulus_thalamus.py / mgd_thalamus_gate.py (nur gelesen, nicht geaendert). Standard = unveraendert, solange thal_habit nicht im Live-Overlay steht.
+Kanal sicht_neu, vor `step(cfg, st, x, dt)` fuer den wiederkehrenden Uhr-Tick (nur der Tick-Anteil, nicht das ganze x):
+
++ import mgd_bio_habit as _BH            # liest hab_a / hab_tau selbst aus mgd_overlay_live (organ "bio")
++ _hab = _BH.Habituation(a=0.35, tau_rec=30.0, floor=0.05)      # einmal je Kanal
+  ...
++ if tick_erkannt and _OL.get("thalamus", "hab_a", None) is not None:
++     x = x - tick_amp + tick_amp * _hab.present("tick", t_sek, 0.0)
+Bench-Beleg: loop/mgd_loop_bench.py `thal_habit` (H19). Test danach: python3 -m pytest test_mgd_okulus_thalamus.py test_mgd_thalamus_gate.py test_mgd_bio_habit.py

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# EINS-Variante des mgd python shim (Vorschlag; ersetzt sync/pyshim/python3 erst nach Freigabe der Aufsicht).
+# Unterschied zum Original: -s/-P werden NUR gesetzt, wenn der Aufruf -I oder -s hatte (so bleibt "-I = isoliert" wahr).
+# Ein plain `python3 x.py` behaelt das User-Site (av, ctranslate2, ... liegen in ~/.local/lib/python3.14/site-packages).
+# Aktiv NUR wenn MGD_DB_BRIDGE_URL gesetzt ist; sonst reines exec des echten Interpreters (MGD_PY_REAL, Standard /usr/bin/python3).
+real="${MGD_PY_REAL:-/usr/bin/python3}"
+if [ -z "${MGD_DB_BRIDGE_URL:-}" ]; then exec "$real" "$@"; fi
+hook="${MGD_PYHOOK:-$HOME/entityos-mgd/sync/pyhook}"
+export PYTHONPATH="$hook${PYTHONPATH:+:$PYTHONPATH}"
+flags=(); iso=0
+while [ $# -gt 0 ]; do
+  a="$1"
+  case "$a" in
+    --) break ;;
+    --*) flags+=("$a"); shift ;;
+    -c|-m) break ;;
+    -?*) b="${a#-}"
+         case "$b" in *I*|*s*) iso=1 ;; esac
+         b="${b//[ISE]/}"; [ -n "$b" ] && flags+=("-$b"); shift ;;
+    *) break ;;
+  esac
+done
+if [ "$iso" = 1 ]; then exec "$real" -s -P "${flags[@]}" "$@"; fi
+exec "$real" "${flags[@]}" "$@"

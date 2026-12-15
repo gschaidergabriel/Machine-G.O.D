@@ -1,0 +1,10 @@
+[Unit]
+Description=Machine God: read-only mirror of the VM unified.db at the old host path (shell tools, EntityOS container)
+# ONLY after the cutover froze the host DB (flag written by sync/mgd-cutover-umschalten); before that this unit does nothing and can never touch the live DB
+ConditionPathExists=%h/mgd/db/HOST_DB_STILLGELEGT
+
+[Service]
+Type=oneshot
+Nice=10
+Environment=MGD_DB_BRIDGE_URL=http://127.0.0.1:8871 MGD_DB_BRIDGE_TOKEN_FILE=%h/mgd/secret/db.token MGD_MIRROR_ALLOW_LIVE=1
+ExecStart=%h/entityos-mgd/sync/mgd-db-mirror --target /var/lib/entityos/data/unified.db --backup-dir %h/backups/mgd-vm

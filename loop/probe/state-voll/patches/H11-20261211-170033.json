@@ -1,0 +1,38 @@
+{
+ "id": "H11",
+ "ts": "2026-12-11T17:00:33",
+ "bio_prinzip": "Neuromodulation: nur lernbare Neuheit zaehlt (Gewicht 0.3)",
+ "ziel_organ": "eea",
+ "änderung": "q_step: Neuheitsgewicht 1.0->0.3",
+ "adapter": "eea",
+ "overlay": {
+  "wts": [
+   1,
+   1,
+   0.3
+  ]
+ },
+ "mess": {
+  "main_name": "ignition_f1",
+  "before": 0.498333,
+  "after": 0.647619,
+  "rel": 0.299571,
+  "holdout_before": 0.442957,
+  "holdout_after": 0.468083,
+  "holdout_rel": 0.056723,
+  "guards": {
+   "recall": {
+    "before": 0.533333,
+    "after": 0.733333,
+    "regression": -0.2,
+    "tol": 0.05
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://arxiv.org/abs/2411.06746",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H11"
+}

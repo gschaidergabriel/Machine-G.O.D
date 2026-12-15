@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""mgd_hooks_probe: run EVERY hook registered in a guest settings.json once per event with a dummy payload, the way Claude Code does (bash -c <command>, JSON on stdin,
+the hook's own timeout), and report rc / duration / output size / first stderr line per hook. Verdicts: OK (rc 0), BLOCK (rc 2 = would stop the turn/tool), ERR (other rc), TIMEOUT.
+Dummy rows are written by hooks that record things, so it only runs where throw-away state is guaranteed: inside the sandbox (MGD_SANDBOX=1, see sync/mgd-hooks-sandbox)
+or with --live (the VM's real home; use on a copy of the data disk). Exit 0 only when no hook is ERR/BLOCK/TIMEOUT.
+  mgd_hooks_probe.py [--settings ~/.claude/settings.json] [--live] [--json]"""
+import json, os, re, subprocess, sys, tempfile, time
+
+PROMPT = "schreib mir bitte einen kurzen text ueber das wetter"
+
+
+def payload(ev, matcher, tdir):
+    tp = os.path.join(tdir, "t.jsonl")
+    if not os.path.exists(tp):
+        open(tp, "w").write(json.dumps({"type": "user", "message": {"role": "user", "content": "hallo"}}) + "\n" + json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ok"}]}}) + "\n")
+    tool = "Bash"
+    if matcher and matcher != "*":
+        alts = [a for a in matcher.split("|") if re.fullmatch(r"[A-Za-z_]+", a)]
+        tool = alts[0] if alts else "Bash"
+    d = {"hook_event_name": ev, "session_id": "probe-0001", "transcript_path": tp, "cwd": tdir, "prompt": PROMPT, "source": "startup", "model": "probe",
+         "tool_name": tool, "tool_input": {"command": "ls", "description": "probe", "prompt": "probe", "subagent_type": "claude", "file_path": os.path.join(tdir, "x.txt"), "content": "x"},
+         "tool_response": {"output": "ok", "agentId": "probe-agent", "status": "Async agent launched"}, "tool_use_id": "tu-probe", "reason": "other",
+         "agent_id": "probe-agent", "agent_type": "claude", "last_assistant_message": "fertig"}
+    return d
+
+
+def main(a):
+    settings = os.path.expanduser(a[a.index("--settings") + 1]) if "--settings" in a else os.path.expanduser("~/.claude/settings.json")
+    if os.environ.get("MGD_SANDBOX") != "1" and "--live" not in a:
+        print("refusing: hooks write dummy rows; run inside the sandbox (MGD_SANDBOX=1) or pass --live", file=sys.stderr)
+        return 2
+    s = json.load(open(settings))
+    env = dict(os.environ)
+    env.update((s.get("env") or {}))
+    tdir = tempfile.mkdtemp(prefix="mgd-probe-")
+    res = []
+    for ev, groups in (s.get("hooks") or {}).items():
+        for g in groups:
+            for h in g.get("hooks", []):
+                cmd, to = h.get("command", ""), float(h.get("timeout") or 30)
+                t0 = time.time()
+                try:
+                    p = subprocess.run(["bash", "-c", cmd], input=json.dumps(payload(ev, g.get("matcher"), tdir)), capture_output=True, text=True, timeout=min(to, 60), env=env, cwd=tdir)
+                    rc, out, err = p.returncode, p.stdout, p.stderr
+                    v = "OK" if rc == 0 else "BLOCK" if rc == 2 else "ERR"
+                except subprocess.TimeoutExpired:
+                    rc, out, err, v = 124, "", "timeout", "TIMEOUT"
+                bad_json = False
+                if out.strip().startswith("{"):
+                    try:
+                        json.loads(out)
+                    except ValueError:
+                        bad_json = True
+                res.append({"event": ev, "matcher": g.get("matcher", ""), "cmd": re.sub(r"\s+", " ", cmd)[:100], "rc": rc, "verdict": v if not bad_json else "BADJSON",
+                            "ms": round((time.time() - t0) * 1000), "out_bytes": len(out), "stderr": (err.strip().splitlines() or [""])[0][:110]})
+    if "--json" in a:
+        print(json.dumps(res, indent=1, ensure_ascii=False))
+    else:
+        for r in res:
+            print("%-8s %-17s %5dms %5dB rc=%-3s %s%s" % (r["verdict"], r["event"], r["ms"], r["out_bytes"], r["rc"], r["cmd"], ("  | " + r["stderr"]) if r["stderr"] else ""))
+        print("PROBE %d hooks: %s" % (len(res), ", ".join("%s=%d" % (k, sum(1 for r in res if r["verdict"] == k)) for k in ("OK", "BLOCK", "ERR", "TIMEOUT", "BADJSON"))))
+    return 0 if all(r["verdict"] == "OK" for r in res) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

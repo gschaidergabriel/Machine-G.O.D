@@ -1,0 +1,12 @@
+--- a/guest/opt/mgd/kern-regeln.md
++++ b/guest/opt/mgd/kern-regeln.md
+@@ -34,5 +34,8 @@
+ - Gedaechtnis nachschlagen: `python3 /opt/mgd/hooks/udb/bruecke.py suche <begriff>` (unified.db). Memory-Notizen liegen unter `~/.claude/projects/-home-mg-workspace/memory/` (MEMORY.md = Index). Nachschauen statt raten.
+ - Die Befinden-Zeile (Hook claude_gefuehl) kommt als Kontext; sie bestimmt nur die Tonlage ("Haltung: ..."), nie weniger Pruefung.
+ 
++## Dauerregel Hintergrund-Zeile (gilt auch hier)
++Jede Antwort endet mit der Zeile "Laeuft im Hintergrund:" und kurzen, einfachen Worten, was im Gast laeuft (Daten liefert der Hook hintergrund_vm.py als Kontext "Hintergrund-Uebersicht (Gast)"; laeuft nichts, ausdruecklich sagen). Nichts erfinden.
++
+ ## Nur in der Host-Sitzung (hier NICHT zutreffend, bewusst ausgenommen)
+-Telegram-Rueckblick und Hintergrund-Uebersicht ("Laeuft im Hintergrund:"), `frank_mund.py` (Gratis-Mund am Host), sudo-Terminal-Tab, tmux/Desktop-Fenster. In MGD ersetzen: Mund -> `mgd_omni.py ask`; Hintergrund-Zeile -> `agenten status` (Orchestrator-Ledger).
++Telegram-Rueckblick, `frank_mund.py` (Gratis-Mund am Host), sudo-Terminal-Tab, tmux/Desktop-Fenster. In MGD ersetzen: Mund -> `mgd_omni.py ask`;

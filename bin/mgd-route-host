@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""mgd-route-host an|aus|status|check: OPT-IN switch that sends the HOST Claude Code through mgd-route (-> omnipool for cheap work, real Claude for the rest).
+  status  show what is set now (no change)            check  health of router + omnipool, no change
+  an      back up settings.json, remember the old env.ANTHROPIC_BASE_URL as the router's upstream, set it to the router. REFUSES when the router does not answer.
+  aus     put env.ANTHROPIC_BASE_URL back to exactly what it was (only that key is touched), keep the backup
+Takes effect for NEW Claude Code sessions only (env is read at start). Env: MGD_SETTINGS (default ~/.claude/settings.json), MGD_ROUTE_PORT (8798), MGD_ROUTE_STATE (~/mgd/route).
+Nothing here runs by itself; the file settings.json is only touched by `an` / `aus` when you call them."""
+import json, os, shutil, sys, time, urllib.request
+
+HOME = os.path.expanduser("~")
+SET = os.environ.get("MGD_SETTINGS", os.path.join(HOME, ".claude", "settings.json"))
+STATE = os.environ.get("MGD_ROUTE_STATE", os.path.join(HOME, "mgd", "route"))
+PORT = os.environ.get("MGD_ROUTE_PORT", "8798")
+URL = "http://127.0.0.1:%s" % PORT
+MEM = os.path.join(STATE, "host.json")
+
+
+def health():
+    try:
+        return json.load(urllib.request.urlopen(URL + "/route/health", timeout=3))
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def load():
+    with open(SET) as f:
+        return json.load(f)
+
+
+def save(d):
+    tmp = SET + ".mgd-tmp"
+    with open(tmp, "w") as f:
+        json.dump(d, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, SET)
+
+
+def status():
+    cur = (load().get("env") or {}).get("ANTHROPIC_BASE_URL")
+    mem = json.load(open(MEM)) if os.path.exists(MEM) else None
+    print("settings:", SET)
+    print("env.ANTHROPIC_BASE_URL:", cur)
+    print("routed through mgd-route:", "ja" if cur == URL else "nein")
+    print("router:", health() or "antwortet nicht")
+    print("gemerkter alter Wert:", (mem or {}).get("orig", "-"), "| Sicherung:", (mem or {}).get("backup", "-"))
+
+
+def an():
+    h = health()
+    if not h:
+        print("ABBRUCH: mgd-route antwortet nicht auf %s. Erst starten (bin/mgd-route), sonst waere Claude Code tot." % URL)
+        return 3
+    d = load()
+    env = d.setdefault("env", {})
+    cur = env.get("ANTHROPIC_BASE_URL")
+    if cur == URL:
+        print("schon an")
+        return 0
+    os.makedirs(STATE, exist_ok=True)
+    backup = SET + ".mgd-route-bak-" + time.strftime("%Y%m%d-%H%M%S")
+    shutil.copy2(SET, backup)
+    json.dump({"orig": cur, "backup": backup, "ts": time.time()}, open(MEM, "w"))
+    open(os.path.join(STATE, "upstream"), "w").write(cur or "https://api.anthropic.com")
+    print("Hinweis: der Router liest den Upstream beim Start; laeuft er schon, einmal neu starten (oder MGD_ROUTE_UPSTREAM gesetzt lassen).")
+    env["ANTHROPIC_BASE_URL"] = URL
+    save(d)
+    print("an. Sicherung:", backup, "| neue Claude-Code-Sitzungen laufen ueber", URL)
+    return 0
+
+
+def aus():
+    if not os.path.exists(MEM):
+        print("nichts zu tun (keine gemerkte Einstellung)")
+        return 0
+    mem = json.load(open(MEM))
+    d = load()
+    env = d.setdefault("env", {})
+    if mem.get("orig") is None:
+        env.pop("ANTHROPIC_BASE_URL", None)
+    else:
+        env["ANTHROPIC_BASE_URL"] = mem["orig"]
+    save(d)
+    print("aus. env.ANTHROPIC_BASE_URL wieder:", mem.get("orig"), "(Sicherung bleibt:", mem.get("backup"), ")")
+    return 0
+
+
+def main(a):
+    cmd = a[0] if a else ""
+    if cmd == "status":
+        return status() or 0
+    if cmd == "check":
+        print("router:", health() or "antwortet nicht")
+        try:
+            print("omnipool:", urllib.request.urlopen("http://127.0.0.1:8799/health", timeout=3).status)
+        except Exception as e:                          # noqa: BLE001
+            print("omnipool:", type(e).__name__)
+        return 0
+    if cmd == "an":
+        return an()
+    if cmd == "aus":
+        return aus()
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

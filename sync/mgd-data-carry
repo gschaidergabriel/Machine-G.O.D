@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""mgd-data-carry: carry the VM's runtime state across `mgd sync` (which rebuilds data.img from scratch and drops everything the guest wrote).
+
+  mgd-data-carry export <old data.img> <outdir> [--dry]     read-only (debugfs, never writes the image): copy the carry paths into <outdir>/tree + <outdir>/manifest.json
+  mgd-data-carry import <new data.img> <outdir> [--dry]     debugfs -w: create ONLY what is missing in the new image (dirs, files, symlinks); an existing file or dir is NEVER touched
+        --force-owner N   give every created entry uid/gid N (default: the owner recorded at export, normally 1000; the immune files are root-owned in the guest and stay so)
+  mgd-data-carry list                                        print the carry roots and the exclusions
+
+Carry roots (guest home /home/mg = disk root): MGD chat sessions (.claude/projects: *.jsonl + memory the guest wrote), .machine-god (immune DB, chat.jsonl, thalamus/amygdala flags, profiles, retina),
+.mgd (gwt json, kamera state, browser consent, brain DB), .local/share/{mgd,frank3,machine-god,swm}, .local/state, .config/machine-god, workspace, plus the guest's own runtime state below .claude
+(orchestrator ledger, udb log, plugins store, backups, star/ccdiet_state, star/daten, star/vorraum/run, star/titan_claude state, star logs).
+NEVER carried: .secret (omni.key, db.token, vault passphrase/vault, kamera.json), .brain (own disk), sessions/session-env/shell-snapshots (process-bound), lost+found, the /home shim,
+anything named *.key/*.vault/*.pem/db.token/kamera.json/*passphrase*/*tresor* , __pycache__.
+Import order: ancestors first, then entries; mtime/atime are restored (Claude orders sessions by mtime). Dry run prints the plan and writes nothing.
+Needs: debugfs (e2fsprogs). The old image must not be written; the new image must not be in use by a qemu (the guest must be down)."""
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOTS = [
+    "/.claude/projects", "/.claude/orchestrator", "/.claude/udb", "/.claude/plugins", "/.claude/backups",
+    "/.claude/star/ccdiet_state", "/.claude/star/ccdiet_log.jsonl", "/.claude/star/daten", "/.claude/star/vorraum/run",
+    "/.claude/star/titan_claude/titan_claude.db", "/.claude/star/titan_claude/state",
+    "/.claude/star/uu_suche.log", "/.claude/star/uu_pool_dm.json", "/.claude/star/merke.log", "/.claude/star/hook.log", "/.claude/star/retrieval_layer.log",
+    "/.machine-god", "/.mgd",
+    "/.local/share/mgd", "/.local/share/frank3", "/.local/share/machine-god", "/.local/share/swm", "/.local/state",
+    "/.config/machine-god", "/workspace",
+]
+EXCL_NAMES = ["browser_consent.json", ".secret", ".brain", "lost+found", "__pycache__", "*.key", "*.vault", "*.pem", "db.token", "kamera.json", "*passphrase*", "*tresor*", "*.secret"]
+SCHEMA = "MGD_DATA_CARRY/v1"
+
+
+def excluded(path):
+    return any(fnmatch.fnmatch(part, pat) for part in path.split("/") if part for pat in EXCL_NAMES)
+
+
+def q(p):
+    if '"' in p or "\n" in p:
+        raise ValueError("unsupported path " + repr(p))
+    return '"' + p + '"'
+
+
+def dbg(img, cmds, write=False):
+    """one debugfs process for a list of commands; returns {index: output text} split by the echoed 'debugfs: <cmd>' lines."""
+    with tempfile.NamedTemporaryFile("w", suffix=".cmd", delete=False) as f:
+        f.write("\n".join(cmds) + "\n")
+        name = f.name
+    try:
+        r = subprocess.run(["debugfs"] + (["-w"] if write else []) + ["-f", name, img], capture_output=True, text=True)
+    finally:
+        os.unlink(name)
+    blocks, cur = [], None
+    for ln in r.stdout.splitlines():
+        if ln.startswith("debugfs: "):
+            cur = [ln[9:], []]
+            blocks.append(cur)
+        elif cur is not None:
+            cur[1].append(ln)
+    return blocks, r
+
+
+def err_lines(lines):
+    return [l for l in lines if l.strip() and not l.startswith("Allocated inode")]
+
+
+def list_dirs(img, dirs):
+    """{dir: [(name, mode, uid, gid, size)]} or {dir: None} when the dir does not exist."""
+    out = {}
+    dirs = list(dirs)
+    for i in range(0, len(dirs), 400):
+        chunk = dirs[i:i + 400]
+        blocks, r = dbg(img, ["ls -p " + q(d) for d in chunk])
+        for d, (cmd, lines) in zip(chunk, blocks):
+            ents, missing = [], False
+            for ln in lines:
+                m = re.match(r"^/(\d+)/(\d+)/(\d+)/(\d+)/(.*)/(\d*)/$", ln)
+                if m:
+                    name = m.group(5)
+                    if name in (".", ".."):
+                        continue
+                    ents.append((name, int(m.group(2), 8), int(m.group(3)), int(m.group(4)), int(m.group(6) or 0)))
+                elif "not found" in ln or "ext2_lookup" in ln or "lookup" in ln:
+                    missing = True
+            out[d] = None if missing else ents
+    return out
+
+
+def in_use(img):
+    return subprocess.run(["pgrep", "-f", "qemu.*" + re.escape(os.path.abspath(img))], capture_output=True).returncode == 0
+
+
+def walk(img):
+    """all carry entries of the image: list of dicts (ancestors included as dirs)."""
+    ents, seen = {}, set()
+    parents = sorted({os.path.dirname(r) for r in ROOTS})
+    pl = list_dirs(img, parents)
+    tops = []
+    for r in ROOTS:
+        par = os.path.dirname(r)
+        for (name, mode, uid, gid, size) in (pl.get(par) or []):
+            if par.rstrip("/") + "/" + name == r:
+                tops.append((r, mode, uid, gid, size))
+    queue = []
+    for (p, mode, uid, gid, size) in tops:
+        if excluded(p):
+            continue
+        ents[p] = dict(path=p, mode=mode, uid=uid, gid=gid, size=size)
+        if (mode & 0o170000) == 0o040000:
+            queue.append(p)
+    while queue:
+        lst = list_dirs(img, queue)
+        nxt = []
+        for d in queue:
+            for (name, mode, uid, gid, size) in (lst.get(d) or []):
+                p = d.rstrip("/") + "/" + name
+                if excluded(p):
+                    continue
+                ents[p] = dict(path=p, mode=mode, uid=uid, gid=gid, size=size)
+                if (mode & 0o170000) == 0o040000:
+                    nxt.append(p)
+        queue = nxt
+    # ancestors of the carry roots (as dirs with their own owner/mode)
+    anc = sorted({a for p in ents for a in _ancestors(p)} - set(ents), key=lambda x: x.count("/"))
+    for a in anc:
+        par = os.path.dirname(a) or "/"
+        for (name, mode, uid, gid, size) in (list_dirs(img, [par]).get(par) or []):
+            if (par.rstrip("/") + "/" + name) == a:
+                ents[a] = dict(path=a, mode=mode, uid=uid, gid=gid, size=0, ancestor=True)
+    return ents
+
+
+def _ancestors(p):
+    out, cur = [], os.path.dirname(p)
+    while cur not in ("", "/"):
+        out.append(cur)
+        cur = os.path.dirname(cur)
+    return out
+
+
+def kind(mode):
+    t = mode & 0o170000
+    return "dir" if t == 0o040000 else "file" if t == 0o100000 else "link" if t == 0o120000 else "other"
+
+
+def stat_many(img, paths):
+    res = {}
+    for i in range(0, len(paths), 400):
+        chunk = paths[i:i + 400]
+        blocks, r = dbg(img, ["stat " + q(p) for p in chunk])
+        for p, (cmd, lines) in zip(chunk, blocks):
+            txt = "\n".join(lines)
+            d = {}
+            for key in ("atime", "mtime"):
+                m = re.search(key + r": 0x([0-9a-f]+)", txt)
+                d[key] = int(m.group(1), 16) if m else None
+            m = re.search(r'Fast link dest: "(.*)"', txt)
+            d["link"] = m.group(1) if m else None
+            res[p] = d
+    return res
+
+
+def cmd_export(img, outdir, dry):
+    if not os.path.isfile(img):
+        sys.exit("no such image " + img)
+    if in_use(img):
+        print("NOTE: image is open in a running qemu: data may be mid-write (crash-consistent only); the swap script exports after `mgd down`", file=sys.stderr)
+    ents = walk(img)
+    paths = sorted(ents, key=lambda p: (p.count("/"), p))
+    st = stat_many(img, paths)
+    n = {"dir": 0, "file": 0, "link": 0, "other": 0}
+    total = 0
+    man = []
+    for p in paths:
+        e = ents[p]
+        e["type"] = kind(e["mode"])
+        e["mode"] = e["mode"] & 0o7777
+        e.update(st[p])
+        n[e["type"]] += 1
+        if e["type"] == "file":
+            total += e["size"]
+        man.append(e)
+    print("EXPORT plan: %d dirs, %d files (%d bytes), %d symlinks, %d other (skipped)" % (n["dir"], n["file"], total, n["link"], n["other"]))
+    bad_links = [e["path"] for e in man if e["type"] == "link" and not e.get("link")]
+    if bad_links:
+        print("WARN symlink target unreadable (slow link), skipped: %s" % bad_links[:5])
+    if dry:
+        for e in man[:15]:
+            print("  %-4s %04o %d:%d %s" % (e["type"], e["mode"], e["uid"], e["gid"], e["path"]))
+        print("DRY: nothing written")
+        return 0
+    os.makedirs(outdir, mode=0o700, exist_ok=True)
+    tree = os.path.join(outdir, "tree")
+    os.makedirs(tree, mode=0o700, exist_ok=True)
+    cmds = []
+    for e in man:
+        if e["type"] == "dir":
+            os.makedirs(tree + e["path"], mode=0o700, exist_ok=True)
+        elif e["type"] == "file":
+            os.makedirs(os.path.dirname(tree + e["path"]), mode=0o700, exist_ok=True)
+            cmds.append("dump " + q(e["path"]) + " " + q(tree + e["path"]))
+    for i in range(0, len(cmds), 300):
+        dbg(img, cmds[i:i + 300])
+    bad = 0
+    for e in man:
+        if e["type"] == "file":
+            f = tree + e["path"]
+            if not os.path.isfile(f) or os.path.getsize(f) != e["size"]:
+                bad += 1
+                print("BAD dump " + e["path"])
+            else:
+                e["md5"] = hashlib.md5(open(f, "rb").read()).hexdigest()
+    json.dump({"schema": SCHEMA, "source_image": os.path.abspath(img), "entries": [e for e in man if e["type"] != "other"]}, open(os.path.join(outdir, "manifest.json"), "w"), indent=1)
+    os.chmod(os.path.join(outdir, "manifest.json"), 0o600)
+    print("EXPORT_DONE files=%d bad=%d out=%s" % (n["file"], bad, outdir))
+    return 1 if bad else 0
+
+
+def cmd_import(img, outdir, dry, force_owner):
+    mp = os.path.join(outdir, "manifest.json")
+    man = json.load(open(mp))
+    if man.get("schema") != SCHEMA:
+        sys.exit("bad manifest schema")
+    ents = man["entries"]
+    if not os.path.isfile(img):
+        sys.exit("no such image " + img)
+    if not dry and in_use(img):
+        sys.exit("refusing: image is in use by a qemu (mgd down first)")
+    dirs = sorted({e["path"] for e in ents if e["type"] == "dir"}, key=lambda p: (p.count("/"), p))
+    lst = list_dirs(img, ["/"] + dirs)
+    exists = {}
+    for d, items in lst.items():
+        if items is not None:
+            exists[d] = {n for (n, *_rest) in items}
+    created_dirs = set()
+    cmds, plan = [], {"mkdir": 0, "write": 0, "symlink": 0, "skip_existing": 0}
+    tree = os.path.join(outdir, "tree")
+
+    def present(p):
+        par = os.path.dirname(p) or "/"
+        return par in exists and os.path.basename(p) in exists[par]
+
+    def own(e):
+        return (force_owner, force_owner) if force_owner is not None else (e["uid"], e["gid"])
+
+    def meta(p, e, tbits):
+        u, g = own(e)
+        c = ["sif %s uid %d" % (q(p), u), "sif %s gid %d" % (q(p), g), "sif %s mode 0%o" % (q(p), tbits | e["mode"])]
+        for k in ("atime", "mtime"):
+            if e.get(k):
+                c.append("sif %s %s @%d" % (q(p), k, e[k]))
+        return c
+
+    for e in sorted(ents, key=lambda x: (x["path"].count("/"), x["path"])):
+        p = e["path"]
+        if excluded(p):
+            continue
+        par = os.path.dirname(p) or "/"
+        parent_ok = par == "/" or par in exists or par in created_dirs
+        if present(p) and p not in created_dirs:
+            plan["skip_existing"] += 1
+            continue
+        if not parent_ok:
+            continue  # parent missing and not creatable (not in the manifest): skip, reported below
+        if e["type"] == "dir":
+            cmds.append("mkdir " + q(p))
+            cmds += meta(p, e, 0o040000)
+            created_dirs.add(p)
+            plan["mkdir"] += 1
+        elif e["type"] == "file":
+            src = tree + p
+            if not os.path.isfile(src):
+                print("WARN missing in export: " + p)
+                continue
+            cmds.append("write %s %s" % (q(src), q(p)))
+            cmds += meta(p, e, 0o100000)
+            plan["write"] += 1
+        elif e["type"] == "link" and e.get("link"):
+            cmds.append("symlink %s %s" % (q(p), q(e["link"])))
+            cmds += meta(p, e, 0o120000)
+            plan["symlink"] += 1
+    print("IMPORT plan: mkdir %(mkdir)d, write %(write)d, symlink %(symlink)d, already present (kept untouched) %(skip_existing)d" % plan)
+    if dry:
+        for c in cmds[:12]:
+            print("  " + c)
+        print("DRY: nothing written")
+        return 0
+    if not cmds:
+        print("IMPORT_DONE nothing to do")
+        return 0
+    problems = []
+    for i in range(0, len(cmds), 600):
+        blocks, r = dbg(img, cmds[i:i + 600], write=True)
+        for cmd, lines in blocks:
+            for ln in err_lines(lines):
+                problems.append("%s -> %s" % (cmd[:90], ln.strip()[:120]))
+    chk = subprocess.run(["e2fsck", "-fn", img], capture_output=True, text=True)
+    if problems:
+        print("PROBLEMS %d, first: %s" % (len(problems), "; ".join(problems[:4])))
+    print("e2fsck -fn rc=%d" % chk.returncode)
+    ok = not problems and chk.returncode == 0
+    print("IMPORT_DONE" if ok else "IMPORT_PROBLEMS")
+    return 0 if ok else 1
+
+
+def main():
+    a = [x for x in sys.argv[1:]]
+    dry = "--dry" in a
+    fo = None
+    if "--force-owner" in a:
+        i = a.index("--force-owner")
+        fo = int(a[i + 1])
+        del a[i:i + 2]
+    a = [x for x in a if x != "--dry"]
+    if not a or a[0] not in ("export", "import", "list"):
+        print(__doc__)
+        return 2
+    if a[0] == "list":
+        print("roots:\n  " + "\n  ".join(ROOTS) + "\nexcluded names: " + " ".join(EXCL_NAMES))
+        return 0
+    if len(a) != 3:
+        print(__doc__)
+        return 2
+    return cmd_export(a[1], a[2], dry) if a[0] == "export" else cmd_import(a[1], a[2], dry, fo)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

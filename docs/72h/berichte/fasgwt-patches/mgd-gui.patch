@@ -1,0 +1,37 @@
+--- a/guest/opt/mgd/mgd-gui.py	2026-12-11 17:03:11.774149990 +0100
++++ b/guest/opt/mgd/mgd-gui.py	2026-12-11 17:03:11.800617768 +0100
+@@ -128,7 +128,10 @@
+     try:
+         sett = load_json(os.path.join(HOME, ".claude", "settings.json"))
+         wired = sorted(ev for ev, gs in (sett.get("hooks") or {}).items() for g in gs for h in g.get("hooks", []) if "mgd_gwt_hook" in h.get("command", ""))
+-        return dict(gwt_store().status(), ok=True, hook_events=wired, router=gwt_router(gwt_store()).status())
++        st = gwt_store()
++        rt = gwt_router(st)
++        duo = getattr(st, "_fasgwt", None)
++        return dict(st.status(), ok=True, hook_events=wired, router=rt.status(), fasgwt=(dict(duo.status(), tick=bool(duo.tick())) if duo else None))
+     except (ImportError, OSError, sqlite3.Error) as e:
+         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+ 
+@@ -138,6 +141,12 @@
+     if getattr(s, "_router", None) is None:
+         import mgd_gwt_router
+         s._router = mgd_gwt_router.Router(s)
++        if os.environ.get("MGD_FASGWT_MODE", "shadow").strip().lower() != "off":      # FAS-GWT as the SECOND (shadow) workspace: both get the same signals and cycles, comparison in mg72_gwt_vergleich
++            try:
++                import mgd_fasgwt, mgd_fasgwt_adapter
++                s._fasgwt = mgd_fasgwt_adapter.Duo(s._router, mgd_fasgwt.FasGwt(), s.path).install()
++            except Exception:                                                           # noqa: BLE001 -- never break the old GWT
++                s._fasgwt = None
+     return s._router
+ 
+ 
+@@ -2259,6 +2268,9 @@
+                 self.reply(*gwt_get(u.path, parse_qs(u.query)))
+             elif u.path == "/api/gwt/status":
+                 self.reply(200, gwt_status())
++            elif u.path == "/api/gwt/vergleich":
++                import mgd_fasgwt_adapter
++                self.reply(200, mgd_fasgwt_adapter.summary(gwt_store().path, float(parse_qs(u.query).get("since", ["0"])[0])))
+             elif u.path == "/api/gwt/immune":
+                 self.reply(*gwt_immune_view(u.path))
+             elif u.path == "/api/gwt/okulus":

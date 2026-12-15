@@ -1,0 +1,6 @@
+opt/mgd/mgd_loop.py	/opt/mgd/mgd_loop.py	0755
+opt/mgd/test_mgd_loop.py	/opt/mgd/test_mgd_loop.py	0755
+../loop/mgd_loop_bench.py	/opt/mgd/loop/mgd_loop_bench.py	0644
+../loop/hypothesen.json	/opt/mgd/loop/hypothesen.json	0644
+mgd-loop.service	/etc/systemd/system/mgd-loop.service	0644
+mgd-loop.timer	/etc/systemd/system/mgd-loop.timer	0644

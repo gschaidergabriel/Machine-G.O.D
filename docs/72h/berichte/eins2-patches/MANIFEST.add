@@ -1,0 +1,5 @@
+opt/mgd/hooks/hintergrund_vm.py	/opt/mgd/hooks/hintergrund_vm.py	0755
+opt/mgd/hooks/sinne_vm.py	/opt/mgd/hooks/sinne_vm.py	0755
+opt/mgd/hooks/abruf_vm.py	/opt/mgd/hooks/abruf_vm.py	0755
+opt/mgd/hooks/orchestrator/hooks/notif.py	/opt/mgd/hooks/orchestrator/hooks/notif.py	0755
+opt/mgd/test_mgd_hooks_eins2.py	/opt/mgd/test_mgd_hooks_eins2.py	0755

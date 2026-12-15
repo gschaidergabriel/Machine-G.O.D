@@ -1,0 +1,15 @@
+FAS2 Einbau-Vorschlag (NICHT live; gehoert der Aufsicht). Stand 13.12.2026.
+1. Image-Welle: guest/MANIFEST um MANIFEST.add (2 Zeilen) ergaenzen; mgd_fasgwt_adapter.py ist gegenueber dem Stand in der Welle geaendert (Hash in docs/72h/FAS-GWT.md, Abschnitt FAS2.2), muss mit.
+2. mgd-gui.py: KEIN Codepatch noetig. Duo liest seine Schalter selbst aus der Umgebung des mgd-gui-Dienstes (Rueckweg: Variablen entfernen).
+   Es genuegt in der Dienst-Umgebung (Unit-Drop-in oder Env-Datei von mgd-gui):
+     MGD_FASGWT_DEBOUNCE=on
+     MGD_FASGWT_DEBOUNCE_PARAMS=sig_min=0.5,gap=3600,window=900,sev_jump=0.2     (Rasterpunkt, den die Kalibrierung auf Haelfte A gewaehlt hat; P0-Default sig_min=0.3,gap=900 flutet auf Haelfte B weiter: 36,9 je 100 Posts)
+     MGD_FASGWT_GRID=on
+   Der vorhandene /api/gwt/status ruft duo.tick() auf (Patch fasgwt-patches/mgd-gui.patch): das pollt auch die GRID-Frames; status()["debounce"], ["grid"], ["router_rejected"] zeigen Zaehler.
+3. Auswertung nach 24 h (Bruecke):
+   python3 sync/mgd_dbclient.py sql "select entscheidung,grund,count(*) from mg72_gwt_vergleich2 where art='post' group by 1,2"
+   python3 sync/mgd_dbclient.py sql "select kind,count(*),round(avg(sev),2),round(avg(sig),3) from mg72_gwt_vergleich2 where art='post' group by 1"
+   python3 sync/mgd_dbclient.py sql "select konzept,count(*) from mg72_gwt_vergleich2 where art='fas_broadcast' group by 1"
+   python3 sync/mgd_dbclient.py sql "select entscheidung,count(*) from mg72_gwt_vergleich2 where art='grid' group by 1"
+4. Rueckweg: Umgebungsvariablen entfernen (Standard = aus); Tabellen mg72_gwt_vergleich2 loeschbar, alte Tabelle unberuehrt.
+5. Grenzen: die Hash-Regel (dedup_hash) ist erst live belegbar (Replay hatte keinen Text). Der Parameterpunkt ist auf 713 Posts kalibriert; nach der ersten Live-Messung mit sev/sig/vhash neu kalibrieren (naechste Registrierung FAS3).

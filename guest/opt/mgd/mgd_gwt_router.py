@@ -17,6 +17,15 @@ KINDS = {  # kind -> policy: producing system, class/lane, base significance, tt
     "cdaemon.workspace": dict(system="cdaemon", cls="candidate", lane="percept", base=0.5, ttl=600, min_interval=30),   # consciousness daemon (functional): where attention sits now
     "cdaemon.reflection": dict(system="cdaemon", cls="candidate", lane="thought", base=0.6, ttl=900, min_interval=60),  # its idle reflection (one model call through the omnipool)
     "okulus.urteil": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),         # Okulus: seeing/hearing, already judged (same: summary here, dense line in the Auswertung)
+    "kanal.zustand": dict(system="kanaele", cls="state", lane="state", base=0.4, ttl=600, min_interval=30),             # mail / WhatsApp / phone: state CLASSES only (connected, counters in buckets, age class, stranger flag), never content (mgd_kanaele, docs/umzug/kanaele.md)
+    "kanal.ausfall": dict(system="kanaele", cls="event", lane="veto", base=0.85, ttl=900, min_interval=20),             # a channel connection is gone (or back): the only channel signal that may interrupt the main layer
+    "okulus.inhalt": dict(system="okulus", cls="candidate", lane="percept", base=0.55, ttl=3600, min_interval=5),         # Okulus content track: the VERDICT on one message (who-class/what/urgency/suggestion), never its raw text; severity stays < .8 (mgd_inhalt, docs/umzug/inhalte.md)
+    "acc.conflict": dict(system="acc", cls="candidate", lane="percept", base=0.5, ttl=300, min_interval=60),             # anterior cingulate (mgd_acc): the strongest conflicts between what the entity believes about itself and what it observes; competes for the prompt by relevance
+    "amygdala.alarm": dict(system="amygdala", cls="event", lane="veto", base=0.9, ttl=600, min_interval=10),            # the fast appraisal (mgd_amygdala): the CONDENSED alarm that replaces the originals it absorbed; severity >= .8 interrupts the main layer
+    "hook.result": dict(system="hooks", cls="candidate", lane="percept", base=0.4, ttl=300, min_interval=10),             # FAS-GWT (shadow) input: a hook / tool run failed or passed (numbers and state classes only, never output text)
+    "kamera.zustand": dict(system="kamera", cls="candidate", lane="percept", base=0.4, ttl=300, min_interval=30),         # camera state class (text/numbers only, never an image)
+    "selbst.zustand": dict(system="selbst", cls="candidate", lane="percept", base=0.5, ttl=900, min_interval=60),         # self model (mgd_fasgwt_selfmodel): host/guest differences of the one entity
+    "amygdala.prio": dict(system="amygdala", cls="candidate", lane="percept", base=0.6, ttl=300, min_interval=10),      # its warning level: competes for the prompt like any candidate (the condensed form of what it absorbed)
 }
 CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from a bounded inbox
     "claude": dict(mode="inject", kinds=None, min_sig=0.35, interrupt_sev=0.8),
@@ -25,6 +34,7 @@ CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from 
     "epq": dict(mode="pull", kinds=("immune.unit_down", "omni.backend"), min_sig=0.6),
     "okulus": dict(mode="pull", kinds=None, min_sig=0.0),   # Okulus reads what the GWT carries (its "GRID" ears), never its own posts
 }
+CONSUMERS["amygdala"] = dict(mode="pull", kinds=tuple(k for k in KINDS if not k.startswith(("amygdala.", "acc."))) + ("vorraum.vorbereitung",), min_sig=0.0)   # the amygdala reads what every other system posts (never its own kinds: no loop)
 _SECRET = re.compile(r"sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|(?i:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Za-z0-9+/_-]{32,}")
 
 
@@ -153,6 +163,22 @@ class Router:
         with self.store._lock:
             items = [i for i in self._load()["inbox"].get(consumer, []) if i["seq"] > since][:limit]
         return {"items": items, "cursor": items[-1]["seq"] if items else since}
+
+    def absorb(self, ids, by="amygdala"):
+        """a condensing system (the amygdala) says: these pending items are now inside ITS signal. They are not delivered to the main layer separately; the ledger says so. Returns how many were still undecided."""
+        n, want = 0, set(ids or [])
+        if not want:
+            return 0
+        with self.store._lock:
+            st = self._load()
+            for it in st["queue"]:
+                if it["id"] in want and it["claude"] is None:
+                    it["claude"] = "dropped"
+                    self._log(st, it, "claude", "dropped", "absorbed:" + str(by)[:20])
+                    n += 1
+            if n:
+                self._save(st)
+        return n
 
     def why(self, n=50):
         with self.store._lock:

@@ -1,0 +1,2005 @@
+{
+"note": "Router queue snapshot 13.12.2026 (last 200 accepted posts: sev, sig exact as the router computed them; texts removed). Source: mgd_gwt_kv key router via mgd_dbclient.",
+"queue": [
+{
+"seq": 3443,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797135912.5190141
+},
+{
+"seq": 3444,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797136098.1209543
+},
+{
+"seq": 3445,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797136283.492252
+},
+{
+"seq": 3446,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797136480.2024043
+},
+{
+"seq": 3447,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797136681.308123
+},
+{
+"seq": 3448,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797136686.5635474
+},
+{
+"seq": 3449,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797136691.6561484
+},
+{
+"seq": 3450,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797136772.9900067
+},
+{
+"seq": 3451,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797136812.1355054
+},
+{
+"seq": 3452,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797136870.9475849
+},
+{
+"seq": 3453,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797136943.717344
+},
+{
+"seq": 3454,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797137064.8652577
+},
+{
+"seq": 3455,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797137273.291005
+},
+{
+"seq": 3456,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797137424.88083
+},
+{
+"seq": 3457,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797137458.8225985
+},
+{
+"seq": 3458,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797137648.879975
+},
+{
+"seq": 3459,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797137835.4143605
+},
+{
+"seq": 3460,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797137881.4017537
+},
+{
+"seq": 3461,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797137931.074377
+},
+{
+"seq": 3462,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797138020.7799044
+},
+{
+"seq": 3463,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797138025.83345
+},
+{
+"seq": 3464,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797138086.0526888
+},
+{
+"seq": 3465,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797138214.9748347
+},
+{
+"seq": 3466,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797138400.6843822
+},
+{
+"seq": 3467,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797138586.055623
+},
+{
+"seq": 3468,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797138773.1556609
+},
+{
+"seq": 3469,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797138774.5022905
+},
+{
+"seq": 3470,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797138977.0156803
+},
+{
+"seq": 3471,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797139081.4837952
+},
+{
+"seq": 3472,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797139162.6172013
+},
+{
+"seq": 3473,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797139288.1233225
+},
+{
+"seq": 3474,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797139318.2764802
+},
+{
+"seq": 3475,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797139350.4255884
+},
+{
+"seq": 3476,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797139533.8802361
+},
+{
+"seq": 3477,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797139720.3288643
+},
+{
+"seq": 3478,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797139907.1601908
+},
+{
+"seq": 3479,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797140007.688492
+},
+{
+"seq": 3480,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797140097.5867212
+},
+{
+"seq": 3481,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797140281.5685954
+},
+{
+"seq": 3482,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797140288.0550091
+},
+{
+"seq": 3483,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797140481.757101
+},
+{
+"seq": 3484,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797140486.8128517
+},
+{
+"seq": 3485,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797140607.4517307
+},
+{
+"seq": 3486,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.85,
+"sig": 0.546,
+"t": 1797140673.4153564
+},
+{
+"seq": 3487,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797140676.105147
+},
+{
+"seq": 3488,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797140715.474962
+},
+{
+"seq": 3489,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797140779.8275597
+},
+{
+"seq": 3490,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797140841.6236577
+},
+{
+"seq": 3491,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797140859.637571
+},
+{
+"seq": 3492,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797141046.3686051
+},
+{
+"seq": 3493,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797141239.5455801
+},
+{
+"seq": 3494,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797141423.505806
+},
+{
+"seq": 3495,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797141481.6626778
+},
+{
+"seq": 3496,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797141555.573758
+},
+{
+"seq": 3497,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797141695.2220693
+},
+{
+"seq": 3498,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797141730.4035158
+},
+{
+"seq": 3499,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797141820.8103883
+},
+{
+"seq": 3500,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797141879.2812536
+},
+{
+"seq": 3501,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797142063.4619675
+},
+{
+"seq": 3502,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797142250.8411655
+},
+{
+"seq": 3503,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797142257.6824765
+},
+{
+"seq": 3504,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797142531.2838237
+},
+{
+"seq": 3505,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797142681.7571182
+},
+{
+"seq": 3506,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797142729.6734471
+},
+{
+"seq": 3507,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797142918.5901463
+},
+{
+"seq": 3508,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797142953.7316775
+},
+{
+"seq": 3509,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797143111.6194534
+},
+{
+"seq": 3510,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797143116.6713986
+},
+{
+"seq": 3511,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797143295.7769024
+},
+{
+"seq": 3512,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797143485.902307
+},
+{
+"seq": 3513,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797143677.3908465
+},
+{
+"seq": 3514,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797143870.860724
+},
+{
+"seq": 3515,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797143881.850412
+},
+{
+"seq": 3516,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797144061.0017068
+},
+{
+"seq": 3517,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797144264.0863667
+},
+{
+"seq": 3518,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797144270.1086853
+},
+{
+"seq": 3519,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797144337.2068706
+},
+{
+"seq": 3520,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797144402.3577845
+},
+{
+"seq": 3521,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797144460.0362701
+},
+{
+"seq": 3522,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797144654.4296224
+},
+{
+"seq": 3523,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797144846.4081998
+},
+{
+"seq": 3524,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797145039.9174366
+},
+{
+"seq": 3525,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797145081.9310503
+},
+{
+"seq": 3526,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797145174.4404776
+},
+{
+"seq": 3527,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797145231.8883016
+},
+{
+"seq": 3528,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797145424.9661586
+},
+{
+"seq": 3529,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797145490.2490695
+},
+{
+"seq": 3530,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797145611.2053366
+},
+{
+"seq": 3531,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797145616.2828927
+},
+{
+"seq": 3532,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797145800.2238715
+},
+{
+"seq": 3533,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797145998.4985373
+},
+{
+"seq": 3534,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797146193.4851842
+},
+{
+"seq": 3535,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797146282.0070155
+},
+{
+"seq": 3536,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797146354.7484593
+},
+{
+"seq": 3537,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797146386.5351012
+},
+{
+"seq": 3538,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797146576.4580648
+},
+{
+"seq": 3539,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797146701.9179518
+},
+{
+"seq": 3540,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797146767.5570126
+},
+{
+"seq": 3541,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797146832.8676465
+},
+{
+"seq": 3542,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797146970.9923983
+},
+{
+"seq": 3543,
+"id": "sig:amygdala.alarm:cdaemon.reflection~reflection",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "cdaemon.reflection~reflection",
+"sev": 0.8,
+"sig": 0.792,
+"t": 1797146971.4444234
+},
+{
+"seq": 3544,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797147165.840176
+},
+{
+"seq": 3545,
+"id": "sig:amygdala.alarm:cdaemon.reflection~reflection",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "cdaemon.reflection~reflection",
+"sev": 0.1,
+"sig": 0.414,
+"t": 1797147171.7009733
+},
+{
+"seq": 3546,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797147363.045744
+},
+{
+"seq": 3547,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797147482.0835264
+},
+{
+"seq": 3548,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797147553.412021
+},
+{
+"seq": 3549,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.85,
+"sig": 0.546,
+"t": 1797147657.9745164
+},
+{
+"seq": 3550,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797147744.7277782
+},
+{
+"seq": 3551,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797147872.2362223
+},
+{
+"seq": 3552,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797147935.3411784
+},
+{
+"seq": 3553,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797148095.7842772
+},
+{
+"seq": 3554,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797148129.0227487
+},
+{
+"seq": 3555,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797148316.655943
+},
+{
+"seq": 3556,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797148524.7716427
+},
+{
+"seq": 3557,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797148682.177523
+},
+{
+"seq": 3558,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797148716.2115722
+},
+{
+"seq": 3559,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797148913.6783292
+},
+{
+"seq": 3560,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797149102.960158
+},
+{
+"seq": 3561,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797149258.5315025
+},
+{
+"seq": 3562,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797149292.708861
+},
+{
+"seq": 3563,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797149327.87507
+},
+{
+"seq": 3564,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797149486.987799
+},
+{
+"seq": 3565,
+"id": "sig:amygdala.prio:cdaemon.reflection~reflection",
+"system": "amygdala",
+"kind": "amygdala.prio",
+"key": "cdaemon.reflection~reflection",
+"sev": 0.743,
+"sig": 0.5075,
+"t": 1797149489.7272413
+},
+{
+"seq": 3566,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797149685.273924
+},
+{
+"seq": 3567,
+"id": "sig:amygdala.prio:cdaemon.reflection~reflection",
+"system": "amygdala",
+"kind": "amygdala.prio",
+"key": "cdaemon.reflection~reflection",
+"sev": 0.1,
+"sig": 0.276,
+"t": 1797149689.9673536
+},
+{
+"seq": 3568,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797149880.1917152
+},
+{
+"seq": 3569,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797149882.262036
+},
+{
+"seq": 3570,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797150071.4316905
+},
+{
+"seq": 3571,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797150257.9092615
+},
+{
+"seq": 3572,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797150447.8091934
+},
+{
+"seq": 3573,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797150482.9537997
+},
+{
+"seq": 3574,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797150603.4111366
+},
+{
+"seq": 3575,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797150641.5604408
+},
+{
+"seq": 3576,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797150831.895381
+},
+{
+"seq": 3577,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797151020.4699237
+},
+{
+"seq": 3578,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.85,
+"sig": 0.546,
+"t": 1797151044.8424423
+},
+{
+"seq": 3579,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797151082.35565
+},
+{
+"seq": 3580,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797151217.1657093
+},
+{
+"seq": 3581,
+"id": "sig:kanal.ausfall:wa",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "wa",
+"sev": 0.8,
+"sig": 0.748,
+"t": 1797151262.4258912
+},
+{
+"seq": 3582,
+"id": "sig:kanal.ausfall:mail",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "mail",
+"sev": 0.8,
+"sig": 0.748,
+"t": 1797151262.4941733
+},
+{
+"seq": 3583,
+"id": "sig:amygdala.alarm:kanal.ausfall~wa",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~wa",
+"sev": 1.0,
+"sig": 0.9,
+"t": 1797151271.6521657
+},
+{
+"seq": 3584,
+"id": "sig:amygdala.alarm:kanal.ausfall~mail",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~mail",
+"sev": 1.0,
+"sig": 0.9,
+"t": 1797151271.8170376
+},
+{
+"seq": 3585,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151400.1888096
+},
+{
+"seq": 3586,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151430.0003953
+},
+{
+"seq": 3587,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797151439.304111
+},
+{
+"seq": 3588,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151494.5886526
+},
+{
+"seq": 3589,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151527.811097
+},
+{
+"seq": 3590,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151562.3582788
+},
+{
+"seq": 3591,
+"id": "sig:acc.conflict:prediction",
+"system": "acc",
+"kind": "acc.conflict",
+"key": "prediction",
+"sev": 0.6065,
+"sig": 0.382,
+"t": 1797151593.2999873
+},
+{
+"seq": 3592,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797151633.7820265
+},
+{
+"seq": 3593,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151638.8426478
+},
+{
+"seq": 3594,
+"id": "sig:acc.conflict:prediction",
+"system": "acc",
+"kind": "acc.conflict",
+"key": "prediction",
+"sev": 0.544,
+"sig": 0.3632,
+"t": 1797151654.0740056
+},
+{
+"seq": 3595,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797151669.006321
+},
+{
+"seq": 3596,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797151822.6171663
+},
+{
+"seq": 3597,
+"id": "sig:kanal.ausfall:mail",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "mail",
+"sev": 0.8,
+"sig": 0.748,
+"t": 1797151950.0098839
+},
+{
+"seq": 3598,
+"id": "sig:amygdala.alarm:kanal.ausfall~mail",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~mail",
+"sev": 1.0,
+"sig": 0.9,
+"t": 1797151954.389752
+},
+{
+"seq": 3599,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797152003.5207586
+},
+{
+"seq": 3600,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797152011.0498157
+},
+{
+"seq": 3601,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.9,
+"sig": 0.564,
+"t": 1797152060.2924097
+},
+{
+"seq": 3602,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797152166.562669
+},
+{
+"seq": 3603,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797152202.168371
+},
+{
+"seq": 3604,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797152244.1139638
+},
+{
+"seq": 3605,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797152267.4658713
+},
+{
+"seq": 3606,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797152327.7389345
+},
+{
+"seq": 3607,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797152357.865013
+},
+{
+"seq": 3608,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797152391.0048332
+},
+{
+"seq": 3609,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797152578.9197733
+},
+{
+"seq": 3610,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.8,
+"sig": 0.528,
+"t": 1797152606.186595
+},
+{
+"seq": 3611,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797152771.5938249
+},
+{
+"seq": 3612,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797152963.152574
+},
+{
+"seq": 3613,
+"id": "sig:kanal.ausfall:mail",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "mail",
+"sev": 0.8,
+"sig": 0.748,
+"t": 1797153150.0828328
+},
+{
+"seq": 3614,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797153152.000528
+},
+{
+"seq": 3615,
+"id": "sig:amygdala.alarm:kanal.ausfall~mail",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~mail",
+"sev": 0.876,
+"sig": 0.833,
+"t": 1797153155.6751516
+},
+{
+"seq": 3616,
+"id": "sig:kanal.ausfall:mail",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "mail",
+"sev": 0.2,
+"sig": 0.442,
+"t": 1797153330.1315649
+},
+{
+"seq": 3617,
+"id": "sig:amygdala.alarm:kanal.ausfall~mail",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~mail",
+"sev": 0.1,
+"sig": 0.414,
+"t": 1797153335.905299
+},
+{
+"seq": 3618,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797153340.6732607
+},
+{
+"seq": 3619,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797153436.3303733
+},
+{
+"seq": 3620,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797153496.6057277
+},
+{
+"seq": 3621,
+"id": "sig:kanal.ausfall:phone",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "phone",
+"sev": 0.6,
+"sig": 0.646,
+"t": 1797153510.1845016
+},
+{
+"seq": 3622,
+"id": "sig:amygdala.alarm:kanal.ausfall~phone",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~phone",
+"sev": 0.8,
+"sig": 0.792,
+"t": 1797153516.1216722
+},
+{
+"seq": 3623,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797153533.7376506
+},
+{
+"seq": 3624,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797153567.2899792
+},
+{
+"seq": 3625,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797153599.0561159
+},
+{
+"seq": 3626,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797153629.182708
+},
+{
+"seq": 3627,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797153719.1164112
+},
+{
+"seq": 3628,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797153918.2105625
+},
+{
+"seq": 3629,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797153988.1840613
+},
+{
+"seq": 3630,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797154107.7098458
+},
+{
+"seq": 3631,
+"id": "sig:okulus.urteil:lage",
+"system": "okulus",
+"kind": "okulus.urteil",
+"key": "lage",
+"sev": 0.85,
+"sig": 0.546,
+"t": 1797154210.9186158
+},
+{
+"seq": 3632,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797154293.204361
+},
+{
+"seq": 3633,
+"id": "sig:kanal.ausfall:mail",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "mail",
+"sev": 0.8,
+"sig": 0.748,
+"t": 1797154470.2601726
+},
+{
+"seq": 3634,
+"id": "sig:kanal.ausfall:wa",
+"system": "kanaele",
+"kind": "kanal.ausfall",
+"key": "wa",
+"sev": 0.8,
+"sig": 0.748,
+"t": 1797154470.3229914
+},
+{
+"seq": 3635,
+"id": "sig:amygdala.alarm:kanal.ausfall~mail",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~mail",
+"sev": 1.0,
+"sig": 0.9,
+"t": 1797154477.1641066
+},
+{
+"seq": 3636,
+"id": "sig:amygdala.alarm:kanal.ausfall~wa",
+"system": "amygdala",
+"kind": "amygdala.alarm",
+"key": "kanal.ausfall~wa",
+"sev": 1.0,
+"sig": 0.9,
+"t": 1797154477.2319307
+},
+{
+"seq": 3637,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797154479.0103369
+},
+{
+"seq": 3638,
+"id": "sig:epq.mood:mood",
+"system": "epq",
+"kind": "epq.mood",
+"key": "mood",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797154529.7641416
+},
+{
+"seq": 3639,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797154579.658744
+},
+{
+"seq": 3640,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797154622.389936
+},
+{
+"seq": 3641,
+"id": "sig:cdaemon.reflection:reflection",
+"system": "cdaemon",
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"sev": 0.6,
+"sig": 0.456,
+"t": 1797154864.5288653
+},
+{
+"seq": 3642,
+"id": "sig:cdaemon.workspace:focus",
+"system": "cdaemon",
+"kind": "cdaemon.workspace",
+"key": "focus",
+"sev": 0.5,
+"sig": 0.35,
+"t": 1797154899.7579775
+}
+]
+}

@@ -5,3 +5,16 @@ __pycache__/
 secret/
 stage/
 guest/generated/
+
+# andreas-maco (2026-12-15)
+rustui/vendor/
+rustui/target/
+docs/umzug/
+*.db
+*.sqlite
+.pytest_cache/
+node_modules/
+*.log
+*.pid
+*.token
+*.env

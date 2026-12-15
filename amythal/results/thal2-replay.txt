@@ -1,0 +1,16 @@
+## --calm 
+A {'n': 387, 'quote': 0.189, 'loss_must': 0, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.448}
+B {'n': 414, 'quote': 0.37, 'loss_must': 0, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.654}
+{'p50': 3.4, 'p99': 7.4}
+## --calm --profile ../guest/opt/mgd/profiles/thalamus-cal2.json
+A {'n': 387, 'quote': 0.189, 'loss_must': 0, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.448}
+B {'n': 414, 'quote': 0.37, 'loss_must': 0, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.654}
+{'p50': 3.5, 'p99': 9.0}
+## --calm --dense 
+A {'n': 1579, 'quote': 0.789, 'loss_must': 2, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.931}
+B {'n': 1598, 'quote': 0.82, 'loss_must': 2, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.94}
+{'p50': 3.4, 'p99': 9.0}
+## --calm --dense --profile ../guest/opt/mgd/profiles/thalamus-cal2.json
+A {'n': 1579, 'quote': 0.789, 'loss_must': 0, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.933}
+B {'n': 1598, 'quote': 0.82, 'loss_must': 0, 'alert_recall': 1.0, 'loss_changed': 0.0, 'drop_redundant': 0.942}
+{'p50': 3.3, 'p99': 7.3}

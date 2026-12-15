@@ -1,0 +1,34 @@
+{
+ "id": "H22",
+ "ts": "2026-12-13T15:50:05",
+ "bio_prinzip": "Sleep Replay Consolidation (SRC) als Kalibrierung",
+ "ziel_organ": "eea_replay",
+ "änderung": "replay_n 12 statt 6 Episoden im Konsolidierungs-Gate, danach Kalibrierung der Konfidenz (Brier-Score auf Holdout-Seeds)",
+ "adapter": "eea_replay",
+ "overlay": {
+  "replay_n": 12
+ },
+ "mess": {
+  "main_name": "ignition_f1",
+  "before": 0.498333,
+  "after": 0.883636,
+  "rel": 0.773184,
+  "holdout_before": 0.442957,
+  "holdout_after": 0.927273,
+  "holdout_rel": 1.09337,
+  "guards": {
+   "recall": {
+    "before": 0.533333,
+    "after": 0.8,
+    "regression": -0.266667,
+    "tol": 0.05
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://arxiv.org/abs/2603.07867",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H22"
+}

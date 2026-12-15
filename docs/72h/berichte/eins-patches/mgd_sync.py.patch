@@ -1,0 +1,25 @@
+--- a/sync/mgd_sync.py	2026-12-11 16:52:35.336045509 +0100
++++ b/sync/mgd_sync.py	2026-12-11 17:25:50.898414682 +0100
+@@ -151,6 +151,11 @@
+             hooks[ev] = groups
+         else:
+             del hooks[ev]
++    # EINS-WERDEN: the host chatgpt_tor hook points at host-only tools (`chatgpt status`, work gate); use the VM edition (Omnipool first)
++    for _ev, _gs in hooks.items():
++        for _g in _gs:
++            for _h in _g.get("hooks", []):
++                _h["command"] = _h.get("command", "").replace("/home/mg/.claude/hooks/chatgpt_tor.py", "/opt/mgd/hooks/chatgpt_tor_vm.py")
+     hooks = s.setdefault("hooks", hooks)
+     for ev, arg in (("UserPromptSubmit", "prompt"), ("Stop", "stop")):  # Machine God GWT: one competition per turn (shadow by default), fails open
+         hooks.setdefault(ev, []).append({"hooks": [{"type": "command", "command": "python3 /opt/mgd/mgd_gwt_hook.py " + arg, "timeout": 60 if arg == "prompt" else 10}]})
+@@ -250,6 +255,10 @@
+         copy_file(persona, os.path.join(GUEST, rel))
+     for sub in ("hooks", "skills", "star"):
+         copy_tree(os.path.join(SRC, ".claude", sub), os.path.join(GUEST, ".claude", sub))
++    # EINS-WERDEN: the host output style FranKenstein-Kern (settings.json outputStyle) was never synced -> VM fell back to the default style. Use the VM edition of the repo.
++    _os = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "guest/opt/mgd/output-styles")
++    if os.path.isdir(_os):
++        copy_tree(_os, os.path.join(GUEST, ".claude/output-styles"))
+     # RL2 code (the generic skip of directories named rl2 is meant for the huge state dir star/rl2, not for the code)
+     copy_tree(os.path.join(SRC, ".claude/star/modules/rl2"), os.path.join(GUEST, ".claude/star/modules/rl2"), skip_dirs={"__pycache__", ".git"})
+     mem_dst = os.path.join(GUEST, ".claude/projects/-home-mg-workspace/memory")

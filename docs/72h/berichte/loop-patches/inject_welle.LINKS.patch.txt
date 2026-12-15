@@ -1,0 +1,5 @@
+# image/inject_welle.py: ein Eintrag mehr in LINKS (genau wie mgd-improver.timer), sonst nichts
+LINKS = (("/etc/systemd/system/timers.target.wants/mgd-improver.timer", "../mgd-improver.timer"),
+         ("/etc/systemd/system/timers.target.wants/mgd-loop.timer", "../mgd-loop.timer"),          # <-- NEU
+         ("/etc/systemd/system/multi-user.target.wants/mgd-dbd.service", "../mgd-dbd.service"))
+# Docstring-Zeile ergaenzen: "mgd-loop.timer is linked into timers.target.wants like mgd-improver.timer."

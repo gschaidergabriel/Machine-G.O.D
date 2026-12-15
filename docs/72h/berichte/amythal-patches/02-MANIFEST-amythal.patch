@@ -1,0 +1,14 @@
+--- guest/MANIFEST	2026-12-11 09:20:12.662453023 +0100
++++ /var/tmp/MANIFEST.new	2026-12-11 17:11:21.544770751 +0100
+@@ -152,6 +152,11 @@
+ opt/mgd/mgd_amygdala_lex.py	/opt/mgd/mgd_amygdala_lex.py	0755
+ opt/mgd/mgd_amygdala.py	/opt/mgd/mgd_amygdala.py	0755
+ opt/mgd/test_mgd_amygdala.py	/opt/mgd/test_mgd_amygdala.py	0755
++opt/mgd/mgd_amythal.py	/opt/mgd/mgd_amythal.py	0755
++opt/mgd/test_mgd_amythal.py	/opt/mgd/test_mgd_amythal.py	0755
++opt/mgd/mgd_thalamus_gate.py	/opt/mgd/mgd_thalamus_gate.py	0755
++opt/mgd/test_mgd_thalamus_gate.py	/opt/mgd/test_mgd_thalamus_gate.py	0755
++opt/mgd/lib/libamythal.so	/opt/mgd/lib/libamythal.so	0755
+ opt/mgd/mgd_bio.py	/opt/mgd/mgd_bio.py	0755
+ opt/mgd/mgd_bio_allostat.py	/opt/mgd/mgd_bio_allostat.py	0755
+ opt/mgd/mgd_bio_appraisal.py	/opt/mgd/mgd_bio_appraisal.py	0755

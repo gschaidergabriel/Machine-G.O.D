@@ -1,0 +1,14 @@
+# TEMPLATE, not installed. Install only with Andreas' OK: cp to ~/.config/systemd/user/ ; systemctl --user daemon-reload ; systemctl --user enable --now mgd-route
+[Unit]
+Description=mgd-route (cheapest-suitable-model router in front of the omnipool)
+After=api-omni-brain.service
+
+[Service]
+ExecStart=/usr/bin/python3 %h/entityos-mgd/bin/mgd-route serve
+Environment=MGD_ROUTE_LEVEL=2
+Restart=always
+RestartSec=2
+Nice=10
+
+[Install]
+WantedBy=default.target

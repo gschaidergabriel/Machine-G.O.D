@@ -1,0 +1,33 @@
+{
+ "name": "fasgwt-vergleich-v1",
+ "registered": "2026-12-11, BEFORE the first run of vergleich.py (hashes of this file, vergleich.py and replay-data.json.gz are frozen in docs/72h/FAS-GWT.md)",
+ "data": "replay-data.json.gz: 5001 real GRID frames (f3_grid_v2_log) and 5000 real turns of the old GWT competition (gw_wettbewerb, all ranks, same time range 1796227012..1797003258), labels from gw_lernen (n>=3)",
+ "seeds": {"shuffle": 20261211, "bootstrap": 7, "permutation": 11},
+ "budget": "N_OBS = 2500 FAS observations (one observe() call = one turn batch or one frame) in every FAS condition; C1 processes 2500 GRID frames",
+ "conditions": {
+  "C1_grid_alone": "frames[i] for i%2==0 (2500); broadcast := frame with v2 abstain==0 (the GRID's own decision); no FAS",
+  "C2_fas_alone": "turns[i] for i%2==0 (2500) as one batch each, no frames",
+  "C3_coupled": "turns[i] for i%4==0 (1250) + frames[i] for i%4==0 (1250), merged by ts",
+  "C4_coupled_shuffled": "as C3 but the frame CONTENTS are permuted (seeded) over the frame timestamps"
+ },
+ "mapping": {
+  "turn_candidate": "class e (ereignis-*) -> observation; class a (article) -> argmax over within-turn percentile of (relevanz->evidence, neuheit->novelty, salienz->context), ties in that order; strength = clamp(wert, .01, 1)",
+  "frame": "abstain -> quiet else CELL_CONCEPT[v2_winner] (G1 novelty,G2 uncertain,G3 context,G4 novelty,G5 conflict,G6 test,G7 hypothesis,G8 memory,G9 novelty,G10 context); strength = clamp(max_score/(2*thresh), .01, 1); severity = 0 if abstain else clamp((max_score-thresh)/(2*thresh), 0, 1)"
+ },
+ "bins": "300 s; active bins = bins containing any frame or turn of the full data; salient bin = contains a v2 non-abstain frame (all 5001 frames)",
+ "metrics": {
+  "muster_treffer": "lead test: b_t (condition emitted >=1 broadcast in active bin t) predicts y_{t+1} (next active bin is salient). Report TP/FP/FN, precision, recall, F1, lift = precision / base_rate(y); permutation null (200 shuffles of b, same rate) p-value for precision; block bootstrap (block 20 bins, B=1000) 95% CI for lift and for precision difference vs C4",
+  "secondary_descriptive": "the same lead test with broadcasts of concept quiet excluded (muster_without_quiet); not part of the gates",
+  "latenz": "wall microseconds per observe (p50/p99) and per cycle; logical ignition delay in seconds (p50/p95); alt GWT latency from a Duo replay of 1500 seeded typed signals through the real router",
+  "broadcast_qualitaet": "Q1 mean percentile of the FAS winner article under the old GWT rank (1.0 = old top, 0.5 = random), bootstrap CI over broadcasts; Q2 mean usefulness u=belohnt/n of labelled winners vs labelled candidates of the same turns, coverage; Q3 flicker = share of consecutive broadcasts with a different concept, monopoly = max concept share, broadcasts per 100 observations; Q4 share of winners inside the old selected set vs the old selected share of candidates"
+ },
+ "gates_for_recommendation": {
+  "G1": "C3 lift CI lower > 1 AND permutation p < .05 AND (precision C3 - precision C4) paired CI lower > 0",
+  "G2": "Q1 CI lower > 0.55 for C2 and C3",
+  "G3": "p99 observe latency < 50 ms",
+  "G4": "C3 flicker <= 0.5 and monopoly <= 0.8",
+  "G5": "errors == 0 in every condition",
+  "verdict": "all five -> FAS_PROMOTION_REVIEW_OK else KEEP_OLD_GWT_FAS_STAYS_SHADOW. The decision active/only GWT is NOT taken here (oversight, after 24 h shadow)."
+ },
+ "known_limits": "labels and 'old rank' come from the old GWT itself (circular for agreement); stored candidates carry almost no discriminative numbers (relevanz/salienz constant inside a turn); salient bins are defined by the GRID, not by a human; ground truth of usefulness is only available for items the old GWT broadcast."
+}

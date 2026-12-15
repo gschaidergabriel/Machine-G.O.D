@@ -1,0 +1,46 @@
+--- guest/opt/mgd/mgd-gui.py	2026-12-11 09:36:00.788778970 +0100
++++ /var/tmp/mgd-gui.new.py	2026-12-11 17:11:02.829153404 +0100
+@@ -138,6 +138,11 @@
+     if getattr(s, "_router", None) is None:
+         import mgd_gwt_router
+         s._router = mgd_gwt_router.Router(s)
++        try:                                            # thalamus gate in front of the router (mgd_thalamus_gate): shadow by default, ~/.machine-god/thalamus/AKTIV = drops, AUS = pass-through
++            import mgd_thalamus_gate
++            s._router = mgd_thalamus_gate.Gate(s._router, flags_dir=os.path.join(HOME, ".machine-god", "thalamus"), epq_sink=epq_event_sink)
++        except Exception:                               # noqa: BLE001  fail open: the plain router
++            pass
+     return s._router
+ 
+ 
+@@ -344,6 +349,10 @@
+         return None
+     try:
+         am = gwt_amygdala()
++        try:
++            gwt_router(gwt_store()).touch_user()       # chat attention for the thalamus gate (no-op on a plain router)
++        except Exception:                               # noqa: BLE001
++            pass
+         am.tick()
+         return am.appraise_prompt(str(prompt or ""))
+     except Exception:                                   # noqa: BLE001
+@@ -787,6 +796,10 @@
+                 except Exception:                           # noqa: BLE001
+                     pass
+                 try:
++                    gwt_router(gwt_store()).feedback(list((res or {}).get("cited") or []))   # top-down feedback of the thalamus gate: cited channels +.15, others -.05
++                except Exception:                           # noqa: BLE001
++                    pass
++                try:
+                     res["vorstufe"] = gwt_vorstufe().judge(res)   # did the thinker use what the thinking pre-stage chose? (used|unused|None); a failed package becomes a lesson
+                 except Exception:                           # noqa: BLE001
+                     pass
+@@ -2271,6 +2284,9 @@
+                 self.reply(200, amygdala_view())
+             elif u.path == "/api/acc":
+                 self.reply(200, gwt_acc().status())
++            elif u.path == "/api/thalamus":
++                rt = gwt_router(gwt_store())
++                self.reply(200, rt.gate_status() if hasattr(rt, "touch_user") else {"mode": "none"})
+             elif u.path == "/api/kanaele":
+                 self.reply(200, dict(gwt_kanaele().view(), off=os.path.exists(os.path.join(HOME, ".machine-god", "kanaele", "AUS"))))
+             elif u.path == "/api/inhalt":

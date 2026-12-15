@@ -1,0 +1,12 @@
+--- a/guest/opt/mgd/mgd_gwt_router.py	2026-12-11 17:03:11.774454917 +0100
++++ b/guest/opt/mgd/mgd_gwt_router.py	2026-12-11 17:03:11.797963379 +0100
+@@ -22,6 +22,9 @@
+     "okulus.inhalt": dict(system="okulus", cls="candidate", lane="percept", base=0.55, ttl=3600, min_interval=5),         # Okulus content track: the VERDICT on one message (who-class/what/urgency/suggestion), never its raw text; severity stays < .8 (mgd_inhalt, docs/umzug/inhalte.md)
+     "acc.conflict": dict(system="acc", cls="candidate", lane="percept", base=0.5, ttl=300, min_interval=60),             # anterior cingulate (mgd_acc): the strongest conflicts between what the entity believes about itself and what it observes; competes for the prompt by relevance
+     "amygdala.alarm": dict(system="amygdala", cls="event", lane="veto", base=0.9, ttl=600, min_interval=10),            # the fast appraisal (mgd_amygdala): the CONDENSED alarm that replaces the originals it absorbed; severity >= .8 interrupts the main layer
++    "hook.result": dict(system="hooks", cls="candidate", lane="percept", base=0.4, ttl=300, min_interval=10),             # FAS-GWT (shadow) input: a hook / tool run failed or passed (numbers and state classes only, never output text)
++    "kamera.zustand": dict(system="kamera", cls="candidate", lane="percept", base=0.4, ttl=300, min_interval=30),         # camera state class (text/numbers only, never an image)
++    "selbst.zustand": dict(system="selbst", cls="candidate", lane="percept", base=0.5, ttl=900, min_interval=60),         # self model (mgd_fasgwt_selfmodel): host/guest differences of the one entity
+     "amygdala.prio": dict(system="amygdala", cls="candidate", lane="percept", base=0.6, ttl=300, min_interval=10),      # its warning level: competes for the prompt like any candidate (the condensed form of what it absorbed)
+ }
+ CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from a bounded inbox

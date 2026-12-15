@@ -1,0 +1,35 @@
+{
+ "id": "H36",
+ "ts": "2026-12-13T15:50:08",
+ "bio_prinzip": "Priorisiertes Replay (Singer & Frank 2009, Neuron 10.1016/j.neuron.2009.11.016; Schaul et al. 2015): Replay-Auswahl nach Fehlergroesse",
+ "ziel_organ": "eea",
+ "änderung": "Replay-Stichprobe p ~ (1-0.2)*|Fehler|^0.6/Summe + 0.2*Gleichverteilung, Budget konstant (4 pro Schritt)",
+ "adapter": "eea_prio",
+ "overlay": {
+  "prio_alpha": 0.6,
+  "prio_mix": 0.2
+ },
+ "mess": {
+  "main_name": "replay_abs_err",
+  "before": 0.292113,
+  "after": 0.270741,
+  "rel": 0.073163,
+  "holdout_before": 0.344213,
+  "holdout_after": 0.307531,
+  "holdout_rel": 0.106568,
+  "guards": {
+   "retention_abs_err_phase1": {
+    "before": 0.36201,
+    "after": 0.337198,
+    "regression": -0.024812,
+    "tol": 0.01
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://arxiv.org/abs/1511.05952",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H36"
+}

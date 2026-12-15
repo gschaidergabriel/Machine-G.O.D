@@ -9,7 +9,7 @@ MAILPORT=${MGD_MAIL_PORT:-8866}
 DESKPORT=${MGD_DESK_PORT:-8867}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
-usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest" >&2; exit 1; }
+usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest|cam-targets|cam-status|netdev" >&2; exit 1; }
 
 vm_pid() {  # prints the pid if our eos-vm QEMU runs
   local p; [ -s "$PIDF" ] || return 1; p="$(cat "$PIDF")"
@@ -24,11 +24,53 @@ cmd_build() {
   cmd_install_desktop
 }
 
+# QEMU user-net argument. Always restrict=on (no internet, no host, no other LAN device). Standard: only the omnipool/browser/mail guest forwards.
+# Opt-in MGD_CAM_NET=1 (default OFF until tested): additionally ONE guest forward per camera IP and port, each through bin/mgd-cam-conn
+# (allow-list $MGD_HOME/cam/targets.json, read-only RTSP/ONVIF filter). The guest sees camera N at 10.0.2.(100+N). Needs no root; tap/bridge would.
+CAMDIR="$MGD_HOME/cam"
+cam_guestfwd() {
+  [ "${MGD_CAM_NET:-0}" = 1 ] || [ -f "$CAMDIR/NET_AN" ] || return 0
+  [ -s "$CAMDIR/targets.json" ] || { echo "MGD_CAM_NET=1 but $CAMDIR/targets.json is missing (run: mgd cam-targets)" >&2; return 1; }
+  python3 - "$CAMDIR/targets.json" "$ROOT/bin/mgd-cam-conn" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1]))
+for n, s in sorted(t["slots"].items(), key=lambda kv: int(kv[0])):
+    for p in sorted(set(s["ports"].values())):
+        sys.stdout.write(",guestfwd=tcp:%s:%d-cmd:%s %s %s %d" % (s["vip"], p, sys.argv[2], sys.argv[1], n, p))
+PY
+}
+# DB bridge (mgd_dbd.py in the guest, port 8871): OWN switch, independent of cameras. On when the flag file $MGD_HOME/db/BRUECKE_AN exists
+# or MGD_DB_NET=1. Host side loopback only (127.0.0.1:8871), the bridge itself needs the bearer token in $MGD_HOME/secret/db.token.
+DBDIR="$MGD_HOME/db"
+db_hostfwd() {
+  [ "${MGD_DB_NET:-0}" = 1 ] || [ -f "$DBDIR/BRUECKE_AN" ] || return 0
+  echo ",hostfwd=tcp:127.0.0.1:${MGD_DB_PORT:-8871}-:8871"
+}
+# Host command bridge (mgd_hostsrv.py on 127.0.0.1:8868): the owner's Telegram turns get a shell on the host. Present only while the flag
+# file $MGD_HOME/hostzugang/AN exists (and MGD_HOST_NET != 0); the service itself still demands the per-turn lease token.
+host_guestfwd() {
+  [ "${MGD_HOST_NET:-1}" = 0 ] && return 0
+  [ -f "$MGD_HOME/hostzugang/AN" ] || return 0
+  echo ",guestfwd=tcp:10.0.2.100:${MGD_HOST_PORT:-8868}-cmd:$ROOT/bin/mgd-omni-conn ${MGD_HOST_PORT:-8868}"
+}
+netdev_arg() {
+  local cam dbf hst; cam="$(cam_guestfwd)" || return 1; dbf="$(db_hostfwd)"; hst="$(host_guestfwd)"
+  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
+}
+cmd_cam_targets() {  # write the camera allow-list (names, IPs, ports; never credentials) from the host camera list
+  mkdir -p "$CAMDIR"; python3 "$ROOT/bin/mgd-cam-conn" --build-targets "${MGD_CAM_SRC:-$HOME/vision/kameras.json}" "$CAMDIR/targets.json"
+}
+cmd_cam_status() {
+  echo "MGD_CAM_NET=${MGD_CAM_NET:-0} (camera forwards only when 1; default off)"
+  [ -s "$CAMDIR/targets.json" ] && python3 -c 'import json,sys;t=json.load(open(sys.argv[1]));[print(" slot",n,s["ref"],s["vip"],"->",s["ip"],s["ports"]) for n,s in sorted(t["slots"].items())];print(" PTZ flag:",t["ptz_flag"])' "$CAMDIR/targets.json" || echo " no targets.json"
+}
+
 cmd_up() {
+  rm -f "$MGD_HOME/vm.aus"     # a deliberate stop is over (mgd-vm-wache leaves the VM alone while this flag exists)
   omni_up
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
-  vm_pid >/dev/null && return 0
+  vm_pid >/dev/null && { desk_enabled && desk_up || true; bridges_up; return 0; }
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
   local accel=tcg cpu=max
@@ -43,10 +85,15 @@ cmd_up() {
     -object rng-builtin,id=rng0 -device virtio-rng-pci,rng=rng0 \
     -device virtio-serial-pci -chardev "socket,id=js,path=$RUN/jspace.sock,server=on,wait=off" \
     -device virtserialport,chardev=js,name=jspace \
-    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
+    -netdev "$(netdev_arg)" \
     -device virtio-net-pci,netdev=net0 \
     -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
+  desk_enabled && desk_up || true     # the desk page server dies with `mgd down`; bring it back with the VM (the app window points at it)
+  bridges_up
 }
+
+# host bridges the VM relies on for search/browser/phone/mail (the VM has no internet): started with the VM, not only by `mgd open`, so the VM watchdog restart is complete too
+bridges_up() { mb_up || true; phone_up || true; browser_up || true; mail_up || true; wachat_up || true; }
 
 # host side of the GUI mini browser (the VM itself has no internet): 127.0.0.1:$MBPORT, answers only the GUI origin
 # the pool brain (API-OMNI-BRAIN) is part of the app: if nothing answers on $OMNI, start the copy that ships with Machine God (poolbrain/API-OMNI-BRAIN.pyz)
@@ -146,20 +193,27 @@ wachat_up() {
 }
 
 # Machine God Desk: host-side page server + proxy to the GUI (bin/mgd-desk); the classic GUI stays on $PORT
-desk_enabled() { [ "${MGD_UI:-}" = desk ] || { [ "${MGD_UI:-}" != classic ] && [ -f "$MGD_HOME/desk.on" ]; }; }
+# Rust UI (rustui/, Paket F): opt-in switch, OFF by default. MGD_UI=rust or the flag file $MGD_HOME/ui_rust selects the Rust server
+# (rustui/bin/mgd-rustui + rustui/dist) instead of bin/mgd-desk on the same port; remove the flag and the Python desk is back (rollback = one rm).
+rust_enabled() { { [ "${MGD_UI:-}" = rust ] || { [ -z "${MGD_UI:-}" ] && [ -f "$MGD_HOME/ui_rust" ]; }; } && [ -x "$ROOT/rustui/bin/mgd-rustui" ] && [ -f "$ROOT/rustui/dist/index.html" ]; }
+desk_enabled() { rust_enabled || [ "${MGD_UI:-}" = desk ] || { [ "${MGD_UI:-}" != classic ] && [ -f "$MGD_HOME/desk.on" ]; }; }
 desk_dir() { [ -f "$MGD_HOME/desk/index.html" ] && echo "$MGD_HOME/desk" || echo "$ROOT/desk"; }
 desk_up() {
   curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0
-  [ -f "$(desk_dir)/index.html" ] || return 1
   mkdir -p "$RUN"
-  setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  if rust_enabled; then
+    MGD_RUSTUI_ALLOW_PROD_PORT=1 setsid nohup nice -n 10 "$ROOT/rustui/bin/mgd-rustui" "$DESKPORT" "$PORT" "$ROOT/rustui/dist" >"$RUN/desk.log" 2>&1 9>&- &
+  else
+    [ -f "$(desk_dir)/index.html" ] || return 1
+    setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  fi
   echo $! >"$RUN/desk.pid"
   for _ in $(seq 1 10); do curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0; sleep 0.5; done
   return 1
 }
 
 desk_down() {
-  local p; [ -s "$RUN/desk.pid" ] && p="$(cat "$RUN/desk.pid")" && grep -qa mgd-desk "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  local p; [ -s "$RUN/desk.pid" ] && p="$(cat "$RUN/desk.pid")" && grep -qaE "mgd-desk|mgd-rustui" "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
   rm -f "$RUN/desk.pid"
 }
 
@@ -220,6 +274,7 @@ cmd_wa_pair() {  # default WhatsApp link after install: pairing code, no QR scan
 }
 
 cmd_down() {
+  mkdir -p "$MGD_HOME"; : > "$MGD_HOME/vm.aus"   # deliberate stop: mgd-vm-wache must not restart the VM
   desk_down
   wachat_down
   browser_down
@@ -328,6 +383,6 @@ EOF
 
 case "${1:-}" in
   build) cmd_build ;; sync) exec "$ROOT/sync/mgd-sync" ;; up) cmd_up ;; down) cmd_down ;; status) cmd_status ;;
-  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-pair) shift; cmd_wa_pair "$@" ;; wa-status) cmd_wa_status ;; wa-selftest) cmd_wa_selftest ;;
+  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-pair) shift; cmd_wa_pair "$@" ;; wa-status) cmd_wa_status ;; wa-selftest) cmd_wa_selftest ;; cam-targets) cmd_cam_targets ;; cam-status) cmd_cam_status ;; netdev) netdev_arg ;;
   *) usage ;;
 esac
