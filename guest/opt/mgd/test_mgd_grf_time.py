@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for mgd_grf_time (organ 11, time sense). Prints {name: [PASS|FAIL, msg]}, exit 1 on any FAIL. Stdlib only."""
 import json, math, os, random, sqlite3, sys, tempfile, time, traceback
+from datetime import datetime, timezone
 
 D = tempfile.mkdtemp()
 os.environ["MGD_GRF_STATE"] = os.path.join(D, "grfstate")
@@ -172,6 +173,104 @@ def test_off_switch():
     finally:
         os.environ.pop("MGD_TIME")
     assert not TM.off()
+
+
+def test_turn_status_idle():
+    """No pending turn -> active False, last is observation or None."""
+    ts = TM.TimeSense(os.path.join(D, "idle"))
+    ts.on_prompt("test", T0 + 100, {"ok": False}, None)
+    ts.on_stop(T0 + 500)
+    # Now no pending turn
+    result = ts.turn_status(T0 + 600)
+    assert result["active"] is False, result
+    assert "last" in result, result
+
+
+def test_turn_status_counts_tools():
+    """Temp transcript with 3 tool_use after t0, 1 before -> n_tools=3."""
+    tmp_base = tempfile.mkdtemp()
+    t0 = T0 + 100
+    now = T0 + 500
+    # Use epoch time to create proper ISO timestamps
+    def ts_to_iso(ts):
+        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+        return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    transcript = os.path.join(tmp_base, "tool_transcript.jsonl")
+    lines = [
+        '{"type":"assistant","timestamp":"' + ts_to_iso(T0 + 50) + '","message":{"content":[{"type":"tool_use","name":"tool_before"}]}}',
+        '{"type":"assistant","timestamp":"' + ts_to_iso(t0 + 10) + '","message":{"content":[{"type":"tool_use","name":"tool1"}]}}',
+        '{"type":"assistant","timestamp":"' + ts_to_iso(t0 + 20) + '","message":{"content":[{"type":"tool_use","name":"tool2"}]}}',
+        '{"type":"assistant","timestamp":"' + ts_to_iso(t0 + 30) + '","message":{"content":[{"type":"tool_use","name":"tool3"}]}}',
+    ]
+    with open(transcript, "w") as f:
+        f.write('\n'.join(lines) + '\n')
+    ts = TM.TimeSense(tmp_base)
+    pred = 300.0
+    ts.on_prompt("test", t0, {"ok": False}, None, transcript=transcript)
+    # Manually set a pred_s for testing
+    ts._update(lambda st: st.setdefault("pending", {}).__setitem__("pred_s", pred) or st)
+    result = ts.turn_status(now)
+    assert result["active"] is True, result
+    assert result["n_tools"] == 3, "expected 3 tools, got %s" % result['n_tools']
+    assert result["last_tool"] == "tool3", result
+    assert abs(result["elapsed_s"] - (now - t0)) < 1e-6, result
+
+
+def test_turn_status_overrun():
+    """elapsed > pred -> overrun True, remaining >= 5, reason recorded."""
+    t0 = T0 + 100
+    now = T0 + 500  # elapsed = 400
+    ts = TM.TimeSense(os.path.join(D, "overrun"))
+    pred = 200.0  # pred_s < elapsed, so overrun
+    ts.on_prompt("test", t0, {"ok": False}, None)
+    ts._update(lambda st: st.setdefault("pending", {}).__setitem__("pred_s", pred) or st)
+    result = ts.turn_status(now)
+    assert result["active"] is True, result
+    assert result["overrun"] is True, f"expected overrun True: {result}"
+    assert result["remaining_s"] >= 5.0, f"remaining too small: {result['remaining_s']}"
+    # Check reason is "longer than estimated" for overrun case
+    assert result["last_reason"] == "longer than estimated", result
+
+
+def test_turn_remaining_learns():
+    """40 simulated turns with checkpoints, remaining=8s per tool -> learned_live True, skill>0."""
+    import math
+    tmp_base = tempfile.mkdtemp()
+    ts_obj = TM.TimeSense(tmp_base)
+    for i in range(40):
+        t0_turn = T0 + i * 100
+        ts_assistant = datetime.fromtimestamp(t0_turn + 3, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        # Simulate a turn with 1 tool checkpoint
+        transcript = os.path.join(tmp_base, "trans_%d.jsonl" % i)
+        line = '{"type":"assistant","timestamp":"' + ts_assistant + '","message":{"content":[{"type":"tool_use","name":"test_tool"}]}}'
+        with open(transcript, "w") as f:
+            f.write(line + '\n')
+        ts_obj.on_prompt("test", t0_turn, {"ok": False}, None, transcript=transcript)
+        # Observe turn_remaining with varying actual times
+        elapsed = 3.0
+        actual = 10.0 + (i % 5)  # Vary actual between 10-14s
+        ts_obj.observe("turn_remaining", TM.feats_r(elapsed, 1, 30.0), actual, t0_turn + 3)
+        # Observe chat_turn with varying actual times (need n>=5 and eb>0 for skill)
+        actual_turn = 35.0 + (i % 10)  # Vary actual between 35-44s
+        ts_obj.observe("chat_turn", [1.0, math.log1p(3), 0, 0, 1, 0], actual_turn, t0_turn + 3)
+        ts_obj.on_stop(t0_turn + 10)
+    # Create a new pending turn to check learned status
+    ts_obj.on_prompt("check", T0 + 5000, {"ok": False}, None)
+    result = ts_obj.turn_status(T0 + 5001)
+    # After 40 learns, should have learned
+    assert result["basis"]["learned_live"] is True, "learned_live should be True: %s" % result
+    skill = result["basis"]["skill"]
+    assert skill is not None and skill > 0, "skill should be > 0: %s" % skill
+
+
+def test_gui_time_route():
+    """grep mgd-gui.py for '/api/time/turn' and 'estimate, not a deadline'."""
+    import mgd_gwt_hook as H
+    gui_path = os.path.join(os.path.dirname(__file__), "mgd-gui.py")
+    with open(gui_path) as f:
+        content = f.read()
+    assert "/api/time/turn" in content, "missing /api/time/turn route"
+    assert "estimate, not a deadline" in content, "missing tooltip text"
 
 
 def main():
