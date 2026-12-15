@@ -130,6 +130,7 @@
     return { reload: load };
   }
 
-  root.MGDevices = { mount: mount, groups: groups, STR: STR };
+  function css(doc) { if (!doc.getElementById('dv-css')) { var sty = doc.createElement('style'); sty.id = 'dv-css'; sty.textContent = CSS; doc.head.appendChild(sty); } }
+  root.MGDevices = { mount: mount, groups: groups, css: css, STR: STR };
   if (typeof module !== 'undefined') module.exports = root.MGDevices;
 })(typeof window !== 'undefined' ? window : globalThis);
