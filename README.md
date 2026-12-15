@@ -1,6 +1,37 @@
-# entityos-mgd
+<div align="center">
 
-Machine God Desktop (MGD): the EntityOS VM with the Machine God harness inside, configured like the Claude Code of this laptop. All language-model calls go to API-OMNI-BRAIN (omnipool) on the host; there are no local models. Full design: [SPEC.md](SPEC.md).
+# MACHINE G.O.D.
+
+**A sealed VM with a mind inside, and a short list of doors to the outside.**
+
+EntityOS guest on QEMU/KVM, the Machine God harness, a global-workspace cognition layer and persistent memory.
+All model calls go through one host port. No keys, no DNS and no internet inside.
+
+</div>
+
+> This page is the architecture in four pictures. Everything shown comes from the code in this repo (ports from `bin/mgd`, units from `guest/MANIFEST`, flows from `sync/` and `guest/opt/mgd/`). Source of the graphics: [tools/make_arch_svgs.py](tools/make_arch_svgs.py).
+
+## 1 · The system
+
+![System: host, QEMU wall, VM](docs/img/arch-1-system.svg)
+
+The VM runs with QEMU user-net `restrict=on`. The only way out is five forwarded ports to services on the host, each of which audits what passes: the omnipool (8799), the browser bridge (8865), mail (8866), the arXiv gate (8867) and the files bridge (8868). You open the GUI at `http://127.0.0.1:8861`.
+
+## 2 · Inside the VM
+
+![Four layers inside the VM](docs/img/arch-2-inside-the-vm.svg)
+
+Interface on top, the harness that talks to the model, a cognition layer (global workspace, router, immune and bio layers, self-model) and persistent memory below. The GUI is the only door for you.
+
+## 3 · Who may do what
+
+![Trust boundaries and the human gate](docs/img/arch-3-trust-and-gates.svg)
+
+The VM can only ask. The host bridge decides, runs one job at a time and writes an audit line. Moving your browser logins needs a human Yes in a native desktop dialog on the host; without it nothing is copied. Cookie values are never read, only copied encrypted by SQL.
+
+## 4 · The repository
+
+![Repository layout and branches](docs/img/arch-4-repository.svg)
 
 ## Layout
 
