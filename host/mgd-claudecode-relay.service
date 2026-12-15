@@ -1,0 +1,14 @@
+[Unit]
+Description=Machine God claudecode relay 127.0.0.1:8880 (guest model door: pass-through to the omnipool + claudecode-default/auto/intelligence; keys stay on the host)
+
+[Service]
+ExecStart=/usr/bin/python3 %h/mgd-integrate-wt/host/mgd_claudecode_relay.py run
+Environment=MGD_IMMUNE_HOST_DIR=%h/mgd/immune
+# paid route only if this file defines ANTHROPIC_API_KEY; without it claudecode-intelligence falls back to the free route
+EnvironmentFile=-%h/.config/frank_vault/mgd-claudecode.env
+Nice=5
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
