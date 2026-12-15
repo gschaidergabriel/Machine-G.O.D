@@ -1,0 +1,22 @@
+# VORSCHLAG, nicht installiert und nicht aktiviert (desk-ui 2026-12-10).
+# Haelt den Desk-Seitenserver (Port 8867) am Leben, auch nach einem Absturz oder `mgd down`/`mgd up`.
+# Einspielen nur auf Andreas' Wunsch:
+#   mkdir -p ~/.config/systemd/user && cp ~/entityos-mgd/desk/mgd-desk.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now mgd-desk.service
+# `mgd open` bleibt kompatibel: desk_up prueft zuerst /healthz und startet keinen zweiten Server.
+# Hinweis: `mgd down` beendet den Server ueber desk.pid; die Unit startet ihn nach 2 s wieder (gewollt: das Fenster bleibt nie leer).
+[Unit]
+Description=Machine God Desk page server (127.0.0.1:8867, forwards /api to the VM GUI on 8861)
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/entityos-mgd/bin/mgd-desk 8867 8861 %h/entityos-mgd/desk
+Restart=always
+RestartSec=2
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

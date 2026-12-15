@@ -1,0 +1,17 @@
+Bitte an den Besitzer von guest/opt/mgd/mgd_cdaemon.py (nicht mein Besitz; Standard = unveraendert, solange epq.allo_rate nicht gesetzt ist).
+Stelle: Zeile ~351, `self.epq, self.events = epq_update(self.epq, ev, self.L), []`
+
++ import mgd_epq_allo as _ALLO
++ try:
++     import mgd_overlay_live as _OL
++ except ImportError:
++     _OL = None
+  ...
+  in __init__ (neben self.epq):          self.epq_sp = [0.0] * 5
+  Zeile 351 ersetzen durch:
+      self.epq, self.events = epq_update(self.epq, ev, self.L), []
++     _r = _OL.get("epq", "allo_rate", 0.0) if _OL else 0.0
++     if _r:
++         self.epq, self.epq_sp = _ALLO.step(self.epq, self.epq_sp, _r, _OL.get("epq", "allo_tau", 0.02), _OL.get("epq", "allo_max", 1.0))
+  snapshot/restore: epq_sp NICHT persistieren noetig (faellt beim Neustart auf 0 zurueck = sicherer Zustand).
+Test danach: python3 -m pytest test_mgd_cdaemon.py test_mgd_overlay_live.py

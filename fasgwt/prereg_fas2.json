@@ -1,0 +1,60 @@
+{
+ "name": "fasgwt-fas2-entprellung",
+ "registered": "2026-12-13, AFTER the LIVE-AUSWERTUNG (DECIDED_KEEP_OLD), BEFORE the first non-smoke run of fas2_replay.py; hashes frozen in docs/72h/FAS-GWT.md section FAS2",
+ "why": "Live shadow 35.7 h: 37.7 FAS broadcasts / 100 posts, 96.7 % repeats, flicker 0.635, lead lift 0.95. Cause (auswertung): few kinds whose value changes with every post (cdaemon.reflection ...). Hypothesis H1: an input debounce before FAS (sig threshold, concept-change = news, per-kind throttle, content-hash dedup) removes flood/repeat/flicker. Hypothesis H2 (the real question): after that FAS carries information (lead test) beyond persistence.",
+ "data": "fasgwt/live/live-data.json (2014 live rows, 1427 posts, 162 GRID frames) + fasgwt/live/router-queue.json (true sev/sig for the posts still in the router queue). Reconstruction of sev/sig: true value if the post is in the queue (kind,key,|dt|<5 s); else median of the true values of the same (kind, concept) if >= 2 exist; else the post is dropped from ALL conditions. Concept = the concept FAS really received (logged). The text/value is not logged: the content-hash rule is NOT replayed (unique text per post), so the replay under-estimates the debounce.",
+ "split": "T_mid = median ts of the posts; half A calibration (ts < T_mid), half B judgement (ts >= T_mid). Bins/outcome are computed inside each half.",
+ "conditions": "B0 = no debounce (reproduces the live flood on the reconstructed inputs); D = debounce with the chosen grid point; D+grid = D plus the non-abstain GRID frames of the half as FAS evidence (abstain frames = no evidence). Judgement = D (without grid) on half B; D+grid is reported next to it.",
+ "grid": {
+  "sig_min": [
+   0.0,
+   0.3,
+   0.4,
+   0.5
+  ],
+  "gap": [
+   300,
+   900,
+   1800,
+   3600
+  ],
+  "window": 900,
+  "sev_jump": 0.2,
+  "default_P0": {
+   "sig_min": 0.3,
+   "window": 900,
+   "gap": 900,
+   "sev_jump": 0.2
+  }
+ },
+ "selection": {
+  "flood_max": 10,
+  "repeat_max": 0.5,
+  "flicker_max": 0.5,
+  "rule": "on half A: among grid points with flood/100 posts <= flood_max, repeat_rate <= repeat_max, flicker <= flicker_max choose the highest lead-test lift (point), tie -> more fed posts; none qualifies -> the lowest flood (documented as fallback). Chosen once by the script before half B is touched."
+ },
+ "metrics": [
+  "fed posts",
+  "broadcasts per 100 (reconstructed) posts",
+  "repeat rate = share of broadcasts whose (concept, first signal id) was already broadcast within the previous 900 s (repeat_window_s); the global live definition (1 - unique first signal id / broadcasts, 96.7 % live) is reported next to it for comparability but is dominated by the small number of distinct ids and is not gated",
+  "flicker (consecutive concept changes) with bootstrap CI",
+  "monopoly",
+  "observe latency p50/p99 (replay, no live load)",
+  "lead test: broadcast in active 300 s bin predicts accepted veto post in the next active bin: precision, lift, block-bootstrap CI (block 20, B 1000), permutation p (300); also variant without failure-concept broadcasts (persistence leak control)"
+ ],
+ "gates": {
+  "flood_per_100_posts_max": 10,
+  "repeat_rate_max": 0.5,
+  "flicker_max": 0.5,
+  "monopoly_max": 0.8,
+  "latency_p99_us_max": 50000,
+  "info": "lift CI lower bound > 1 and permutation p < 0.05"
+ },
+ "verdict": "FAS2_INFORMATIV if F1..F6; FAS2_ENTPRELLT_NULL if F1..F5 hold but F6 (no information) ; FAS2_NICHT_ERREICHT otherwise. The verdict is NOT a promotion decision (FAS_RESULT DECIDED_KEEP_OLD stays).",
+ "seeds": {
+  "bootstrap": 7,
+  "permutation": 11
+ },
+ "known_limits": "reconstructed sev/sig (median per kind) for ~70 % of the posts; no text so no hash rule; only 5 live non-abstain GRID frames; outcome = veto posts (includes persistence); 1 live system, 35.7 h; replay latency without live load.",
+ "repeat_window_s": 900
+}

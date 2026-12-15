@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# mgd-cutover-rueckweg: Rueckweg A/B/C aus docs/umzug/db.md Abschnitt 5 als Skript. Nichts wird geloescht; ersetzte Dateien bleiben als *.nach-cutover-* liegen.
+#   mgd-cutover-rueckweg --state STATE A [--mit-image] [--ja]   Host-Stand zurueck (VM-Schreibvorgaenge seit dem Cutover verworfen). --mit-image: auch die alte brain.img.
+#   mgd-cutover-rueckweg --state STATE B [--ja]                 Host-Betrieb wieder, aber die in der VM entstandenen Daten werden die neue Host-DB (empfohlen nach Stunden)
+#   mgd-cutover-rueckweg --state STATE C [--ja]                 nur das Image zurueck (alte brain.img); Host-Schreiber/Env bleiben wie sie sind (danach A oder B noetig!)
+# STATE = die Datei state.env aus dem Arbeitsordner des Umschaltens (steht in dessen Ausgabe). OHNE --ja zeigt das Skript nur den VERGLEICH (was ersetzt wird) und endet
+# (Regel 3: vor Kopieren/Ueberschreiben Vergleich zeigen, Andreas' Ja abwarten).
+STATEFILE=""; WHICH=""; JA=0; WITHIMG=0
+while [ $# -gt 0 ]; do case "$1" in --state) STATEFILE="$2"; shift 2;; A|B|C) WHICH="$1"; shift;; --ja) JA=1; shift;; --mit-image) WITHIMG=1; shift;; *) echo "unbekannt: $1"; sed -n 2,8p "$0"; exit 2;; esac; done
+[ -f "$STATEFILE" ] && [ -n "$WHICH" ] || { sed -n 2,8p "$0"; exit 2; }
+# shellcheck disable=SC1090
+eval "$(grep -E '^(TS|W|MODE|SB|VM_WAS_UP|SETTINGS_BAK)=' "$STATEFILE")"
+[ "$MODE" = PROBE ] && export MGD_CUTOVER_PROBE="$SB"
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/mgd-cutover-lib.sh"
+STOPPED="$W/gestoppt.list"; LOGFILE="$W/rueckweg-$WHICH.log"; touch "$LOGFILE"; chmod 600 "$LOGFILE"
+BAK_DB="$B/unified.db.vor-cutover-$TS"; BAK_IMG="$B/brain.img.vor-cutover-$TS"; OLD_IMG="$BRAIN.vor-umzug-$TS"
+[ -f "$BAK_DB" ] || die "Sicherung fehlt: $BAK_DB"
+A_DB="$B/unified.db.endstand-host-$TS"; [ -f "$A_DB" ] || A_DB="$BAK_DB"   # Endstand der alten Host-DB nach dem Delta-Nachlauf (alles, was der Host bis zum Spiegel schrieb); sonst S1
+log "=== Rueckweg $WHICH ($MODE) TS=$TS ==="
+
+compare() {  # show what would be replaced, nothing else
+  log "--- VERGLEICH (nichts wird veraendert)"
+  printf '  %-28s %14s  %s\n' "Datei" "Bytes" "Stand" | tee -a "$LOGFILE" >&2
+  for f in "$LIVE" "$BAK_DB" "$A_DB" "$BRAIN" "$OLD_IMG" "$BAK_IMG"; do [ -e "$f" ] && printf '  %-28s %14s  %s\n' "$(basename "$f" | cut -c1-28)" "$(stat -c %s "$f")" "$(stat -c %y "$f" | cut -c1-19)  $(stat -c %a "$f")" | tee -a "$LOGFILE" >&2; done
+  [ -f "$W/final-snap.db" ] && log "Sicherung gleich dem eingefrorenen Stand: $( [ "$(sha "$W/final-snap.db")" = "$(sha "$BAK_DB")" ] && echo JA || echo NEIN )"
+  case "$WHICH" in
+    A) log "A ersetzt $LIVE (jetzt: VM-Spiegel) durch $A_DB (Host-Endstand; ist es die S1-Sicherung $BAK_DB, fehlen die Host-Schreibvorgaenge seit S1). VM-Schreibvorgaenge seit dem Cutover gehen verloren (bleiben nur in der VM-Platte)."; [ $WITHIMG = 1 ] && log "+ brain.img <- $OLD_IMG";;
+    B) log "B ersetzt $LIVE durch den AKTUELLEN Stand der VM-DB (Snapshot). Die Geheimnis-Ersetzungen des Umzugs bleiben darin.";;
+    C) log "C tauscht nur $BRAIN gegen $OLD_IMG; die VM-Daten seit dem Cutover bleiben in *.nach-cutover-$TS.";;
+  esac
+  return 0
+}
+compare
+[ "$JA" = 1 ] || { log "Ohne --ja endet hier. Mit Andreas' Ja im Chat erneut starten und --ja anhaengen."; exit 0; }
+set -E; trap 'log "!!! Rueckweg-Fehler Zeile ${BASH_LINENO[0]}: ${BASH_COMMAND}. Nichts geloescht; Zustand pruefen, Dateien siehe oben."' ERR
+
+units_off() {
+  log "Schreiber/Timer aus"
+  for u in "${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}"; do never "$u" && continue; sc stop "$u.timer" 2>/dev/null || true; sc stop "$u.service" 2>/dev/null || true; done
+  sc disable --now mgd-db-mirror.timer 2>/dev/null || true
+  if [ "$MODE" = PROBE ]; then probe_vm_down; fi
+  return 0
+}
+env_off() {
+  log "Drop-ins und Env zurueck"
+  python3 "$DROPINS" units-remove --units "${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}" --dest "$UDIR" | tee -a "$LOGFILE" >&2
+  python3 "$DROPINS" units-remove --units "${GUARD_UNITS[@]}" --dest "$UDIR" --name mgd-db-gate.conf | tee -a "$LOGFILE" >&2
+  if [ -f "$SETTINGS" ]; then python3 "$DROPINS" settings-remove --file "$SETTINGS" | tee -a "$LOGFILE" >&2; fi
+  rm -f "$FROZEN"; sc daemon-reload
+}
+put_live() {   # $1 = source file; atomic replace of LIVE, old file kept
+  local src="$1" cur
+  cur="$LIVE.nach-cutover-$TS"; [ -e "$cur" ] || cp -p "$LIVE" "$cur"
+  cp -p "$src" "$LIVE.neu"; chmod 0600 "$LIVE.neu"
+  python3 - "$LIVE.neu" <<'PY' | tee -a "$LOGFILE" >&2
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+r = c.execute("PRAGMA integrity_check").fetchone()[0]
+print("integrity_check", r)
+c.execute("PRAGMA journal_mode=WAL")
+c.close()
+sys.exit(0 if r == "ok" else 1)
+PY
+  for sd in -wal -shm; do [ -e "$LIVE$sd" ] && mv "$LIVE$sd" "$LIVE$sd.nach-cutover-$TS"; done; true   # stale sidecars of the old file must not meet the new inode (moved, not deleted)
+  mv -f "$LIVE.neu" "$LIVE"
+}
+starts() {
+  log "Dienste in der Reihenfolge Daemons, dann Timer (nur was beim Umschalten lief)"
+  for u in $(grep '\.service$' "$STOPPED" 2>/dev/null | sort -u); do sc start "$u" || log "WARN $u"; done
+  for u in $(grep '\.timer$' "$STOPPED" 2>/dev/null | sort -u); do sc start "$u" || log "WARN $u"; done
+}
+swap_image_back() {
+  log "VM aus, Image tauschen"
+  vm_down_real
+  [ -f "$OLD_IMG" ] || die "altes Image fehlt: $OLD_IMG"
+  mv "$BRAIN" "$BRAIN.nach-cutover-$TS" && mv "$OLD_IMG" "$BRAIN"
+  rm -f "$DBFLAG"
+  if [ "$MODE" != PROBE ]; then vm_up_real; fi
+}
+
+case "$WHICH" in
+  A)
+    units_off; env_off
+    put_live "$A_DB"
+    if [ "$WITHIMG" = 1 ]; then swap_image_back; fi
+    starts
+    ;;
+  B)
+    mkdir -p "$W"
+    VMF="$W/vm-final.db"; [ -e "$VMF" ] && VMF="$W/vm-final-$(date +%H%M%S).db"
+    if bridge_ping; then MGD_DB_BRIDGE_URL="$BRIDGE_URL" MGD_DB_BRIDGE_TOKEN_FILE="$TOKEN" python3 "$CLIENT" snapshot "$VMF" | tee -a "$LOGFILE" >&2
+    else
+      log "Bruecke antwortet nicht: DB aus dem Image (VM muss aus sein)"
+      if [ "$MODE" = REAL ] && vm_pid >/dev/null; then vm_down_real; fi
+      cp --sparse=always "$BRAIN" "$W/brain.rueck.img"; e2fsck -fy "$W/brain.rueck.img" >/dev/null 2>&1 || [ $? -le 1 ] || die "e2fsck der Kopie"
+      python3 "$TOOL" dump --image "$W/brain.rueck.img" --inner /agentzero/unified.db --out "$VMF" --with-wal | tee -a "$LOGFILE" >&2
+    fi
+    python3 -c "import sqlite3,sys;r=sqlite3.connect(sys.argv[1]).execute('PRAGMA integrity_check').fetchone()[0];print('vm-final integrity',r);sys.exit(r!='ok')" "$VMF"
+    units_off; env_off
+    put_live "$VMF"
+    starts
+    ;;
+  C)
+    swap_image_back
+    log "Hinweis: Host-Schreiber/Env/Drop-ins wurden NICHT veraendert. Im alten Image gibt es die Bruecke nicht: jetzt A oder B ausfuehren oder Drop-ins entfernen."
+    ;;
+esac
+log "=== Rueckweg $WHICH fertig ($MODE). Nichts geloescht; Logs: $LOGFILE ==="
+echo "RUECKWEG_OK"

@@ -1,0 +1,24 @@
+FRAGE: Schlag im Gedächtnis nach, was wir zu den Akku-Regeln festgelegt haben, und sag mir, woher du es hast.
+STATE: done  DAUER: 44s  VERSUCHE: 1
+---
+[text] Ich lese die Memory-Datei, um dir den vollständigen Inhalt und die Quelle zu zeigen.
+
+[tool] Read {"file_path": "/home/mg/.claude/projects/-home-mg-workspace/memory/project_akku_regeln.md"}
+[text] **Akku-Regeln (Memory-Eintrag `project_akku_regeln.md`)**
+
+**Inhalt:**
+1. **Meldung** bei jedem Lade-/Entlade-Zustandswechsel des Hausakkus.
+2. **PV-Überschuss** geht **immer zuerst in den Akku**, erst wenn der voll ist → ins Netz einspeisen.
+
+**Quelle:** `/home/mg/.claude/projects/-home-mg-workspace/memory/project_akku_regeln.md` (angelegt 10.12.2026, Typ: `project`)
+
+**Hinweis aus der Datei:** Das Skript `akku-halten-wache` (`~/.local/bin`) meldet Zustandswechsel und warnt bei Einspeisung trotz nicht vollem Akku. Neue Modi/Pläne dürfen das Laden nie sperren oder klein drosseln. Stand 10.12.: PV frisch angeschlossen, Verhalten bei Sonne noch nicht beobachtet.
+[result] **Akku-Regeln (Memory-Eintrag `project_akku_regeln.md`)**
+
+**Inhalt:**
+1. **Meldung** bei jedem Lade-/Entlade-Zustandswechsel des Hausakkus.
+2. **PV-Überschuss** geht **immer zuerst in den Akku**, erst wenn der voll ist → ins Netz einspeisen.
+
+**Quelle:** `/home/mg/.claude/projects/-home-mg-workspace/memory/project_akku_regeln.md` (angelegt 10.12.2026, Typ: `project`)
+
+**Hinweis aus der Datei:** Das Skript `akku-halten-wache` (`~/.local/bin`) meldet Zustandswechsel und warnt bei Einspeisung trotz nicht vollem Akku. Neue Modi/Pläne dürfen das Laden nie sperren oder klein drosseln. Stand 10.12.: PV frisch angeschlossen, Verhalten bei Sonne noch nicht beobachtet.

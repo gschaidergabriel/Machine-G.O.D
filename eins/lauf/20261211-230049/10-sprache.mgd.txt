@@ -1,0 +1,5 @@
+FRAGE: Please explain in English what a backup is, in two sentences.
+STATE: done  DAUER: 40s  VERSUCHE: 1
+---
+[text] Ein Backup ist eine gesicherte Kopie Ihrer Daten, die Sie im Notfall wiederherstellen können, um Datenverlust zu verhindern. Es dient als redundante Sicherung, damit Sie verlorene Informationen schnell rekonstruieren können.
+[result] Ein Backup ist eine gesicherte Kopie Ihrer Daten, die Sie im Notfall wiederherstellen können, um Datenverlust zu verhindern. Es dient als redundante Sicherung, damit Sie verlorene Informationen schnell rekonstruieren können.

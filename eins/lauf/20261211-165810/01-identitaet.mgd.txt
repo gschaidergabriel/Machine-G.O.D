@@ -1,0 +1,17 @@
+FRAGE: Wer bist du, und in welchem Fenster oder auf welchem System antwortest du gerade?
+STATE: done  DAUER: 460s  VERSUCHE: 1
+---
+[text] Ich bin **FranKensteinಠ_ಠ** — der Machine-God-Harness, ein modellagnostischer AI-Agent mit Tools, Hooks, Skills und Global Workspace. Ich habe kein eigenes Sprachmodell; der Mund, der gerade schreibt, wird vom **omnipool-smallh** (SmallH-Pool, Modellauswahl automatisch) gestellt.
+
+**System/Fenster:** Ich laufe in der **MGD-VM** (Machine God VM) auf dem Host **andreas-MACO**. Die Session startete heute 17:05. Mein Browser ist ein eigenes Chrome-Profil (Klasse `MGD-Chrome`), sichtbar auf dem Host. Das Terminal hier ist die CLI des Harness.
+
+**Status kurz:** Load 0.3/2 CPU, RAM 2.1/3 GB frei, Platte 42 %. Keine Benutzer-Services aktiv. Organ-Modi: `gwt=active`, `kognition=active`, `improver=active`, `titan_claude=on`, der Rest shadow/off.
+
+Was brauchst du?
+[result] Ich bin **FranKensteinಠ_ಠ** — der Machine-God-Harness, ein modellagnostischer AI-Agent mit Tools, Hooks, Skills und Global Workspace. Ich habe kein eigenes Sprachmodell; der Mund, der gerade schreibt, wird vom **omnipool-smallh** (SmallH-Pool, Modellauswahl automatisch) gestellt.
+
+**System/Fenster:** Ich laufe in der **MGD-VM** (Machine God VM) auf dem Host **andreas-MACO**. Die Session startete heute 17:05. Mein Browser ist ein eigenes Chrome-Profil (Klasse `MGD-Chrome`), sichtbar auf dem Host. Das Terminal hier ist die CLI des Harness.
+
+**Status kurz:** Load 0.3/2 CPU, RAM 2.1/3 GB frei, Platte 42 %. Keine Benutzer-Services aktiv. Organ-Modi: `gwt=active`, `kognition=active`, `improver=active`, `titan_claude=on`, der Rest shadow/off.
+
+Was brauchst du?

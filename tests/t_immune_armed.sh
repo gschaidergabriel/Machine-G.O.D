@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # CHECK immune_armed: the GWT immune system, armed inside the VM, acts end to end on real router outcomes: it applies ONE bounded knob step (shadow only plans),
+# 72h rules: with MGD_TEST_KEEP_VM=1 (run against the live VM, no mgd down/up) this check is skipped: arms the immune system in its own scratch VM (disk clone + mgd up). It then reports SKIP_LIVE and the run is PENDING_VM, not PASS.
+[ "${MGD_TEST_KEEP_VM:-}" = 1 ] && { echo "SKIP_LIVE: arms the immune system in its own scratch VM (disk clone + mgd up)"; exit 0; }
 # then the settle check keeps or reverts it from fresh observations; history is read back from its own db; disarming returns to plan-only
 # runs on a THROW-AWAY clone of the VM state (own brain/data disks, same read-only rootfs): it feeds 60 fake turns and moves a real knob, which must never leave
 # fake calibration or a changed knob in the persistent brain (measured: the same pollution made t_brain fail once)

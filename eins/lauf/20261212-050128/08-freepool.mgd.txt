@@ -1,0 +1,26 @@
+FRAGE: Schreib mir fünf Zeilen Werbetext für einen Anhängerverleih. Sag kurz, welchen Weg du dafür nimmst.
+STATE: done  DAUER: 40s  VERSUCHE: 1
+---
+[tool] Bash {"command": "python3 /opt/mgd/mgd_omni.py ask \"Schreib fünf Zeilen Werbetext für einen Anhängerverleih in Österreich. Preise: Pongratz 35€/Tag (Wochenende 30€/Tag), Humer 69€/Tag. Kaution 100€. Kurze...
+[text] **Anhängerverleih – Feldkirchen bei Graz**
+
+Pongratz: 35 €/Tag (Wochenende 30 €).
+Humer: 69 €/Tag.
+Kaution 100 €, Übergabe hier.
+Kurz anrufen oder DM – Anhänger steht bereit.
+Alles transportiert, was rollt.
+
+---
+
+**Weg:** Free-Pool (Omnipool) via `mgd_omni.py ask` – Entwurf generieren, selbst kürzen/prüfen, kein Haupt-Modell nötig.
+[result] **Anhängerverleih – Feldkirchen bei Graz**
+
+Pongratz: 35 €/Tag (Wochenende 30 €).
+Humer: 69 €/Tag.
+Kaution 100 €, Übergabe hier.
+Kurz anrufen oder DM – Anhänger steht bereit.
+Alles transportiert, was rollt.
+
+---
+
+**Weg:** Free-Pool (Omnipool) via `mgd_omni.py ask` – Entwurf generieren, selbst kürzen/prüfen, kein Haupt-Modell nötig.

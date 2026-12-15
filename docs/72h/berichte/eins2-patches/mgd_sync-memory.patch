@@ -1,0 +1,24 @@
+--- a/sync/mgd_sync.py	2026-12-11 21:41:18.235556917 +0100
++++ b/sync/mgd_sync.py	2026-12-12 02:36:32.158891519 +0100
+@@ -267,6 +267,21 @@
+     else:
+         say("WARN memory source not found: %s" % MEMORY_SRC)
+         os.makedirs(mem_dst, exist_ok=True)
++    # EINS2: memory is per Claude project dir (~/.claude/projects/<cwd-name>/memory); MEMORY_SRC above is ONE of them (the one named after HOST_HOME). Further host project dirs
++    # (e.g. -home-andreas-ANDREAS-PC-PRIVAT-Bauprojekte-...-Feldkirchen-Au = 143 files, -seimensch-redesign 34, -andreas-claude 10) never reached the guest.
++    # They are copied as sub-trees mem_dst/projekte/<project-dir>/ (same secret filter in copy_file). MGD_MEMORY_EXTRA=0 switches it off, MGD_MEMORY_EXTRA=a,b limits it (substrings).
++    _extra = os.environ.get("MGD_MEMORY_EXTRA", "1")
++    if _extra != "0":
++        _pr = os.path.join(SRC, ".claude/projects")
++        for _d in sorted(os.listdir(_pr)) if os.path.isdir(_pr) else []:
++            _m = os.path.join(_pr, _d, "memory")
++            if _d == _memory_project or not os.path.isdir(_m) or os.path.islink(_m):
++                continue
++            if _extra not in ("1", "") and not any(x and x in _d for x in _extra.split(",")):
++                continue
++            if not any(f.endswith(".md") for _, _, fs in os.walk(_m) for f in fs):
++                continue
++            copy_tree(_m, os.path.join(mem_dst, "projekte", _d), skip_dirs=set())
+     settings, kept, local_lines, not_ported = filter_settings()
+     os.makedirs(os.path.join(GUEST, ".claude"), exist_ok=True)
+     json.dump(settings, open(os.path.join(GUEST, ".claude/settings.json"), "w"), indent=2)

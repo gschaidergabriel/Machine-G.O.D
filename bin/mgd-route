@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""mgd-route: start the routing proxy (see route/mgd_route.py). Env: MGD_ROUTE_PORT (8798), MGD_ROUTE_LEVEL (0-3, default 2), MGD_ROUTE_UPSTREAM (default http://127.0.0.1:8317, 'none' = free only),
+MGD_ROUTE_OMNI (http://127.0.0.1:8799), MGD_ROUTE_KEY_FILE (default ~/mgd/route/omni.key, then ~/mgd/secret/omni.key). Subcommands: `mgd-route serve` (default), `mgd-route stats`, `mgd-route level N`, `mgd-route chain [omnipool,codex,claude,smallh]` (show / set the stage order, file ~/mgd/route/chain.json). Codex stage: MGD_ROUTE_CODEX (default http://127.0.0.1:18871, 'none' = off), MGD_ROUTE_CODEX_TOKEN_FILE (default ~/.local/state/mgd-chatgpt/token), MGD_ROUTE_CODEX_TIMEOUT."""
+import json, os, sys, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "route"))
+import mgd_route
+cmd = sys.argv[1] if len(sys.argv) > 1 else "serve"
+port = os.environ.get("MGD_ROUTE_PORT", "8798")
+if cmd == "serve":
+    sys.exit(mgd_route.main())
+if cmd == "stats":
+    print(json.dumps(json.load(urllib.request.urlopen("http://127.0.0.1:%s/route/stats" % port, timeout=5)), indent=1))
+elif cmd == "level" and len(sys.argv) > 2 and sys.argv[2] in "0123":
+    os.makedirs(mgd_route.STATE, exist_ok=True)
+    open(os.path.join(mgd_route.STATE, "level"), "w").write(sys.argv[2])
+    print("level", sys.argv[2])
+elif cmd == "chain":
+    p = os.path.join(mgd_route.STATE, "chain.json")
+    if len(sys.argv) > 2:
+        names = [x for x in sys.argv[2].split(",") if x in mgd_route.STAGES]
+        if not names or len(names) != len(sys.argv[2].split(",")):
+            print("names: omnipool,codex,claude,smallh"); sys.exit(2)
+        os.makedirs(mgd_route.STATE, exist_ok=True)
+        json.dump(names, open(p, "w"))
+    try:
+        print(json.load(open(p)))
+    except (OSError, ValueError):
+        print(mgd_route.DEFAULT_CHAIN, "(default)")
+else:
+    print(__doc__)
+    sys.exit(2)

@@ -1,0 +1,925 @@
+[
+ {
+  "id": "U01",
+  "area": "Shell",
+  "what": "Start/Boot, Statuspille 'bereit'",
+  "check": "U-BOOT",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U02",
+  "area": "Shell",
+  "what": "Reiter mit Tastatur (Pfeile/Home/End, aria)",
+  "check": "U-KEYS-TABS",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U03",
+  "area": "Shell",
+  "what": "A11y: lang, role=log, Skip-Link, Labels",
+  "check": "U-A11Y",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U04",
+  "area": "Verbindung",
+  "what": "VM aus/Desk aus/VM startet + Netzleiste + Befehl 'mgd up'",
+  "check": "RECON-VM-AUS",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U05",
+  "area": "Verbindung",
+  "what": "Countdown naechster Versuch, Backoff 1.5-15 s",
+  "check": "RECON-COUNTDOWN",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U06",
+  "area": "Verbindung",
+  "what": "Auto-Reconnect ohne Reload + Toast",
+  "check": "RECON-BACK",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U07",
+  "area": "Verbindung",
+  "what": "Zustand 'VM startet' (503 Bridge init)",
+  "check": "RECON-VM-STARTET",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U08",
+  "area": "Chat",
+  "what": "Senden, Streaming live (Hot-Path), Statuschip",
+  "check": "CHAT-STREAM-LIVE",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U09",
+  "area": "Chat",
+  "what": "Result-Dedupe, Transkript",
+  "check": "CHAT-RESULT-DEDUPE",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U10",
+  "area": "Chat",
+  "what": "Fluessigkeit beim Streaming (p95<=34 ms)",
+  "check": "CHAT-FRAMES-SMOOTH",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U11",
+  "area": "Chat",
+  "what": "Stop/Abbrechen",
+  "check": "CHAT-STOP",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U12",
+  "area": "Chat",
+  "what": "Fehlerbanner + Retry ohne Doppelnachricht",
+  "check": "CHAT-RETRY-ONCE",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U13",
+  "area": "Chat",
+  "what": "Lauf ueberlebt VM-Ausfall",
+  "check": "RECON-RUN-SURVIVES",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U14",
+  "area": "Chat",
+  "what": "Modellwahl (/api/models, /api/model)",
+  "check": "U-MODELS",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U15",
+  "area": "Chat",
+  "what": "ArrowUp holt letzte Nachricht",
+  "check": "CHAT-ARROWUP-RECALL",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U16",
+  "area": "Stream",
+  "what": "Eintraege, Kategorie-Chips mit Zaehlern",
+  "check": "STREAM-CHIPS-COUNTS",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U17",
+  "area": "Stream",
+  "what": "Chip-/Textfilter, 'N of M'",
+  "check": "STREAM-CHIP-FILTER",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U18",
+  "area": "Stream",
+  "what": "Ungelesen-Badge am Reiter",
+  "check": "STREAM-UNREAD-BADGE",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U19",
+  "area": "Stream",
+  "what": "Pause/Resume",
+  "check": "STREAM-PAUSE",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U20",
+  "area": "Stream",
+  "what": "Show more, relative Zeit",
+  "check": "STREAM-SHOW-MORE",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U21",
+  "area": "Layout",
+  "what": "Resize 390-1920 ohne Ueberlauf/Ueberlappung",
+  "check": "RESIZE-390-1920",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U22",
+  "area": "Stabilitaet",
+  "what": "wasm-Trap -> Selbstneustart",
+  "check": "CRASH-WASM-TRAP-RESTART",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U23",
+  "area": "Stabilitaet",
+  "what": "Herzschlag-Wachhund, Sturm-Bremse",
+  "check": "CRASH-STALLED-WATCHDOG",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U24",
+  "area": "Offline",
+  "what": "Keine externen Requests (kein CDN)",
+  "check": "OFFLINE-NO-CDN",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U30",
+  "area": "Client",
+  "what": "Sitzungsliste links (neu/umbenennen/loeschen/suchen, localStorage-Store)",
+  "check": [
+   "SESS-NEW-CTRL-N",
+   "SESS-SWITCH",
+   "SESS-SEARCH",
+   "SESS-RENAME",
+   "SESS-DELETE",
+   "SESS-PERSIST",
+   "SESS-STORE-FORMAT",
+   "SESS-KEYS"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U31",
+  "area": "Client",
+  "what": "Seitenpanel Activity/Organs/Systemlage (9 Kacheln)/Konsole",
+  "check": [
+   "PANEL-ACTIVITY",
+   "PANEL-ORGANS-KV",
+   "LAGE-9-TILES",
+   "LAGE-LEVELS",
+   "LAGE-NO-RAW-TEXT",
+   "PANEL-CONSOLE-IFRAME"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U32",
+  "area": "Client",
+  "what": "Markdown-Rendering der Antworten, Tool-Karten",
+  "check": [
+   "MD-HEADING",
+   "MD-INLINE",
+   "MD-LIST",
+   "MD-CODEBLOCK",
+   "MD-LINK",
+   "MD-NO-XSS",
+   "MD-COPY-BUTTON",
+   "MD-TOOL-CARD",
+   "MD-TOOL-TOGGLE"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U33",
+  "area": "Client",
+  "what": "Konsole: xterm/pty-Terminal der VM (Klassik-Seite im Seitenpanel, /ws-Tunnel, Single-Port)",
+  "check": [
+   "PANEL-CONSOLE-SAME-ORIGIN",
+   "S-WS-TUNNEL",
+   "A-WS-live-pty"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U34",
+  "area": "Client",
+  "what": "OmniSearch-Tab",
+  "check": [
+   "FRAME-OMNISEARCH"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U35",
+  "area": "Client",
+  "what": "Omni-Brain-Tab (/omni iframe)",
+  "check": [
+   "FRAME-OMNIBRAIN"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U36",
+  "area": "Client",
+  "what": "Chrome-Ansicht + \"My Chrome\"-Knopf (Host-Bridge ueber /bridge, Allowlist)",
+  "check": [
+   "BRIDGE-CHROME-OPEN",
+   "PANEL-CONSOLE-BRIDGE-REWRITTEN"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U37",
+  "area": "Client",
+  "what": "Popup (mgd_popup.py, Seite der Host-Bridge, kein Desk-Code): unveraendert, Test popup_check.py",
+  "check": [
+   "T-POPUP-CHECK"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U38",
+  "area": "Client",
+  "what": "Voice-Schalter (Bridge 8865 /voice/*)",
+  "check": [
+   "BRIDGE-VOICE-BLOCK",
+   "BRIDGE-STATE-READ"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U39",
+  "area": "Client",
+  "what": "Settings (Profil, Retina-Geraete, DB-Export, Voice, Sounds)",
+  "check": [
+   "SETTINGS-PROFILE-LOAD",
+   "SETTINGS-PROFILE-SAVE",
+   "SETTINGS-DEVICES",
+   "SETTINGS-DEVICE-ADD",
+   "SETTINGS-DB-EXPORT"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U40",
+  "area": "Client",
+  "what": "Free-API-Tab (/api/omni/roles)",
+  "check": [
+   "FREEAPI-CARDS",
+   "FREEAPI-ACTIONS"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U41",
+  "area": "Client",
+  "what": "Desk-Optik (shell.html-CSS 1:1 uebernommen, Tokens/Radien gemessen), Pixel-/Metall-Look der Klassik-Seiten ueber /assets, alles offline",
+  "check": [
+   "LOOK-DESK-THEME",
+   "A-GET-assets-pixel.css",
+   "OFFLINE-NO-CDN"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U42",
+  "area": "Client",
+  "what": "Modus-/Auth-Anzeige, Konnektoren-Schalter",
+  "check": [
+   "SETTINGS-AUTH-CONNECTORS"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "U43",
+  "area": "Client",
+  "what": "Tastenkuerzel Ctrl+N/K/B/J, Alt+1..4",
+  "check": [
+   "SHORT-CTRL-B",
+   "SHORT-CTRL-K",
+   "SHORT-ESC-STOPS",
+   "SHORT-ALT-L",
+   "PANEL-TOGGLE-CTRL-J",
+   "PANEL-ALT-2-ORGANS",
+   "SESS-NEW-CTRL-N"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A01",
+  "area": "API",
+  "what": "GET /healthz, /hostapi/desk, /hostapi/route, /hostapi/chatgpt (Whitelist)",
+  "check": "S-HOSTAPI-STARTING",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A02",
+  "area": "API",
+  "what": "Host-Guard (Rebinding)",
+  "check": "S-HOST-GUARD",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A03",
+  "area": "API",
+  "what": "GET /api/* Weiterleitung inkl. Query",
+  "check": "S-FORWARD-GET",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A04",
+  "area": "API",
+  "what": "POST /api/* mit X-MGD, Body-Limit 4 MiB",
+  "check": "S-FORWARD-POST-XMGD",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A05",
+  "area": "API",
+  "what": "/static/*, /assets/*, /omni/* (GET)",
+  "check": "A-GET-static-xterm.js",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A06",
+  "area": "API",
+  "what": "Websocket /ws (pty-Bruecke) Tunnel + Origin-Pruefung",
+  "check": "S-WS-TUNNEL",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A07",
+  "area": "API",
+  "what": "VM aus -> schnelles 502",
+  "check": "S-VM-DOWN-FAST-502",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A08",
+  "area": "API",
+  "what": "Panic je Anfrage isoliert, Sturm -> Exit 70",
+  "check": "S-PANIC-ISOLATED",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A09",
+  "area": "API",
+  "what": "Port-8867-Sperre, nur Loopback",
+  "check": "S-REFUSES-PROD-PORT",
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A-auth",
+  "area": "API",
+  "what": "GET /api/auth",
+  "check": "A-GET-api-auth",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-models",
+  "area": "API",
+  "what": "GET /api/models",
+  "check": "A-GET-api-models",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-connectors",
+  "area": "API",
+  "what": "GET /api/connectors",
+  "check": "A-GET-api-connectors",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-sessions",
+  "area": "API",
+  "what": "GET /api/sessions",
+  "check": "A-GET-api-sessions",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-cdaemon",
+  "area": "API",
+  "what": "GET /api/cdaemon",
+  "check": "A-GET-api-cdaemon",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-cdaemon-stream",
+  "area": "API",
+  "what": "GET /api/cdaemon/stream",
+  "check": "A-GET-api-cdaemon-stream",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-cdaemon-eea",
+  "area": "API",
+  "what": "GET /api/cdaemon/eea",
+  "check": "A-GET-api-cdaemon-eea",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-epq",
+  "area": "API",
+  "what": "GET /api/epq",
+  "check": "A-GET-api-epq",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-brain",
+  "area": "API",
+  "what": "GET /api/brain",
+  "check": "A-GET-api-brain",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-profile",
+  "area": "API",
+  "what": "GET /api/profile",
+  "check": "A-GET-api-profile",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-retina-devices",
+  "area": "API",
+  "what": "GET /api/retina/devices",
+  "check": "A-GET-api-retina-devices",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-export-info",
+  "area": "API",
+  "what": "GET /api/export/info",
+  "check": "A-GET-api-export-info",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-status",
+  "area": "API",
+  "what": "GET /api/gwt/status",
+  "check": "A-GET-api-gwt-status",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-okulus",
+  "area": "API",
+  "what": "GET /api/gwt/okulus",
+  "check": "A-GET-api-gwt-okulus",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-okulus-log",
+  "area": "API",
+  "what": "GET /api/gwt/okulus-log",
+  "check": "A-GET-api-gwt-okulus-log",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-vorfilter",
+  "area": "API",
+  "what": "GET /api/gwt/vorfilter",
+  "check": "A-GET-api-gwt-vorfilter",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-vorstufe",
+  "area": "API",
+  "what": "GET /api/gwt/vorstufe",
+  "check": "A-GET-api-gwt-vorstufe",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-collectors",
+  "area": "API",
+  "what": "GET /api/gwt/collectors",
+  "check": "A-GET-api-gwt-collectors",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-immune",
+  "area": "API",
+  "what": "GET /api/gwt/immune",
+  "check": "A-GET-api-gwt-immune",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-inbox",
+  "area": "API",
+  "what": "GET /api/gwt/inbox",
+  "check": "A-GET-api-gwt-inbox",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-why",
+  "area": "API",
+  "what": "GET /api/gwt/why",
+  "check": "A-GET-api-gwt-why",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-gwt-calibration",
+  "area": "API",
+  "what": "GET /api/gwt/calibration",
+  "check": "A-GET-api-gwt-calibration",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-amygdala",
+  "area": "API",
+  "what": "GET /api/amygdala",
+  "check": "A-GET-api-amygdala",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-acc",
+  "area": "API",
+  "what": "GET /api/acc",
+  "check": "A-GET-api-acc",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-kanaele",
+  "area": "API",
+  "what": "GET /api/kanaele",
+  "check": "A-GET-api-kanaele",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-inhalt",
+  "area": "API",
+  "what": "GET /api/inhalt",
+  "check": "A-GET-api-inhalt",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-omni-roles",
+  "area": "API",
+  "what": "GET /api/omni/roles",
+  "check": "A-GET-api-omni-roles",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-chatgpt-route",
+  "area": "API",
+  "what": "GET /api/chatgpt/route",
+  "check": "A-GET-api-chatgpt-route",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-kamera-status",
+  "area": "API",
+  "what": "GET /api/kamera/status",
+  "check": "A-GET-api-kamera-status",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-config",
+  "area": "API",
+  "what": "GET /api/config",
+  "check": "A-GET-api-config",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-immune",
+  "area": "API",
+  "what": "GET /api/immune",
+  "check": "A-GET-api-immune",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-pool",
+  "area": "API",
+  "what": "GET /api/pool",
+  "check": "A-GET-api-pool",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-status-check",
+  "area": "API",
+  "what": "GET /api/status/check",
+  "check": "A-GET-api-status-check",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-search",
+  "area": "API",
+  "what": "GET /api/search",
+  "check": "A-GET-api-search",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-chat-status",
+  "area": "API",
+  "what": "GET /api/chat/status",
+  "check": "A-GET-api-chat-status",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-export-unified.db",
+  "area": "API",
+  "what": "GET /api/export/unified.db",
+  "check": "A-GET-api-export-unified.db",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-health",
+  "area": "API",
+  "what": "GET /health",
+  "check": "A-GET-health",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "A-ws-live",
+  "area": "API",
+  "what": "Websocket gegen echte VM",
+  "check": "A-WS-live-pty",
+  "status": "proxy",
+  "phase": "Phase 1"
+ },
+ {
+  "id": "P-chat-send",
+  "area": "API",
+  "what": "POST/GET /api/chat/send",
+  "check": [
+   "S-FORWARD-POST-XMGD",
+   "CHAT-STREAM-LIVE"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-chat-cancel",
+  "area": "API",
+  "what": "POST/GET /api/chat/cancel",
+  "check": [
+   "CHAT-STOP"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-chat-poll",
+  "area": "API",
+  "what": "POST/GET /api/chat/poll",
+  "check": [
+   "CHAT-DONE",
+   "RECON-RUN-SURVIVES"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-model",
+  "area": "API",
+  "what": "POST/GET /api/model",
+  "check": [
+   "U-MODEL-SET"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-auth",
+  "area": "API",
+  "what": "POST/GET /api/auth",
+  "check": [
+   "SETTINGS-AUTH-CONNECTORS"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-connector",
+  "area": "API",
+  "what": "POST/GET /api/connector",
+  "check": [
+   "SETTINGS-AUTH-CONNECTORS"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-profile",
+  "area": "API",
+  "what": "POST/GET /api/profile",
+  "check": [
+   "SETTINGS-PROFILE-SAVE"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-retina-device",
+  "area": "API",
+  "what": "POST/GET /api/retina/device",
+  "check": [
+   "SETTINGS-DEVICES"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-retina-register",
+  "area": "API",
+  "what": "POST/GET /api/retina/register",
+  "check": [
+   "SETTINGS-DEVICE-ADD"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-omni-respawn|probe|rescan",
+  "area": "API",
+  "what": "POST/GET /api/omni/respawn|probe|rescan",
+  "check": [
+   "FREEAPI-ACTIONS"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "P-gwt-*-tick",
+  "area": "API",
+  "what": "POST/GET /api/gwt/*/tick",
+  "check": [
+   "S-FORWARD-POST-XMGD"
+  ],
+  "status": "done",
+  "phase": "erledigt"
+ },
+ {
+  "id": "A-classic",
+  "area": "API",
+  "what": "GET /classic (Klassik-Seite der VM ueber den Single-Port, Bridge-Adresse umgeschrieben)",
+  "check": [
+   "A-GET-classic",
+   "S-HOST-GUARD"
+  ],
+  "status": "proxy",
+  "phase": "Phase 2"
+ },
+ {
+  "id": "A-bridge",
+  "area": "API",
+  "what": "/bridge/voice/state|block|popup-speak|live, /bridge/chrome/open (Allowlist, X-MGD, Origin-Pruefung)",
+  "check": [
+   "BRIDGE-VOICE-BLOCK",
+   "BRIDGE-CHROME-OPEN",
+   "BRIDGE-STATE-READ"
+  ],
+  "status": "proxy",
+  "phase": "Phase 2"
+ },
+ {
+  "id": "U44",
+  "area": "Betrieb",
+  "what": "Umschalter bin/mgd: MGD_UI=rust oder Flagdatei ~/mgd/ui_rust startet mgd-rustui statt bin/mgd-desk auf demselben Port; ohne Flag unveraendert; classic gewinnt",
+  "check": [
+   "T-SWITCH"
+  ],
+  "status": "done",
+  "phase": "Phase 2"
+ },
+ {
+  "id": "U45",
+  "area": "Stabilitaet",
+  "what": "Lange Sitzungen: DOM auf die neuesten 80 Nachrichten begrenzt, 'Show earlier messages'; Store bis 500",
+  "check": [
+   "CHAT-WINDOWING"
+  ],
+  "status": "done",
+  "phase": "Phase 2"
+ },
+ {
+  "id": "U46",
+  "area": "Stabilitaet",
+  "what": "Stream-Tab: DOM auf die neuesten 200 Gedanken begrenzt ('Show earlier thoughts'), Store bis 1000",
+  "check": [
+   "STREAM-WINDOWING"
+  ],
+  "status": "done",
+  "phase": "Phase 2"
+ },
+ {
+  "id": "U47",
+  "area": "Stabilitaet",
+  "what": "Kein Wachstum bei unveraendertem Inhalt: Systemlage-/Stream-/Verbindungs-Polling (81/173 Zyklen) + 3 Reconnects = 0 Knoten, 0 Listener, Heap flach",
+  "check": [
+   "LEAK-CYCLES-RAN",
+   "LEAK-DOM-NODES",
+   "LEAK-LISTENERS",
+   "LEAK-JS-HEAP"
+  ],
+  "status": "done",
+  "phase": "Phase 2"
+ }
+]

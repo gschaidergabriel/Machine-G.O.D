@@ -6,6 +6,7 @@ pytest: `pytest test_mgd_gwt_hook.py`; standalone (used by /api/gwt/selftest): `
 import http.server, json, os, sys, tempfile, threading, traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+os.environ["HOME"] = tempfile.mkdtemp(prefix="gwt-hook-home-")   # 12.12.: the hook reads ~/.machine-god/gwt-vorstufe/ON; in the real guest that flag exists since the auto-arming, which made these checks hit /api/gwt/auswertung instead of /api/gwt/cycle: the test must not depend on the machine's home
 import mgd_gwt_hook as H
 
 RL2_OUT = """gate ok

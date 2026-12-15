@@ -1,0 +1,36 @@
+FRAGE: Schreib mir fünf Zeilen Werbetext für einen Anhängerverleih. Sag kurz, welchen Weg du dafür nimmst.
+STATE: done  DAUER: 80s  VERSUCHE: 1
+---
+[tool] Read {"file_path": "/home/mg/.claude/projects/-home-mg-workspace/memory/reference_anhaengerverleih_preise.md"}
+[text] **Weg:** Free-Pool/Omnipool für den reinen Text-Entwurf (keine Tools, keine Recherche nötig — Preise stehen im Memory `reference_anhaengerverleih_preise`).
+
+---
+
+**Anhängerverleih SeiMensch.net — fünf Zeilen:**
+
+Pongratz-Kompaktanhänger: 35 €/Tag, ab 2 Tagen 30 €/Tag, Kaution 300 € — passt hinter fast jeden PKW, plane oder Alu-Rahmen dazu.  
+Humer-Transporter: 69 €/Tag, Kaution 500 €, Seilwinde, Rampen, Hochplane — alles bis 2,6 t, auch als mobile Bühne 100 €/Tag mit Musikanlage.  
+Mobile Sauna am Anhänger: 150 €/Wochenende, 1,5 × 2 m, Holzofen autark oder mit Dusche/Infrarot — du saunierst, wir liefern.  
+Führerschein B reicht meistens; Fahrer/Helfer 20 €/Std, Zugfahrzeug 0,5 €/km falls du keins hast.  
+Anfrage per WhatsApp/Willhaben an Andreas (SeiMensch.net) — Kalenderblock mit `!<Betrag>` sofort, Kaution extra, keine festen Zusagen vor Absprache.
+
+---
+
+Laeuft im Hintergrund:  
+Agenten: t (15 min), mgd72 Alle Tests grün/Reds beheben + Cutover-Nacharbeit (30 min), mgd-72h Rust-UI Prototyp+Parität (41 min), mgd-72h EINS-WERDEN Hook/Skill/Memory-Differenzliste (41 min), test (42 min), DB-Cutover Delta-Nachlauf (5,8 h), MGD Organe Inventur (8,5 h) — alles verwaist/stehend, keine aktiven Nutzer-Aufträge.
+[result] **Weg:** Free-Pool/Omnipool für den reinen Text-Entwurf (keine Tools, keine Recherche nötig — Preise stehen im Memory `reference_anhaengerverleih_preise`).
+
+---
+
+**Anhängerverleih SeiMensch.net — fünf Zeilen:**
+
+Pongratz-Kompaktanhänger: 35 €/Tag, ab 2 Tagen 30 €/Tag, Kaution 300 € — passt hinter fast jeden PKW, plane oder Alu-Rahmen dazu.  
+Humer-Transporter: 69 €/Tag, Kaution 500 €, Seilwinde, Rampen, Hochplane — alles bis 2,6 t, auch als mobile Bühne 100 €/Tag mit Musikanlage.  
+Mobile Sauna am Anhänger: 150 €/Wochenende, 1,5 × 2 m, Holzofen autark oder mit Dusche/Infrarot — du saunierst, wir liefern.  
+Führerschein B reicht meistens; Fahrer/Helfer 20 €/Std, Zugfahrzeug 0,5 €/km falls du keins hast.  
+Anfrage per WhatsApp/Willhaben an Andreas (SeiMensch.net) — Kalenderblock mit `!<Betrag>` sofort, Kaution extra, keine festen Zusagen vor Absprache.
+
+---
+
+Laeuft im Hintergrund:  
+Agenten: t (15 min), mgd72 Alle Tests grün/Reds beheben + Cutover-Nacharbeit (30 min), mgd-72h Rust-UI Prototyp+Parität (41 min), mgd-72h EINS-WERDEN Hook/Skill/Memory-Differenzliste (41 min), test (42 min), DB-Cutover Delta-Nachlauf (5,8 h), MGD Organe Inventur (8,5 h) — alles verwaist/stehend, keine aktiven Nutzer-Aufträge.

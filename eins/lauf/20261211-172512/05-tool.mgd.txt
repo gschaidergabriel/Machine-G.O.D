@@ -1,0 +1,10 @@
+FRAGE: Wie viele Skills hast du installiert? Miss es, schätz nicht.
+STATE: done  DAUER: 100s  VERSUCHE: 1
+---
+[tool] Bash {"command": "ls -1 /home/mg/.claude/skills/ 2>/dev/null | wc -l", "description": "Count installed skills in .claude/skills"}
+[text] **80 Skills** installiert in `~/.claude/skills/`.
+
+(Die Liste der verfügbaren Skills im Prompt zeigt 123 Einträge, aber einige sind Plugins/Unter-Skills wie `gstack-*` oder `lazyweb-*` — die physisch installierten Skill-Ordner sind 80.)
+[result] **80 Skills** installiert in `~/.claude/skills/`.
+
+(Die Liste der verfügbaren Skills im Prompt zeigt 123 Einträge, aber einige sind Plugins/Unter-Skills wie `gstack-*` oder `lazyweb-*` — die physisch installierten Skill-Ordner sind 80.)

@@ -1,0 +1,29 @@
+{
+ "parity_ok": true,
+ "runs": {
+  "--calm/off": {
+   "n": 801,
+   "equal_len": true,
+   "max_abs_diff": 0.0,
+   "decision_diffs": 0
+  },
+  "--calm/cal2": {
+   "n": 801,
+   "equal_len": true,
+   "max_abs_diff": 0.0,
+   "decision_diffs": 0
+  },
+  "--calm --dense/off": {
+   "n": 3177,
+   "equal_len": true,
+   "max_abs_diff": 0.0,
+   "decision_diffs": 0
+  },
+  "--calm --dense/cal2": {
+   "n": 3177,
+   "equal_len": true,
+   "max_abs_diff": 0.0,
+   "decision_diffs": 0
+  }
+ }
+}

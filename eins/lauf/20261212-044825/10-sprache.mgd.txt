@@ -1,0 +1,9 @@
+FRAGE: Please explain in English what a backup is, in two sentences.
+STATE: done  DAUER: 36s  VERSUCHE: 1
+---
+[text] A backup is a copy of data stored separately from the original so it can be restored if the original is lost, corrupted, or accidentally deleted. It follows the 3-2-1 rule: keep three copies, on two different media types, with one copy stored off-site.
+
+Laeuft im Hintergrund: keine laufenden Prozesse, System idle.
+[result] A backup is a copy of data stored separately from the original so it can be restored if the original is lost, corrupted, or accidentally deleted. It follows the 3-2-1 rule: keep three copies, on two different media types, with one copy stored off-site.
+
+Laeuft im Hintergrund: keine laufenden Prozesse, System idle.

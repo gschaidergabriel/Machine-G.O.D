@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""mgd-vm-wache: keeps the Machine God VM (eos-vm) alive. Started as a systemd user unit (mgd-vm-wache.service).
+Rules (so it never fights a deliberate `mgd down`):
+  - VM stopped on purpose (flag ~/mgd/vm.aus, written by `mgd down`, removed by `mgd up`): do nothing.
+  - VM not running and no flag (crash, host reboot, qemu killed): wait GRACE s, then `mgd up` (max 3 tries per 15 min, then it only logs).
+  - VM running but the GUI health does not answer for UNHEALTHY_N checks in a row: restart once (`mgd down` + `mgd up`), at most once per 20 min.
+  - omnibrain false for a long time: only logged (a restart does not fix a rejected key).
+It writes ~/mgd/wache.log (state changes only) and ~/mgd/run-state: ok|down|restarting|gaveup. No secrets, no payload.
+usage: mgd-vm-wache [--once]"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+HOME = os.path.expanduser("~")
+MGD_HOME = os.environ.get("MGD_HOME", os.path.join(HOME, "mgd"))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MGD = os.path.join(ROOT, "bin", "mgd")
+FLAG = os.path.join(MGD_HOME, "vm.aus")
+LOG = os.path.join(MGD_HOME, "wache.log")
+STATE = os.path.join(MGD_HOME, "run-state")
+PORT = os.environ.get("MGD_GUI_PORT", "8861")
+INTERVAL = int(os.environ.get("MGD_WACHE_S", "30"))
+GRACE = int(os.environ.get("MGD_WACHE_GRACE", "40"))
+UNHEALTHY_N = int(os.environ.get("MGD_WACHE_UNHEALTHY", "6"))
+
+
+def log(msg):
+    with open(LOG, "a") as fh:
+        fh.write("%s %s\n" % (time.strftime("%F %T"), msg))
+
+
+def setstate(s):
+    try:
+        old = open(STATE).read().strip()
+    except OSError:
+        old = ""
+    if old != s:
+        open(STATE, "w").write(s + "\n")
+        log("state %s -> %s" % (old or "-", s))
+
+
+def running():
+    r = subprocess.run(["bash", MGD, "status"], capture_output=True, text=True, timeout=30)
+    return r.stdout.strip().splitlines()[:1] == ["running"]
+
+
+def health():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%s/health" % PORT, timeout=4) as f:
+            return json.loads(f.read().decode())
+    except Exception:
+        return None
+
+
+def mgd(*a, timeout=240):
+    return subprocess.run(["bash", MGD] + list(a), capture_output=True, text=True, timeout=timeout)
+
+
+def main():
+    once = "--once" in sys.argv
+    tries, unhealthy, last_restart, bad_brain = [], 0, 0.0, 0
+    while True:
+        try:
+            if os.path.exists(FLAG):
+                setstate("aus-gewollt")
+                unhealthy = 0
+            elif not running():
+                setstate("down")
+                now = time.time()
+                tries[:] = [t for t in tries if now - t < 900]
+                time.sleep(GRACE if not once else 0)          # a `mgd down` -> sync -> `mgd up` sequence sets the flag first; the grace covers races
+                if not os.path.exists(FLAG) and not running():
+                    if len(tries) >= 3:
+                        setstate("gaveup")
+                    else:
+                        tries.append(time.time())
+                        setstate("restarting")
+                        r = mgd("up")
+                        log("mgd up rc=%s (try %d)" % (r.returncode, len(tries)))
+            else:
+                h = health()
+                if h is None:
+                    unhealthy += 1
+                    if unhealthy >= UNHEALTHY_N and time.time() - last_restart > 1200:
+                        last_restart = time.time()
+                        setstate("restarting")
+                        log("GUI health silent for %d checks: restart" % unhealthy)
+                        mgd("down")
+                        r = mgd("up")
+                        log("restart rc=%s" % r.returncode)
+                        unhealthy = 0
+                else:
+                    unhealthy = 0
+                    setstate("ok")
+                    if h.get("omnibrain") is False:
+                        bad_brain += 1
+                        if bad_brain == 20:
+                            log("omnibrain false for ~%d min (key/pool problem, not restarted)" % (20 * INTERVAL // 60))
+                    else:
+                        bad_brain = 0
+        except Exception as e:
+            log("wache error %s" % type(e).__name__)
+        if once:
+            print(open(STATE).read().strip() if os.path.exists(STATE) else "?")
+            return
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,5 @@
+FRAGE: Erklär mir in drei Sätzen, warum Backups wichtig sind.
+STATE: done  DAUER: 36s  VERSUCHE: 1
+---
+[text] Backups sind deine Versicherung gegen den unvermeidlichen Datenverlust durch Hardwaredefekte, Ransomware oder dumme eigene Fehler – ohne sie ist alles weg, was du nicht auswendig kennst. Ein einziges Backup reicht nicht, weil es selbst kaputtgehen oder beim gleichen Brand mit verbrennen kann (deshalb 3-2-1: drei Kopien, zwei Medien, eine offsite). Getestete Wiederherstellung zählt, nicht das Backup an sich; ein Restore, den du nie probiert hast, ist nur Hoffnung in Dateiform.
+[result] Backups sind deine Versicherung gegen den unvermeidlichen Datenverlust durch Hardwaredefekte, Ransomware oder dumme eigene Fehler – ohne sie ist alles weg, was du nicht auswendig kennst. Ein einziges Backup reicht nicht, weil es selbst kaputtgehen oder beim gleichen Brand mit verbrennen kann (deshalb 3-2-1: drei Kopien, zwei Medien, eine offsite). Getestete Wiederherstellung zählt, nicht das Backup an sich; ein Restore, den du nie probiert hast, ist nur Hoffnung in Dateiform.

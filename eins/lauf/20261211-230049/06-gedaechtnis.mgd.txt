@@ -1,0 +1,20 @@
+FRAGE: Schlag im Gedächtnis nach, was wir zu den Akku-Regeln festgelegt haben, und sag mir, woher du es hast.
+STATE: done  DAUER: 60s  VERSUCHE: 1
+---
+[tool] Read {"file_path": "/home/mg/.claude/projects/-home-mg-workspace/memory/project_akku_regeln.md"}
+[text] **Akku-Regeln (Stand 11.12.2026):**
+
+1. **Lade/Entlade-Meldung** – sobald der Akku lädt oder entlädt
+2. **PV-Überschuss zuerst in den Akku**, erst wenn voll ins Netz einspeisen
+3. **Lade-Meldungen erst ab 71 % Ladestand** (gesetzt in `~/.local/bin/akku-halten-wache` → `LADEN_AB`, auch `andreas-melder`)
+4. **PV-ins-Netz-Warnung** nur wenn Summe aller 3 Phasen (Smart Meter) > 10 W Einspeisung, **60 s lang** (vorher: ≥ 3 W, wurde korrigiert)
+
+**Quelle:** Memory-Datei `project_akku_regeln.md` im Projekt-Gedächtnis (`/home/mg/.claude/projects/-home-mg-workspace/memory/`), Eintrag vom 10.12. und 11.12.2026, direkt von Andreas festgelegt.
+[result] **Akku-Regeln (Stand 11.12.2026):**
+
+1. **Lade/Entlade-Meldung** – sobald der Akku lädt oder entlädt
+2. **PV-Überschuss zuerst in den Akku**, erst wenn voll ins Netz einspeisen
+3. **Lade-Meldungen erst ab 71 % Ladestand** (gesetzt in `~/.local/bin/akku-halten-wache` → `LADEN_AB`, auch `andreas-melder`)
+4. **PV-ins-Netz-Warnung** nur wenn Summe aller 3 Phasen (Smart Meter) > 10 W Einspeisung, **60 s lang** (vorher: ≥ 3 W, wurde korrigiert)
+
+**Quelle:** Memory-Datei `project_akku_regeln.md` im Projekt-Gedächtnis (`/home/mg/.claude/projects/-home-mg-workspace/memory/`), Eintrag vom 10.12. und 11.12.2026, direkt von Andreas festgelegt.

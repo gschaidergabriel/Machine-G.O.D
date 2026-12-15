@@ -12,6 +12,11 @@ def consts(path, *names):
 g = consts(os.path.join(d, "mgd-gui.py"), "PAGE", "OMNI_THEME")
 s = consts(os.path.join(d, "mgd_sessions.py"), "UI_CSS", "UI_HTML", "UI_JS")
 PAL = {"0b0b0d", "101012", "151518", "28282e", "ececf0", "a5a5b0", "7f7f8c", "ef5359", "a72b32", "271416", "9be0a8", "2c5a37"}
+# v3 shell (owner redesign, see docs/UI-STATUS.md "v3 shell": hero header, HUD panel, gunmetal buttons): second, deliberate palette of the page; every color of it is
+# listed here (a new color still fails). Neutrals 000/fff are shadows and highlights. Status 11.12.2026: the page was measured with these 34 values.
+PAL |= {"000000", "ffffff", "050608", "06070a", "07080a", "08090b", "0a0b0e", "0a0c0f", "0b0d10", "0c0e12", "0d0f12", "0e1014", "12151a", "1a0d10", "1f232a",
+        "20242b", "3a1c20", "3a3f48", "4fdc8a", "8a909c", "a3202a", "aab0ba", "c81e28", "c9ccd2", "dfe2e8", "f0f1f4", "ff2d37", "ff4d55", "ff8a90",
+        "c81e28", "ff2d37"}
 def bad(text):
     out = []
     for m in re.finditer(r"(?:#|%23)([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])|rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", text):

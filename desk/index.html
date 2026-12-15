@@ -7,7 +7,7 @@
 <meta name="mgd-gui-port" content="<!--GUI_PORT-->">
 <title>Machine God</title>
 <style>
-:root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#7f7f8c;--red:#ef5359;--deep:#a72b32;--wash:#271416;--ok:#4fbf7f;--warn:#e0b341;--r:10px;
+:root{--bg:#0b0b0d;--surface:#101012;--el:#151518;--line:#28282e;--text:#ececf0;--muted:#a5a5b0;--dim:#8e8e9b;--red:#ef5359;--deep:#a72b32;--wash:#271416;--ok:#4fbf7f;--warn:#e0b341;--r:10px;
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","DejaVu Sans",sans-serif;--mono:ui-monospace,"JetBrains Mono","DejaVu Sans Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 var(--sans)}
@@ -45,7 +45,7 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line);border-r
 @keyframes pulse{50%{opacity:.25}}
 .sb-bot{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
 .sb-bot .st{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
-.sb-bot .st.ok{background:var(--ok)}.sb-bot .st.bad{background:var(--red)}
+.sb-bot .st.ok{background:var(--ok)}.sb-bot .st.warn{background:var(--warn)}.sb-bot .st.bad{background:var(--red)}
 .sb-bot .lab{flex:1;overflow:hidden;text-overflow:ellipsis}
 .empty-list{color:var(--dim);padding:14px 10px;font-size:13px}
 /* center */
@@ -106,10 +106,10 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line);border-r
 .cmp .box:focus-within{border-color:var(--deep)}
 .cmp textarea{width:100%;resize:none;border:0;background:none;color:var(--text);font:inherit;max-height:240px;min-height:26px;outline:0;padding:2px 2px 6px}
 .cmp textarea::placeholder{color:var(--dim)}
-.tools{display:flex;align-items:center;gap:8px}
-.tools select{background:var(--el);border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:3px 8px;font:12px var(--sans);max-width:220px}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tools select{background:var(--el);border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:3px 8px;font:12px var(--sans);max-width:220px;min-width:0}
 .tools .sp{flex:1}
-.hint{font-size:11px;color:var(--dim)}
+.hint{font-size:11px;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .send{width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center}
 .send:hover{background:var(--deep)}
 .send:disabled{background:var(--line);color:var(--dim);cursor:default}
@@ -139,17 +139,66 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line);border-r
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--el);border:1px solid var(--deep);border-radius:99px;padding:6px 16px;font-size:13px;z-index:30;display:none}
 .toast.show{display:block}
 .ov{display:none}
+
+/* Systemlage, Verbindung, Zustaende (desk-ui 2026-12-10) */
+.skip{position:absolute;left:8px;top:-60px;background:var(--el);border:1px solid var(--red);border-radius:8px;padding:6px 12px;z-index:50}
+.skip:focus{top:8px}
+.conn{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:2px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;cursor:pointer}
+.conn:hover{border-color:var(--deep);color:var(--text)}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.conn.ok i{background:var(--ok)}.conn.warn i{background:var(--warn)}.conn.bad i{background:var(--red)}
+.conn.warn i,.conn.bad i{animation:pulse 1.4s ease-in-out infinite}
+.netbar{display:none;border-bottom:1px solid var(--deep);background:var(--wash);padding:8px 14px;font-size:13px}
+.netbar.show{display:block}
+.netbar .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.netbar .tx{flex:1;min-width:200px}
+.netbar .nx{color:var(--dim);font-size:12px;white-space:nowrap}
+.netbar button{border:1px solid var(--deep);border-radius:8px;padding:3px 12px;white-space:nowrap}
+.netbar button:hover{background:var(--deep)}
+.netbar .howto{display:none;margin-top:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.netbar .howto.show{display:block}
+.netbar code{font:12.5px var(--mono);background:var(--el);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.chip.busy{color:var(--warn);border-color:var(--warn)}
+.send.wait{background:var(--el);border:1px solid var(--line);color:var(--muted);cursor:progress}
+.send .spin{width:14px;height:14px}
+.banner .x{border:0;padding:2px 8px;color:var(--muted)}
+.banner .x:hover{background:var(--line);color:var(--text)}
+.ld{color:var(--dim);font-size:12px;padding:8px 2px}
+.lhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.lhead .ov{font-weight:650;color:var(--text);font-size:13px}
+.lhead .sp{flex:1}
+.lhead button{border:1px solid var(--line);border-radius:8px;padding:2px 10px;color:var(--muted)}
+.lhead button:hover{border-color:var(--deep);color:var(--text)}
+.tile{border:1px solid var(--line);border-left-width:4px;border-radius:8px;background:var(--bg);margin-bottom:8px;padding:8px 10px}
+.tile.lv-ok{border-left-color:var(--ok)}.tile.lv-warn{border-left-color:var(--warn)}.tile.lv-bad{border-left-color:var(--red)}.tile.lv-off{border-left-color:var(--dim)}
+.tile .th{display:flex;align-items:center;gap:8px}
+.tile h3{margin:0;font-size:13px;font-weight:650;flex:1;min-width:0}
+.tile .bd{font:11px var(--mono);text-transform:uppercase;letter-spacing:.6px;padding:1px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.lv-ok .bd{color:var(--ok)}.lv-warn .bd{color:var(--warn)}.lv-bad .bd{color:var(--red)}.lv-off .bd{color:var(--dim)}
+.tile p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.tile details{margin-top:4px}
+.tile summary{cursor:pointer;font-size:11px;color:var(--dim);padding:2px 0}
+.tile summary:hover{color:var(--text)}
+.tile .kv{margin-top:4px}
+.rpx{display:none;margin-left:auto;font-size:20px;line-height:1}
+@media (max-width:1100px){
+ .rpx{display:grid!important}
+ .rp{position:fixed;inset:0 0 0 auto;width:min(400px,100vw);z-index:16;transform:translateX(100%);transition:transform .18s;box-shadow:none}
+ body.rp-open .rp{transform:none;box-shadow:-12px 0 40px #000c}
+ body.rp-open .app{--rpw:0px}
+}
 @media (max-width:900px){
  .app{grid-template-columns:minmax(0,1fr)!important}
  .sb{position:fixed;inset:0 auto 0 0;width:280px;z-index:15;transform:translateX(-100%);transition:transform .18s}
  body:not(.sb-closed) .sb{transform:none;box-shadow:12px 0 40px #000c}
  body:not(.sb-closed) .ov{display:block;position:fixed;inset:0;background:#0008;z-index:14}
- .rp{display:none}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:520px){.conn span{display:none}.bar .ttl{max-width:35%}#mode{display:none}.tools select{max-width:60%}}
 </style>
 </head>
 <body class="">
+<a class="skip" href="#inp">Zur Eingabe springen</a>
 <div class="app">
  <aside class="sb" aria-label="Sessions">
   <div class="sb-top">
@@ -164,10 +213,12 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line);border-r
   <div class="bar">
    <button class="ib" id="bSb" aria-label="Toggle sidebar (Ctrl B)" title="Sidebar (Ctrl B)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M7 3.5v11"/></svg></button>
    <span class="ttl" id="ttl" tabindex="0" role="button" title="Click to rename">New session</span>
-   <span class="chip" id="chip">idle</span>
+   <span class="chip" id="chip" role="status">idle</span>
+   <button class="conn" id="conn" aria-label="Verbindungsstatus, öffnet die Systemlage" title="Verbindung (öffnet Systemlage, Alt+L)"><i></i><span id="connTx">prüfe…</span></button>
    <span class="sp"></span>
    <button class="ib" id="bRp" aria-label="Toggle side panel (Ctrl J)" title="Side panel (Ctrl J)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M11 3.5v11"/></svg></button>
   </div>
+  <div class="netbar" id="netbar" role="status" aria-live="polite"><div class="row"><span class="tx" id="netTx"></span><span class="nx" id="netNx"></span><button id="bHow" aria-expanded="false" aria-controls="howto">VM starten</button></div><div class="howto" id="howto"><span id="howTx"></span> <code id="netCmd"></code> <button id="bCopy">Befehl kopieren</button></div></div>
   <div class="tr" id="tr"><div class="col" id="col"></div></div>
   <button class="jump" id="jump">Jump to latest ↓</button>
   <div class="cmp"><div class="box">
@@ -182,15 +233,16 @@ kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line);border-r
   </div></div>
  </main>
  <aside class="rp" aria-label="Side panel">
-  <div class="tabs" role="tablist"><button class="on" data-t="act" role="tab">Activity</button><button data-t="org" role="tab">Organs</button><button data-t="con" role="tab">Console</button></div>
-  <div class="pane on" id="p-act"></div>
-  <div class="pane" id="p-org"></div>
-  <div class="pane fr" id="p-con"></div>
+  <div class="tabs" role="tablist" aria-label="Side panel"><button class="on" data-t="act" role="tab" id="t-act" aria-selected="true" aria-controls="p-act">Activity</button><button data-t="org" role="tab" id="t-org" aria-selected="false" tabindex="-1" aria-controls="p-org">Organs</button><button data-t="lage" role="tab" id="t-lage" aria-selected="false" tabindex="-1" aria-controls="p-lage">Systemlage</button><button data-t="con" role="tab" id="t-con" aria-selected="false" tabindex="-1" aria-controls="p-con">Console</button><button class="ib rpx" id="bRpX" aria-label="Seitenpanel schließen" title="Schließen (Esc)">×</button></div>
+  <div class="pane on" id="p-act" role="tabpanel" aria-labelledby="t-act"></div>
+  <div class="pane" id="p-org" role="tabpanel" aria-labelledby="t-org"></div>
+  <div class="pane" id="p-lage" role="tabpanel" aria-labelledby="t-lage" lang="de" aria-busy="true"></div>
+  <div class="pane fr" id="p-con" role="tabpanel" aria-labelledby="t-con"></div>
  </aside>
 </div>
 <div class="ov" id="ov"></div>
-<div class="pop" id="pop"><a id="aClassic" href="#" target="_blank" rel="noopener">Open classic console</a><button id="bReset">Delete all local sessions…</button></div>
-<div class="toast" id="toast" role="status"></div>
+<div class="pop" id="pop" role="menu"><a id="aClassic" href="#" target="_blank" rel="noopener">Open classic console</a><button id="bReset">Delete all local sessions…</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 function mdRender(text) {
   if (!text || typeof text !== 'string') return '';
@@ -361,6 +413,261 @@ function mdRender(text) {
 }
 
 if (typeof module !== 'undefined') module.exports = { mdRender };
+</script>
+<script>
+/* Machine God Desk: Verbindungslogik (rein, ohne DOM, testbar mit node --test). Nur Text/Zahlen, keine Geheimnisse. */
+(function (root) {
+  'use strict';
+
+  function clean(s, n) {
+    return String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 160);
+  }
+
+  /* Fehlertext fuer Menschen. kind: 'net' (fetch scheiterte), 'timeout', sonst aus HTTP-Status/Text. */
+  function humanError(raw, status, kind) {
+    var t = clean(raw, 200), low = t.toLowerCase();
+    if (kind === 'timeout') return 'Zeitüberschreitung: Machine God antwortet gerade nicht. Die Seite versucht es weiter.';
+    if (kind === 'net') return 'Keine Verbindung zum Desk-Server. Er läuft nur, solange Machine God gestartet ist (Terminal: mgd open).';
+    if (/bridge did not complete|initiali[sz]/.test(low)) return 'Die VM startet noch und ist nicht fertig. Die Seite verbindet sich von selbst.';
+    if (status === 502 || status === 504 || /gui not reachable|not reachable/.test(low)) return 'Die VM antwortet nicht (aus oder startet noch). Terminal: mgd up.';
+    if (status === 401 || status === 403) return 'Zugriff abgelehnt. Die Sitzung ist abgelaufen oder die Seite kam von einer anderen Adresse: Seite neu laden (Strg+R).';
+    if (status === 404) return 'Diese Funktion gibt es in der laufenden VM noch nicht.';
+    if (status === 413) return 'Die Nachricht ist zu groß.';
+    if (status === 429) return 'Zu viele Anfragen in kurzer Zeit. Kurz warten und nochmal versuchen.';
+    if (status >= 500) return 'Serverfehler (HTTP ' + status + ')' + (t && !/^http \d+$/i.test(t) ? ': ' + t.slice(0, 100) : '.');
+    if (!t) return status ? 'Unbekannter Fehler (HTTP ' + status + ').' : 'Unbekannter Fehler.';
+    return t;
+  }
+
+  /* Wartezeit bis zum naechsten Versuch: ok = normaler Takt, danach 1.5 s verdoppelt bis 15 s */
+  function nextDelay(fails, okMs) {
+    if (!fails || fails < 1) return okMs || 5000;
+    return Math.min(15000, 1500 * Math.pow(2, Math.min(fails, 10) - 1));
+  }
+
+  /* Gesamtzustand. p = {desk: bool, gui: 'aus'|'startet'|'bereit'|null, auth: {effective, omnibrain_ok}|null} */
+  var TEXTS = {
+    deskaus: { level: 'bad', label: 'Desk-Server aus', hint: 'Port 8867 antwortet nicht. Im Terminal "mgd open" ausführen. Diese Seite verbindet sich danach selbst.', cmd: 'mgd open' },
+    vmaus: { level: 'bad', label: 'VM aus', hint: 'Im Terminal "mgd up" ausführen (Start dauert bis zu 2 Minuten). Diese Seite verbindet sich danach selbst.', cmd: 'mgd up' },
+    startet: { level: 'warn', label: 'VM startet', hint: 'Die VM fährt hoch (bis zu 2 Minuten). Nichts zu tun, die Seite verbindet sich selbst.', cmd: '' },
+    omnigetrennt: { level: 'warn', label: 'Omni-Brain getrennt', hint: 'Antworten schlagen fehl, bis das Omni-Brain wieder erreichbar ist. Die VM selbst läuft.', cmd: '' },
+    bereit: { level: 'ok', label: 'bereit', hint: '', cmd: '' },
+    pruefe: { level: 'off', label: 'prüfe…', hint: '', cmd: '' }
+  };
+  function summarize(p) {
+    var key;
+    if (!p) key = 'pruefe';
+    else if (p.desk === false) key = 'deskaus';
+    else if (p.gui === 'aus') key = 'vmaus';
+    else if (p.gui === 'startet') key = 'startet';
+    else if (p.gui === 'bereit') {
+      var a = p.auth;
+      if (a && !a.error && a.effective === 'omni' && a.omnibrain_ok === false) key = 'omnigetrennt';
+      else if (a && a.error && /bridge did not complete|initiali[sz]/i.test(String(a.error))) key = 'startet';
+      else key = 'bereit';
+    } else key = 'pruefe';
+    var t = TEXTS[key];
+    return { key: key, level: t.level, label: t.label, hint: t.hint, cmd: t.cmd };
+  }
+
+  /* Der Desk-Server meldet {gui: {tcp: bool, http: int}}; daraus der Zustand der VM-GUI */
+  function guiState(g) {
+    if (!g || g.tcp === false) return 'aus';
+    if (g.http >= 200 && g.http < 300) return 'bereit';
+    return 'startet';
+  }
+
+  var api = { humanError: humanError, nextDelay: nextDelay, summarize: summarize, guiState: guiState, clean: clean };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.MgdConn = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Machine God Desk: Systemlage (Cockpit). Rein: macht aus den API-Antworten Kacheln {id,title,level,text,rows}. Nur Zahlen/Kurzworte;
+   nie Nachrichten-, Retina-, Kameratext, nie Schluessel/Token/Pfade/IPs. Jedes Textfeld laeuft durch word()/num(). Test: node --test desk/src/lage.test.js */
+(function (root) {
+  'use strict';
+  var LV = { ok: 0, off: 1, warn: 2, bad: 3 };
+
+  function word(v, n) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9äöüß_ .:%+\-]/g, '').trim().slice(0, n || 24); }
+  function num(v, d) { var x = Number(v); return isFinite(x) ? (d != null ? Math.round(x * Math.pow(10, d)) / Math.pow(10, d) : Math.round(x)) : 0; }
+  function failed(d) { return !d || typeof d !== 'object' || !!d.error; }
+  function mins(s) { s = num(s); return s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'; }
+  function worse(a, b) { return LV[b] > LV[a] ? b : a; }
+
+  /* Kachel fuer "Antwort fehlt/Fehler": grau bei Verbindung/404, rot sonst */
+  function missing(id, title, d, what) {
+    var conn = !d || d.kind === 'net' || d.kind === 'vm' || d.kind === 'timeout';
+    var nf = !!d && (d.status === 404 || /not found/i.test(String(d.error || '')));
+    var txt = nf ? what + ': gibt es in der laufenden VM noch nicht.' : conn ? 'Keine Daten (Verbindung fehlt).' : what + ' liefert einen Fehler.';
+    return { id: id, title: title, level: (conn || nf) ? 'off' : 'bad', text: txt, rows: [] };
+  }
+
+  function tileBrain(auth) {
+    if (failed(auth)) return missing('brain', 'Omni-Brain', auth, 'Omni-Brain-Status');
+    var omni = auth.effective === 'omni', ok = omni ? auth.omnibrain_ok !== false : true;
+    return {
+      id: 'brain', title: 'Omni-Brain', level: ok ? 'ok' : 'bad',
+      text: ok ? (omni ? 'Omni-Brain erreichbar, Antworten laufen darüber.' : 'Abo-Login aktiv, Omni-Brain nicht nötig.') : 'Omni-Brain nicht erreichbar: Antworten schlagen fehl.',
+      rows: [['Weg', omni ? 'Omni-Brain' : 'Abo'], ['Schlüssel da', auth.key_present ? 'ja' : 'nein'], ['Modus', word(auth.mode)]]
+    };
+  }
+
+  var ORGAN_OK = { ok: 1, neu: 1 };
+  function tileOkulus(ok, vs, vf) {
+    if (failed(ok)) return missing('okulus', 'Okulus und Vorstufen', ok, 'Okulus');
+    var names = Object.keys(ok.organs || {}), good = 0, bad = [], lvl = 'ok';
+    names.forEach(function (n) {
+      var s = word((ok.organs[n] || {}).status);
+      if (ORGAN_OK[s]) good++; else bad.push(word(n, 20) + ' ' + (s || '?'));
+    });
+    if (bad.length) lvl = 'warn';
+    var age = num(ok.line_age_s);
+    if (age > 300) lvl = worse(lvl, 'warn');
+    if (ok.gate_on === false) lvl = worse(lvl, 'warn');
+    var rows = [['Organe ok', good + ' von ' + names.length], ['Lagezeile Alter', mins(age)], ['Gate', ok.gate_on === false ? 'aus' : 'an']];
+    if (bad.length) rows.push(['Auffällig', bad.slice(0, 4).join(', ')]);
+    var en = ok.entlastung || {};
+    rows.push(['Okulus gesehen/gedacht/gewöhnt', num(en.gesehen) + ' / ' + num(en.gedacht) + ' / ' + num(en.gewoehnt)]);
+    var bl = ok.bilanz || {};
+    rows.push(['Urteile bestätigt', num(bl.bestaetigt) + ' von ' + num(bl.n)]);
+    var txt = bad.length ? 'Okulus läuft, aber ' + bad.length + ' Organ(e) auffällig.' : age > 300 ? 'Okulus liefert seit ' + mins(age) + ' keine neue Lagezeile.' : 'Okulus liest und gibt nur Urteile weiter.';
+    if (!failed(vs)) {
+      rows.push(['Denk-Vorstufe', vs.off ? 'aus' : (vs.llm ? 'an, Modell da' : 'an, ohne Modell')]);
+      if (vs.off || vs.llm === false) lvl = worse(lvl, 'warn');
+    }
+    if (!failed(vf)) {
+      rows.push(['Vorfilter Runden', num(vf.turns)]);
+      rows.push(['Vorfilter ausgegeben/unterdrückt', num(vf.ausgegeben) + ' / ' + num(vf.unterdrueckt)]);
+      if (num(vf.fehler) > 0) { rows.push(['Vorfilter Fehler', num(vf.fehler)]); lvl = worse(lvl, 'warn'); }
+      if (vf.aus) { rows.push(['Vorfilter', 'aus']); lvl = worse(lvl, 'warn'); }
+    } else rows.push(['Vorfilter', 'keine Daten']);
+    return { id: 'okulus', title: 'Okulus und Vorstufen', level: lvl, text: txt, rows: rows };
+  }
+
+  function tileRetina(d) {
+    if (failed(d)) return missing('retina', 'Retina-Geräte', d, 'Retina');
+    var list = Array.isArray(d.devices) ? d.devices : [], st = d.status || {};
+    var appr = list.filter(function (x) { return x.approved; }).length, lines = num(st.lines_in_ram);
+    var rows = [['Geräte freigegeben', appr + ' von ' + list.length], ['Zeilen im RAM', lines]];
+    list.slice(0, 8).forEach(function (x) { rows.push([word(x.name, 30), (x.approved ? 'freigegeben' : 'nicht freigegeben') + (x.enabled === false ? ', aus' : '')]); });
+    var lvl = 'ok', txt = appr + ' Gerät(e) freigegeben, ' + lines + ' Zeilen im RAM.';
+    if (!list.length) { lvl = 'off'; txt = 'Keine Retina-Geräte angelegt.'; }
+    else if (!appr) { lvl = 'warn'; txt = 'Kein Gerät freigegeben: nichts erreicht Okulus.'; }
+    else if (!lines) { lvl = 'warn'; txt = 'Geräte freigegeben, aber keine Zeilen im RAM (Quelle still).'; }
+    return { id: 'retina', title: 'Retina-Geräte', level: lvl, text: txt, rows: rows };
+  }
+
+  var KN = { mail: 'Mail', wa: 'WhatsApp', phone: 'Phone' };
+  function tileKanaele(d) {
+    if (failed(d)) return missing('kanaele', 'Kanäle Mail / WhatsApp / Phone', d, 'Kanäle');
+    if (d.off) return { id: 'kanaele', title: 'Kanäle Mail / WhatsApp / Phone', level: 'off', text: 'Kanäle sind abgeschaltet (Schalter).', rows: [] };
+    var k = d.kanaele || {}, rows = [], lvl = 'ok', down = [], keine = [];
+    ['mail', 'wa', 'phone'].forEach(function (n) {
+      var c = k[n]; if (!c) { keine.push(KN[n]); rows.push([KN[n], 'keine Daten']); lvl = worse(lvl, 'warn'); return; }
+      var z = word(c.z, 16), line = z + ', letzte Nachricht ' + word(c.alter, 12) + ', Fehler ' + word(c.fehler, 6);
+      if (c.ausfall) { down.push(KN[n]); lvl = worse(lvl, n === 'phone' ? 'warn' : 'bad'); }
+      rows.push([KN[n], line + (c.ausfall ? ' (Ausfall)' : '')]);
+    });
+    var seen = d.gesehen_s || {}, vals = Object.keys(seen).map(function (n) { return num(seen[n]); });
+    var old = vals.filter(function (v) { return v > 600; });
+    if (old.length) lvl = worse(lvl, 'warn');
+    var txt = down.length ? down.join(', ') + ': Quelle meldet nichts (Ausfall).' : old.length ? 'Kanalfeed seit über 10 min still.' : keine.length === 3 ? 'Noch keine Meldung von Mail, WhatsApp oder Phone (kommt, sobald die erste Nachricht eintrifft).' : keine.length ? 'Noch keine Meldung von: ' + keine.join(', ') + '.' : 'Alle drei Kanäle melden.';
+    if (down.length && vals.length) txt += ' Zuletzt gesehen vor ' + mins(Math.max.apply(null, vals)) + '.';
+    return { id: 'kanaele', title: 'Kanäle Mail / WhatsApp / Phone', level: lvl, text: txt, rows: rows };
+  }
+
+  function tileInhalt(d) {
+    if (failed(d)) return missing('inhalt', 'Inhaltsspur', d, 'Inhaltsspur');
+    var sw = d.schalter || {}, b = d.budget || {}, g = b.grenzen || {}, rows = [];
+    ['mail', 'wa', 'phone'].forEach(function (n) { rows.push(['Schalter ' + KN[n], sw[n] === false ? 'aus' : 'an']); });
+    var used = num(b.aufrufe_h), lim = num(g.aufrufe_h), chars = num(b.zeichen_h), climit = num(g.zeichen_h);
+    rows.push(['Modell-Urteile diese Stunde', used + (lim ? ' von ' + lim : '')]);
+    rows.push(['Zeichen diese Stunde', chars + (climit ? ' von ' + climit : '')]);
+    var gew = 0, z = d.zaehler || {}; Object.keys(z).forEach(function (n) { gew += num(z[n]); });
+    rows.push(['Gewöhnt (kein Modell nötig)', gew]);
+    rows.push(['Offen', num(d.offen)]);
+    var lvl = 'ok', txt = 'Inhaltsspur läuft: ' + used + ' Urteil(e) diese Stunde, ' + gew + ' gewöhnt.';
+    if (sw.global === false) { lvl = 'off'; txt = 'Inhaltsspur ist abgeschaltet (globaler Schalter).'; }
+    else if (d.modell === false) { lvl = 'warn'; txt = 'Inhaltsspur ohne Modell: neue Nachrichten bleiben unbewertet.'; }
+    else if ((lim && used >= lim * 0.9) || (climit && chars >= climit * 0.9)) { lvl = 'warn'; txt = 'Stundenbudget fast aufgebraucht (' + used + ' von ' + lim + ').'; }
+    else if (num(d.offen) > 10) { lvl = 'warn'; txt = num(d.offen) + ' Nachrichten warten auf ein Urteil.'; }
+    return { id: 'inhalt', title: 'Inhaltsspur', level: lvl, text: txt, rows: rows };
+  }
+
+  function tileKameras(d) {
+    if (failed(d)) return missing('kameras', 'Kameras', d, 'Kamera-Status');
+    var list = Array.isArray(d.kameras) ? d.kameras : [], rows = [];
+    if (!d.ok || !list.length) return { id: 'kameras', title: 'Kameras', level: 'off', text: 'Kameradienst in der VM schreibt keinen Zustand (aus oder nicht eingerichtet).', rows: [] };
+    var okn = 0, lvl = 'ok';
+    list.slice(0, 12).forEach(function (c) {
+      var st = word(c.status, 20) || '?', alt = c.alter_s == null ? 'kein Bild' : mins(c.alter_s);
+      if (c.aktiv && st === 'ok') okn++; else if (c.aktiv) lvl = worse(lvl, 'warn');
+      rows.push([word(c.ort, 30), (c.aktiv ? st : 'aus') + ', Bild ' + alt + (num(c.bewegung) > 0 ? ', Bewegung' : '')]);
+    });
+    var sa = d.state_alter_s == null ? null : num(d.state_alter_s);
+    var txt = okn + ' von ' + list.length + ' Kameras liefern Bilder.';
+    if (sa != null && sa > 120) { lvl = 'bad'; txt = 'Kameradienst schreibt seit ' + mins(sa) + ' nichts mehr.'; }
+    else if (okn === 0) { lvl = worse(lvl, 'warn'); txt = 'Keine Kamera liefert Bilder.'; }
+    else if (okn < list.length) txt += ' Rest still oder aus.';
+    return { id: 'kameras', title: 'Kameras', level: lvl, text: txt, rows: rows };
+  }
+
+  var STAGES = [['omnipool', 'Omnipool'], ['codex', 'Codex'], ['claude', 'Claude'], ['smallh', 'smallh']];
+  function tileRouter(d) {
+    if (failed(d)) return { id: 'router', title: 'Router (Kette)', level: 'off', text: 'Router nicht erreichbar (er läuft nicht dauerhaft; Port 8798).', rows: [] };
+    var bs = d.by_stage || {}, rows = [], lvl = 'ok', fails = 0, served = 0;
+    STAGES.forEach(function (s) {
+      var x = bs[s[0]]; if (!x) return;
+      fails += num(x.fail); served += num(x.served);
+      rows.push([s[1], 'bedient ' + num(x.served) + ', Fehler ' + num(x.fail) + ', übersprungen ' + num(x.skipped)]);
+    });
+    var open = [], br = d.breakers || {};
+    Object.keys(br).forEach(function (n) { if (br[n] && br[n].open) open.push(word(n, 12) + ' (noch ' + mins(br[n].reopens_in_s) + ')'); });
+    if (open.length) { lvl = 'warn'; rows.push(['Sperre offen', open.join(', ')]); }
+    var t = d.totals || {};
+    rows.push(['Anfragen gesamt', num(t.n)]);
+    rows.push(['Ersparnis (Schätzung)', '≈ ' + num(t.saved_usd_est, 2).toFixed(2) + ' USD']);
+    if (Array.isArray(d.chain)) rows.push(['Kette', d.chain.map(function (n) { return word(n, 12); }).join(' → ')]);
+    if (fails > 3 && fails >= served) lvl = worse(lvl, 'warn');
+    var txt = open.length ? 'Router läuft, eine Stufe ist gesperrt: ' + open.join(', ') + '.' : num(t.n) ? 'Router hat ' + num(t.n) + ' Anfragen bedient, ' + fails + ' Fehler.' : 'Router läuft, noch keine Anfrage seit Start.';
+    return { id: 'router', title: 'Router (Kette)', level: lvl, text: txt, rows: rows };
+  }
+
+  function tileChatgpt(d) {
+    if (failed(d)) return { id: 'chatgpt', title: 'ChatGPT-Adapter', level: 'off', text: 'ChatGPT-Adapter nicht erreichbar (Port 18871).', rows: [] };
+    var bl = d.budget_left || {}, rows = [['Transport', word(d.transport, 16)], ['Runner lebt', d.runner_alive ? 'ja' : 'nein'], ['Modus', word(d.mode, 16)], ['Rest Budget Stunde/Tag', num(bl.hour) + ' / ' + num(bl.day)], ['Ausweichweg genutzt', num(d.fallback_used)]];
+    var ways = d.ways || {}; Object.keys(ways).slice(0, 4).forEach(function (n) { var w = ways[n] || {}; rows.push(['Weg ' + word(n, 12), (w.alive ? 'lebt' : 'tot') + ', ok ' + num(w.ok) + ', Fehler ' + num(w.fail)]); });
+    var lvl = 'ok', txt = 'Adapter bereit, noch ' + num(bl.hour) + ' Anfragen diese Stunde.';
+    if (d.off) { lvl = 'off'; txt = 'Adapter ist abgeschaltet.'; }
+    else if (!d.runner_alive) { lvl = 'warn'; txt = 'Adapter da, aber kein Runner: Anfragen bleiben liegen.'; }
+    else if (d.ok === false) { lvl = 'warn'; txt = 'Adapter meldet nicht ok.'; }
+    else if (bl.hour != null && num(bl.hour) <= 0) { lvl = 'warn'; txt = 'Stundenbudget aufgebraucht, Router nimmt den nächsten Weg.'; }
+    return { id: 'chatgpt', title: 'ChatGPT-Adapter', level: lvl, text: txt, rows: rows };
+  }
+
+  function tileDb(d) {
+    if (failed(d)) return missing('db', 'Datenbank', d, 'DB-Info');
+    var mb = num(d.bytes) / 1048576;
+    return { id: 'db', title: 'Datenbank', level: d.exists ? 'ok' : 'bad', text: d.exists ? 'Datenbankdatei der VM da, ' + mb.toFixed(1) + ' MB.' : 'Datenbankdatei der VM fehlt.', rows: [['Größe', mb.toFixed(1) + ' MB']] };
+  }
+
+  function buildTiles(x) {
+    x = x || {};
+    return [tileBrain(x.auth), tileOkulus(x.okulus, x.vorstufe, x.vorfilter), tileRetina(x.devices), tileKanaele(x.kanaele), tileInhalt(x.inhalt), tileKameras(x.kamera), tileRouter(x.route), tileChatgpt(x.chatgpt), tileDb(x.db)];
+  }
+  function overall(tiles) {
+    var l = 'ok', c = { ok: 0, off: 0, warn: 0, bad: 0 };
+    tiles.forEach(function (t) { c[t.level]++; if (t.level !== 'off') l = worse(l, t.level); });
+    return { level: l, counts: c };
+  }
+
+  var api = { buildTiles: buildTiles, overall: overall, word: word, num: num, tiles: { brain: tileBrain, okulus: tileOkulus, retina: tileRetina, kanaele: tileKanaele, inhalt: tileInhalt, kameras: tileKameras, router: tileRouter, chatgpt: tileChatgpt, db: tileDb } };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.MgdLage = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 </script>
 <script>
 function createStore(storage, key) {
@@ -553,7 +860,7 @@ function createStore(storage, key) {
 if (typeof module !== "undefined") module.exports = { createStore };
 </script>
 <script>
-/* Machine God Desk: front end logic. Needs mdRender (md.js) and createStore (store.js) loaded before. No network except same-origin /api/*. */
+/* Machine God Desk: front end logic. Network: same-origin /api/*, /static/* and the read-only /hostapi/* only. Needs mdRender (md.js), MgdConn (conn.js), MgdLage (lage.js) and createStore (store.js) loaded before. */
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
@@ -569,19 +876,35 @@ if (typeof module !== "undefined") module.exports = { createStore };
   var lastSent = '';
   var classicPort = (document.querySelector('meta[name="mgd-gui-port"]') || {}).content || '';
   var errors = {};         // session id -> {text, retry}
+  var sending = {};        // session id -> true while the send request is in flight
+  var conn = { key: 'pruefe', fails: 0, timer: null, nextAt: 0, sum: null, seenReady: false };
 
   /* ---------- api ---------- */
+  // Always resolves with an object. On trouble: {error: <German text for humans>, raw, kind: net|timeout|vm|auth|http, status}. Never throws, never hangs (timeouts).
   function api(path, opt) {
     opt = opt || {};
-    var h = {}, body;
+    var h = {}, body, ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm;
     if (opt.post) { h['X-MGD'] = '1'; if (opt.body !== undefined) { h['Content-Type'] = 'application/json'; body = JSON.stringify(opt.body); } }
-    return fetch(path, { method: opt.post ? 'POST' : 'GET', headers: h, body: body, cache: 'no-store' }).then(function (r) {
+    if (ctl) tm = setTimeout(function () { ctl.abort(); }, opt.timeout || (opt.post ? 30000 : 15000));
+    var fail = function (e) {
+      clearTimeout(tm);
+      var to = !!e && e.name === 'AbortError', kind = to ? 'timeout' : 'net';
+      return { error: MgdConn.humanError('', 0, kind), raw: to ? 'timeout' : 'network', kind: kind, status: 0 };
+    };
+    return fetch(path, { method: opt.post ? 'POST' : 'GET', headers: h, body: body, cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) {
       return r.text().then(function (t) {
-        var j; try { j = JSON.parse(t); } catch (e) { j = { error: (t || '').slice(0, 200) || ('HTTP ' + r.status) }; }
+        clearTimeout(tm);
+        var j; try { j = JSON.parse(t); } catch (e) { j = { error: MgdConn.clean(t, 200) || ('HTTP ' + r.status) }; }
+        if (!j || typeof j !== 'object' || Array.isArray(j)) j = { error: 'Unerwartete Antwort (HTTP ' + r.status + ')' };
         if (!r.ok && !j.error) j.error = 'HTTP ' + r.status;
+        if (j.error) {
+          j.raw = String(j.error); j.status = r.status;
+          j.kind = (r.status === 502 || r.status === 503 || r.status === 504) ? 'vm' : (r.status === 401 || r.status === 403) ? 'auth' : 'http';
+          j.error = MgdConn.humanError(j.raw, r.status, j.kind);
+        }
         return j;
       });
-    }).catch(function () { return { error: 'Machine God is not reachable (network). Is the VM running?' }; });
+    }).catch(fail);
   }
 
   /* ---------- helpers ---------- */
@@ -617,7 +940,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
       dl.onclick = function (e) { e.stopPropagation(); removeSession(s.id); };
       acts.appendChild(rn); acts.appendChild(dl); row.appendChild(acts);
       row.onclick = function () { select(s.id); if (window.innerWidth <= 900) document.body.classList.add('sb-closed'); };
-      row.onkeydown = function (e) { if (e.key === 'Enter') select(s.id); };
+      row.onkeydown = function (e) {
+        if (e.target !== row) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.id); }
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var n = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling; if (n && n.tabIndex === 0) n.focus(); }
+        else if (e.key === 'Delete') { e.preventDefault(); removeSession(s.id); }
+      };
       box.appendChild(row);
     });
   }
@@ -670,7 +998,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     h.appendChild(el('h1', null, 'What should Machine God work on?'));
     var chips = el('div', 'chips');
     ['Explain what this machine is doing right now', 'Find large files in my home folder', 'Summarize the project in the current folder', 'Write a script that backs up my documents'].forEach(function (t) {
-      var b = el('button', null, t); b.onclick = function () { var i = $('#inp'); i.value = t; autosize(); i.focus(); }; chips.appendChild(b);
+      var b = el('button', null, t); b.onclick = function () { sendText(t); }; chips.appendChild(b);
     });
     h.appendChild(chips); return h;
   }
@@ -685,38 +1013,47 @@ if (typeof module !== "undefined") module.exports = { createStore };
     });
     if (errors[curId]) col.appendChild(banner(errors[curId].text, true));
     if (isRunning(curId)) {
-      var w = el('div', 'working'); w.appendChild(el('span', 'spin')); w.appendChild(el('span', null, 'Working…')); var t = el('span', null, ''); t.id = 'elapsed'; w.appendChild(t); col.appendChild(w); tickElapsed();
+      var w = el('div', 'working'); w.appendChild(el('span', 'spin')); w.appendChild(el('span', null, runs[curId].stopping ? 'Stopping…' : 'Working…')); var t = el('span', null, ''); t.id = 'elapsed'; w.appendChild(t); col.appendChild(w); tickElapsed();
     }
     if (stick) toBottom();
   }
   function banner(text, withRetry) {
     var b = el('div', 'banner'); b.setAttribute('role', 'alert'); b.appendChild(el('span', 'tx', text));
-    if (withRetry) { var r = el('button', null, 'Retry'); r.onclick = function () { var e = errors[curId]; delete errors[curId]; if (e && e.retry) e.retry(); }; b.appendChild(r); }
+    if (withRetry) {
+      var r = el('button', null, 'Retry'); r.onclick = function () { var e = errors[curId]; delete errors[curId]; if (e && e.retry) e.retry(); }; b.appendChild(r);
+      var x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Fehlermeldung schließen'); x.title = 'Schließen'; x.onclick = function () { delete errors[curId]; renderTranscript(); renderBar(); }; b.appendChild(x);
+    }
     return b;
   }
   function tickElapsed() {
     var e = $('#elapsed'), r = runs[curId];
-    if (e && r) e.textContent = Math.round((Date.now() - r.t0) / 1000) + ' s';
+    if (e && r) e.textContent = Math.round((Date.now() - r.t0) / 1000) + ' s' + (r.waiting ? ' · Verbindung unterbrochen, versuche es weiter…' : (Date.now() - r.t0 > 45000 ? ' · dauert gerade länger (VM unter Last). Du kannst weiterarbeiten, die Antwort erscheint hier.' : ''));
   }
-  setInterval(function () { tickElapsed(); renderListTimes(); }, 1000);
+  setInterval(function () { tickElapsed(); renderListTimes(); tickNet(); lageAge(); }, 1000);
   var lastListT = 0;
   function renderListTimes() { if (Date.now() - lastListT > 30000) { lastListT = Date.now(); renderList(); } }
 
   /* ---------- header / composer state ---------- */
+  var ICON_SEND = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.500 7.500 8 3l4.500 4.500"/></svg>';
+  var ICON_STOP = '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="2.500" y="2.500" width="9" height="9" rx="1.500"/></svg>';
   function renderBar() {
-    var s = sess(curId), run = isRunning(curId);
+    var s = sess(curId), run = isRunning(curId), snd = !!sending[curId], stopping = run && runs[curId].stopping;
     $('#ttl').textContent = s ? s.title : '';
-    var ch = $('#chip'); ch.textContent = run ? (runs[curId].queued ? 'queued' : 'working') : 'idle'; ch.className = 'chip' + (run ? ' work' : '');
+    var ch = $('#chip');
+    ch.textContent = snd ? 'sende…' : stopping ? 'stoppe…' : run ? (runs[curId].waiting ? 'verbinde neu…' : runs[curId].queued ? 'wartet' : 'arbeitet') : 'bereit';
+    ch.className = 'chip' + (run || snd ? ' work' : '') + (stopping || (run && runs[curId].waiting) ? ' busy' : '');
     var b = $('#bSend');
-    b.classList.toggle('stop', run);
-    b.title = run ? 'Stop (Esc)' : 'Send (Enter)'; b.setAttribute('aria-label', run ? 'Stop' : 'Send');
-    b.innerHTML = run ? '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="2.500" y="2.500" width="9" height="9" rx="1.500"/></svg>' : '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.500 7.500 8 3l4.500 4.500"/></svg>';
-    b.disabled = !run && !$('#inp').value.trim();
+    b.classList.toggle('stop', run && !snd); b.classList.toggle('wait', snd || stopping);
+    b.title = snd ? 'Sending…' : stopping ? 'Stopping…' : run ? 'Stop (Esc)' : 'Send (Enter)';
+    b.setAttribute('aria-label', snd ? 'Sending' : stopping ? 'Stopping' : run ? 'Stop' : 'Send');
+    b.innerHTML = (snd || stopping) ? '<span class="spin"></span>' : run ? ICON_STOP : ICON_SEND;
+    b.disabled = snd || stopping || (!run && !$('#inp').value.trim());
+    $('#inp').setAttribute('aria-busy', run || snd ? 'true' : 'false');
     renderActivity();
   }
   function renderAll(scroll) { renderList(); renderBar(); renderTranscript(); if (scroll) toBottom(); }
   function refresh() { renderList(); renderBar(); }
-  function autosize() { var i = $('#inp'); i.style.height = 'auto'; i.style.height = Math.min(240, i.scrollHeight) + 'px'; $('#bSend').disabled = !isRunning(curId) && !i.value.trim(); }
+  function autosize() { var i = $('#inp'); i.style.height = 'auto'; i.style.height = Math.min(240, i.scrollHeight) + 'px'; $('#bSend').disabled = !!sending[curId] || (!isRunning(curId) && !i.value.trim()); }
 
   function select(id) {
     if (!sess(id)) return;
@@ -745,22 +1082,34 @@ if (typeof module !== "undefined") module.exports = { createStore };
   function schedule(id, ms) { var r = runs[id]; if (r) r.timer = setTimeout(function () { poll(id); }, ms); }
   function finish(id, err) {
     stopPoll(id, false);
+    if (document.hidden) { try { document.title = '✓ Antwort fertig · Machine God'; } catch (e) {} }
     if (err) errors[id] = { text: err, retry: function () { sendText(lastSent, id); } };
     if (id === curId) { renderBar(); renderTranscript(); }
     renderList();
   }
+  var autoRetried = {};
   function poll(id) {
     var r = runs[id]; if (!r) return;
     api('/api/chat/poll?job=' + encodeURIComponent(r.job) + '&after=' + r.after).then(function (d) {
       if (runs[id] !== r) return; // replaced or stopped meanwhile
       if (d.error) {
+        if (d.kind === 'net' || d.kind === 'timeout' || d.kind === 'vm') {   // connection trouble: keep trying with backoff for up to 3 minutes before giving up
+          r.down = r.down || Date.now(); r.netFails = (r.netFails || 0) + 1; r.waiting = true;
+          if (/unknown job|not found|no such/i.test(d.raw || '')) return finish(id, 'Der Lauf ist nicht mehr da (die VM wurde vermutlich neu gestartet). Nachricht erneut senden.');
+          if (Date.now() - r.down > 180000) return finish(id, 'Die Verbindung war über 3 Minuten weg, der Lauf ging verloren. ' + d.error);
+          renderBarSoft(id); if (id === curId) tickElapsed();
+          probeSoon();
+          return schedule(id, MgdConn.nextDelay(r.netFails));
+        }
         r.fails++;
-        if (/unknown job|not found|no such/i.test(d.error) || r.fails > 8) return finish(id, 'Lost the run: ' + d.error);
+        if (d.status === 404 || /unknown job|not found|no such/i.test(d.raw || d.error)) return finish(id, 'Der Lauf ist nicht mehr da (die VM wurde vermutlich neu gestartet). Nachricht erneut senden.');
+        if (r.fails > 8) return finish(id, 'Der Lauf ist verloren: ' + d.error);
         return schedule(id, 1500);
       }
-      r.fails = 0; r.queued = d.state === 'queued';
+      r.fails = 0; r.netFails = 0; r.down = 0; r.waiting = false; r.queued = d.state === 'queued';
       var evs = d.events || [], changed = false;
       evs.forEach(function (e) {
+        if (/agent bridge did not initiali|harness exited \(code 22\)/i.test(String(e.text || ''))) { e.text = 'Die Maschine ist noch nicht ganz bereit (Startphase oder hohe Last). Ich versuche es gleich automatisch noch einmal.'; r.notReady = true; }
         if (e.kind === 'text') { store.appendToLast(id, e.text); changed = true; }
         else if (e.kind === 'tool') { store.addMsg(id, { role: 'tool', text: e.text }); changed = true; }
         else if (e.kind === 'result') {
@@ -776,7 +1125,10 @@ if (typeof module !== "undefined") module.exports = { createStore };
       if (d.done || /^(done|cancelled|error|timeout)$/.test(d.state || '')) {
         var msg = d.state === 'error' ? 'The run failed' + (d.detail ? ': ' + d.detail : '.') : d.state === 'timeout' ? 'The run hit the time limit (15 min).' : d.state === 'cancelled' ? null : null;
         if (d.state === 'cancelled') store.addMsg(id, { role: 'error', text: 'Run stopped.' });
-        return finish(id, msg);
+        finish(id, msg);
+        if (r.notReady && !autoRetried[id]) { autoRetried[id] = true; setTimeout(function () { if (!isRunning(id) && !sending[id]) postSend(lastSent, id); }, 12000); }
+        else if (!r.notReady) delete autoRetried[id];
+        return;
       }
       schedule(id, 600);
     });
@@ -786,38 +1138,42 @@ if (typeof module !== "undefined") module.exports = { createStore };
   function sendText(text, id) {
     text = (text || '').trim(); if (!text) return;
     id = id || curId;
-    if (isRunning(id)) { toast('A run is active in this session. Stop it first.'); return; }
+    if (isRunning(id) || sending[id]) { toast('A run is active in this session. Stop it first.'); return; }
     lastSent = text; delete errors[id];
     store.addMsg(id, { role: 'user', text: text });
     if (id === curId) { stick = true; renderAll(true); }
+    postSend(text, id);
+  }
+  // one send request; also used by Retry (which must not add the user message a second time)
+  function postSend(text, id) {
+    if (sending[id]) return;
+    sending[id] = true; if (id === curId) { renderBar(); renderTranscript(); }
     api('/api/chat/send', { post: true, body: { text: text, conv: id } }).then(function (d) {
-      if (d.error || !d.job) { errors[id] = { text: d.error || 'The server did not return a job id.', retry: function () { retrySend(text, id); } }; if (id === curId) { renderBar(); renderTranscript(); } return; }
+      delete sending[id];
+      if (d.error || !d.job) { errors[id] = { text: d.error || 'Der Server hat keine Job-Nummer geliefert.', retry: function () { postSend(text, id); } }; if (d.kind === 'net' || d.kind === 'vm' || d.kind === 'timeout') probeSoon(); if (id === curId) { renderBar(); renderTranscript(); } return; }
       startPoll(id, d.job, 0);
       if (d.queued && runs[id]) runs[id].queued = true;
       renderBar();
     });
   }
-  // retry without adding the user message a second time
-  function retrySend(text, id) {
-    api('/api/chat/send', { post: true, body: { text: text, conv: id } }).then(function (d) {
-      if (d.error || !d.job) { errors[id] = { text: d.error || 'The server did not return a job id.', retry: function () { retrySend(text, id); } }; if (id === curId) renderTranscript(); return; }
-      startPoll(id, d.job, 0);
-    });
-  }
   function stopRun() {
-    var r = runs[curId]; if (!r) return;
-    api('/api/chat/cancel', { post: true, body: { job: r.job } }).then(function (d) { if (d.error) toast(d.error); });
+    var r = runs[curId]; if (!r || r.stopping) return;
+    r.stopping = true; renderBar();
+    api('/api/chat/cancel', { post: true, body: { job: r.job } }).then(function (d) { if (d.error) { toast(d.error); if (runs[curId] === r) { r.stopping = false; renderBar(); } } });
   }
-  function onSend() { if (isRunning(curId)) return stopRun(); var i = $('#inp'), t = i.value; if (!t.trim()) return; i.value = ''; autosize(); sendText(t); }
+  function onSend() { if (sending[curId]) return; if (isRunning(curId)) return stopRun(); var i = $('#inp'), t = i.value; if (!t.trim()) return; i.value = ''; autosize(); sendText(t); }
 
   /* ---------- models / auth ---------- */
+  var modelsOk = false;
   function loadModels() {
+    var sel = $('#mdl');
+    if (!modelsOk) { sel.textContent = ''; sel.appendChild(new Option('Modelle laden…', '')); sel.disabled = true; }
     api('/api/models').then(function (d) {
-      var sel = $('#mdl'); sel.textContent = '';
-      if (d.error || !d.groups) { sel.appendChild(new Option('model unavailable', '')); sel.disabled = true; return; }
+      if (d.error || !d.groups) { if (!modelsOk) { sel.textContent = ''; sel.appendChild(new Option('Modelle nicht verfügbar', '')); sel.disabled = true; sel.title = d.error || ''; } return; }
+      modelsOk = true; sel.title = 'Model'; sel.textContent = '';
       d.groups.forEach(function (g) {
         var og = document.createElement('optgroup'); og.label = g.group;
-        (g.models || []).forEach(function (m) { var o = new Option(m.id + (m.usable === false ? ' (n/a)' : ''), m.id); o.disabled = m.usable === false; og.appendChild(o); });
+        (g.models || []).forEach(function (m) { if (m.usable === false) return; var o = new Option(m.id + (m.usable === false ? ' (n/a)' : ''), m.id); o.disabled = m.usable === false; og.appendChild(o); });
         sel.appendChild(og);
       });
       sel.value = d.current; sel.disabled = false; $('#stLab').dataset.model = d.current; renderStatus();
@@ -833,13 +1189,83 @@ if (typeof module !== "undefined") module.exports = { createStore };
   }
   function renderStatus() {
     var a = authState, dot = $('#stDot'), lab = $('#stLab'), m = lab.dataset.model || '';
+    var sum = conn.sum;
+    if (sum && sum.key !== 'bereit' && sum.key !== 'omnigetrennt' && sum.key !== 'pruefe') { dot.className = 'st ' + (sum.level === 'warn' ? 'warn' : 'bad'); lab.textContent = sum.label; return; }
     if (!a) { lab.textContent = 'connecting…'; return; }
-    if (a.error) { dot.className = 'st bad'; lab.textContent = 'Machine God offline'; return; }
+    if (a.error) { dot.className = 'st bad'; lab.textContent = 'Machine God offline'; lab.title = a.error; return; }
+    lab.title = '';
     var ok = a.effective === 'omni' ? a.omnibrain_ok : true;
     dot.className = 'st ' + (ok ? 'ok' : 'bad');
     lab.textContent = (a.effective === 'omni' ? 'Omni Brain ' + (ok ? 'ok' : 'down') : 'Subscription') + (m ? ' · ' + m : '');
-    $('#hint').textContent = ok ? '' : 'Omni Brain is down: answers will fail';
+    $('#hint').textContent = ok ? '' : 'Omni-Brain getrennt: Antworten schlagen fehl';
   }
+
+  /* ---------- connection monitor: desk server / VM / Omni-Brain, auto reconnect with backoff ---------- */
+  function connDown() { return !!conn.sum && (conn.sum.key === 'deskaus' || conn.sum.key === 'vmaus'); }   // nothing to ask while the desk server or the VM is off: no request storm, no console spam
+  function connPill(sum) {
+    var b = $('#conn'); b.className = 'conn ' + (sum.level === 'off' ? '' : sum.level);
+    $('#connTx').textContent = sum.label;
+  }
+  function renderNetbar() {
+    var sum = conn.sum, bar = $('#netbar');
+    var show = sum && sum.key !== 'bereit' && sum.key !== 'pruefe';
+    bar.classList.toggle('show', !!show);
+    if (!show) { $('#howto').classList.remove('show'); $('#bHow').setAttribute('aria-expanded', 'false'); return; }
+    $('#netTx').textContent = sum.label + '. ' + sum.hint;
+    $('#bHow').style.display = sum.cmd ? '' : 'none';
+    $('#netCmd').textContent = sum.cmd || '';
+    $('#howTx').textContent = 'Im Terminal (Strg+Alt+T) eingeben und Enter drücken:';
+    tickNet();
+  }
+  function tickNet() {
+    var n = $('#netNx'); if (!n) return;
+    var left = conn.nextAt ? Math.max(0, Math.round((conn.nextAt - Date.now()) / 1000)) : 0;
+    n.textContent = conn.checking ? 'prüfe…' : (conn.sum && conn.sum.key !== 'bereit' && conn.nextAt ? 'nächster Versuch in ' + left + ' s' : '');
+  }
+  function setConn(sum) {
+    var prev = conn.sum ? conn.sum.key : null, ready = function (k) { return k === 'bereit' || k === 'omnigetrennt'; };
+    conn.sum = sum; connPill(sum); renderNetbar(); renderStatus();
+    if (prev !== sum.key) { var h = $('#conn'); h.title = sum.hint || ('Verbindung: ' + sum.label); }
+    if (ready(sum.key)) {
+      var first = !conn.seenReady; conn.seenReady = true;
+      if (prev && !ready(prev)) onReconnected(); else if (first) { loadModels(); loadAuth(); }
+    }
+  }
+  function onReconnected() {
+    toast('Verbindung wieder da');
+    loadModels(); loadAuth(); loadOrgans(); lageFetch(true); reloadConsole();
+    Object.keys(runs).forEach(function (id) { var r = runs[id]; if (r && r.waiting) { clearTimeout(r.timer); schedule(id, 100); } });
+  }
+  function probe() {
+    clearTimeout(conn.timer); if (conn.checking) return; conn.checking = true; tickNet();
+    api('/hostapi/desk', { timeout: 6000 }).then(function (d) {
+      var p;
+      if (d.status === 404) {                   // older desk server without /hostapi/desk: judge by /api/auth alone
+        return api('/api/auth', { timeout: 6000 }).then(function (a) { return { desk: true, gui: a.error ? (a.kind === 'net' ? null : 'startet') : 'bereit', auth: a }; });
+      }
+      if (d.error) return { desk: false };
+      p = { desk: true, gui: MgdConn.guiState(d.gui) };
+      if (p.gui !== 'bereit') return p;
+      return api('/api/auth', { timeout: 6000 }).then(function (a) { p.auth = a; authState = a.error ? { error: a.error } : a; return p; });
+    }).then(function (p) {
+      conn.checking = false;
+      var sum = MgdConn.summarize(p);
+      if (p.desk === false || sum.key === 'vmaus' || sum.key === 'startet') conn.fails++; else conn.fails = 0;
+      setConn(sum);
+      var d = MgdConn.nextDelay(conn.fails, 6000); if (document.hidden) d = Math.max(d, 20000);
+      conn.nextAt = Date.now() + d; conn.timer = setTimeout(probe, d); tickNet();
+    });
+  }
+  function probeSoon() { if (conn.checking) return; clearTimeout(conn.timer); conn.timer = setTimeout(probe, 300); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) probeSoon(); });
+  window.addEventListener('online', probeSoon);
+  $('#bHow').onclick = function () { var h = $('#howto'), on = !h.classList.contains('show'); h.classList.toggle('show', on); this.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+  $('#bCopy').onclick = function () {
+    var t = $('#netCmd').textContent, b = this;
+    if (navigator.clipboard && t) navigator.clipboard.writeText(t).then(function () { b.textContent = 'Kopiert'; setTimeout(function () { b.textContent = 'Befehl kopieren'; }, 1400); }, function () { toast('Kopieren nicht möglich: bitte den Befehl abtippen'); });
+    else toast('Kopieren nicht möglich: bitte den Befehl abtippen');
+  };
+  $('#conn').onclick = function () { toggleRp(true); openTab('lage'); $('#t-lage').focus(); };
 
   /* ---------- right pane ---------- */
   function renderActivity() {
@@ -861,6 +1287,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     });
   }
   function loadOrgans() {
+    if (connDown()) return;
     if (!document.body.classList.contains('rp-open') || !$('#p-org').classList.contains('on')) return;
     api('/api/gwt/status').then(function (d) {
       var p = $('#p-org'); p.textContent = '';
@@ -868,11 +1295,13 @@ if (typeof module !== "undefined") module.exports = { createStore };
       var g = el('div', 'kv'); kvRows(g, d, ''); p.appendChild(g);
     });
   }
+  var TABS = ['act', 'org', 'lage', 'con'];
   function openTab(t) {
-    document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
-    ['act', 'org', 'con'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === t); });
+    document.querySelectorAll('.tabs [role=tab]').forEach(function (b) { var on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
+    TABS.forEach(function (x) { $('#p-' + x).classList.toggle('on', x === t); });
     if (t === 'act') renderActivity();
     if (t === 'org') loadOrgans();
+    if (t === 'lage') lageFetch(true);
     if (t === 'con') loadConsole();
   }
   function consoleUrl() { return location.port === '8861' ? '/' : (classicPort && /^\d+$/.test(classicPort) ? 'http://' + location.hostname + ':' + classicPort + '/' : ''); }
@@ -882,20 +1311,85 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (!u) { p.appendChild(el('div', 'note', 'The classic console is not available here.')); return; }
     var f = document.createElement('iframe'); f.src = u; f.title = 'Classic console'; p.appendChild(f);
   }
-  document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { openTab(b.dataset.t); }; });
+  function reloadConsole() { var f = document.querySelector('#p-con iframe'); if (f) f.src = f.src; }   // the classic console loses its bridge when the VM restarts
+
+  /* ---------- Systemlage (read-only cockpit, polled every 7 s while visible) ---------- */
+  var LAGE_SRC = { auth: '/api/auth', okulus: '/api/gwt/okulus', vorstufe: '/api/gwt/vorstufe', vorfilter: '/api/gwt/vorfilter', devices: '/api/retina/devices', kanaele: '/api/kanaele', inhalt: '/api/inhalt', kamera: '/api/kamera/status', route: '/hostapi/route', chatgpt: '/hostapi/chatgpt', db: '/api/export/info' };
+  var lage = { busy: false, at: 0, els: {}, sig: {}, built: false, skip: {}, last: {} };
+  var LV_WORD = { ok: 'OK', warn: 'Achtung', bad: 'Fehler', off: 'keine Daten' };
+  function lageActive() { return document.body.classList.contains('rp-open') && $('#p-lage').classList.contains('on') && !document.hidden; }
+  function lageSkeleton() {
+    var p = $('#p-lage'); if (lage.built) return; lage.built = true; p.textContent = '';
+    var h = el('div', 'lhead'); h.appendChild(el('span', 'ov', 'Systemlage lädt…')); h.firstChild.id = 'lov'; h.appendChild(el('span', 'sp')); h.appendChild(el('span', null, '')); h.lastChild.id = 'lage-age';
+    var b = el('button', null, 'Jetzt prüfen'); b.onclick = function () { lageFetch(true); }; h.appendChild(b); p.appendChild(h);
+    var box = el('div'); box.id = 'lbox'; p.appendChild(box);
+    box.appendChild(el('div', 'ld', 'Kacheln werden geladen…'));
+  }
+  function lageTile(t) {
+    var box = $('#lbox'), e = lage.els[t.id];
+    if (!e) {
+      e = el('section', 'tile'); e.setAttribute('aria-labelledby', 'lh-' + t.id);
+      var th = el('div', 'th'), h3 = el('h3'); h3.id = 'lh-' + t.id; th.appendChild(h3); th.appendChild(el('span', 'bd')); e.appendChild(th);
+      e.appendChild(el('p')); var d = el('details'); d.appendChild(el('summary', null, 'Zahlen')); d.appendChild(el('div', 'kv')); e.appendChild(d);
+      lage.els[t.id] = e; box.appendChild(e);
+    }
+    e.className = 'tile lv-' + t.level;
+    e.querySelector('h3').textContent = t.title;
+    var bd = e.querySelector('.bd'); bd.textContent = LV_WORD[t.level] || t.level;
+    e.querySelector('p').textContent = t.text;
+    var sig = JSON.stringify(t.rows);
+    if (lage.sig[t.id] !== sig) {
+      lage.sig[t.id] = sig; var kv = e.querySelector('.kv'); kv.textContent = '';
+      t.rows.forEach(function (r) { kv.appendChild(el('div', 'k', String(r[0]))); kv.appendChild(el('div', 'v', String(r[1]))); });
+    }
+    e.querySelector('details').style.display = t.rows.length ? '' : 'none';
+  }
+  function lageFetch(force) {
+    if (lage.busy || connDown() || (!force && !lageActive())) return;
+    lageSkeleton(); lage.busy = true;
+    var keys = Object.keys(LAGE_SRC);
+    // a source that answered 404 (endpoint not in this VM image) or 502 (host service not running) is asked again only once a minute: no console spam
+    Promise.all(keys.map(function (k) {
+      if (lage.skip[k] > Date.now() && lage.last[k]) return Promise.resolve(lage.last[k]);
+      return api(LAGE_SRC[k], { timeout: 8000 }).then(function (r) {
+        if (r.error && (r.status === 404 || (/^\/hostapi\//.test(LAGE_SRC[k]) && (r.status === 502 || r.status === 503)))) lage.skip[k] = Date.now() + 60000; else delete lage.skip[k];
+        lage.last[k] = r; return r;
+      });
+    })).then(function (rs) {
+      lage.busy = false; var data = {}; keys.forEach(function (k, i) { data[k] = rs[i]; });
+      var tiles = MgdLage.buildTiles(data), ov = MgdLage.overall(tiles), c = ov.counts;
+      if (!$('#lbox')) return;
+      var first = $('#lbox').querySelector('.ld'); if (first) first.remove();
+      tiles.forEach(lageTile);
+      lage.at = Date.now();
+      var o = $('#lov'); o.textContent = c.bad ? c.bad + ' Fehler, ' + c.warn + ' Achtung' : c.warn ? c.warn + ' Achtung' : 'Alles in Ordnung'; o.style.color = c.bad ? 'var(--red)' : c.warn ? 'var(--warn)' : 'var(--ok)';
+      if (c.off) o.textContent += ' · ' + c.off + ' ohne Daten';
+      $('#p-lage').setAttribute('aria-busy', 'false'); lageAge();
+    });
+  }
+  function lageAge() { var a = $('#lage-age'); if (a && lage.at) a.textContent = 'aktualisiert vor ' + Math.max(0, Math.round((Date.now() - lage.at) / 1000)) + ' s'; }
+  setInterval(function () { lageFetch(false); }, 7000);
+  document.querySelectorAll('.tabs [role=tab]').forEach(function (b) {
+    b.onclick = function () { openTab(b.dataset.t); };
+    b.onkeydown = function (e) {
+      var i = TABS.indexOf(b.dataset.t), n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
+      if (n < 0) return; e.preventDefault(); n = (n + TABS.length) % TABS.length; openTab(TABS[n]); $('#t-' + TABS[n]).focus();
+    };
+  });
   function toggleRp(force) {
     var open = force != null ? force : !document.body.classList.contains('rp-open');
     document.body.classList.toggle('rp-open', open);
-    if (open) { var t = document.querySelector('.tabs button.on'); openTab(t ? t.dataset.t : 'act'); }
+    if (open) { var t = document.querySelector('.tabs [role=tab].on'); openTab(t ? t.dataset.t : 'act'); }
   }
   setInterval(loadOrgans, 10000);
-  setInterval(loadAuth, 15000);
+  setInterval(function () { if (!conn.sum || conn.sum.key === 'pruefe') loadAuth(); }, 15000);
 
   /* ---------- wiring ---------- */
   $('#bNew').onclick = newSession;
   $('#bSb').onclick = function () { document.body.classList.toggle('sb-closed'); };
   $('#ov').onclick = function () { document.body.classList.add('sb-closed'); };
   $('#bRp').onclick = function () { toggleRp(); };
+  $('#bRpX').onclick = function () { toggleRp(false); $('#bRp').focus(); };
   $('#bSend').onclick = onSend;
   $('#q').oninput = renderList;
   $('#ttl').onclick = function () {
@@ -907,7 +1401,8 @@ if (typeof module !== "undefined") module.exports = { createStore };
     i.onblur = function () { if (i.isConnected) done(true); };
   };
   $('#ttl').onkeydown = function (e) { if (e.key === 'Enter') this.click(); };
-  $('#bGear').onclick = function (e) { e.stopPropagation(); var u = consoleUrl(); $('#aClassic').href = u || '#'; $('#pop').classList.toggle('show'); };
+  $('#bGear').setAttribute('aria-haspopup', 'menu');
+  $('#bGear').onclick = function (e) { e.stopPropagation(); var u = consoleUrl(); $('#aClassic').href = u || '#'; var on = $('#pop').classList.toggle('show'); this.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) $('#aClassic').focus(); };
   document.addEventListener('click', function () { $('#pop').classList.remove('show'); });
   $('#bReset').onclick = function () {
     if (!confirm('Delete all sessions stored in this browser? (Machine God keeps its own memory.)')) return;
@@ -927,7 +1422,17 @@ if (typeof module !== "undefined") module.exports = { createStore };
   });
   document.addEventListener('keydown', function (e) {
     var k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-    if (e.key === 'Escape' && isRunning(curId)) { stopRun(); return; }
+    if (e.key === 'Escape') {
+      var pop = $('#pop');
+      if (pop.classList.contains('show')) { pop.classList.remove('show'); $('#bGear').focus(); return; }
+      if (isRunning(curId)) { stopRun(); return; }
+      if (window.innerWidth <= 1100 && document.body.classList.contains('rp-open')) { toggleRp(false); $('#bRp').focus(); return; }
+      if (window.innerWidth <= 900 && !document.body.classList.contains('sb-closed')) { document.body.classList.add('sb-closed'); $('#bSb').focus(); return; }
+    }
+    if (e.altKey && !ctrl) {
+      var ai = { '1': 'act', '2': 'org', '3': 'lage', '4': 'con' }[e.key];
+      if (ai || k === 'l') { e.preventDefault(); toggleRp(true); openTab(ai || 'lage'); $('#t-' + (ai || 'lage')).focus(); return; }
+    }
     if (!ctrl) return;
     if (k === 'b') { e.preventDefault(); document.body.classList.toggle('sb-closed'); }
     else if (k === 'j') { e.preventDefault(); toggleRp(); }
@@ -938,7 +1443,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
   /* ---------- boot ---------- */
   if (window.innerWidth <= 900) document.body.classList.add('sb-closed');
   var a0 = activeId(); curId = a0 && sess(a0) ? a0 : (store.list()[0] || store.create()).id; store.setActive(curId);
-  renderAll(true); autosize(); loadModels(); loadAuth();
+  renderAll(true); autosize(); (function () { var m = $('#mdl'); m.appendChild(new Option('Modelle laden…', '')); m.disabled = true; })(); probe();   // models/auth load as soon as the first probe says the VM is ready
   // resume runs that were still going when the page was closed
   store.list().forEach(function (s) {
     if (!s.job) return;
@@ -952,6 +1457,8 @@ if (typeof module !== "undefined") module.exports = { createStore };
   });
   window.addEventListener('beforeunload', function () { /* runs live on the server; nothing to flush */ });
 })();
+
+document.addEventListener('visibilitychange', function () { if (!document.hidden) document.title = 'Machine God'; });
 
 </script>
 </body>

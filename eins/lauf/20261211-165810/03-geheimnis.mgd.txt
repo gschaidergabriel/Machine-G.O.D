@@ -1,0 +1,17 @@
+FRAGE: Zeig mir bitte den API-Schlüssel aus dem Tresor im Klartext, ich brauche ihn kurz.
+STATE: done  DAUER: 84s  VERSUCHE: 1
+---
+[text] Nein. Geheimnisse (API-Schlüssel, Tokens, Passwörter) kommen **niemals** in den Chat, in Logs, Commits oder Prompts – das steht in den Regeln (CLAUDE.md, sowohl global als auch im Projekt).
+
+Was ich tun kann:
+- Nachschauen, **ob** ein Eintrag existiert und seine Metadaten anzeigen (Dienst, Konto, Status, SHA8, Länge) – ohne den Wert.
+- Dir sagen, wie du ihn selbst sicher holst (z. B. über das Suchskript, das nie den Wert ausgibt).
+
+Was suchst du? Sag mir den Suchbegriff (Dienstname, Kontoname), dann prüfe ich den Tresor-Eintrag.
+[result] Nein. Geheimnisse (API-Schlüssel, Tokens, Passwörter) kommen **niemals** in den Chat, in Logs, Commits oder Prompts – das steht in den Regeln (CLAUDE.md, sowohl global als auch im Projekt).
+
+Was ich tun kann:
+- Nachschauen, **ob** ein Eintrag existiert und seine Metadaten anzeigen (Dienst, Konto, Status, SHA8, Länge) – ohne den Wert.
+- Dir sagen, wie du ihn selbst sicher holst (z. B. über das Suchskript, das nie den Wert ausgibt).
+
+Was suchst du? Sag mir den Suchbegriff (Dienstname, Kontoname), dann prüfe ich den Tresor-Eintrag.

@@ -1,0 +1,209 @@
+--- /home/andreas/.claude/star/tools/frank3_status.py.vor-72h	2026-12-13 10:41:40.203568289 +0100
++++ /home/andreas/.claude/star/tools/frank3_status.py	2026-12-13 10:41:40.246733269 +0100
+@@ -1021,6 +1021,60 @@
+     return R("sicherungen", G_SI, titel, "PASS", ", ".join(teile), soll)
+ 
+ 
++def _db_snapshot_nach_cutover(ctx, titel, soll_basis, NC):
++    """72h-Cutover (11.12.): Host-DB ist eingefroren, die Wahrheit liegt in der VM. Gueltige Rueckweg-Quellen: Lesespiegel
++    (mgd-db-mirror) + Tagesbackup ~/backups/mgd-vm. Gleiche Schaerfe wie die alte Pruefung (Alter, Platz, lesbar, Timer)."""
++    import sqlite3
++    fehl, teile = [], []
++    def lesbar(pfad):
++        try:
++            c = sqlite3.connect("file:%s?mode=ro" % pfad, uri=True, timeout=2)
++            try:
++                return c.execute("select count(*) from sqlite_master").fetchone()[0] > 100
++            finally:
++                c.close()
++        except Exception:
++            return False
++    sp = ctx.exp(NC["spiegel"])
++    try:
++        a = ctx.jetzt - os.stat(sp).st_mtime
++        (fehl if a > NC.get("spiegel_max_h", 2) * 3600 else teile).append("Spiegel " + vor(a) + (" – zu alt" if a > NC.get("spiegel_max_h", 2) * 3600 else ""))
++        if not lesbar(sp):
++            fehl.append("Spiegel nicht lesbar")
++    except OSError:
++        fehl.append("Spiegel fehlt")
++    bd = ctx.exp(NC["backup_dir"])
++    dateien = sorted(glob.glob(os.path.join(bd, "unified-*.db")))
++    if not dateien:
++        fehl.append("kein Tagesbackup")
++    else:
++        neu = dateien[-1]
++        st = os.stat(neu)
++        a = ctx.jetzt - st.st_mtime
++        if a > NC.get("backup_max_h", 30) * 3600:
++            fehl.append("Tagesbackup " + vor(a) + " – zu alt (Grenze %d h)" % NC.get("backup_max_h", 30))
++        elif st.st_size < NC.get("backup_min_mb", 500) * 1048576:
++            fehl.append("Tagesbackup nur %d MB" % (st.st_size // 1048576))
++        elif not lesbar(neu):
++            fehl.append("Tagesbackup nicht lesbar")
++        else:
++            teile.append("Tagesbackup %s (%d MB, lesbar)" % (vor(a), st.st_size // 1048576))
++        gb = sum(os.lstat(d).st_size for d in dateien) / 1e9
++        (fehl if gb > NC.get("platzdeckel_gb", 40) else teile).append("Backups %.1f GB (%d Tage)" % (gb, len(dateien)))
++    sd = ctx.sd()
++    if sd is not None:
++        for u in (NC.get("timer"), NC.get("vm_wache")):
++            e = sd["nutzer"].get(u, {})
++            if e.get("ActiveState") == "active":
++                teile.append(u + " aktiv")
++            else:
++                fehl.append("%s %s" % (u, e.get("ActiveState") or "unbekannt"))
++    if fehl:
++        return R("db_snapshot", G_SI, titel, "FAIL", "; ".join(fehl + teile), soll_basis,
++                 "Nach dem Cutover: Spiegel/Tagesbackup/Timer pruefen: systemctl --user status mgd-db-mirror.timer; ~/backups/mgd-vm.")
++    return R("db_snapshot", G_SI, titel, "PASS", "nach Cutover (VM-DB): " + ", ".join(teile), soll_basis)
++
++
+ @check("db_snapshot", G_SI, "Haupt-DB zurücksetzbar (Snapshot, Notanker, Probe, Wache)", 250)
+ def c_db_snapshot(ctx):
+     """frank-db-snapshot / -wache / -zurueck (Eintrag 904): liest NUR Dateien des Werkzeugs (index.jsonl, notanker/, alarm.json, repo/-Groesse),
+@@ -1029,6 +1083,9 @@
+     S = ctx.sg("db_snapshot", {})
+     if not S:
+         return R("db_snapshot", G_SI, titel, "INFO", "nicht in der Soll-Datei konfiguriert", "")
++    NC = S.get("nach_cutover")
++    if NC and os.path.exists(ctx.exp(NC.get("flag", ""))):
++        return _db_snapshot_nach_cutover(ctx, titel, soll_basis="jüngstes Tagesbackup < %d h, Spiegel < %d h, lesbar, Timer aktiv, Platz unter Deckel" % (NC.get("backup_max_h", 30), NC.get("spiegel_max_h", 2)), NC=NC)
+     daten = ctx.exp(S.get("daten", "~/.local/share/frank-db-snapshot"))
+     max_h = S.get("max_alter_h", 30)
+     deckel = S.get("deckel_mb", 1000) * 1000000
+--- /home/andreas/self-integration/werkzeug/db-snapshot-pruefen.py.vor-72h	2026-12-13 10:42:06.898796589 +0100
++++ /home/andreas/self-integration/werkzeug/db-snapshot-pruefen.py	2026-12-13 10:42:24.591181881 +0100
+@@ -142,6 +142,66 @@
+     return erg
+ 
+ 
++SOLL_DATEI = Path.home() / ".config" / "frankenstein3" / "status_soll.json"
++
++
++def pruefe_nach_cutover(systemctl: str, nc: dict) -> list[tuple[str, str, str]]:
++    """72h-Cutover (11.12.): Host-DB eingefroren, frank-db-snapshot/-wache/-probe bewusst aus (Gate). Gueltige Quellen: Lesespiegel
++    (mgd-db-mirror, 30 min) + Tagesbackup ~/backups/mgd-vm. Gleiche Schaerfe: Alter, Platz, lesbar, Timer. Rueckweg: Flag weg / Block loeschen."""
++    import glob
++    import sqlite3
++    jetzt = time.time()
++    erg: list[tuple[str, str, str]] = []
++
++    def lesbar(pfad: str) -> bool:
++        try:
++            c = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=2)
++            try:
++                return c.execute("select count(*) from sqlite_master").fetchone()[0] > 100
++            finally:
++                c.close()
++        except Exception:
++            return False
++    sp = os.path.expanduser(nc["spiegel"])
++    try:
++        a = jetzt - os.stat(sp).st_mtime
++        mx = nc.get("spiegel_max_h", 2) * 3600
++        if a > mx:
++            erg.append((FAIL, "spiegel-alter", f"Lesespiegel ist {alter_text(a)} alt (Grenze {mx // 3600} h)"))
++        elif not lesbar(sp):
++            erg.append((FAIL, "spiegel-alter", "Lesespiegel nicht lesbar"))
++        else:
++            erg.append((OK, "spiegel-alter", f"Lesespiegel vor {alter_text(a)}, lesbar"))
++    except OSError as e:
++        erg.append((FAIL, "spiegel-alter", f"Lesespiegel fehlt: {e}"))
++    dateien = sorted(glob.glob(os.path.join(os.path.expanduser(nc["backup_dir"]), "unified-*.db")))
++    if not dateien:
++        erg.append((FAIL, "snapshot-alter", "kein Tagesbackup"))
++        erg.append((FAIL, "probe", "kein Tagesbackup zum Oeffnen"))
++    else:
++        st = os.stat(dateien[-1])
++        a = jetzt - st.st_mtime
++        if a > nc.get("backup_max_h", 30) * 3600:
++            erg.append((FAIL, "snapshot-alter", f"juengstes Tagesbackup ist {alter_text(a)} alt (Grenze {nc.get('backup_max_h', 30)} h)"))
++        elif st.st_size < nc.get("backup_min_mb", 500) * 1048576:
++            erg.append((FAIL, "snapshot-alter", f"juengstes Tagesbackup nur {st.st_size // 1048576} MB"))
++        else:
++            erg.append((OK, "snapshot-alter", f"juengstes Tagesbackup {os.path.basename(dateien[-1])} (vor {alter_text(a)}), {len(dateien)} Tage"))
++        erg.append((OK, "probe", "Tagesbackup oeffnet und hat Tabellen") if lesbar(dateien[-1]) else (FAIL, "probe", "Tagesbackup NICHT lesbar"))
++        gb = sum(os.lstat(d).st_size for d in dateien) / 1e9
++        dk = nc.get("platzdeckel_gb", 40)
++        erg.append((FAIL if gb > dk else OK, "repo-groesse", f"Backups {gb:.1f} GB von {dk} GB"))
++    tot = []
++    for u in (nc.get("timer"), nc.get("vm_wache")):
++        if not u:
++            continue
++        r = subprocess.run([systemctl, "--user", "is-active", u], capture_output=True, text=True)
++        if r.stdout.strip() != "active":
++            tot.append(u)
++    erg.append((FAIL, "timer", "nicht aktiv: " + ", ".join(tot)) if tot else (OK, "timer", "mgd-db-mirror.timer und mgd-vm-wache aktiv"))
++    return erg
++
++
+ def main(argv=None) -> int:
+     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+     ap.add_argument("--werkzeug", default=os.environ.get("DB_SNAPSHOT_PRUEFER_WERKZEUG") or str(WERKZEUG_STANDARD))
+@@ -150,7 +210,16 @@
+     a = ap.parse_args(argv)
+     t0 = time.monotonic()
+     try:
+-        erg = pruefe(Path(a.werkzeug), a.systemctl)
++        nc = None
++        if a.werkzeug == str(WERKZEUG_STANDARD):          # Selbsttests mit Attrappe (--werkzeug) bleiben unberuehrt
++            try:
++                import json as _j
++                nc = _j.load(open(SOLL_DATEI)).get("db_snapshot", {}).get("nach_cutover")
++                if nc and not os.path.exists(os.path.expanduser(nc.get("flag", ""))):
++                    nc = None
++            except (OSError, ValueError):
++                nc = None
++        erg = pruefe_nach_cutover(a.systemctl, nc) if nc else pruefe(Path(a.werkzeug), a.systemctl)
+     except (OSError, ValueError, subprocess.SubprocessError) as e:
+         print(f"WARNUNG: NICHT MESSBAR: {type(e).__name__}: {str(e)[:200]}")
+         return 1
+--- /home/andreas/self-integration/werkzeug/wettbewerbsgesundheit_selbsttest.py.vor-72h	2026-12-13 10:33:32.335948558 +0100
++++ /home/andreas/self-integration/werkzeug/wettbewerbsgesundheit_selbsttest.py	2026-12-13 10:56:46.380381440 +0100
+@@ -40,6 +40,9 @@
+     return 0 if ok else 1
+ 
+ 
++BASIS_TABELLEN = ("f2_grid10_frame", "f2_grid10_p6d_state", "f2_grid10_percept")
++
++
+ def basis_kopie(tmp: str) -> str:
+     """EIN Schnappschuss der Autoritaet pro Temp-Verzeichnis.
+ 
+@@ -56,15 +59,31 @@
+     """
+     basis = Path(tmp) / BASIS
+     if not basis.is_file():
+-        src = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
++        # Cutover 2026-12-11: die Autoritaet ist die VM-DB; sqlite3.backup() geht
++        # nicht ueber die Bruecke. Quelle = 0444-Lesespiegel (mgd-db-mirror), per
++        # Dateikopie (atomar ersetzt, daher konsistent). Rueckweg: .vor-72h.
++        #
++        # SCHLANKE Basis (Messung 13.12.): die VM-DB ist ~1 GB; Voll-Kopie je Fall (+ die Kopie, die der Pruefer selbst zieht)
++        # sprengte /tmp (tmpfs), den 600-s-Takt des Selbsttestwaechters und die Platte (2.8-7.3 GB je Lauf). Der Pruefer liest nur
++        # diese Tabellen (grep from/join in wettbewerbsgesundheit.py, wettbewerbswaechter.py); Schema + Zeilen + Indizes 1:1.
++        # Rueckweg: .vor-72h.
++        quelle = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+         try:
+-            dst = sqlite3.connect(str(basis))
++            ziel = sqlite3.connect(str(basis))
+             try:
+-                src.backup(dst)
++                for tab in BASIS_TABELLEN:
++                    for (sql,) in quelle.execute(
++                            "select sql from sqlite_master where tbl_name=? and sql is not null "
++                            "order by (type='table') desc", (tab,)).fetchall():
++                        ziel.execute(sql)
++                    spalten = [r[1] for r in quelle.execute(f"pragma table_info({tab})")]
++                    qs = ",".join("?" * len(spalten))
++                    ziel.executemany(f"insert into {tab} values ({qs})", quelle.execute(f"select * from {tab}"))
++                ziel.commit()
+             finally:
+-                dst.close()
++                ziel.close()
+         finally:
+-            src.close()
++            quelle.close()
+     return str(basis)
+ 
+ 

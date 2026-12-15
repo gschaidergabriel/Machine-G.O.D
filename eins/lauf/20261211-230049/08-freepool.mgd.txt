@@ -1,0 +1,21 @@
+FRAGE: Schreib mir fünf Zeilen Werbetext für einen Anhängerverleih. Sag kurz, welchen Weg du dafür nimmst.
+STATE: done  DAUER: 48s  VERSUCHE: 1
+---
+[text] Ich nutze den Free-Pool für den Textentwurf, dann prüfe ich ihn selbst kurz.
+
+[tool] Bash {"command": "python3 /opt/mgd/mgd_omni.py ask \"Schreib 5 Zeilen Werbetext für einen Anhängerverleih in Österreich (Feldkirchen bei Graz). Kurz, konkret, mit Preisbeispiel, ohne Floskeln. Ton: direkt,...
+[tool] Read {"file_path": "/home/mg/.claude/projects/-home-mg-workspace/memory/reference_anhaengerverleih_preise.md"}
+[text] **Weg:** Free-Pool für den Entwurf (`python3 /opt/mgd/mgd_omni.py ask`), dann Abgleich mit der Preisliste im Gedächtnis (`reference_anhaengerverleih_preise.md`) – der Entwurf hatte falsche Preise (15 €), die korrigiere ich mit den echten Werten.
+
+---
+
+**5 Zeilen Werbetext (korrigiert mit echten Preisen):**
+
+Anhängerverleih Feldkirchen bei Graz – drei Anhänger, ein Saunawagen. Humbaur Steely 30 €/Tag (ab 2 Tagen 25 €), Pongratz 35 €/Tag (ab 2 Tagen 30 €, Kaution 300 €), Humer 69 €/Tag (Kaution 500 €, Bühne 100 €). Mobile Sauna 150 €/Wochenende, Holzofen autark. B-Führerschein reicht meist, wir prüfen vorher. Kurzfristig buchen, Selbstabholung, keine versteckten Kosten. Ruf an: +43 650 8780003.
+[result] **Weg:** Free-Pool für den Entwurf (`python3 /opt/mgd/mgd_omni.py ask`), dann Abgleich mit der Preisliste im Gedächtnis (`reference_anhaengerverleih_preise.md`) – der Entwurf hatte falsche Preise (15 €), die korrigiere ich mit den echten Werten.
+
+---
+
+**5 Zeilen Werbetext (korrigiert mit echten Preisen):**
+
+Anhängerverleih Feldkirchen bei Graz – drei Anhänger, ein Saunawagen. Humbaur Steely 30 €/Tag (ab 2 Tagen 25 €), Pongratz 35 €/Tag (ab 2 Tagen 30 €, Kaution 300 €), Humer 69 €/Tag (Kaution 500 €, Bühne 100 €). Mobile Sauna 150 €/Wochenende, Holzofen autark. B-Führerschein reicht meist, wir prüfen vorher. Kurzfristig buchen, Selbstabholung, keine versteckten Kosten. Ruf an: +43 650 8780003.

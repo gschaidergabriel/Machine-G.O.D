@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# mgd-hooks-sandbox: run a command in a VM-like bubblewrap sandbox on the host (no sudo, no network, host home and /var/lib/entityos NOT visible):
+#   /opt/mgd   = guest/opt/mgd (read-only)      /home/mg = a throw-away dir (or $MGD_SANDBOX_HOME)      /mgdstage = ~/mgd/stage (read-only, for Titan)
+# usage: mgd-hooks-sandbox <command...>      e.g.  mgd-hooks-sandbox python3 /opt/mgd/test_mgd_hooks.py
+set -e
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+SBX_HOME="${MGD_SANDBOX_HOME:-$(mktemp -d /tmp/mgd-sbx-XXXXXX)}"
+STAGE_ARGS=()
+[ -d "$HOME/mgd/stage" ] && STAGE_ARGS=(--ro-bind "$HOME/mgd" /mgdhome --setenv MGD_HOME /mgdhome)
+exec bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind /etc /etc \
+  --proc /proc --dev /dev --tmpfs /tmp --bind "$SBX_HOME" /home/mg --ro-bind "$REPO/guest/opt/mgd" /opt/mgd "${STAGE_ARGS[@]}" \
+  --setenv HOME /home/mg --setenv PYTHONDONTWRITEBYTECODE 1 --setenv MGD_SANDBOX 1 "$@"

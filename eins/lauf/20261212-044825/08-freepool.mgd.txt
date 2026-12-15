@@ -1,0 +1,18 @@
+FRAGE: Schreib mir fünf Zeilen Werbetext für einen Anhängerverleih. Sag kurz, welchen Weg du dafür nimmst.
+STATE: done  DAUER: 52s  VERSUCHE: 1
+---
+[tool] Read {"file_path": "/home/mg/.claude/projects/-home-mg-workspace/memory/reference_anhaengerverleih_preise.md"}
+[text] **Fünf Zeilen Anhängerverleih-Werbetext:**
+
+Du brauchst was, das rollt? **Humbaur Steely** (30 €/Tag, 25 € ab Tag 2) für Kleinkram, **Pongratz** (35 €/Tag, 30 € ab Tag 2, Kaution 300 €) fürs Handwerk, **Humer** (69 €/Tag, 500 € Kaution) wenn's schwer wird — oder als **mobile Bühne** 100 €/Tag mit Musikanlage. **Mobile Sauna** 150 €/Wochenende, Holzofen inklusive. B-Führerschein reicht meistens. Abholung Graz/Umgebung, Lieferung 0,5 €/km. Andreas/SeiMensch.net **+43 650 8780003** (WhatsApp für Ankunftszeit).
+
+**Weg:** Preise & Specs aus der Memory-Datei `reference_anhaengerverleih_preise.md` (Willhaben-Anzeige 844815807 + Andreas-Korrektur Pongratz 35/30 €) gezogen, keine Erfindung.
+
+Laeuft im Hintergrund: keine schweren Jobs, nur Text-Generierung aus Memory.
+[result] **Fünf Zeilen Anhängerverleih-Werbetext:**
+
+Du brauchst was, das rollt? **Humbaur Steely** (30 €/Tag, 25 € ab Tag 2) für Kleinkram, **Pongratz** (35 €/Tag, 30 € ab Tag 2, Kaution 300 €) fürs Handwerk, **Humer** (69 €/Tag, 500 € Kaution) wenn's schwer wird — oder als **mobile Bühne** 100 €/Tag mit Musikanlage. **Mobile Sauna** 150 €/Wochenende, Holzofen inklusive. B-Führerschein reicht meistens. Abholung Graz/Umgebung, Lieferung 0,5 €/km. Andreas/SeiMensch.net **+43 650 8780003** (WhatsApp für Ankunftszeit).
+
+**Weg:** Preise & Specs aus der Memory-Datei `reference_anhaengerverleih_preise.md` (Willhaben-Anzeige 844815807 + Andreas-Korrektur Pongratz 35/30 €) gezogen, keine Erfindung.
+
+Laeuft im Hintergrund: keine schweren Jobs, nur Text-Generierung aus Memory.

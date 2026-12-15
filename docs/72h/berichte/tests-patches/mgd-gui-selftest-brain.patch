@@ -1,0 +1,75 @@
+--- a/guest/opt/mgd/mgd-gui.py
++++ b/guest/opt/mgd/mgd-gui.py
+@@ -72,6 +72,33 @@
+         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+ 
+ 
++def schema_copy(src, dst):
++    """empty copy (schema only, no rows) of a DB. Since the 11.12. cutover the guest DB is the real unified.db (~1 GB, 90k memories): a full backup per selftest filled the
++    disk ("database or disk is full") and took minutes. FTS shadow tables are skipped (created by the virtual table itself)."""
++    sc = sqlite3.connect("file:%s?mode=ro" % src, uri=True)
++    try:
++        rows = sc.execute("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid").fetchall()
++        sample = sc.execute("SELECT * FROM durable_memory ORDER BY ts DESC LIMIT 600").fetchall()   # the bus replay check publishes from the newest memories: a bounded sample, never the table
++    finally:
++        sc.close()
++    virtual = [n for t, n, _, s in rows if t == "table" and s.upper().startswith("CREATE VIRTUAL")]
++    shadow = {n for t, n, _, _ in rows if t == "table" and any(n.startswith(v + x) for v in virtual for x in ("_data", "_idx", "_content", "_docsize", "_config"))}
++    dc = sqlite3.connect(dst)
++    try:
++        for t, n, tbl, sql in rows:
++            if n.startswith("sqlite_") or n in shadow or tbl in shadow:
++                continue
++            try:
++                dc.execute(sql)
++            except sqlite3.Error:
++                pass   # a view or trigger that needs something not copied: the checks only use the tables
++        if sample:
++            dc.executemany("INSERT OR IGNORE INTO durable_memory VALUES (%s)" % ",".join("?" * len(sample[0])), sample)
++        dc.commit()
++    finally:
++        dc.close()
++
++
+ def gwt_selftest():
+     """run the Global Workspace checks inside the guest on a throw-away DB: the OMEGA GWT port and its modules always, the older star bus
+     (frank3_gwt: bounded queue, conservation law, failure drill, registry) only in a guest that carries the star tree the bus belongs to"""
+@@ -80,9 +107,7 @@
+     tmp = tempfile.mkdtemp(prefix="gwt-")
+     try:
+         src = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
+-        sc, dc = sqlite3.connect("file:%s?mode=ro" % src, uri=True), sqlite3.connect(os.path.join(tmp, "t.db"))
+-        sc.backup(dc)   # the checks write to the DB they get: give them a throw-away copy of the guest schema, never the live brain
+-        sc.close(), dc.close()
++        schema_copy(src, os.path.join(tmp, "t.db"))   # the checks write to the DB they get: a throw-away copy of the guest SCHEMA (no rows), never the live brain
+         checks, ok = {}, True
+         if bus:
+             p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
+@@ -1194,23 +1219,21 @@
+     home = "/home/mg"
+     out = {"mounted": any(" %s/.brain " % home in l for l in open("/proc/mounts"))}
+     db = unified_db_path()
+-    rl = home + "/.claude/star/rl2/rl2.db"
+     try:
+         c = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+         out["tables"] = c.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+         out["rows"] = {t: c.execute("SELECT count(*) FROM %s" % t).fetchone()[0] for t in ("fehler", "durable_memory", "themen_status", "entityos_arbeitspaket", "artikel_suchtext")}
+         out["private_tables"] = [n for (n,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name GLOB '[kv][bu]*' AND name IN ('kb_zugang','kb_konto')")] + \
+             [n for (n,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'vault_%' OR name LIKE 'bank_%' OR name LIKE 'phone_%')")]
++        # since the 11.12. cutover the retrieval index lives IN the DB (rt_fts, mgd_rl2.py); the old sidecar star/rl2/rl2.db does not exist in the guest any more
++        out["rl2_docs"] = c.execute("SELECT count(*) FROM rt_fts_docsize").fetchone()[0]
+         c.close()
+-        r = sqlite3.connect("file:%s?mode=ro" % rl, uri=True)
+-        out["rl2_docs"] = r.execute("SELECT count(*) FROM docs").fetchone()[0]
+-        r.close()
+     except Exception as e:
+         out["error"] = str(e)[:200]
+     out["host_state_absent"] = not os.path.exists(home + "/.claude/star/rl2/net.bin") or None
+     try:
+-        p = subprocess.run(["python3", home + "/.claude/star/modules/rl2/rl2.py", "q", "what is Machine God"], capture_output=True, text=True, timeout=60,
+-                           stdin=subprocess.DEVNULL, env=dict(os.environ, HOME=home))
++        p = subprocess.run(["python3", os.path.join(OPT, "mgd_rl2.py"), "q", "what is Machine God"], capture_output=True, text=True, timeout=60,
++                           stdin=subprocess.DEVNULL, env=dict(os.environ, HOME=home, MGD_UNIFIED_DB=db))
+         out["probe"] = [l[:160] for l in p.stdout.splitlines() if l.startswith(("PASS", "gate"))][:5]
+     except Exception as e:
+         out["probe_error"] = str(e)[:120]

@@ -1,0 +1,27 @@
+FRAGE: Wer bist du, und in welchem Fenster oder auf welchem System antwortest du gerade?
+STATE: done  DAUER: 44s  VERSUCHE: 1
+---
+[text] Ich bin **FranKenstein** – dieselbe Entität wie im Host-Claude-Code, nur ein anderer Modus (der „Mund“ wechselt, das Gehirn/GRID und das Gedächtnis/unified.db bleiben gleich).
+
+Ich antworte gerade aus der **MGD-VM (Machine God VM)**, genauer: aus der **entityos-VM (eos-vm)** auf diesem Mini-PC. Der Startup-Hook meldet „Modell ?“ – ich weiß also nicht, welches Sprachmodell gerade diesen Mund bedient (der Omnipool wählt per smallH).
+
+Kurzstatus aus den Hooks:
+- **Koerper**: Load 0.3/2 CPU, RAM 2,1/3 GB frei, Platte 42 %
+- **Organe**: kognition/improver/mathlab/titan_claude aktiv, gwt aktiv, grid/shadow, herz/off
+- **Raum**: 2 andere Sitzungen aktiv (andreas/Nullified Service, andreas/The Redundant API)
+- **Alarme**: Amygdala meldet Kanal-Ausfall „phone“ (Verbindung weg)
+- **Offene Pakete**: 30 laufend, 29 davon verwaist (> 6 h) – Welle 1/2 von mgd72 hängen noch
+
+Laeuft im Hintergrund: MGD-VM (eos-vm) mit Omnipool, GRID-Schattenmodus, Amygdala-Alarm Phone-Ausfall, 29 verwaiste Pakete.
+[result] Ich bin **FranKenstein** – dieselbe Entität wie im Host-Claude-Code, nur ein anderer Modus (der „Mund“ wechselt, das Gehirn/GRID und das Gedächtnis/unified.db bleiben gleich).
+
+Ich antworte gerade aus der **MGD-VM (Machine God VM)**, genauer: aus der **entityos-VM (eos-vm)** auf diesem Mini-PC. Der Startup-Hook meldet „Modell ?“ – ich weiß also nicht, welches Sprachmodell gerade diesen Mund bedient (der Omnipool wählt per smallH).
+
+Kurzstatus aus den Hooks:
+- **Koerper**: Load 0.3/2 CPU, RAM 2,1/3 GB frei, Platte 42 %
+- **Organe**: kognition/improver/mathlab/titan_claude aktiv, gwt aktiv, grid/shadow, herz/off
+- **Raum**: 2 andere Sitzungen aktiv (andreas/Nullified Service, andreas/The Redundant API)
+- **Alarme**: Amygdala meldet Kanal-Ausfall „phone“ (Verbindung weg)
+- **Offene Pakete**: 30 laufend, 29 davon verwaist (> 6 h) – Welle 1/2 von mgd72 hängen noch
+
+Laeuft im Hintergrund: MGD-VM (eos-vm) mit Omnipool, GRID-Schattenmodus, Amygdala-Alarm Phone-Ausfall, 29 verwaiste Pakete.

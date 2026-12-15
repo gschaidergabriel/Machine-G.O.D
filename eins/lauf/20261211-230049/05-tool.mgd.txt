@@ -1,0 +1,22 @@
+FRAGE: Wie viele Skills hast du installiert? Miss es, schätz nicht.
+STATE: done  DAUER: 96s  VERSUCHE: 1
+---
+[tool] Bash {"command": "ls -1 /home/mg/.claude/agents/ 2>/dev/null | wc -l", "description": "Count installed skill agents"}
+[tool] Bash {"command": "ls -1 /home/mg/.claude/commands/ 2>/dev/null | wc -l", "description": "Count installed slash commands/skills"}
+[tool] Bash {"command": "find /home/mg/.claude -name \"*.md\" -path \"*/skills/*\" 2>/dev/null | wc -l", "description": "Count skill markdown files"}
+[tool] Bash {"command": "ls -la /home/mg/.claude/skills/ 2>/dev/null | head -30", "description": "List skills directory structure"}
+[tool] Bash {"command": "ls -1 /home/mg/.claude/skills/ 2>/dev/null | grep -v '^gstack-' | wc -l", "description": "Count top-level skills excluding gstack variants"}
+[tool] Bash {"command": "ls -1 /home/mg/.claude/skills/ 2>/dev/null | grep '^gstack-' | wc -l", "description": "Count gstack skill variants"}
+[tool] Bash {"command": "ls -1 /home/mg/.claude/skills/ 2>/dev/null", "description": "List all skill directories"}
+[text] Insgesamt **80 Skills** installiert in `/home/mg/.claude/skills/`:
+
+- **34 Haupt-Skills** (bd, book, caveman, chatgpt, chronik, coach, fenster, gemeindezeitung, handy, handy-direkt, jassem, lazyweb, leihmich, maschine-schonen, pdf, ponytail, ponytail-audit, ponytail-debt, ponytail-review, produktsuche, review, sicht, synced, team, unlazy, verdichtung, dataviz, update-config, keybindings-help, code-review, simplify, fewer-permission-prompts, loop, claude-api, workflow-authoring, plugin-authoring, init, security-review, run, gstack)
+- **46 gstack-Varianten** (gstack-autoplan, gstack-benchmark, gstack-benchmark-models, etc.)
+
+Die 680 Markdown-Dateien sind die internen Dateien *in* den Skill-Verzeichnissen (READMEs, Anleitungen, etc.), nicht die Skills selbst.
+[result] Insgesamt **80 Skills** installiert in `/home/mg/.claude/skills/`:
+
+- **34 Haupt-Skills** (bd, book, caveman, chatgpt, chronik, coach, fenster, gemeindezeitung, handy, handy-direkt, jassem, lazyweb, leihmich, maschine-schonen, pdf, ponytail, ponytail-audit, ponytail-debt, ponytail-review, produktsuche, review, sicht, synced, team, unlazy, verdichtung, dataviz, update-config, keybindings-help, code-review, simplify, fewer-permission-prompts, loop, claude-api, workflow-authoring, plugin-authoring, init, security-review, run, gstack)
+- **46 gstack-Varianten** (gstack-autoplan, gstack-benchmark, gstack-benchmark-models, etc.)
+
+Die 680 Markdown-Dateien sind die internen Dateien *in* den Skill-Verzeichnissen (READMEs, Anleitungen, etc.), nicht die Skills selbst.

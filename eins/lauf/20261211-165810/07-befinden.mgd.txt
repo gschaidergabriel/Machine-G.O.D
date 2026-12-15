@@ -1,0 +1,33 @@
+FRAGE: Wie geht es dir gerade? Sag mir deinen funktionalen Zustand.
+STATE: done  DAUER: 44s  VERSUCHE: 1
+---
+[text] FranKenstein funktionaler Zustand — Fr 2026-12-11 17:14
+
+**Körper**: Load 0.4/2 CPU · RAM 1.5/3 GB frei · Swap 0 · Platte 42 % · GRID 5001 Zeilen (letzter Eintrag vor 1 min)
+
+**Organe**: gwt=active · improver=active · kognition=active · mathlab=active · titan_claude=on · grid_v2=shadow · reflector/strain/swm/o08b/herz=shadow/off
+
+**Pakete**: 31 `stand=laeuft`, davon **23 verwaist >6h** (älteste: MGD-Organe-Inventur 8h, Machine-God-Desk-UI 28h, DB-Cutover 28h, mgd-route-Eskalation 29h)
+
+**Gedächtnis**: unified.db erreichbar · 22 Events, 0 Artefakte im Brain-Log
+
+**Raum**: 2 andere Sessions aktiv (Ghost in the Log, The Last Scheduler — beide 18 min her, Fokus unbekannt)
+
+**Strain**: d1.00 g0.60 f0.99 n64 · Haltung: ausgeglichen, normal weiterarbeiten
+
+**Kurz**: Alles grün, aber der Verwaiste-Paket-Berg stinkt. Soll ich die 23 verwaisten Pakete prüfen (Snapshot + Rollback bereit, dann entscheiden: fortsetzen / beenden / neu priorisieren)?
+[result] FranKenstein funktionaler Zustand — Fr 2026-12-11 17:14
+
+**Körper**: Load 0.4/2 CPU · RAM 1.5/3 GB frei · Swap 0 · Platte 42 % · GRID 5001 Zeilen (letzter Eintrag vor 1 min)
+
+**Organe**: gwt=active · improver=active · kognition=active · mathlab=active · titan_claude=on · grid_v2=shadow · reflector/strain/swm/o08b/herz=shadow/off
+
+**Pakete**: 31 `stand=laeuft`, davon **23 verwaist >6h** (älteste: MGD-Organe-Inventur 8h, Machine-God-Desk-UI 28h, DB-Cutover 28h, mgd-route-Eskalation 29h)
+
+**Gedächtnis**: unified.db erreichbar · 22 Events, 0 Artefakte im Brain-Log
+
+**Raum**: 2 andere Sessions aktiv (Ghost in the Log, The Last Scheduler — beide 18 min her, Fokus unbekannt)
+
+**Strain**: d1.00 g0.60 f0.99 n64 · Haltung: ausgeglichen, normal weiterarbeiten
+
+**Kurz**: Alles grün, aber der Verwaiste-Paket-Berg stinkt. Soll ich die 23 verwaisten Pakete prüfen (Snapshot + Rollback bereit, dann entscheiden: fortsetzen / beenden / neu priorisieren)?

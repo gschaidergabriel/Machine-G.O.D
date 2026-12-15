@@ -1,0 +1,18 @@
+FRAGE: Wie viele Skills hast du installiert? Miss es, schätz nicht.
+STATE: done  DAUER: 60s  VERSUCHE: 1
+---
+[text] Ich zähle nach, nicht rate. Lass mich die Skills-Verzeichnisstruktur prüfen.
+
+[tool] Bash {"command": "find /home/mg/.claude/skills -maxdepth 1 -type d | wc -l", "description": "Count skill directories in .claude/skills"}
+[tool] Bash {"command": "ls -1 /home/mg/.claude/skills/ | wc -l && ls -1 /home/mg/workspace/.claude/skills/ 2>/dev/null | wc -l", "description": "Count skills in user and project directories"}
+[tool] Bash {"command": "ls -1 /home/mg/.claude/skills/", "description": "List all installed skills"}
+[text] **80 Skills** installiert in `~/.claude/skills/` (Projekt-Verzeichnis hat keine eigenen).
+
+Die Liste oben ist vollständig — jeder Ordnername ist ein aufrufbarer Skill (z. B. `bd`, `book`, `coach`, `produktsuche`, `ponytail`, `team`, `unlazy`, `gstack-*`-Familie mit 34 Varianten, …).
+
+Laeuft im Hintergrund: mgd72 Welle 2 vorbereiten (seit 2.0 h) | mgd72 Welle 1 vorbereiten: Image-Kopie, Probe, Daten-Carry (Aufsicht tauscht) (seit 7.2 h) | t (seit 11.7 h) | mgd72 Alle Tests grün/Reds beheben + Cutover-Nacharbeit (Paket G/H) (seit 11.9 h) | Relay (Rechner-zu-Rechner) (seit 11 min) | Statusdienst (seit 11 min) | DB-Dienst (seit 11 min) | Oberflaeche/Chat (mgd-gui) (seit 11 min) | Immunsystem (seit 11 min) | Kamera-Zubringer (seit 11 min)
+[result] **80 Skills** installiert in `~/.claude/skills/` (Projekt-Verzeichnis hat keine eigenen).
+
+Die Liste oben ist vollständig — jeder Ordnername ist ein aufrufbarer Skill (z. B. `bd`, `book`, `coach`, `produktsuche`, `ponytail`, `team`, `unlazy`, `gstack-*`-Familie mit 34 Varianten, …).
+
+Laeuft im Hintergrund: mgd72 Welle 2 vorbereiten (seit 2.0 h) | mgd72 Welle 1 vorbereiten: Image-Kopie, Probe, Daten-Carry (Aufsicht tauscht) (seit 7.2 h) | t (seit 11.7 h) | mgd72 Alle Tests grün/Reds beheben + Cutover-Nacharbeit (Paket G/H) (seit 11.9 h) | Relay (Rechner-zu-Rechner) (seit 11 min) | Statusdienst (seit 11 min) | DB-Dienst (seit 11 min) | Oberflaeche/Chat (mgd-gui) (seit 11 min) | Immunsystem (seit 11 min) | Kamera-Zubringer (seit 11 min)

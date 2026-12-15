@@ -1,0 +1,5 @@
+LOOP3 patches (Stand 2026-12-12). Thalamus-Code (mgd_thalamus_gate.py, mgd_okulus_thalamus.py) wurde NUR gelesen.
+Kein Thalamus-Patch noetig: alle vier Thalamus-Kandidaten (H28 NULL, H29 HARM, H30 HARM, H31 HARM) bestehen die Schwelle nicht, siehe LOOP.md Tabelle LOOP3.
+H30-Beobachtung fuer THAL2 (kein Patch): mit echtem dt (1/30/60/600 s) und unkorrelierten Stichproben steigt die Ambient-Relay-Rate bei dt=1 s auf 7.5 % (Baseline 0.2 %), weil der Baseline-EMA (tau 900 s) bei dt=1 s ~900 Schritte zur Konvergenz braucht und vom Erstwert abhaengt. Der Live-Thalamus rechnet schon mit echtem dt (`jetzt`); Kaltstart bei kurzen Intervallen bleibt ein Risiko. Prueffrage: Baseline-Start (erster Wert) bei dt < 5 s mit Anlaufphase absichern.
+PASS-Patchdateien (Parameter-Overlays fuer EEA, Aufsicht entscheidet): H27-*.json (eea_pc), H22-*.json (eea_replay). Wirkung erst nach `mgd_loop.py apply ID` und nur, wenn das EEA-Organ das Overlay liest (schon in LOOP2 angebunden).
+MANIFEST.add: 6 Zeilen (ersetzen die LOOP2-Zeilen derselben Zielpfade).

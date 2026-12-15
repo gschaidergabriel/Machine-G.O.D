@@ -1,0 +1,399 @@
+{
+ "version": 1,
+ "hypothesen": [
+  {
+   "id": "H01",
+   "bio_prinzip": "Habituation (Rankin 2009): staerkere Adaptation erlaubt niedrigere Relay-Schwelle",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "Kanal sicht_neu: relay_z 3.0->2.5, h_max 0.9->0.95, tau_attack 120->60",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "cfg": {
+     "relay_z": 2.5,
+     "h_max": 0.95,
+     "tau_attack": 60
+    }
+   },
+   "quelle_url": "https://doi.org/10.1016/j.nlm.2008.09.012",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 1,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "Ziel: mehr Ereignis-Recall bei gleichem Ambient-Relay"
+  },
+  {
+   "id": "H02",
+   "bio_prinzip": "Habituation: langsame Erholung (spontaneous recovery) / stimulusspezifisch",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "Kanal sicht_neu: tau_release 600->1800",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "cfg": {
+     "tau_release": 1800
+    }
+   },
+   "quelle_url": "https://doi.org/10.1016/j.nlm.2008.09.012",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 2,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  },
+  {
+   "id": "H03",
+   "bio_prinzip": "Predictive Coding (Rao & Ballard 1999): Kanal sieht nur den Vorhersagefehler zu einem periodischen Vorhersagewert",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "sicht_neu: Residuum zur per-Phase-Vorhersage (Periode per Autokorrelation), seas_a 0.5",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "mode": "seasonal"
+   },
+   "quelle_url": "https://doi.org/10.1038/4580",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 3,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "Kandidat benoetigt Code (kein reiner Parameter); Schatten in mgd_loop_bench"
+  },
+  {
+   "id": "H04",
+   "bio_prinzip": "Predictive Coding + Praezisionsgewicht (Feldman & Friston 2010): kleinere mad_floor = hoehere Praezision",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "sicht_neu: mad_floor 0.04->0.02",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "cfg": {
+     "mad_floor": 0.02
+    }
+   },
+   "quelle_url": "https://doi.org/10.3389/fnhum.2010.00215",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 4,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  },
+  {
+   "id": "H05",
+   "bio_prinzip": "Synaptische Skalierung (Turrigiano 2008): Summe der Gewichte je Wort ueber Kandidaten bleibt <= Ziel",
+   "ziel_organ": "gwt",
+   "änderung": "Boost-Normalisierung je Wort, scale_target 0.6 (neuer Code in learn)",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "scale_target": 0.6
+   },
+   "quelle_url": "https://doi.org/10.1016/j.cell.2008.10.008",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 1,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "zweite Quelle: https://arxiv.org/abs/2101.10665"
+  },
+  {
+   "id": "H06",
+   "bio_prinzip": "Neuromodulation Locus coeruleus (Yu & Dayan 2005): Lernrate waechst nach unerwartetem Fehler",
+   "ziel_organ": "gwt",
+   "änderung": "alpha_up/alpha_down x (1+1.0*Ueberraschung), Ueberraschung = letzte Top-1 falsch",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "surprise_gain": 1.0
+   },
+   "quelle_url": "https://doi.org/10.1016/j.neuron.2005.04.026",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 2,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "verwandt mit B3 (NULL); hier an Fehlersignal statt RPE gekoppelt; zweite Quelle https://arxiv.org/abs/2411.06746"
+  },
+  {
+   "id": "H07",
+   "bio_prinzip": "Schlaf-Downscaling (SHY, Tononi & Cirelli 2014)",
+   "ziel_organ": "gwt",
+   "änderung": "alle 20 Zuege Boosts x0.9, schwache Spuren (<0.02) loeschen; decay 0.98->1.0",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "shy_every": 20,
+    "shy_factor": 0.9,
+    "decay": 1.0
+   },
+   "quelle_url": "https://doi.org/10.1016/j.neuron.2013.12.025",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 3,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  },
+  {
+   "id": "H08",
+   "bio_prinzip": "Complementary Learning Systems / Replay (Konsolidierung)",
+   "ziel_organ": "gwt",
+   "änderung": "2 Replays pro Zug der schwaechsten Themen",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "replay_k": 2
+   },
+   "quelle_url": "https://arxiv.org/abs/2201.12604",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 4,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "zweite Quelle https://arxiv.org/abs/1903.04566"
+  },
+  {
+   "id": "H09",
+   "bio_prinzip": "Asymmetrische LTD (schnelle Extinktion)",
+   "ziel_organ": "gwt",
+   "änderung": "alpha_down 0.15->0.30",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "alpha_down": 0.3
+   },
+   "quelle_url": "https://arxiv.org/abs/2012.10390",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 5,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  },
+  {
+   "id": "H10",
+   "bio_prinzip": "Replay-Konsolidierung im Schlaf: Offline-Fit auf aufgezeichneten Episoden (Overfitted Brain)",
+   "ziel_organ": "eea",
+   "änderung": "gamma und Neuheitsgewicht per Replay auf Trainings-Episoden waehlen, auf anderen Seeds messen",
+   "bench": "eea",
+   "adapter": "eea",
+   "overlay": {
+    "mode": "replay_fit"
+   },
+   "quelle_url": "https://arxiv.org/abs/2007.09560",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 1,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "synthetischer Strom, Trainings- und Testseeds aus demselben Generator: Uebertragbarkeit offen"
+  },
+  {
+   "id": "H11",
+   "bio_prinzip": "Neuromodulation: nur lernbare Neuheit zaehlt (Gewicht 0.3)",
+   "ziel_organ": "eea",
+   "änderung": "q_step: Neuheitsgewicht 1.0->0.3",
+   "bench": "eea",
+   "adapter": "eea",
+   "overlay": {
+    "wts": [
+     1,
+     1,
+     0.3
+    ]
+   },
+   "quelle_url": "https://arxiv.org/abs/2411.06746",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 2,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  },
+  {
+   "id": "H12",
+   "bio_prinzip": "Allostase: Sollwert folgt chronischer Last (Zustandsregulierung)",
+   "ziel_organ": "epq",
+   "änderung": "EPQ-Vektor wird mit Rate 0.3 zu einem langsam nachlaufenden Sollwert (tau 0.01) gezogen",
+   "bench": "epq",
+   "adapter": "epq",
+   "overlay": {
+    "allo_rate": 0.3,
+    "allo_tau": 0.01
+   },
+   "quelle_url": "https://arxiv.org/abs/2109.06580",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 1,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": "zweite Quelle https://arxiv.org/abs/2406.08471"
+  },
+  {
+   "id": "H13",
+   "bio_prinzip": "Allostase, milde Dosis",
+   "ziel_organ": "epq",
+   "änderung": "allo_rate 0.15, allo_tau 0.005",
+   "bench": "epq",
+   "adapter": "epq",
+   "overlay": {
+    "allo_rate": 0.15,
+    "allo_tau": 0.005
+   },
+   "quelle_url": "https://arxiv.org/abs/2406.08471",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 2,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  },
+  {
+   "id": "H14",
+   "bio_prinzip": "Metaplastizitaet: hoehere Lernraten-Untergrenze",
+   "ziel_organ": "epq",
+   "änderung": "lr_next Untergrenze 0.02->0.05",
+   "bench": "epq",
+   "adapter": "epq",
+   "overlay": {
+    "lr_floor": 0.05
+   },
+   "quelle_url": "https://arxiv.org/abs/2002.09571",
+   "quelle_geprueft": true,
+   "status": "offen",
+   "prio": 3,
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "startkandidat",
+   "notiz": ""
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+[package]
+name = "gridv2rs"
+version = "0.1.0"
+edition = "2021"
+description = "GRIDv2 hot path (std only): engine, stdin line process, C ABI"
+
+[lib]
+name = "gridv2rs"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "gridv2rs"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false

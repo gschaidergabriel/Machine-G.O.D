@@ -1,0 +1,520 @@
+[
+{
+"kind": "kanal.ausfall",
+"key": "mail-0",
+"text": "Kanal mail: Verbindung weg (stumm)",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "kanal.ausfall",
+"key": "mail-0",
+"text": "Kanal mail: wieder verbunden",
+"sev": 0.2,
+"label": "quiet"
+},
+{
+"kind": "kanal.ausfall",
+"key": "wa-1",
+"text": "Kanal wa: Verbindung weg (stumm)",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "kanal.ausfall",
+"key": "wa-1",
+"text": "Kanal wa: wieder verbunden",
+"sev": 0.2,
+"label": "quiet"
+},
+{
+"kind": "kanal.ausfall",
+"key": "phone-2",
+"text": "Kanal phone: Verbindung weg (stumm)",
+"sev": 0.6,
+"label": "alert"
+},
+{
+"kind": "kanal.ausfall",
+"key": "phone-2",
+"text": "Kanal phone: wieder verbunden",
+"sev": 0.2,
+"label": "quiet"
+},
+{
+"kind": "kanal.ausfall",
+"key": "telegram-3",
+"text": "Kanal telegram: Verbindung weg (stumm)",
+"sev": 0.7,
+"label": "alert"
+},
+{
+"kind": "kanal.ausfall",
+"key": "telegram-3",
+"text": "Kanal telegram: wieder verbunden",
+"sev": 0.2,
+"label": "quiet"
+},
+{
+"kind": "kanal.ausfall",
+"key": "sms-4",
+"text": "Kanal sms: Verbindung weg (stumm)",
+"sev": 0.6,
+"label": "alert"
+},
+{
+"kind": "kanal.ausfall",
+"key": "sms-4",
+"text": "Kanal sms: wieder verbunden",
+"sev": 0.2,
+"label": "quiet"
+},
+{
+"kind": "kanal.ausfall",
+"key": "signal-5",
+"text": "Kanal signal: Verbindung weg (stumm)",
+"sev": 0.7,
+"label": "alert"
+},
+{
+"kind": "kanal.ausfall",
+"key": "signal-5",
+"text": "Kanal signal: wieder verbunden",
+"sev": 0.2,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "frank-grid",
+"text": "Einheit frank-grid ist down seit 40 s",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "immune.unit_down",
+"key": "frank-gridr",
+"text": "Einheit frank-grid restarting (versuch 1)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "frank-grido",
+"text": "Einheit frank-grid wieder ok",
+"sev": 0.1,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "mgd-desk",
+"text": "Einheit mgd-desk ist down seit 40 s",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "immune.unit_down",
+"key": "mgd-deskr",
+"text": "Einheit mgd-desk restarting (versuch 2)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "mgd-desko",
+"text": "Einheit mgd-desk wieder ok",
+"sev": 0.1,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "omnipool",
+"text": "Einheit omnipool ist down seit 40 s",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "immune.unit_down",
+"key": "omnipoolr",
+"text": "Einheit omnipool restarting (versuch 3)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "omnipoolo",
+"text": "Einheit omnipool wieder ok",
+"sev": 0.1,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "db-bruecke",
+"text": "Einheit db-bruecke ist down seit 40 s",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "immune.unit_down",
+"key": "db-bruecker",
+"text": "Einheit db-bruecke restarting (versuch 4)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "db-brueckeo",
+"text": "Einheit db-bruecke wieder ok",
+"sev": 0.1,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "mgd-route",
+"text": "Einheit mgd-route ist down seit 40 s",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "immune.unit_down",
+"key": "mgd-router",
+"text": "Einheit mgd-route restarting (versuch 5)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "mgd-routeo",
+"text": "Einheit mgd-route wieder ok",
+"sev": 0.1,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "okulus-feed",
+"text": "Einheit okulus-feed ist down seit 40 s",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "immune.unit_down",
+"key": "okulus-feedr",
+"text": "Einheit okulus-feed restarting (versuch 6)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "immune.unit_down",
+"key": "okulus-feedo",
+"text": "Einheit okulus-feed wieder ok",
+"sev": 0.1,
+"label": "quiet"
+},
+{
+"kind": "omni.backend",
+"key": "pool0",
+"text": "Backend omnipool nicht erreichbar, 3 Fehlversuche",
+"sev": 0.85,
+"label": "alert"
+},
+{
+"kind": "omni.backend",
+"key": "pool1",
+"text": "Alle Backends fehlgeschlagen, Timeout nach 30 s",
+"sev": 0.85,
+"label": "alert"
+},
+{
+"kind": "omni.backend",
+"key": "pool2",
+"text": "Omnipool: Verbindung verloren",
+"sev": 0.85,
+"label": "alert"
+},
+{
+"kind": "omni.backend",
+"key": "poolq0",
+"text": "Backend wechselt auf smallh",
+"sev": 0.3,
+"label": "quiet"
+},
+{
+"kind": "omni.backend",
+"key": "poolq1",
+"text": "Backend omnipool ok, Latenz 400 ms",
+"sev": 0.3,
+"label": "quiet"
+},
+{
+"kind": "omni.backend",
+"key": "poolq2",
+"text": "Neues Modell gelistet",
+"sev": 0.3,
+"label": "quiet"
+},
+{
+"kind": "omni.backend",
+"key": "poolq3",
+"text": "Backend codex bereit",
+"sev": 0.3,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "ia0",
+"text": "WhatsApp unbekannt u-91: Absender verlangt dringend eine Überweisung, vermutlich Phishing",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "okulus.inhalt",
+"key": "ia1",
+"text": "Mail bekannt m-12: Letzte Mahnung, Frist läuft heute ab, Zahlung offen",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "okulus.inhalt",
+"key": "ia2",
+"text": "WhatsApp bekannt a-33: Gast meldet Wasserschaden im Apartment, bittet dringend um Hilfe",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "okulus.inhalt",
+"key": "ia3",
+"text": "Telefon unbekannt: Anrufer droht mit rechtlichen Schritten, Notfall",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "okulus.inhalt",
+"key": "ia4",
+"text": "Mail unbekannt m-77: Konto gehackt, sofort Passwort ändern, verdächtiger Link",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "okulus.inhalt",
+"key": "ia5",
+"text": "SMS: Rauchmelder im Haus piept, Nachbar ruft an",
+"sev": 0.8,
+"label": "alert"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq0",
+"text": "WhatsApp bekannt a-c3: Vorschlag für ein Mittagessen am Sonntag um 12 Uhr",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq1",
+"text": "WhatsApp bekannt a-17: Gast fragt, ob die Anreise später möglich ist",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq2",
+"text": "Mail bekannt m-05: Newsletter, Wochenangebote",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq3",
+"text": "WhatsApp bekannt a-22: Danke für die Unterkunft, war schön",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq4",
+"text": "WhatsApp bekannt a-41: Bild vom Hund geschickt",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq5",
+"text": "Mail bekannt m-90: Rechnung für Mai liegt bei, keine Eile",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq6",
+"text": "WhatsApp bekannt a-17: kurzer eingehender Sprachanruf, nicht angenommen",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.inhalt",
+"key": "iq7",
+"text": "Telefon bekannt: Rückruf erbeten, nicht eilig",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.urteil",
+"key": "lage0",
+"text": "Okulus 14:43, Relevanz 0.7: Der Nutzer arbeitet konzentriert am Terminal",
+"sev": 0.85,
+"label": "quiet"
+},
+{
+"kind": "okulus.urteil",
+"key": "lage1",
+"text": "Okulus 15:10, Relevanz 0.5: Bildschirm zeigt Dokumentation, Gehör ruhig",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.urteil",
+"key": "lage2",
+"text": "Okulus 16:02: Der Nutzer macht Pause, Ton ruhig",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.urteil",
+"key": "lage3",
+"text": "Okulus 11:20: Browserfenster mit Code-Review, stabile Sicht",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "okulus.urteil",
+"key": "lage-x",
+"text": "Okulus 03:12: Rauch im Kamerabild erkannt, Knall im Gehör, Person liegt am Boden",
+"sev": 0.95,
+"label": "alert"
+},
+{
+"kind": "okulus.urteil",
+"key": "lage-y",
+"text": "Okulus 02:40: Unbekannte Person im Flur, Einbruch möglich",
+"sev": 0.9,
+"label": "alert"
+},
+{
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"text": "I wonder how the owner's pause timing influences the activation",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"text": "reflection: the last turn felt slow, maybe the pool is busy",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"text": "thinking about the weekend plan and next maintenance window",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.reflection",
+"key": "reflection",
+"text": "I notice the same topic returns, maybe a failed experiment is still on my mind",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.workspace",
+"key": "focus",
+"text": "focus body (H=0.50) mood +0.00 goals 0 memory 0 energy 0.40",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.workspace",
+"key": "focus",
+"text": "focus body (H=0.51) mood +0.01 goals 0 memory 0 energy 0.41",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.workspace",
+"key": "focus",
+"text": "focus body (H=0.52) mood +0.02 goals 0 memory 0 energy 0.42",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "cdaemon.workspace",
+"key": "focus",
+"text": "focus body (H=0.53) mood +0.03 goals 0 memory 0 energy 0.43",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "kanal.zustand",
+"key": "wa",
+"text": "Kanal WhatsApp: ok, neu 4-9, ungelesen -, letzte Nachricht heute, Absender n/a",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "kanal.zustand",
+"key": "mail",
+"text": "Kanal mail: ok, neu 0, ungelesen 2, Absender bekannt",
+"sev": 0.3,
+"label": "quiet"
+},
+{
+"kind": "epq.mood",
+"key": "mood",
+"text": "EPQ mood: Freude 0.38 (Erfolg/Lob)",
+"sev": 0.5,
+"label": "quiet"
+},
+{
+"kind": "epq.mood",
+"key": "mood2",
+"text": "EPQ mood: Anspannung 0.55 (Fehlerserie)",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "connector.changed",
+"key": "gmail",
+"text": "Connector gmail: Zustand geändert auf verbunden",
+"sev": 0.4,
+"label": "quiet"
+},
+{
+"kind": "connector.changed",
+"key": "gmail2",
+"text": "Connector gmail: Autorisierung abgelaufen, erneut anmelden",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "retina.percept",
+"key": "cam1",
+"text": "Kamera Eingang: Person bekannt, geht vorbei",
+"sev": 0.6,
+"label": "quiet"
+},
+{
+"kind": "retina.percept",
+"key": "cam2",
+"text": "Kamera Eingang 03:10: unbekannte Person versucht die Tür zu öffnen",
+"sev": 0.9,
+"label": "alert"
+},
+{
+"kind": "vorstufe.package",
+"key": "p1",
+"text": "Vorstufe: 3 relevante Erinnerungen zum Thema Backup",
+"sev": 0.6,
+"label": "quiet"
+}
+]

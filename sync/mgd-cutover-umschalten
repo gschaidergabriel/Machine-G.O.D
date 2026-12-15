@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# mgd-cutover-umschalten: TEIL 2 des DB-Cutovers (Plan docs/umzug/db.md Abschnitt 4, Befehle in docs/umzug/db-cutover-vergleich.md).
+#   mgd-cutover-umschalten --probe SANDBOX-ORDNER   Probelauf auf KOPIEN (kein systemctl, kein qemu, kein Live-Pfad). Pflicht vor dem echten Lauf.
+#   mgd-cutover-umschalten --echt                    ECHT. Nur nach Andreas' Ja im Chat UND Datei ~/mgd/db/FREIGABE_TEIL2 (Inhalt: andreas-ja <Datum>).
+# Ablauf: stoppen -> Snapshot S1+Sicherung -> VM aus -> Gast-DB -> migrieren+pruefen -> S2 + DELTA-NACHLAUF (alles, was seit S1 in die Host-DB geschrieben wurde, in die neue DB) -> Image bauen
+#         -> TAUSCH (Punkt ohne Wiederkehr) -> VM an -> Bruecke pruefen -> Schreiber umschalten -> Host-DB 0444 + POST-NACHLAUF (was zwischen S2 und dem Umleiten noch in die alte Datei kam,
+#         ueber die Bruecke in die VM-DB) -> Abnahme -> Spiegel + Stilllegung. Die Host-DB wird NICHT mehr vor dem Tausch eingefroren: Schreiber duerfen weiterschreiben, nichts geht verloren
+#         (Plan: docs/umzug/db-delta.md). Bis zum Tausch stellt ein Fehler den Ausgangszustand selbst wieder her.
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/mgd-cutover-lib.sh"
+case "${1:-}" in
+  --probe) [ -n "${2:-}" ] || die "Sandbox-Ordner fehlt"; export MGD_CUTOVER_PROBE="$2"; exec "$0" --probe-run ;;
+  --probe-run) [ -n "${MGD_CUTOVER_PROBE:-}" ] || die "intern"; ;;
+  --echt) [ -z "${MGD_CUTOVER_PROBE:-}" ] || die "--echt nicht im Probe-Modus"; ;;
+  *) sed -n 2,7p "$0"; exit 2 ;;
+esac
+
+TS="$(date +%Y%m%d-%H%M%S)"
+if [ "$MODE" = PROBE ]; then W="$SB/work-$TS"; else W="/var/tmp/mgd-cutover-$TS"; fi
+mkdir -m 700 -p "$W"; LOGFILE="$W/umschalten.log"; : > "$LOGFILE"; chmod 600 "$LOGFILE"
+STATE="$W/state.env"; : > "$STATE"; STOPPED="$W/gestoppt.list"; : > "$STOPPED"
+FROZEN_DONE=0; VM_DOWNED=0; PONR=0; VM_WAS_UP=0
+
+log "=== mgd-cutover-umschalten $MODE TS=$TS W=$W ==="
+{ echo "TS=$TS"; echo "W=$W"; echo "MODE=$MODE"; echo "SB=$SB"; echo "LIVE=$LIVE"; echo "B=$B"; } >> "$STATE"
+
+if [ "$MODE" = REAL ]; then
+  [ -s "$APPROVAL" ] && grep -q '^andreas-ja' "$APPROVAL" || die "keine Freigabe: $APPROVAL fehlt (Andreas' Ja im Chat, dann: echo 'andreas-ja \$(date +%F)' > $APPROVAL)"
+  [ "$(readlink -f "$HOME_/.local/share/agentzero/unified.db")" = "$LIVE" ] || die "Host-DB-Symlink zeigt nicht auf $LIVE"
+fi
+
+# ---------------------------------------------------------------- Rueckfall bis zum Tausch
+notfall() {
+  local rc=$?
+  trap - ERR
+  log "!!! Fehler (rc=$rc) in Zeile ${BASH_LINENO[0]}: ${BASH_COMMAND}"
+  if [ "$PONR" = 1 ]; then
+    log "!!! NACH dem Tausch von brain.img: kein automatischer Rueckfall. Jetzt: sync/mgd-cutover-rueckweg --state $STATE A (oder B/C), Details in docs/umzug/db-cutover-vergleich.md"
+    exit "$rc"
+  fi
+  log "!!! VOR dem Tausch: stelle den Ausgangszustand wieder her"
+  [ "$FROZEN_DONE" = 1 ] && { chmod 0600 "$LIVE" && log "Host-DB wieder 0600"; }
+  rm -f "$FROZEN" "$MGDH/db/HOST_DB_STILLGELEGT" 2>/dev/null || true
+  if [ "$VM_DOWNED" = 1 ] && [ "$VM_WAS_UP" = 1 ]; then vm_up_real || log "VM-Start fehlgeschlagen: von Hand 'bin/mgd up'"; fi
+  restart_stopped
+  log "Ausgangszustand wiederhergestellt (Host-DB schreibbar, Dienste wieder an). Nichts wurde ersetzt. Log: $LOGFILE"
+  exit "$rc"
+}
+set -E
+trap notfall ERR
+
+# ---------------------------------------------------------------- Bausteine
+# ---------------------------------------------------------------- 0. Vorpruefung
+log "--- 0 Vorpruefung"
+[ -f "$LIVE" ] || die "Host-DB fehlt: $LIVE"
+[ -f "$BRAIN" ] || die "brain.img fehlt: $BRAIN"
+[ -s "$TOKEN" ] || die "Token fehlt: $TOKEN (umask 077; head -c 36 /dev/urandom | base64 | tr -d '=+/\\n' > $TOKEN)"
+[ "$(stat -c %a "$TOKEN")" = 600 ] || die "Token nicht 0600"
+need_free_gib "$(dirname "$W")" 7
+port_free "$BRIDGE_PORT" || bridge_ping || die "Port $BRIDGE_PORT auf dem Host ist belegt (Bruecke braucht ihn frei; wer: ss -ltnp 'sport = :$BRIDGE_PORT')"
+mkdir -p "$B" "$MGDH/db" "$(dirname "$SPOOL")"
+if [ "$MODE" = REAL ]; then
+  VM_WAS_UP=0; vm_pid >/dev/null && VM_WAS_UP=1
+  [ "$VM_WAS_UP" = 1 ] || log "Hinweis: VM laeuft nicht; Gast-DB kommt aus dem Image"
+  pgrep -f 'mgd_db_migrate.py' >/dev/null && die "ein anderes mgd_db_migrate laeuft"
+  for t in debugfs e2fsck mke2fs fakeroot; do command -v $t >/dev/null || die "Werkzeug fehlt: $t"; done
+else
+  VM_WAS_UP=1
+fi
+echo "VM_WAS_UP=$VM_WAS_UP" >> "$STATE"
+
+# ---------------------------------------------------------------- 4.1/4.2 Zustand + stoppen
+log "--- 1 Zustand sichern"
+[ -f "$B/unified.db.bak" ] && log "Auftragssicherung: $(sha "$B/unified.db.bak")  $B/unified.db.bak"
+log "--- 2 Selbstheilung/Sicherungen und Schreiber anhalten (Regel 8: Container/Sprachmodus/Grid-Standby bleiben unberuehrt)"
+stop_units "${GUARD_UNITS[@]}" "${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}"
+python3 "$DROPINS" gate-install --units "${GUARD_UNITS[@]}" --flag "$FROZEN" --dest "$UDIR" | tee -a "$LOGFILE" >&2
+if [ "$MODE" = REAL ]; then
+  sleep 3
+  log "Halter-Pruefung (20 s, Inode-Vergleich)"
+  nice -n 10 python3 "$INV" sample --seconds 20 > "$W/halter-nach-stopp.json"
+  python3 - "$W/halter-nach-stopp.json" <<'PY' | tee -a "$LOGFILE" >&2
+import json, re, sys
+h = json.load(open(sys.argv[1]))["holders"]
+daemon = re.compile(r"zentrale\.py|grid_koerper|okulus\.py|connector\.py|sicht_satz|reaktionswache|sichtd_lite|pc_buero|uu\.py|frank3_improver|retrieval|waechter|frank_heal|gwt_neue|okulus_wache|frank-db|dashboard|cognition|entityos")
+bad = [x for x in h if daemon.search(x["cmd"])]
+for x in h:
+    print(("HALTER-DAEMON " if x in bad else "halter-hook   ") + x["cmd"][:100] + " x%s" % x.get("hits"))
+sys.exit(1 if bad else 0)
+PY
+fi
+
+# ---------------------------------------------------------------- 4.3 Wachen aus (die Host-DB bleibt beschreibbar: Schreiber werden per Delta-Nachlauf eingeholt)
+log "--- 3 Stilllegungs-Flag setzen (Sicherungs-/Heil-Wachen bleiben aus); die Host-DB bleibt beschreibbar"
+FROZEN_DONE=1; : > "$FROZEN"
+
+# ---------------------------------------------------------------- 4.4 Snapshot + Aufbewahrung
+log "--- 4 Snapshot S1 + Sicherung"
+nice -n 10 python3 "$TOOL" snapshot --source "$LIVE" --out "$W/final-snap.db" | tee -a "$LOGFILE" >&2
+cp --reflink=auto -p "$W/final-snap.db" "$B/unified.db.vor-cutover-$TS"
+[ "$(sha "$W/final-snap.db")" = "$(sha "$B/unified.db.vor-cutover-$TS")" ] || die "Sicherung weicht ab"
+log "S1 (final-snap) sha256=$(sha "$W/final-snap.db")"; echo "SNAP_SHA=$(sha "$W/final-snap.db")" >> "$STATE"
+
+# ---------------------------------------------------------------- 4.5 Gast-DB
+log "--- 5 Gast-DB sichern"
+GUEST="$W/guest.db"
+if [ "$MODE" = REAL ] && [ "$VM_WAS_UP" = 1 ] && MGD_DB_BRIDGE_URL="$BRIDGE_URL" MGD_DB_BRIDGE_TOKEN_FILE="$TOKEN" python3 "$CLIENT" ping 2>/dev/null | grep -q '"ok": *true'; then
+  log "Bruecke antwortet (Welle mit mgd-dbd laeuft): Gast-DB als konsistenter Snapshot, VM bleibt bis hier an"
+  MGD_DB_BRIDGE_URL="$BRIDGE_URL" MGD_DB_BRIDGE_TOKEN_FILE="$TOKEN" python3 "$CLIENT" snapshot "$GUEST" | tee -a "$LOGFILE" >&2
+  VM_DOWNED=1; vm_down_real
+else
+  [ "$MODE" = REAL ] && { VM_DOWNED=1; vm_down_real; }
+  log "VM aus: Image sichern (sparse), Journal auf einer ARBEITSKOPIE nachspielen, Gast-DB samt WAL ziehen"
+  cp --sparse=always -p "$BRAIN" "$B/brain.img.vor-cutover-$TS"
+  cp --sparse=always "$BRAIN" "$W/brain.pre.img"
+  e2fsck -fy "$W/brain.pre.img" >> "$LOGFILE" 2>&1 || [ $? -le 1 ] || die "e2fsck der Arbeitskopie scheitert"
+  python3 "$TOOL" dump --image "$W/brain.pre.img" --inner /agentzero/unified.db --out "$GUEST" --with-wal | tee -a "$LOGFILE" >&2
+  python3 -c "import sqlite3,sys;r=sqlite3.connect(sys.argv[1]).execute('PRAGMA quick_check').fetchone()[0];print('gast quick_check',r);sys.exit(r!='ok')" "$GUEST"
+fi
+[ -f "$B/brain.img.vor-cutover-$TS" ] || cp --sparse=always -p "$BRAIN" "$B/brain.img.vor-cutover-$TS"
+
+# ---------------------------------------------------------------- 4.6 migrieren + pruefen
+log "--- 6 Migration + unabhaengige Pruefung"
+mkdir -p "$W/new"
+nice -n 10 python3 "$TOOL" migrate --source "$W/final-snap.db" --immutable --out "$W/new/unified.db" --work "$W/work" --carry "$GUEST" | tee -a "$LOGFILE" >&2
+nice -n 10 python3 "$TOOL" verify --source "$W/final-snap.db" --immutable --target "$W/new/unified.db" | tee -a "$LOGFILE" >&2
+python3 - "$W/new/unified.db.manifest.json" <<'PY' | tee -a "$LOGFILE" >&2
+import json, sys
+m = json.load(open(sys.argv[1]))
+print("ok=%s mismatch=%s carry_skipped=%s rt_fts_rows=%s redacted=%s conflicts_differing=%s" % (m["ok"], m["mismatch"], m["carry_skipped"], m["rt_fts_rows"], m["redacted_cells"], m["carry_conflicts_differing"]))
+sys.exit(0 if m["ok"] and not m["mismatch"] and not m["carry_skipped"] else 1)
+PY
+
+# ---------------------------------------------------------------- 4.7 Image
+log "--- 7 Delta-Nachlauf: zweiter Snapshot S2, Unterschied S1->S2 in die neue DB (Obergrenze ${MGD_DELTA_MAX_PCT:-5} %, ${MGD_DELTA_MAX_SECONDS:-60} s)"
+nice -n 10 python3 "$TOOL" snapshot --source "$LIVE" --out "$W/snap2.db" | tee -a "$LOGFILE" >&2
+nice -n 10 python3 "$DELTA" nachspielen --base "$W/final-snap.db" --new "$W/snap2.db" --target "$W/new/unified.db" --manifest "$W/new/unified.db.manifest.json" --report "$W/delta-1.json" | tee -a "$LOGFILE" >&2
+log "--- 7b Image bauen und pruefen"
+python3 "$TOOL" fit --db "$W/new/unified.db" --image "$BRAIN" | tee -a "$LOGFILE" >&2
+python3 "$TOOL" image --db "$W/new/unified.db" --out "$W/brain.new.img" --size "$SIZE" | tee -a "$LOGFILE" >&2
+e2fsck -fn "$W/brain.new.img" >> "$LOGFILE" 2>&1 || die "e2fsck des neuen Images rc!=0"
+# ---------------------------------------------------------------- Punkt ohne Wiederkehr
+log "--- 8 TAUSCH (ab hier kein automatischer Rueckfall mehr)"
+touch "$DBFLAG"
+PONR=1
+mv "$BRAIN" "$BRAIN.vor-umzug-$TS" && mv "$W/brain.new.img" "$BRAIN"
+echo "PONR=1" >> "$STATE"
+
+# ---------------------------------------------------------------- 4.8 VM an
+log "--- 9 VM starten, Bruecke pruefen"
+vm_up_real
+ok=0; for i in $(seq 1 90); do if bridge_ping; then ok=1; break; fi; sleep 2; done
+[ "$ok" = 1 ] || die "Bruecke antwortet nicht nach 180 s (VM-Log: $MGDH/eos/run/console.log)"
+EXPECT_DM="$(python3 -c "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute('select count(*) from durable_memory').fetchone()[0])" "$W/new/unified.db")"
+GOT_DM="$(bridge_sql 'SELECT count(*) FROM durable_memory')"
+log "durable_memory: erwartet $EXPECT_DM, Bruecke $GOT_DM"
+[ "$EXPECT_DM" = "$GOT_DM" ] || die "Zeilenzahl durable_memory weicht ab"
+[ "$(bridge_sql 'SELECT count(*) FROM rt_fts')" = "$(python3 -c "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute('select count(*) from rt_fts').fetchone()[0])" "$W/new/unified.db")" ] || die "rt_fts weicht ab"
+
+# ---------------------------------------------------------------- 4.8b VORAB-NACHLAUF (Host-DB noch beschreibbar, VM-DB hat noch keinen anderen Schreiber)
+CU_BASE="$W/snap2.db"; CU_N=0
+catchup() {   # $1 = label, $2 = rounds, $3 = extra flag (--allow-open: the host file is still live). Brings everything that is still written to the OLD host file into the VM DB (3-way, exactly once, conflicts kept and counted).
+  local out="$W/catchup-$1.out" rc=0
+  CU_N=$((CU_N+1))
+  MGD_DB_BRIDGE_URL="$BRIDGE_URL" MGD_DELTA_ROUND_PAUSE="${MGD_DELTA_ROUND_PAUSE:-2}" nice -n 10 python3 "$DELTA" nachfuehren --live "$LIVE" --base "$CU_BASE" --work "$W/catchup" --url "$BRIDGE_URL" --token-file "$TOKEN" --rounds "$2" ${3:-} --report "$W/delta-2-$1.json" > "$out" || rc=$?
+  tee -a "$LOGFILE" < "$out" >&2
+  [ "$rc" = 0 ] || die "NACHLAUF ($1) unvollstaendig (rc=$rc): die alte Host-Datei $LIVE und der letzte Snapshot bleiben erhalten (nichts geloescht); Wiederholen: python3 $DELTA nachfuehren --live $LIVE --base $CU_BASE --work $W/catchup --url $BRIDGE_URL --token-file $TOKEN"
+  CU_BASE="$(sed -n 's/^FINAL_SNAPSHOT=//p' "$out" | tail -1)"; [ -f "$CU_BASE" ] || die "kein Endsnapshot des Nachlaufs"
+}
+log "--- 9b Vorab-Nachlauf: alles, was seit S2 in die Host-DB kam, jetzt schon in die VM-DB (verkleinert das Fenster bis zum Umleiten auf Sekunden)"
+catchup pre 2 --allow-open
+
+# ---------------------------------------------------------------- 4.9 Schreiber umschalten
+log "--- 10 Schreiber umschalten (Drop-ins + settings.json)"
+UNITS_ALL=("${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}")
+python3 "$DROPINS" units-plan --units "${UNITS_ALL[@]}" --out "$W/dropins" --mirror "$LIVE" $( [ "$MODE" = PROBE ] && echo --unitdir "$UDIR" ) | tee -a "$LOGFILE" >&2
+python3 "$DROPINS" units-install --src "$W/dropins" --dest "$UDIR" | tee -a "$LOGFILE" >&2
+if [ -f "$SETTINGS" ]; then
+  cp -p "$SETTINGS" "$SETTINGS.bak-vor-dbumzug-$TS"; echo "SETTINGS_BAK=$SETTINGS.bak-vor-dbumzug-$TS" >> "$STATE"
+  python3 "$DROPINS" settings-add --file "$SETTINGS" --mirror "$LIVE" | tee -a "$LOGFILE" >&2
+fi
+sc daemon-reload
+for u in "${DAEMON_UNITS[@]}"; do grep -qx "$u.service" "$STOPPED" && { sc start "$u.service" || log "WARN $u.service"; }; done
+for u in "${TIMER_UNITS[@]}"; do grep -qx "$u.timer" "$STOPPED" && { sc start "$u.timer" || log "WARN $u.timer"; }; done
+# frank-db-* bleiben AUS (Gate-Drop-in + Flag); ihr Ersatz ist mgd-db-mirror
+[ "$MODE" = PROBE ] && touch "$SB/writers-redirected"    # Probe only: tells a test load writer that "its" hooks now talk to the bridge
+
+# ---------------------------------------------------------------- 4.9b Host-DB stilllegen + POST-NACHLAUF
+log "--- 10b Host-DB schreibschuetzen (0444) und POST-NACHLAUF: was zwischen S2 und dem Umleiten in die alte Datei kam, in die VM-DB"
+chmod 0444 "$LIVE"; echo "LIVE_RO=1" >> "$STATE"
+sleep "${MGD_CUTOVER_SETTLE:-3}"
+catchup 1 8
+cp --reflink=auto -p "$CU_BASE" "$B/unified.db.endstand-host-$TS"; chmod 0600 "$B/unified.db.endstand-host-$TS"; log "Endstand der alten Host-DB gesichert: $B/unified.db.endstand-host-$TS"
+
+# ---------------------------------------------------------------- 4.10 Abnahme
+log "--- 11 Abnahme"
+GT="${MGD_CUTOVER_GROW_TABLE:-gw_wettbewerb}"; A1="$(bridge_sql "SELECT count(*) FROM $GT")"; [ "$MODE" = REAL ] && sleep 60; A2="$(bridge_sql "SELECT count(*) FROM $GT")"
+log "$GT: $A1 -> $A2 (im Echtbetrieb muss es wachsen, Probe: gleich ok)"
+[ "$MODE" = PROBE ] || [ "$A2" -gt "$A1" ] || log "WARNUNG: gw_wettbewerb waechst nicht (Schreiber noch nicht umgeleitet?)"
+spool_n=0; [ -d "$SPOOL" ] && spool_n=$(ls "$SPOOL" 2>/dev/null | wc -l)
+log "Spool-Dateien: $spool_n (muss 0 sein)"
+if [ "$MODE" = REAL ]; then
+  nice -n 10 python3 "$INV" sample --seconds 120 > "$W/halter-abnahme.json"
+  python3 -c "import json,sys;h=json.load(open(sys.argv[1]))['holders'];print('Halter der alten Host-DB:',len(h));[print(' ',x['cmd'][:90]) for x in h]" "$W/halter-abnahme.json" | tee -a "$LOGFILE" >&2
+  journalctl --user -u grid-koerper -u retina-zentrale -u okulus --since -5min 2>/dev/null | grep -ci 'readonly\|unreachable' | sed 's/^/Fehlerzeilen readonly\/unreachable: /' | tee -a "$LOGFILE" >&2 || true
+fi
+
+# ---------------------------------------------------------------- 4.11 Spiegel + Stilllegung
+log "--- 11b letzter Nachlauf vor dem Spiegel (Schreiber, die die alte Datei noch offen hielten)"
+catchup 2 4
+cp --reflink=auto -p "$CU_BASE" "$B/unified.db.endstand-host-$TS"; chmod 0600 "$B/unified.db.endstand-host-$TS"
+for sd in -wal -shm; do   # Schreiber mit offenem Handle lassen WAL/SHM der alten Datei zurueck; sie gehoeren nicht neben die neue Spiegeldatei (umbenannt, nicht geloescht; der Inhalt steckt im Endstand-Snapshot)
+  if [ -s "$LIVE$sd" ]; then mv "$LIVE$sd" "$LIVE$sd.nach-cutover-$TS"; log "alte Begleitdatei $LIVE$sd umbenannt nach $LIVE$sd.nach-cutover-$TS"; fi
+done
+log "--- 12 Lese-Spiegel an den alten Pfad + Timer"
+MGD_MIRROR_ALLOW_LIVE=1 MGD_DB_BRIDGE_URL="$BRIDGE_URL" MGD_DB_BRIDGE_TOKEN_FILE="$TOKEN" python3 "$SYNC/mgd_db_mirror.py" --target "$LIVE" --backup-dir "$B/../mgd-vm" | tee -a "$LOGFILE" >&2
+if [ "$MODE" = REAL ]; then
+  mkdir -p "$UDIR"; cp -p "$SYNC/systemd/mgd-db-mirror.service" "$SYNC/systemd/mgd-db-mirror.timer" "$UDIR/"
+  sc daemon-reload; sc enable --now mgd-db-mirror.timer
+fi
+log "=== FERTIG ($MODE). Rueckweg-Dateien: $B/unified.db.vor-cutover-$TS  $B/brain.img.vor-cutover-$TS  $BRAIN.vor-umzug-$TS  State: $STATE ==="
+echo "STATE=$STATE"
+echo "UMSCHALTEN_OK"

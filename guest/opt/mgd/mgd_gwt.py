@@ -7,6 +7,12 @@ import functools, hashlib, json, math, os, re, sqlite3, threading, time
 
 # ---------------------------------------------------------------- constants (Go values)
 WEIGHT_RELEVANCE, WEIGHT_NOVELTY, WEIGHT_LEARNED = 0.70, 0.10, 0.20
+try:
+    import mgd_overlay_live as _OL          # accepted loop overlays (docs/72h/LOOP.md); without overlay every get() returns its default
+except ImportError:                          # organ file shipped alone: behaviour unchanged
+    class _OL:
+        get = staticmethod(lambda organ, key, default=None, **kw: default)
+
 RELATIVE_THRESHOLD, FLOOR, MIN_COVERED_WORDS, EIGEN_MIN, OFFER_MAX = 0.50, 0.08, 2, 0.30, 3
 ALPHA_UP, ALPHA_DOWN, DECAY, LEARN_MIN = 0.30, 0.15, 0.98, 0.02
 NOVELTY_K, NOVELTY_WINDOW = 0.6, 50
@@ -200,24 +206,44 @@ def bus_mode(name):
 
 
 # ---------------------------------------------------------------- bandit + attribution + soft credit
+def _scale_words(state, words):
+    """synaptic scaling (Turrigiano 2008), only with the live overlay gwt.scale_target: the summed boost of one word over all candidates stays <= target, relative strengths kept"""
+    tgt = _OL.get("gwt", "scale_target", None)
+    if not tgt:
+        return
+    b = state["boosts"]
+    for w in words:
+        pre = w + "\x00"
+        ks = [k for k in b if k.startswith(pre)]
+        tot = sum(b[k]["boost"] for k in ks)
+        if tot > tgt:
+            f = tgt / tot
+            for k in ks:
+                b[k]["boost"] *= f
+
+
 def apply_reward(p, state, words, cid, cited, now):
+    au, ad = _OL.get("gwt", "alpha_up", p["alpha_up"]), _OL.get("gwt", "alpha_down", p["alpha_down"])
     for w in words:
         e = state["boosts"].setdefault(boost_key(w, cid), {"boost": 0.0, "n": 0, "rewarded": 0, "ts": ""})
-        e["boost"] += p["alpha_up"] * (1.0 - e["boost"]) if cited else -p["alpha_down"] * e["boost"]
+        e["boost"] += au * (1.0 - e["boost"]) if cited else -ad * e["boost"]
         e["boost"] = min(1.0, max(0.0, e["boost"]))
         e["n"] += 1
         e["rewarded"] += 1 if cited else 0
         e["ts"] = now
+    _scale_words(state, words)
 
 
 def apply_credit(p, state, words, cid, credit, now):
+    au, ad = _OL.get("gwt", "alpha_up", p["alpha_up"]), _OL.get("gwt", "alpha_down", p["alpha_down"])
     for w in words:
         e = state["boosts"].setdefault(boost_key(w, cid), {"boost": 0.0, "n": 0, "rewarded": 0, "ts": ""})
-        e["boost"] += p["alpha_up"] * credit * (1.0 - e["boost"]) - p["alpha_down"] * (1.0 - credit) * e["boost"]
+        e["boost"] += au * credit * (1.0 - e["boost"]) - ad * (1.0 - credit) * e["boost"]
         e["boost"] = min(1.0, max(0.0, e["boost"]))
         e["n"] += 1
         e["rewarded"] += 1 if credit >= 0.5 else 0
         e["ts"] = now
+    _scale_words(state, words)
 
 
 def attribution(payload, answer):

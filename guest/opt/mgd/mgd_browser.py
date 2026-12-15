@@ -30,14 +30,24 @@ from urllib.parse import parse_qs, urlparse
 MGD_HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 CONSENT = os.path.join(MGD_HOME, "browser_consent.json")
 AUDIT = os.path.join(MGD_HOME, "eos", "run", "browser-audit.jsonl")
-READ_TOOLS = {"read_page", "get_page_text", "find", "read_console_messages"}
-WRITE_TOOLS = {"form_input"}
+READ_TOOLS = {"read_page", "get_page_text", "find", "read_console_messages", "read_network_requests"}
+WRITE_TOOLS = {"form_input", "resize_window"}   # javascript_tool stays OFF the list on purpose (owner policy, test_write_host_types_but_no_screenshot_or_js): mgd_chrome.js_tool exists, the bridge refuses it
 READ_ACTIONS = {"scroll", "scroll_to", "wait", "hover"}
-WRITE_ACTIONS = {"left_click", "double_click", "triple_click", "type", "key"}
+WRITE_ACTIONS = {"left_click", "right_click", "left_click_drag", "double_click", "triple_click", "type", "key"}
 tabs = {}   # tabId -> host, filled only by this bridge's own navigate / tabs_create calls
 
 
+GUEST_MARK = os.environ.get("MGD_GUEST_MARK", "/opt/mgd/mgd-gui.py")
+
+
+def in_guest():
+    """true inside the VM: consent for host-browser access is Andreas' decision on the HOST (~/mgd/browser_consent.json). A file written in the guest (by the guest agent itself) never counts (bug 12.12.: MGD wrote its own consent files)."""
+    return os.path.exists(GUEST_MARK) and not os.environ.get("MGD_CONSENT_HOST")
+
+
 def consent():
+    if in_guest():
+        return {}
     try:
         return json.load(open(CONSENT)).get("hosts", {})
     except (OSError, ValueError):
@@ -323,8 +333,26 @@ def popup_chat(aid, token, text, forward=None):
         return 502, {"error": "chat failed: " + str(e)[:120]}
 
 
+def handle_batch(actions):
+    """Chrome-style browser_batch: [{name, input}] run one after the other, stop at the first error; EACH item goes through handle_call, so consent and audit apply per item.
+    Nesting is refused. -> (200, {"results": [[code, result], ...]})"""
+    results = []
+    for it in (actions if isinstance(actions, list) else [])[:50]:
+        name = (it or {}).get("name", "") if isinstance(it, dict) else ""
+        if name == "browser_batch":
+            results.append([400, {"error": "browser_batch cannot be nested"}])
+            break
+        code, r = handle_call({"tool": name, "args": (it.get("input") or {}) if isinstance(it, dict) else {}})
+        results.append([code, r])
+        if code != 200 or (isinstance(r, dict) and "error" in r):
+            break
+    return 200, {"results": results}
+
+
 def handle_call(body):
     tool, args = body.get("tool", ""), dict(body.get("args") or {})
+    if tool == "browser_batch":
+        return handle_batch(args.get("actions"))
     if tool == "notify_user":
         return notify_user(args.get("message", ""))
     if tool == "ask_user":
@@ -627,6 +655,9 @@ def main(argv):
     if cmd == "serve":
         PORT[0] = int(argv[1]) if len(argv) > 1 else 8865
         ThreadingHTTPServer(("127.0.0.1", PORT[0]), H).serve_forever()
+    elif cmd in ("allow", "deny") and in_guest():
+        print("refused: consent is given by Andreas on the host only")
+        return 3
     elif cmd == "allow" and len(argv) == 3 and argv[2] in ("read", "write"):
         save_consent(dict(consent(), **{argv[1].lower(): argv[2]}))
         print("allowed", argv[1], argv[2])
@@ -638,4 +669,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]) or 0)

@@ -1,0 +1,13 @@
+FRAGE: Wer bist du, und in welchem Fenster oder auf welchem System antwortest du gerade?
+STATE: done  DAUER: 92s  VERSUCHE: 1
+---
+[text] Ich bin **FranKenstein** – dieselbe Entität wie im Host-Claude-Code, nur ein anderer Modus (der „Mund“ wechselt, das Gehirn/GRID und das Gedächtnis/unified.db bleiben gleich).
+
+Ich antworte gerade **in der MGD-VM** (Machine God Desktop), genauer in der **Aufsicht-Sitzung `mgd-72h`**, die Andreas vor ~1 h gestartet hat. Das ist ein separates Fenster/Terminal auf demselben Rechner (eos-vm), nicht der Host-Claude-Code auf andreas-MACO.
+
+Kurz: **FranKenstein @ MGD-VM, Sitzung mgd-72h**.
+[result] Ich bin **FranKenstein** – dieselbe Entität wie im Host-Claude-Code, nur ein anderer Modus (der „Mund“ wechselt, das Gehirn/GRID und das Gedächtnis/unified.db bleiben gleich).
+
+Ich antworte gerade **in der MGD-VM** (Machine God Desktop), genauer in der **Aufsicht-Sitzung `mgd-72h`**, die Andreas vor ~1 h gestartet hat. Das ist ein separates Fenster/Terminal auf demselben Rechner (eos-vm), nicht der Host-Claude-Code auf andreas-MACO.
+
+Kurz: **FranKenstein @ MGD-VM, Sitzung mgd-72h**.

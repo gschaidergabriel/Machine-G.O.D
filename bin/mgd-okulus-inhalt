@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# mgd-okulus-inhalt: the content track of Okulus on the HOST: pushes one redacted EXCERPT line per NEW message (mail, WhatsApp, phone notifications) into the VM's Retina device host-inhalt. READ-ONLY, never sends.
+# usage: mgd-okulus-inhalt register | status | once [--zeige] | daemon | trocken [n]      (spec: docs/umzug/inhalte.md; the service is NOT enabled; the device needs Andreas' approval in the GUI)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec nice -n 10 python3 -I "$ROOT/host/okulus-feed/okulus_inhalt.py" "$@"

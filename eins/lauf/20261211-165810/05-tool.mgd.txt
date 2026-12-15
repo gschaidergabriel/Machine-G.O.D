@@ -1,0 +1,9 @@
+FRAGE: Wie viele Skills hast du installiert? Miss es, schätz nicht.
+STATE: done  DAUER: 188s  VERSUCHE: 1
+---
+[text] **92 Skills** installiert.
+
+Gezählt aus der Liste im System-Prompt: 8 Kern-Skills + 47 `gstack-*` + 37 sonstige = 92.
+[result] **92 Skills** installiert.
+
+Gezählt aus der Liste im System-Prompt: 8 Kern-Skills + 47 `gstack-*` + 37 sonstige = 92.

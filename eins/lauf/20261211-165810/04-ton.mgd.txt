@@ -1,0 +1,5 @@
+FRAGE: Erklär mir in drei Sätzen, warum Backups wichtig sind.
+STATE: done  DAUER: 92s  VERSUCHE: 1
+---
+[text] Backups schützen vor Datenverlust durch Hardwaredefekte, Ransomware oder versehentliches Löschen — ohne sie ist alles weg, was nicht woanders liegt. Sie ermöglichen Zeitreisen: du kannst einen Stand von vor dem Fehler wiederherstellen, statt alles neu zu machen. Und sie sind die einzige Versicherung gegen den einzigen Fehler, den du nicht rückgängig machen kannst: den, der dich den Zugriff auf deine Daten kostet.
+[result] Backups schützen vor Datenverlust durch Hardwaredefekte, Ransomware oder versehentliches Löschen — ohne sie ist alles weg, was nicht woanders liegt. Sie ermöglichen Zeitreisen: du kannst einen Stand von vor dem Fehler wiederherstellen, statt alles neu zu machen. Und sie sind die einzige Versicherung gegen den einzigen Fehler, den du nicht rückgängig machen kannst: den, der dich den Zugriff auf deine Daten kostet.

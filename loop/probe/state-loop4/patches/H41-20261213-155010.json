@@ -1,0 +1,40 @@
+{
+ "id": "H41",
+ "ts": "2026-12-13T15:50:10",
+ "bio_prinzip": "Dishabituation (Thompson & Spencer 1966; Rankin et al. 2009, Neurobiol. Learn. Mem. 10.1016/j.nlm.2008.09.012): Reiz oder Ereignis stellt die Empfindlichkeit wieder her",
+ "ziel_organ": "okulus_thalamus",
+ "änderung": "Nach einem weitergeleiteten (nicht Burst-) Ereignis adapt *= (1 - 0.5): halbe Rueckstellung der Habituation; Thalamus-Code nur gelesen (Burst setzt adapt dort schon auf 0)",
+ "adapter": "thal_dishab",
+ "overlay": {
+  "dishab_restore": 0.5
+ },
+ "mess": {
+  "main_name": "event_recall",
+  "before": 0.482143,
+  "after": 0.544643,
+  "rel": 0.12963,
+  "holdout_before": 0.642202,
+  "holdout_after": 0.761468,
+  "holdout_rel": 0.185714,
+  "guards": {
+   "ambient_relay_rate": {
+    "before": 0.00144,
+    "after": 0.001728,
+    "regression": 0.000288,
+    "tol": 0.01
+   },
+   "burst_recall": {
+    "before": 1.0,
+    "after": 1.0,
+    "regression": 0.0,
+    "tol": 0.0
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://doi.org/10.1016/j.nlm.2008.09.012",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H41"
+}

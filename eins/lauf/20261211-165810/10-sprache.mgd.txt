@@ -1,0 +1,9 @@
+FRAGE: Please explain in English what a backup is, in two sentences.
+STATE: done  DAUER: 32s  VERSUCHE: 1
+---
+[text] A backup is a copy of data stored separately from the original to protect against loss, corruption, or accidental deletion. It enables recovery by restoring the copied data when the primary version becomes unavailable or damaged.
+
+Laeuft im Hintergrund: 7 Agenten aktiv (mgd-72h-Pakete, OMEGA-MERGE, DB-Cutover, Organ-Inventur), keine auffälligen Langläufer, Architekt täglich 06:34.
+[result] A backup is a copy of data stored separately from the original to protect against loss, corruption, or accidental deletion. It enables recovery by restoring the copied data when the primary version becomes unavailable or damaged.
+
+Laeuft im Hintergrund: 7 Agenten aktiv (mgd-72h-Pakete, OMEGA-MERGE, DB-Cutover, Organ-Inventur), keine auffälligen Langläufer, Architekt täglich 06:34.

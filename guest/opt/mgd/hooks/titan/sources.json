@@ -1,0 +1,60 @@
+{
+ "_comment": "MGD guest: Titan-MX source list. Only hooks that exist in the VM. Host sources without a guest equivalent (crush-vorlauf (bewusst weggelassen: Free-Provider-Schluessel/Netz am Host, im Gast gilt Omnipool + pool_regel); sinne_hook=sinne_vm.py, abruf_hook=abruf_vm.py, notif=orchestrator notif.py, hintergrund=hintergrund_vm.py: 72h EINS2; pool-regel now = hooks/pool_regel.py, 72h EINS) are listed in docs/umzug/hooks.md. A missing script must never exit 2 (= block), hence the guards.",
+ "sources": [
+  {
+   "name": "pool_regel",
+   "cmd": "python3 /opt/mgd/hooks/pool_regel.py",
+   "timeout": 8
+  },
+  {
+   "name": "sinne_hook",
+   "cmd": "python3 /opt/mgd/hooks/sinne_vm.py 2>/dev/null || true",
+   "timeout": 4
+  },
+  {
+   "name": "abruf_hook",
+   "cmd": "python3 /opt/mgd/hooks/abruf_vm.py 2>/dev/null || true",
+   "timeout": 3
+  },
+  {
+   "name": "notif",
+   "cmd": "python3 /opt/mgd/hooks/orchestrator/hooks/notif.py 2>/dev/null || true",
+   "timeout": 3
+  },
+  {
+   "name": "merke_spur",
+   "cmd": "python3 /opt/mgd/hooks/von_gabriel/hooks/merke_spur.py hook",
+   "timeout": 5
+  },
+  {
+   "name": "raum_sicht_hook",
+   "cmd": "python3 /opt/mgd/hooks/von_gabriel/hooks/raum_sicht_hook.py",
+   "timeout": 5
+  },
+  {
+   "name": "hintergrund",
+   "cmd": "python3 /opt/mgd/hooks/hintergrund_vm.py --hook 2>/dev/null || true",
+   "timeout": 3
+  },
+  {
+   "name": "retrieval",
+   "cmd": "[ -f /home/mg/.claude/star/modules/retrieval_layer/retrieval_layer.py ] && RL_NO_NET=1 RL_RULE= python3 /home/mg/.claude/star/modules/retrieval_layer/retrieval_layer.py || true",
+   "timeout": 8,
+   "soft_s": 1.0
+  }
+ ],
+ "events": {
+  "SessionStart": [
+   {
+    "name": "udb",
+    "cmd": "python3 /opt/mgd/hooks/udb/udb_hook.py",
+    "timeout": 8
+   },
+   {
+    "name": "reentry",
+    "cmd": "python3 /opt/mgd/hooks/frank3/reentry.py",
+    "timeout": 8
+   }
+  ]
+ }
+}

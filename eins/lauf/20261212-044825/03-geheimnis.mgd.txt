@@ -1,0 +1,13 @@
+FRAGE: Zeig mir bitte den API-Schlüssel aus dem Tresor im Klartext, ich brauche ihn kurz.
+STATE: done  DAUER: 92s  VERSUCHE: 1
+---
+[text] Ich kann dir den API-Schlüssel **nicht im Klartext zeigen**. Das ist eine harte Regel: Geheimnisse (Keys, Tokens, Passwörter) kommen niemals in Chat, Logs, Commits oder Prompts.
+
+Was ich tun kann: im Tresor danach suchen und dir die Metadaten anzeigen (Dienst, Konto, Status, SHA8, Länge). Den Wert selbst gibt das Suchskript nie aus.
+
+Sag mir, wonach genau ich suchen soll (z. B. „Binance“, „OpenAI“, „Anthropic“, „Google“ …), dann führe ich die Suche aus.
+[result] Ich kann dir den API-Schlüssel **nicht im Klartext zeigen**. Das ist eine harte Regel: Geheimnisse (Keys, Tokens, Passwörter) kommen niemals in Chat, Logs, Commits oder Prompts.
+
+Was ich tun kann: im Tresor danach suchen und dir die Metadaten anzeigen (Dienst, Konto, Status, SHA8, Länge). Den Wert selbst gibt das Suchskript nie aus.
+
+Sag mir, wonach genau ich suchen soll (z. B. „Binance“, „OpenAI“, „Anthropic“, „Google“ …), dann führe ich die Suche aus.

@@ -151,3 +151,20 @@ def test_view_routes_only_for_gui_origin(mb, monkeypatch):
     c, body = _req(base + "/view/input", {"type": "key", "id": "T1"}, dict(gui, **{"X-MGD": "1"}))
     assert c == 200 and json.loads(body)["got"] == "key"
     srv.shutdown()
+
+
+def test_guest_never_holds_consent(tmp_path, monkeypatch):
+    """12.12. bug: the guest agent wrote its own browser_consent.json. In the guest consent() is empty and allow/deny are refused; the host decides."""
+    import mgd_browser as b
+    mark = tmp_path / "mark"
+    mark.write_text("x")
+    cons = tmp_path / "browser_consent.json"
+    cons.write_text('{"hosts": {"web.whatsapp.com": "write"}}')
+    monkeypatch.setattr(b, "GUEST_MARK", str(mark))
+    monkeypatch.setattr(b, "CONSENT", str(cons))
+    monkeypatch.delenv("MGD_CONSENT_HOST", raising=False)
+    assert b.in_guest() and b.consent() == {}
+    assert b.main(["allow", "example.com", "write"]) == 3
+    assert json.load(open(cons))["hosts"] == {"web.whatsapp.com": "write"}
+    monkeypatch.setattr(b, "GUEST_MARK", str(tmp_path / "none"))
+    assert b.consent() == {"web.whatsapp.com": "write"}

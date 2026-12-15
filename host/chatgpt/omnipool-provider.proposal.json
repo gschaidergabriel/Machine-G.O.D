@@ -1,0 +1,28 @@
+{
+  "_what": "PROPOSAL, not applied. Custom provider profile for API-OMNI-BRAIN (format of ~/.local/share/omnipool/provider.d/<id>.json, see omnipool/anbieter.py). ChatGPT Plus CHAT mode as one more free provider.",
+  "_do_not": "Do not use the id chatgpt: every chatgpt/* model id is served by the omnipool's own Codex bridge (chatgpt_model in server.py), which shares the Work/Codex quota.",
+  "_how_to_apply_owner_only": [
+    "1. python3 ~/entityos-mgd/bin/mgd-chatgpt-provider init        (creates the local token file, mode 600, never printed)",
+    "2. start the adapter (user unit proposal: host/chatgpt/mgd-chatgpt-provider.service.proposal) or: bin/mgd-chatgpt-provider serve --transport spool",
+    "3. register with the omnipool: POST /api/anbieter/speichern {\"profile\": <the profile below>, \"token\": <content of $MGD_CHATGPT_HOME/token>}  (the omnipool stores the token in keys-custom.env, mode 600)",
+    "4. start a runner session (docs/umzug/chatgpt-bruecke.md, section Runner); without a live runner the provider answers 503 and the omnipool simply uses another model",
+    "undo: bin/mgd-chatgpt-provider off  (kill switch, immediate)  and  DELETE the profile file provider.d/chatplus.json + key slot in the omnipool UI"
+  ],
+  "profile": {
+    "id": "chatplus",
+    "label": "ChatGPT Plus (chat mode, via local adapter)",
+    "base": "http://127.0.0.1:18871/v1",
+    "auth": {"header": "x-api-key", "prefix": ""},
+    "liveness": "/models",
+    "faehigkeiten": ["chat"],
+    "modelle": ["chat"],
+    "chat_path": "/chat/completions",
+    "hinweis": "text only, no tools, chat mode only, own budget 20/h 120/day, answers 503 when no runner is alive (fail-open)"
+  },
+  "routing_hint_for_the_omnipool_routing_unit": {
+    "classes": ["reason", "long", "de"],
+    "never_for": ["tool", "json", "any request with tools", "Retina/camera/mail/chat raw text"],
+    "expected_latency_s": "10-60 (a relay through the browser), so never the first choice for interactive turns; good for second opinions, research drafts, GWT/immune consults",
+    "cost": "0 money; with the spool transport each relayed call costs the runner session's own tokens (see report)"
+  }
+}

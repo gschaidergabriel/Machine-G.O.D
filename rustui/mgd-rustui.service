@@ -1,0 +1,25 @@
+# VORSCHLAG, nicht installiert (Paket F). Rust-Desk-Server mit Wachhund. Testport 8868; Produktivport 8867 erst nach Freigabe der Aufsicht
+# (dann zusaetzlich Environment=MGD_RUSTUI_ALLOW_PROD_PORT=1 und die Python-Unit mgd-desk.service stoppen = Umschalter).
+# Die Binaerdatei kommt aus: cargo build --release -p mgd-rustui-server  -> nach rustui/bin/mgd-rustui kopieren.
+# Einspielen nur auf Anweisung:  cp rustui/mgd-rustui.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now mgd-rustui
+[Unit]
+Description=Machine God Rust-UI server (127.0.0.1:8868 test, /api proxy to VM GUI 8861, websocket tunnel)
+After=default.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=%h/entityos-mgd/rustui/bin/mgd-rustui 8868 8861 %h/entityos-mgd/rustui/dist
+Restart=always
+RestartSec=1
+WatchdogSec=20
+Nice=5
+MemoryMax=300M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=default.target

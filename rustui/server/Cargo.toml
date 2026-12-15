@@ -1,0 +1,24 @@
+[package]
+name = "mgd-rustui-server"
+version = "0.1.0"
+edition = "2021"
+description = "Machine God Desk server: static client, /api proxy to the VM GUI, websocket tunnel, health, watchdog"
+
+[lib]
+name = "mgd_rustui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mgd-rustui"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "io-util", "time", "macros", "signal", "sync", "fs"] }
+hyper = { version = "1", default-features = false, features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "client-legacy", "http1"] }
+http-body-util = "0.1"
+bytes = "1"
+serde_json = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }

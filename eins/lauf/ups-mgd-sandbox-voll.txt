@@ -1,0 +1,4 @@
+reentry.py                 rc=0       0 | 
+claude_gefuehl.py          rc=0       0 | 
+titan_mx.py                rc=0     424 | [Hintergrund-Uebersicht -- Andreas verlangt (2026-11-05): gib bei JEDER Antwort am Ende unter der Zeile 'Laeuft im Hintergrund' kurz und in einfachen Worten aus, was gerade im Hintergrund laeuft (Agenten, Programme, Zeitgesteuertes); wenn nichts laeuft, sag das ausdruecklich] Agenten: nicht ermittelbar (Datenbank nicht lesbar) Programme: keine auffaelligen Langlaeufer Zeitgesteuert: Architekt taeglich 06:34 (Desktop-App)
+chatgpt_tor.py             rc=0     245 | CHATGPT ZUERST (Chat-Modus, Skill chatgpt, frei, kein Extrageld) -> Free-Pool -> Claude (nur Werkzeuge/Messen/Pruefen/Entscheiden). Nie Geheimnisse oder Privates Dritter hin. Work-Gate: Zustand mit `chatgpt status` pruefen (Work nur mit Gate-ID)

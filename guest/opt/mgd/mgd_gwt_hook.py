@@ -91,6 +91,32 @@ def _post(url: str, body: dict, timeout: int = 3) -> dict:
         return json.loads(resp.read().decode())
 
 
+def _prompt_cycle(base_url: str, body: dict, state_dir: str) -> dict:
+    """ONE evaluation per prompt. Armed (gwt-vorstufe/ON): /api/gwt/auswertung = LAGE (Okulus) + DENKEN (pre-stage) + SIGNALE; it is a model call, so it gets what is left of the hook's own timeout
+    (the harness kills the hook at that limit: read from settings.json, 10 s by default) minus room for the plain cycle; after a timeout the next prompts skip it (circuit breaker).
+    Anything wrong falls back to the plain /api/gwt/cycle (router signals + retrieval); never blocks the turn. First arming in the guest: mgd_vorstufen_arm.auto_arm."""
+    home = Path.home()
+    try:
+        import mgd_vorstufen_arm as AR
+        if AR.in_guest():
+            AR.auto_arm(home, base_url, _post)
+        if (home / ".machine-god" / "gwt-vorstufe" / "ON").exists():
+            br, t0 = AR.Breaker(state_dir), time.time()
+            if not br.blocked():
+                budget = AR.hook_budget_s(home)
+                try:
+                    resp = _post(f"{base_url}/api/gwt/auswertung", body, timeout=max(2.5, budget - 4.5))
+                    br.fast()
+                    return resp
+                except Exception as e:
+                    if "timed out" in str(e) or isinstance(e, TimeoutError):
+                        br.slow()
+                    return _post(f"{base_url}/api/gwt/cycle", body, timeout=max(1, min(3, budget - 1 - (time.time() - t0))))
+    except ImportError:
+        pass
+    return _post(f"{base_url}/api/gwt/cycle", body)
+
+
 def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
     """Main hook entry. mode in {prompt, stop}. Returns stdout string (JSON for active injection, empty otherwise)."""
     try:
@@ -103,13 +129,7 @@ def run(mode: str, event: dict, base_url: str, state_dir: str, rl2fn) -> str:
             cands = parse_rl2(out)   # may be empty (a guest without the RL2 search): the cycle still runs, so the router's signals compete and alarms reach the model
             save_pending(state_dir, sid, prompt, cands)
             body = {"prompt": prompt, "cands": cands, "collect": True}
-            if (Path.home() / ".machine-god" / "gwt-vorstufe" / "ON").exists():   # armed: the GWT answers with its ONE evaluation text (Okulus + pre-stage + signals); a model call, so it takes seconds
-                try:
-                    resp = _post(f"{base_url}/api/gwt/auswertung", body, timeout=40)
-                except Exception:
-                    resp = _post(f"{base_url}/api/gwt/cycle", body)
-            else:
-                resp = _post(f"{base_url}/api/gwt/cycle", body)
+            resp = _prompt_cycle(base_url, body, state_dir)
             if resp.get("mode") == "active" and resp.get("injected") and resp.get("line"):
                 return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": resp["line"]}})
             return ""

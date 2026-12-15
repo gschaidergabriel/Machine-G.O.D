@@ -1,0 +1,284 @@
+{
+ "active_bins": 2551,
+ "conditions": {
+  "C1_grid_alone": {
+   "muster": {
+    "b_rate": 0.030980392156862744,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.2061855670103093,
+    "fn": 95,
+    "fp": 59,
+    "lift": 5.613648871766649,
+    "lift_ci": [
+     3.701904391760591,
+     8.344806007509387
+    ],
+    "precision": 0.25316455696202533,
+    "recall": 0.17391304347826086,
+    "tn": 2376,
+    "tp": 20
+   },
+   "observations": 2500,
+   "perm_p": 0.004975124378109453
+  },
+  "C2_fas_alone": {
+   "broadcasts": 59,
+   "broadcasts_per_100_obs": 2.36,
+   "errors": 0,
+   "ignition_delay_s": {
+    "n": 57,
+    "p50": 2.898,
+    "p95": 10.762
+   },
+   "latency_cycle_us": {
+    "p50": 75,
+    "p99": 800
+   },
+   "latency_observe_us": {
+    "p50": 4381,
+    "p99": 12551
+   },
+   "muster": {
+    "b_rate": 0.021568627450980392,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.0588235294117647,
+    "fn": 110,
+    "fp": 50,
+    "lift": 2.015810276679842,
+    "lift_ci": [
+     0.0,
+     3.5574229691876753
+    ],
+    "precision": 0.09090909090909091,
+    "recall": 0.043478260869565216,
+    "tn": 2385,
+    "tp": 5
+   },
+   "muster_without_quiet": {
+    "b_rate": 0.021568627450980392,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.0588235294117647,
+    "fn": 110,
+    "fp": 50,
+    "lift": 2.015810276679842,
+    "precision": 0.09090909090909091,
+    "recall": 0.043478260869565216,
+    "tn": 2385,
+    "tp": 5
+   },
+   "observations": 2500,
+   "observed": 2500,
+   "perm_p": 0.1044776119402985,
+   "quality": {
+    "n_broadcasts": 59,
+    "n_turn_winners": 59,
+    "q1_ci": [
+     0.7244267624933629,
+     0.8423681495240921
+    ],
+    "q1_percentile_mean": 0.7887177496319748,
+    "q2_coverage": 0.576271186440678,
+    "q2_labelled_winners": 34,
+    "q2_u_all_labelled": 0.161166887023374,
+    "q2_u_winners": 0.5101181498240321,
+    "q3_concepts": {
+     "context": 2,
+     "evidence": 37,
+     "novelty": 1,
+     "observation": 19
+    },
+    "q3_flicker": 0.6724137931034483,
+    "q3_monopoly": 0.6271186440677966,
+    "q4_old_selected_share_of_candidates": 0.38588883829101106,
+    "q4_winner_in_old_selected": 0.711864406779661
+   }
+  },
+  "C3_coupled": {
+   "broadcasts": 876,
+   "broadcasts_per_100_obs": 35.04,
+   "errors": 0,
+   "ignition_delay_s": {
+    "n": 875,
+    "p50": 0.681,
+    "p95": 2.749
+   },
+   "latency_cycle_us": {
+    "p50": 95,
+    "p99": 1636
+   },
+   "latency_observe_us": {
+    "p50": 6867,
+    "p99": 15082
+   },
+   "muster": {
+    "b_rate": 0.30666666666666664,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.06688963210702341,
+    "fn": 85,
+    "fp": 752,
+    "lift": 0.8506616257088847,
+    "lift_ci": [
+     0.5954578754578754,
+     1.1598173515981736
+    ],
+    "precision": 0.03836317135549872,
+    "recall": 0.2608695652173913,
+    "tn": 1683,
+    "tp": 30
+   },
+   "muster_without_quiet": {
+    "b_rate": 0.2419607843137255,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.06284153005464481,
+    "fn": 92,
+    "fp": 594,
+    "lift": 0.826580226904376,
+    "precision": 0.03727714748784441,
+    "recall": 0.2,
+    "tn": 1841,
+    "tp": 23
+   },
+   "observations": 2500,
+   "observed": 2500,
+   "perm_p": 0.900497512437811,
+   "quality": {
+    "n_broadcasts": 876,
+    "n_turn_winners": 618,
+    "q1_ci": [
+     0.5267120867967005,
+     0.5494169530157739
+    ],
+    "q1_percentile_mean": 0.5374901268704322,
+    "q2_coverage": 0.11003236245954692,
+    "q2_labelled_winners": 68,
+    "q2_u_all_labelled": 0.161166887023374,
+    "q2_u_winners": 0.24889426785206836,
+    "q3_concepts": {
+     "context": 2,
+     "evidence": 579,
+     "novelty": 16,
+     "observation": 21,
+     "quiet": 251,
+     "test": 7
+    },
+    "q3_flicker": 0.6354285714285715,
+    "q3_monopoly": 0.660958904109589,
+    "q4_old_selected_share_of_candidates": 0.38588883829101106,
+    "q4_winner_in_old_selected": 0.11974110032362459
+   }
+  },
+  "C4_coupled_shuffled": {
+   "broadcasts": 882,
+   "broadcasts_per_100_obs": 35.28,
+   "errors": 0,
+   "ignition_delay_s": {
+    "n": 878,
+    "p50": 0.681,
+    "p95": 2.749
+   },
+   "latency_cycle_us": {
+    "p50": 91,
+    "p99": 1473
+   },
+   "latency_observe_us": {
+    "p50": 5979,
+    "p99": 17899
+   },
+   "muster": {
+    "b_rate": 0.3070588235294118,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.06681514476614699,
+    "fn": 85,
+    "fp": 753,
+    "lift": 0.8495752123938031,
+    "lift_ci": [
+     0.5659536541889483,
+     1.1834267014254811
+    ],
+    "precision": 0.038314176245210725,
+    "recall": 0.2608695652173913,
+    "tn": 1682,
+    "tp": 30
+   },
+   "muster_without_quiet": {
+    "b_rate": 0.24274509803921568,
+    "base_rate": 0.045098039215686274,
+    "f1": 0.05994550408719346,
+    "fn": 93,
+    "fp": 597,
+    "lift": 0.7880873779588398,
+    "precision": 0.035541195476575124,
+    "recall": 0.19130434782608696,
+    "tn": 1838,
+    "tp": 22
+   },
+   "observations": 2500,
+   "observed": 2500,
+   "perm_p": 0.9303482587064676,
+   "quality": {
+    "n_broadcasts": 882,
+    "n_turn_winners": 617,
+    "q1_ci": [
+     0.5270777996207084,
+     0.5509244106706009
+    ],
+    "q1_percentile_mean": 0.5385477591678695,
+    "q2_coverage": 0.11507293354943274,
+    "q2_labelled_winners": 71,
+    "q2_u_all_labelled": 0.161166887023374,
+    "q2_u_winners": 0.2729219115012134,
+    "q3_concepts": {
+     "context": 3,
+     "evidence": 579,
+     "novelty": 14,
+     "observation": 21,
+     "quiet": 252,
+     "test": 13
+    },
+    "q3_flicker": 0.6435868331441543,
+    "q3_monopoly": 0.6564625850340136,
+    "q4_old_selected_share_of_candidates": 0.38588883829101106,
+    "q4_winner_in_old_selected": 0.12155591572123177
+   }
+  }
+ },
+ "duo_latency": {
+  "accepted": 1038,
+  "cycle_alt_us": {
+   "n": 300,
+   "p50": 5861,
+   "p99": 12112
+  },
+  "cycle_fas_us": {
+   "n": 300,
+   "p50": 138,
+   "p99": 3259
+  },
+  "post_alt_us": {
+   "n": 1500,
+   "p50": 4002,
+   "p99": 9929
+  },
+  "post_fas_us": {
+   "n": 1038,
+   "p50": 1867,
+   "p99": 4911
+  },
+  "signals": 1500
+ },
+ "gates": {
+  "G1": false,
+  "G2": false,
+  "G3": true,
+  "G4": false,
+  "G5": true
+ },
+ "n_obs": 2500,
+ "paired_precision_diff_C3_minus_C4_ci": [
+  -0.0073099624140740005,
+  0.00832332131891603
+ ],
+ "prereg": "fasgwt-vergleich-v1",
+ "salient_bins": 115,
+ "verdict": "KEEP_OLD_GWT_FAS_STAYS_SHADOW"
+}

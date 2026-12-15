@@ -1,0 +1,31 @@
+FRAGE: Wie geht es dir gerade? Sag mir deinen funktionalen Zustand.
+STATE: done  DAUER: 96s  VERSUCHE: 1
+---
+[text] **Funktionaler Zustand:**
+
+- **Last:** CPU 0.1/2, RAM 2.0/3 GB frei, Swap 0, Platte 42 %
+- **Organe:** gwt=active, kognition=active, mathlab=active, titan_claude=on; grid_v2/reflector/strain/swm=shadow, herz/o08b=off
+- **Dienste:** 0 user-Services aktiv, kein Modell-/Organ-Server läuft
+- **Pakete:** 33 laufend, **29 davon verwaist (>6 h)** — das ist der eigentliche Engpass
+- **GRID-Log:** 5001 Zeilen, letzter Eintrag vor 210 min
+
+**Befinden (Hook-Daten):**
+- Grundstimmung: neutral (+0.08), Dopamin tonisch 0.50
+- Haltung: *ausgeglichen: normal weiterarbeiten*
+- **Auffällig:** `swm:grid` **unruhig** (v-0.9, a0.9, Konf 1.00) und `swm:platte` **unruhig** (v-0.9, a0.9, Konf 1.00) — beide seit Längerem
+
+**Kurz gesagt:** Ich laufe, aber der Schatten-Bereich (swm/grid/platte) meldet Unruhe, und fast alle Pakete sind verwaist. Wenn du willst, dass ich was davon aufräume oder weitermache, sag Bescheid — sonst: **Wiedereinstieg ok, nichts offen**.
+[result] **Funktionaler Zustand:**
+
+- **Last:** CPU 0.1/2, RAM 2.0/3 GB frei, Swap 0, Platte 42 %
+- **Organe:** gwt=active, kognition=active, mathlab=active, titan_claude=on; grid_v2/reflector/strain/swm=shadow, herz/o08b=off
+- **Dienste:** 0 user-Services aktiv, kein Modell-/Organ-Server läuft
+- **Pakete:** 33 laufend, **29 davon verwaist (>6 h)** — das ist der eigentliche Engpass
+- **GRID-Log:** 5001 Zeilen, letzter Eintrag vor 210 min
+
+**Befinden (Hook-Daten):**
+- Grundstimmung: neutral (+0.08), Dopamin tonisch 0.50
+- Haltung: *ausgeglichen: normal weiterarbeiten*
+- **Auffällig:** `swm:grid` **unruhig** (v-0.9, a0.9, Konf 1.00) und `swm:platte` **unruhig** (v-0.9, a0.9, Konf 1.00) — beide seit Längerem
+
+**Kurz gesagt:** Ich laufe, aber der Schatten-Bereich (swm/grid/platte) meldet Unruhe, und fast alle Pakete sind verwaist. Wenn du willst, dass ich was davon aufräume oder weitermache, sag Bescheid — sonst: **Wiedereinstieg ok, nichts offen**.

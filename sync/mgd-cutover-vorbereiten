@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# mgd-cutover-vorbereiten: alles, was VOR dem Fenster ohne Wirkung auf den Betrieb erledigt wird (Plan db.md 3.x / 4.0).
+#   mgd-cutover-vorbereiten --pruefen                 nur lesen: Werkzeuge, Platz, Units (Namen), Token, Flag, Drop-in-Vorschau, create_function-Suche. Aendert nichts.
+#   mgd-cutover-vorbereiten --token                   legt ~/mgd/secret/db.token (0600) an, falls fehlt (Wert wird nie ausgegeben)
+#   mgd-cutover-vorbereiten --schalter an|aus         Datei-Flag ~/mgd/db/BRUECKE_AN (hostfwd 127.0.0.1:8871 beim naechsten `mgd up`), analog cam/NET_AN
+#   mgd-cutover-vorbereiten --probe-sandbox ORDNER    baut eine SANDBOX aus KOPIEN fuer `mgd-cutover-umschalten --probe`/`-rueckweg` (frischer Snapshot der Host-DB per
+#                                                     Backup-API = Lesetransaktion ~5 s; brain.img-Kopie; Unit-/settings-Kopien; eigenes Token). Die echten Dateien bleiben unberuehrt.
+# Diese Datei stoppt nichts, schreibt nie in die Host-DB, nie nach ~/.claude und nie in ~/.config/systemd.
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/mgd-cutover-lib.sh"
+case "${1:-}" in
+  --pruefen)
+    MODE=PRUEFEN
+    echo "== Werkzeuge"; for t in sqlite3 debugfs e2fsck mke2fs fakeroot qemu-img; do printf '%-10s %s\n' "$t" "$(command -v $t || echo FEHLT)"; done
+    echo "== Platz"; df -h /var/tmp "$HOME_" | sed 's/^/  /'
+    echo "== Host-DB"; ls -l "$LIVE" "$LIVE-wal" 2>/dev/null | sed 's/^/  /'; [ -e "$FROZEN" ] && echo "  HINWEIS: Stilllegungs-Flag $FROZEN existiert"
+    echo "== VM / Bruecke"; if vm_pid >/dev/null; then echo "  VM laeuft pid=$(vm_pid)"; else echo "  VM laeuft nicht"; fi
+    [ -f "$DBFLAG" ] && echo "  Schalter BRUECKE_AN: an (hostfwd beim naechsten Start)" || echo "  Schalter BRUECKE_AN: aus"
+    [ -s "$TOKEN" ] && echo "  Token: vorhanden, Modus $(stat -c %a "$TOKEN")" || echo "  Token: FEHLT (--token)"
+    bridge_ping && echo "  Bruecke $BRIDGE_URL antwortet" || echo "  Bruecke $BRIDGE_URL antwortet nicht (normal vor der Welle)"
+    echo "== Image-Welle: MANIFEST + Link"; grep -c 'mgd_dbd.py\|mgd-dbd.service' "$ROOT/guest/MANIFEST" | sed 's/^/  MANIFEST-Zeilen: /'; grep -c 'mgd-dbd' "$ROOT/image/inject.py" "$ROOT/image/inject_welle.py" | sed 's/^/  /'
+    echo "== Units (Namen aus der Schreiberliste)"
+    for u in "${GUARD_UNITS[@]}" "${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}"; do
+      st="fehlt"; unit_exists "$u.service" && st="da"; a="$(systemctl --user is-active "$u.timer" 2>/dev/null || true)/$(systemctl --user is-active "$u.service" 2>/dev/null || true)"
+      printf '  %-34s %-5s timer/service: %s\n' "$u" "$st" "$a"
+    done
+    echo "== Drop-in-Vorschau (nur in /tmp erzeugt, nichts installiert)"
+    P="$(mktemp -d)"; python3 "$DROPINS" units-plan --units "${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}" --out "$P" | sed 's/^/  /'; rm -rf "$P"
+    echo "== Host-Skripte mit Funktionen, die die Bruecke nicht kann (create_function/iterdump/backup/ATTACH)"
+    grep -lE 'create_function|create_aggregate|iterdump|\.backup\(|ATTACH DATABASE' "$HOME_/.claude/star/"*.py "$HOME_/.claude/star/tools/"*.py "$HOME_/unified_upgrade/uu.py" "$HOME_/vision/"*.py "$HOME_/okulus/"*.py 2>/dev/null | sed 's/^/  /' || true
+    echo "== Fertig (nur gelesen)"
+    ;;
+  --token)
+    mkdir -p "$(dirname "$TOKEN")"
+    if [ -s "$TOKEN" ]; then echo "Token existiert schon ($(stat -c %a "$TOKEN")), nichts geaendert"; else (umask 077; head -c 36 /dev/urandom | base64 | tr -d '=+/\n' > "$TOKEN"); chmod 600 "$TOKEN"; echo "Token angelegt (0600, Wert nicht ausgegeben, Kurzhash $(sha256sum "$TOKEN" | cut -c1-8))"; fi
+    ;;
+  --schalter)
+    mkdir -p "$MGDH/db"
+    case "${2:-}" in an) touch "$DBFLAG"; echo "BRUECKE_AN gesetzt: beim naechsten 'mgd up' kommt hostfwd 127.0.0.1:$BRIDGE_PORT-:8871 dazu";; aus) rm -f "$DBFLAG"; echo "BRUECKE_AN entfernt";; *) die "an|aus";; esac
+    ;;
+  --probe-sandbox)
+    SBX="${2:-}"; [ -n "$SBX" ] || die "Ordner fehlt"; [ ! -e "$SBX" ] || die "$SBX existiert schon (nichts wird ueberschrieben)"
+    case "$(readlink -f "$(dirname "$SBX")")/$(basename "$SBX")" in /var/lib/entityos*|"$HOME_"/.local/share/agentzero*|"$HOME_"/mgd|"$HOME_"/mgd/*|"$HOME_"/.claude*) die "Sandbox darf nicht in Live-Pfaden liegen";; esac
+    need_free_gib "$(dirname "$SBX")" 8
+    mkdir -m 700 -p "$SBX"/{host,backups,mgd/secret,mgd/db,userunits,claude}
+    echo "Snapshot der Host-DB (Backup-API, nur lesend) ..."
+    nice -n 10 python3 "$TOOL" snapshot --source "$LIVE" --out "$SBX/host/unified.db"; chmod 0600 "$SBX/host/unified.db"
+    echo "brain.img kopieren (sparse) + Journal auf der KOPIE nachspielen ..."
+    cp --sparse=always "$MGDH/brain.img" "$SBX/mgd/brain.img"; e2fsck -fy "$SBX/mgd/brain.img" >/dev/null 2>&1 || [ $? -le 1 ] || die "e2fsck der Kopie scheitert"
+    (umask 077; head -c 36 /dev/urandom | base64 | tr -d '=+/\n' > "$SBX/mgd/secret/db.token")
+    for u in "${TIMER_UNITS[@]}" "${DAEMON_UNITS[@]}"; do   # real unit files (read only) so the drop-in generator sees real ExecStart lines
+      for f in "$HOME_/.config/systemd/user/$u.service"; do [ -f "$f" ] && cp -p "$f" "$SBX/userunits/"; done
+      [ -d "$HOME_/.config/systemd/user/$u.service.d" ] && cp -rp "$HOME_/.config/systemd/user/$u.service.d" "$SBX/userunits/" || true
+    done
+    cp -p "$HOME_/.claude/settings.json" "$SBX/claude/settings.json"
+    echo "SANDBOX_OK $SBX  (Probe: sync/mgd-cutover-umschalten --probe $SBX)"
+    ;;
+  *) sed -n 2,10p "$0"; exit 2 ;;
+esac

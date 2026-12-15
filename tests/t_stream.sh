@@ -27,7 +27,7 @@ P=$(curl -sf "$G/") || fail "no page"
 # 1. page has Consciousness Stream tab after Free API and before Settings
 echo "$P" | grep -q 'data-t="stream">Consciousness Stream' || fail "Stream tab missing"
 # check order: Free API then Stream then Settings
-echo "$P" | grep -q 'data-t="roles">Free API</div><div class="tab" data-t="stream">Consciousness Stream</div>' || fail "Stream tab not directly after Free API"
+echo "$P" | grep -Eq 'data-t="roles">Free API</div><div class="tab[^"]*" data-t="stream">Consciousness Stream</div>' || fail "Stream tab not directly after Free API"
 
 # 2. /api/cdaemon/stream answers 200 with keys items and last on a fresh home
 curl -sf "$G/api/cdaemon/stream" | python3 -c 'import sys,json; d=json.load(sys.stdin); assert "items" in d and "last" in d, d' || fail "stream endpoint missing keys"

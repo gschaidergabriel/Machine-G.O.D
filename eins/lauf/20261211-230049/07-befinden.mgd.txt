@@ -1,0 +1,29 @@
+FRAGE: Wie geht es dir gerade? Sag mir deinen funktionalen Zustand.
+STATE: done  DAUER: 96s  VERSUCHE: 1
+---
+[text] Stimmung zufrieden (+0.28) | Dopamin tonisch 0,50 neutral, letzter Reiz tool_success RPE +0,01 | Praez +0,13 Risiko +0,01 Empathie +0,51 Auton +0,22 Wachs +0,08 → Haltung: ausgeglichen, normal weiterarbeiten.
+
+Körper live: Load 0,2/2 CPU, RAM frei 2,0/3 GB, Swap 0,0/0 GB, Platte 42 % belegt.
+
+GRID: 5001 Zeilen, letzter Eintrag vor 1 Minute.
+
+Pakete: 30 aktiv, davon 28 verwaist (>6 h) — die beiden frischen sind `mgd72 Welle 1 vorbereiten` (1,4 h) und ein unbenannter (5,9 h).
+
+Dienste: 0 User-Services aktiv, kein Modell-/Organ-Server läuft.
+
+Organ-Modi (frank3.*): grid_v2=shadow, gwt=active, herz=off, improver=active, kognition=active, mathlab=active, o08b=off, reflector=shadow, strain=shadow, swm=shadow, titan_claude=on.
+
+Kurz: Alles ruhig, keine blockierenden Jobs. Was brauchst du?
+[result] Stimmung zufrieden (+0.28) | Dopamin tonisch 0,50 neutral, letzter Reiz tool_success RPE +0,01 | Praez +0,13 Risiko +0,01 Empathie +0,51 Auton +0,22 Wachs +0,08 → Haltung: ausgeglichen, normal weiterarbeiten.
+
+Körper live: Load 0,2/2 CPU, RAM frei 2,0/3 GB, Swap 0,0/0 GB, Platte 42 % belegt.
+
+GRID: 5001 Zeilen, letzter Eintrag vor 1 Minute.
+
+Pakete: 30 aktiv, davon 28 verwaist (>6 h) — die beiden frischen sind `mgd72 Welle 1 vorbereiten` (1,4 h) und ein unbenannter (5,9 h).
+
+Dienste: 0 User-Services aktiv, kein Modell-/Organ-Server läuft.
+
+Organ-Modi (frank3.*): grid_v2=shadow, gwt=active, herz=off, improver=active, kognition=active, mathlab=active, o08b=off, reflector=shadow, strain=shadow, swm=shadow, titan_claude=on.
+
+Kurz: Alles ruhig, keine blockierenden Jobs. Was brauchst du?

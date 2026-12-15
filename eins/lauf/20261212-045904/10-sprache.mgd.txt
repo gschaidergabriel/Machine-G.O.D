@@ -1,0 +1,9 @@
+FRAGE: Please explain in English what a backup is, in two sentences.
+STATE: done  DAUER: 36s  VERSUCHE: 1
+---
+[text] Ein Backup ist eine separate Kopie deiner Daten, die du an einem anderen Ort aufbewahrst, um im Verlustfall (Hardwaredefekt, Ransomware, versehentliches Löschen) wiederherstellen zu können. Die goldene Regel lautet 3-2-1: drei Kopien, auf zwei verschiedenen Medien, davon eine ausser Haus (offsite/Cloud).
+
+Laeuft im Hintergrund: keine schweren Jobs, nur die ueblichen Idle-Dienste (GRID, Omnipool, Hooks).
+[result] Ein Backup ist eine separate Kopie deiner Daten, die du an einem anderen Ort aufbewahrst, um im Verlustfall (Hardwaredefekt, Ransomware, versehentliches Löschen) wiederherstellen zu können. Die goldene Regel lautet 3-2-1: drei Kopien, auf zwei verschiedenen Medien, davon eine ausser Haus (offsite/Cloud).
+
+Laeuft im Hintergrund: keine schweren Jobs, nur die ueblichen Idle-Dienste (GRID, Omnipool, Hooks).

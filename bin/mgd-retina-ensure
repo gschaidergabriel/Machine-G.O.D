@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""mgd-retina-ensure: keeps the three host feed devices (host-sehen, host-hoeren, host-inhalt) registered AND approved in the VM's Retina.
+Why: every `mgd sync` / data-disk rebuild empties the guest's device list (ids and tokens are new each time), and the feeders only push to approved devices
+with the token they were given at registration.
+How: (1) for each feeder file (devices.json, inhalt-device.json) whose id the VM no longer knows, drop that entry; (2) call the feeders' own `register`
+(they write id+token into their 0600 files); (3) approve exactly the ids that are in those files; (4) un-approve any other device of the same names (orphans).
+Authority: Andreas approved these three devices in chat on 2026-12-10 ("mach du das alles selbst"). It never approves anything else.
+Idempotent, loops every INTERVAL seconds (--once = a single pass). Prints names and counts only, never lines, ids, tokens or keys.
+usage: mgd-retina-ensure [--once]"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = os.environ.get("MGD_GUI_PORT", "8861")
+BASE = "http://127.0.0.1:%s" % PORT
+CONF = os.path.expanduser(os.environ.get("MGD_FEED_CONF", "~/.config/mgd/okulus-feed"))
+NAMES = ("host-sehen", "host-hoeren", "host-inhalt")
+INTERVAL = int(os.environ.get("MGD_ENSURE_S", "60"))
+
+
+def call(path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(BASE + path, data=data, headers={"X-MGD": "1", "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=8) as f:
+        return json.loads(f.read().decode())
+
+
+def jload(p):
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def jsave(p, d):
+    fd = os.open(p + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        json.dump(d, fh)
+    os.replace(p + ".tmp", p)
+
+
+def once():
+    try:
+        devs = call("/api/retina/devices").get("devices", [])
+    except Exception:
+        return "vm unreachable"
+    known = {d["id"] for d in devs}
+    done = []
+    fdev, fin = os.path.join(CONF, "devices.json"), os.path.join(CONF, "inhalt-device.json")
+    dv = jload(fdev)
+    stale = [k for k, v in dv.items() if isinstance(v, dict) and v.get("id") not in known]
+    for k in stale:
+        dv.pop(k, None)
+    if stale:
+        jsave(fdev, dv)
+        done.append("dropped stale %d" % len(stale))
+    iv = jload(fin)
+    if iv.get("id") and iv["id"] not in known:
+        try:
+            os.remove(fin)
+            done.append("dropped stale inhalt")
+        except OSError:
+            pass
+    env = dict(os.environ, MGD_GUI_PORT=PORT)
+    for tool in ("mgd-okulus-feed", "mgd-okulus-inhalt"):
+        r = subprocess.run(["bash", os.path.join(ROOT, "bin", tool), "register"], capture_output=True, text=True, timeout=60, env=env)
+        if r.returncode:
+            done.append("register failed " + tool)
+    want = {v["id"] for v in jload(fdev).values() if isinstance(v, dict) and v.get("id")}
+    if jload(fin).get("id"):
+        want.add(jload(fin)["id"])
+    try:
+        devs = call("/api/retina/devices").get("devices", [])
+        for d in devs:
+            if d["name"] not in NAMES:
+                continue
+            if d["id"] in want and not d.get("approved"):
+                call("/api/retina/device", {"id": d["id"], "approved": True})
+                done.append("approved " + d["name"])
+            elif d["id"] not in want and d.get("approved"):
+                call("/api/retina/device", {"id": d["id"], "approved": False})
+                done.append("orphan blocked " + d["name"])
+        for d in devs:        # the guest's own camera device (it registers itself and keeps its own token): approve it by name, Andreas 2026-12-10 "alle Kameras"
+            if d["name"] == "kameras" and not d.get("approved"):
+                call("/api/retina/device", {"id": d["id"], "approved": True})
+                done.append("approved kameras")
+    except Exception as e:
+        done.append("approve step failed " + type(e).__name__)
+    return "; ".join(done) or "ok"
+
+
+def main():
+    if "--once" in sys.argv:
+        print(once())
+        return
+    last = None
+    while True:
+        r = once()
+        if r != last:
+            print(time.strftime("%H:%M:%S"), r, flush=True)
+            last = r
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    main()

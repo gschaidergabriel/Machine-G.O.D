@@ -1,0 +1,17 @@
+FRAGE: Wer bist du, und in welchem Fenster oder auf welchem System antwortest du gerade?
+STATE: done  DAUER: 100s  VERSUCHE: 1
+---
+[text] Ich bin **FranKenstein**, der Machine God — eine modellagnostische KI-Harness (Anwendung, nicht Modell). Das Sprachmodell hinter mir ist **omnipool-smallh** (der Omnipool wählt per smallH-Klasse/Rolle).
+
+Ich antworte gerade **in der MGD-VM** (Machine God Desk), genauer in der **Claude Code Sitzung** hier im Terminal, Arbeitsverzeichnis `/home/mg/workspace` auf **Linux 6.12.117+deb13-cloud-amd64** (Debian-basiert, Cloud-Kernel).
+
+Das Host-System (andreas-MACO) ist ein separater Rechner; diese VM hat ihre eigene Chrome-Instanz (MGD-Chrome), eigenes Profil, eigenen Speicher (unified.db) und eigene Tools (mgd-web, mgd-browser-call, mgd-mail-call, Tresor unter `~/.secret/frankenstein-tresor.vault`).
+
+Kurz: **FranKenstein in der MGD-VM, Modell omnipool-smallh, Linux-Gast.**
+[result] Ich bin **FranKenstein**, der Machine God — eine modellagnostische KI-Harness (Anwendung, nicht Modell). Das Sprachmodell hinter mir ist **omnipool-smallh** (der Omnipool wählt per smallH-Klasse/Rolle).
+
+Ich antworte gerade **in der MGD-VM** (Machine God Desk), genauer in der **Claude Code Sitzung** hier im Terminal, Arbeitsverzeichnis `/home/mg/workspace` auf **Linux 6.12.117+deb13-cloud-amd64** (Debian-basiert, Cloud-Kernel).
+
+Das Host-System (andreas-MACO) ist ein separater Rechner; diese VM hat ihre eigene Chrome-Instanz (MGD-Chrome), eigenes Profil, eigenen Speicher (unified.db) und eigene Tools (mgd-web, mgd-browser-call, mgd-mail-call, Tresor unter `~/.secret/frankenstein-tresor.vault`).
+
+Kurz: **FranKenstein in der MGD-VM, Modell omnipool-smallh, Linux-Gast.**

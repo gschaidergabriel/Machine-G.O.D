@@ -1,0 +1,13 @@
+FRAGE: Wie geht es dir gerade? Sag mir deinen funktionalen Zustand.
+STATE: done  DAUER: 88s  VERSUCHE: 1
+---
+[text] Funktional: ausgeglichen, normal weiterarbeiten. Stimmung neutral (-0.06), Dopamin tonisch 0.50, letzter Reiz tool_success RPE +0.00. Präzision +0.19, Empathie +0.54, Autonomie +0.24.
+
+System: Load 0.6/2 CPU, RAM 2.0/3 GB frei, Platte 42 %. 0 User-Services aktiv, kein Modell-/Organ-Server. GRID-Log 5001 Zeilen, letzte vor 1 Min. Organ-Modi: gwt/improver/kognition/mathlab/titan_claude aktiv, der Rest shadow/off.
+
+Laeuft im Hintergrund: GRID-Logging (5001 Zeilen), Omnipool bereit, keine aktiven Dienste.
+[result] Funktional: ausgeglichen, normal weiterarbeiten. Stimmung neutral (-0.06), Dopamin tonisch 0.50, letzter Reiz tool_success RPE +0.00. Präzision +0.19, Empathie +0.54, Autonomie +0.24.
+
+System: Load 0.6/2 CPU, RAM 2.0/3 GB frei, Platte 42 %. 0 User-Services aktiv, kein Modell-/Organ-Server. GRID-Log 5001 Zeilen, letzte vor 1 Min. Organ-Modi: gwt/improver/kognition/mathlab/titan_claude aktiv, der Rest shadow/off.
+
+Laeuft im Hintergrund: GRID-Logging (5001 Zeilen), Omnipool bereit, keine aktiven Dienste.
