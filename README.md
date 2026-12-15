@@ -16,6 +16,25 @@ Machine God Desktop (MGD): the EntityOS VM with the Machine God harness inside, 
 
 GUI: `http://127.0.0.1:8861` (host forward to guest port 8851).
 
+## Current state (2026-12-15)
+
+![Machine God console](docs/img/mgd-console.png)
+
+*The console tab at `http://127.0.0.1:8861`: black, grey, white and blood red; the welcome art dissolves on the first keystroke; every open starts a new session; toolbar buttons for Commands, Media, Studio, Logins and Focus. (Real screenshot of the running VM, taken headless.)*
+
+What the VM and Machine God gained in this round:
+
+- **UI v4:** redesigned shell, Chat tab removed (the console is the chat), banner dissolve animation, scroll and refit fixes.
+- **Media drawer:** images, video and files shown beside the console (`mgd_media.py`, `mgd-show`).
+- **AI image studio:** mask brush plus side chat, jobs run on the host through the ChatGPT image studio (`bild`). Needs `bild` on the host; without it `/api/image/status` reports `studio: false`. Docs: [docs/IMAGE-STUDIO.md](docs/IMAGE-STUDIO.md).
+- **Logins:** copy Chrome cookies into Machine God, only after an explicit Yes in a desktop dialog (`mgd_cookies.py`). Not exercised end to end.
+- **EntityTube:** standalone page on port 8872 with VLC playback and a YouTube stream endpoint (`mgd_tube.py`, yt-dlp in its own venv).
+- **Files bridge:** create and convert files on the host, viewer in the GUI (`sync/mgd_files.py`, [docs/FILES.md](docs/FILES.md)).
+- **Self-model organs (GRF):** self-state block, time organ, countdown, world organ, counterfactual engine ([docs/GRF_SELF_MODEL.md](docs/GRF_SELF_MODEL.md)).
+- **Immune layer and bug fixes:** crash recovery of the VM (reported back up with the GUI answering 18 s after a kill) and the fix merged in `integrate/immune-bugfix-20261215`.
+
+Honest limits: the image studio never produced a real ChatGPT image here, the cookie transfer was not run for real, and the EntityTube UI redesign is still in progress. Branches live under `entityos/*` in this repo; nothing here is merged to `main` yet.
+
 ## Subsystems (docs)
 
 - Global workspace + signal router: [docs/GWT_PORT.md](docs/GWT_PORT.md), [docs/GWT_ROUTER.md](docs/GWT_ROUTER.md), [docs/GWT_IMMUNE.md](docs/GWT_IMMUNE.md)
