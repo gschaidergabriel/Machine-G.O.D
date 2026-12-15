@@ -72,17 +72,12 @@ def self_line(grf: dict, prev_path: str) -> str:
     if ts is None:
         return ""
     parts = last.get("parts", {})
-    lines = []
-    lines.append(f"## GRF self-state (source /api/grf, step [grf ts={_fmt_iso(ts)}])")
     narrative = parts.get("narrative", {})
     regime = narrative.get("regime")
     text = narrative.get("text")
-    if regime and text:
-        lines.append(f"{regime} {text}")
-    elif regime:
-        lines.append(regime)
-    elif text:
-        lines.append(text)
+    # narrative on the header line: a bare "## ..." line is read as a title and skipped when quoted
+    head = " ".join(x for x in (regime, text) if x)
+    lines = [f"## GRF self-state (source /api/grf, step [grf ts={_fmt_iso(ts)}])" + (f" {head}" if head else "")]
     z_self = parts.get("self_model", {}).get("z_self")
     if z_self and len(z_self) == 4:
         lines.append("z_self: " + ", ".join(f"{v:.3f}" for v in z_self))
