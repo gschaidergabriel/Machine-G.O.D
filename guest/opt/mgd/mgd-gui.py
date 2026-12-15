@@ -852,7 +852,7 @@ def catalog():
     try:
         ids = [x["id"] for x in omni_call("GET", "/v1/models")["data"]]
         groups.append({"group": "omnibrain", "note": "omnipool classes and switchyard", "models": [{"id": i, "usable": True} for i in ids if i.startswith("omnipool-")]})
-        cc = [{"id": i, "usable": True} for i in ids if i.startswith("claudecode-")]   # host relay 8870: default free, auto free first, intelligence paid
+        cc = [{"id": i, "usable": True} for i in ids if i.startswith("claudecode-")]   # host relay 8880: default free, auto free first, intelligence paid
         if cc: groups.append({"group": "claudecode", "note": "Claude Code strategies on the host relay; keys stay on the host", "models": cc})
         prov = {}
         for r in omni_call("GET", "/api/modelle", 15):
