@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Host immune entity for Machine God. Stdlib only."""
-import json, os, sqlite3, subprocess, sys, time, urllib.request
+import http.server, json, os, sqlite3, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -148,9 +148,26 @@ class Immune:
             conn.execute("INSERT INTO budget_ledger (entity, worker, kind, why, created_at) VALUES (?, ?, ?, ?, ?)", (ENTITY, worker, kind, why, time.time()))
         return True
 
-    def report_fault(self, symptom: str, evidence: str, priority: int, worker: str) -> int:
+    def report_fault(self, symptom: str, evidence: str, priority: int, worker: str = "frankenstein") -> int:
         with sqlite3.connect(self.db_path) as conn:
             return conn.execute("INSERT INTO repair_requests (entity, worker, symptom, evidence, priority, state, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)", (ENTITY, worker, symptom, evidence, priority, time.time())).lastrowid
+
+    def guest_event(self, worker: str = "guest", playbook: str = "", outcome: Optional[str] = None, detail: Optional[str] = None) -> bool:
+        state = outcome or "logged"
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("INSERT INTO incidents (entity, worker, playbook, state, diagnosis, created_at) VALUES (?, ?, ?, ?, ?, ?)", (ENTITY, worker, playbook, state, detail, time.time()))
+            if outcome:
+                conn.execute("INSERT OR IGNORE INTO playbooks (id, entity, worker, tries, successes) VALUES (?, ?, ?, 0, 0)", (playbook, ENTITY, worker))
+                conn.execute("UPDATE playbooks SET tries = tries + 1, successes = successes + ? WHERE id = ?", (1 if outcome == "fixed" else 0, playbook))
+        return True
+
+    def close_request(self, id: int, result: str, worker: str = "host") -> bool:
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute("UPDATE repair_requests SET state = 'closed' WHERE id = ?", (id,))
+            if cur.rowcount == 0:
+                return False
+            conn.execute("INSERT INTO incidents (entity, worker, playbook, state, diagnosis, created_at) VALUES (?, ?, ?, 'fixed', ?, ?)", (ENTITY, worker, "request:%d" % id, result, time.time()))
+        return True
 
     def status(self) -> Dict[str, Any]:
         mode = self._mode()
@@ -248,6 +265,94 @@ class RealEnv:
         return ok
 
 
+_MAX_BODY = 65536
+
+class _ImmuneHandler(http.server.BaseHTTPRequestHandler):
+    immune = None  # set by make_server
+
+    def log_message(self, *args):
+        pass  # no request logging to stderr
+
+    def _send_json(self, code, obj):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_body(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if n > _MAX_BODY:
+            self._send_json(413, {"error": "request entity too large"})
+            return None  # body not read
+        return self.rfile.read(n) if n else b""
+
+    def _post_json(self):
+        raw = self._read_body()
+        if raw is None:
+            return None
+        try:
+            return json.loads(raw.decode("utf-8")) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"error": "invalid json"})
+            return None
+
+    def do_GET(self):
+        if self.path == "/status":
+            self._send_json(200, self.immune.status())
+        else:
+            self._send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path == "/report_fault":
+            body = self._post_json()
+            if body is None:
+                return
+            symptom = body.get("symptom")
+            if not symptom:
+                self._send_json(400, {"error": "symptom required"})
+                return
+            try:
+                priority = int(body.get("priority", 3))
+            except (TypeError, ValueError):
+                priority = 3
+            rid = self.immune.report_fault(symptom, body.get("evidence", ""), priority, body.get("worker", "frankenstein"))
+            self._send_json(200, {"id": rid})
+        elif self.path == "/event":
+            body = self._post_json()
+            if body is None:
+                return
+            playbook = body.get("playbook")
+            if not playbook:
+                self._send_json(400, {"error": "playbook required"})
+                return
+            self.immune.guest_event(body.get("worker", "guest"), playbook, body.get("outcome"), body.get("detail"))
+            self._send_json(200, {"ok": True})
+        elif self.path == "/close":
+            body = self._post_json()
+            if body is None:
+                return
+            rid = body.get("id")
+            if rid is None:
+                self._send_json(400, {"error": "id required"})
+                return
+            if not self.immune.close_request(int(rid), body.get("result", ""), body.get("worker", "host")):
+                self._send_json(404, {"error": "not found"})
+                return
+            self._send_json(200, {"ok": True})
+        else:
+            self._send_json(404, {"error": "not found"})
+
+def make_server(immune, host='127.0.0.1', port=8869):
+    class Handler(_ImmuneHandler):
+        pass
+    Handler.immune = immune
+    return http.server.ThreadingHTTPServer((host, port), Handler)
+
 def loop(immune, env, ticks=None, interval=60):
     while True:
         try:
@@ -265,7 +370,13 @@ def main():
     state_dir = os.environ.get("MGD_IMMUNE_HOST_DIR", str(Path.home() / "mgd" / "immune"))
     if len(sys.argv) > 1 and sys.argv[1] == "run":
         env = RealEnv(os.environ.get("MGD_HOME", os.path.expanduser("~/mgd")))
-        loop(Immune(state_dir), env)
+        im = Immune(state_dir)
+        try:
+            srv = make_server(im, "127.0.0.1", 8869)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+        except OSError as exc:
+            print(exc)
+        loop(im, env)
         return
     print(json.dumps(Immune(state_dir).status()))
 
