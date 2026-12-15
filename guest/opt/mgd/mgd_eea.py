@@ -127,8 +127,11 @@ class EEA:
         return {"items": len(mem), "top": [{"ref": r["ref"], "w": round(r["w"], 4)} for r in f.top(3, q, mu, x)], "pair": (f.pairs(1, q, mu, x) or [None])[0]}
 
     def replay_ok(self):
-        rows = [r["body"] for r in self.store.rows("state_frames")]
-        return [round(q, 12) for q in replay_q(rows, PARAMS)] == [round(r["q"], 12) for r in rows]
+        # every process start opens a new epoch whose q starts at q0 again: replay each epoch on its own, not the whole persistent log as one run
+        runs = {}
+        for r in self.store.rows("state_frames"):
+            runs.setdefault(r["epoch"], []).append(r["body"])
+        return all([round(q, 12) for q in replay_q(b, PARAMS)] == [round(r["q"], 12) for r in b] for b in runs.values())
 
     def metrics(self):
         return dict(self.m, mode=self.mode, replay_ok=self.replay_ok(), **self.n)

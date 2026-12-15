@@ -34,7 +34,7 @@ cmd_up() {
   local accel=tcg cpu=max
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
   qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp 2 -m 3072 \
-    -nodefaults -no-user-config -display none -monitor none -no-reboot \
+    -nodefaults -no-user-config -display none -monitor none -no-reboot -qmp "unix:$RUN/qmp.sock,server=on,wait=off" \
     -kernel "$MGD_ASSETS/eos/vmlinuz" -initrd "$MGD_ASSETS/eos/initrd.img" \
     -append "console=ttyS0 root=/dev/vda rw rootfstype=ext4 panic=-1 loglevel=4 net.ifnames=0 ipv6.disable=1 systemd.show_status=0" \
     -drive "file=$RUN/overlay.qcow2,if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap" -device virtio-blk-pci,drive=d0 \
@@ -227,10 +227,26 @@ cmd_down() {
   phone_down
   mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
-  kill -TERM "$p" 2>/dev/null || true
-  for _ in $(seq 1 20); do [ -d "/proc/$p" ] || break; sleep 0.5; done
-  [ -d "/proc/$p" ] && kill -KILL "$p" 2>/dev/null || true
-  rm -f "$PIDF"
+  # clean guest shutdown first (ACPI power button via QMP): the guest unmounts data/brain disks, so no ext4 journal is left to replay
+  if [ -S "$RUN/qmp.sock" ] && "$ROOT/bin/mgd-qmp" "$RUN/qmp.sock" system_powerdown 2>/dev/null; then
+    for _ in $(seq 1 120); do [ -d "/proc/$p" ] || break; sleep 0.5; done
+    [ -d "/proc/$p" ] || echo "down: guest powered off cleanly" >&2
+  fi
+  if [ -d "/proc/$p" ]; then
+    echo "down: no clean poweroff, killing qemu (journals replayed below)" >&2
+    kill -TERM "$p" 2>/dev/null || true
+    for _ in $(seq 1 20); do [ -d "/proc/$p" ] || break; sleep 0.5; done
+    [ -d "/proc/$p" ] && kill -KILL "$p" 2>/dev/null || true
+  fi
+  rm -f "$PIDF" "$RUN/qmp.sock"
+  # a hard stop leaves needs_recovery: replay the journal now, so offline edits (debugfs) are not undone at the next mount
+  local img
+  for img in "$MGD_HOME/data.img" "$MGD_HOME/brain.img"; do
+    [ -f "$img" ] || continue
+    # no pipe into grep -q (pipefail+SIGPIPE) and e2fsck exit 1 means "fixed": neither may end down under set -e
+    case "$(dumpe2fs -h "$img" 2>/dev/null || true)" in *needs_recovery*) e2fsck -fy "$img" >/dev/null 2>&1 || true ;; esac
+  done
+  return 0
 }
 
 cmd_status() {
