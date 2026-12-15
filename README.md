@@ -33,3 +33,9 @@ Mic utterances (not echo, >=2 s) are matched to `person` profiles (`persons.py`)
 - Passive learning (`rself/passive.py`): a mic utterance counts only when the owner's face was matched within +-3 s. Not yet enrolled: candidates are collected and promoted after 5 mutually consistent clips. Enrolled: only near-verified clips (score >= thr-0.05, floor 0.5) are added, max 1 per 60 s, max 40. Foreign voices next to the owner are rejected. Machines without a face signal use `retina-ich claim-owner PERSON_ID` (explicit).
 - ASR: if omega-voice is missing, `rself/asr_local.py` runs faster-whisper in a separate venv (`~/.local/share/rself-asr-venv`) as a warm subprocess. Verified: protocol tests and model load; real-speech transcription there is not yet measured.
 - Limits: a synthetic-voice test cannot prove real separation; thresholds are untuned on real people.
+
+## Cameras, webcam, owner name, Machine God bridge
+- `retina-ich owner-name NAME` sets who the owner is on this machine (default `gabriel`; Andreas' machine: `andreas`).
+- `retina-ich camera-add NAME URL [--fps 1]` opts a camera in (`rtsp://...` or `auto` = local webcam; URL is stored mode 600 and never logged). Faces go through the same staging path as sichtd faces; frames stay in RAM. `claim-owner-face PERSON_ID` moves an auto-created face profile onto the owner.
+- `retina-ich bridge-setup [URL]` (default `http://127.0.0.1:8861`) registers a camera and a microphone device in the Machine God GUI Retina. They stay **blocked until approved in the Devices page**; only then name-only lines (`person seen: X`, `voice heard: Y`) are pushed, rate-limited, never audio or transcripts, and dropped on pause/no consent.
+- Limits: no real-camera or real-speech run yet for these paths (G7/G8 open); thresholds for real people are untuned.

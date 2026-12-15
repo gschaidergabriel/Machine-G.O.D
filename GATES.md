@@ -82,3 +82,15 @@ EXPECT: ASRLOCAL_OK
 ## F1 lens fusion rules
 CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_fusion.py
 EXPECT: FUSION_OK
+
+## O1 configurable owner name (second machine)
+CHECK: ~/omega-voice/venv/bin/python -W ignore tests/t_owner.py
+EXPECT: OWNER_OK
+
+## C1 camera face source (opt-in cameras.json, webcam auto, multi-face)
+CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_camface.py
+EXPECT: CAMFACE_OK
+
+## B1 bridge to Machine God GUI Retina (blocked until approved; name-only lines; honours pause/consent)
+CHECK: ~/.local/share/retina-venv/bin/python3 -W ignore tests/t_bridge.py
+EXPECT: BRIDGE_OK

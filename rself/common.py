@@ -10,6 +10,37 @@ PAUSE = os.path.join(STATE, "PAUSE")          # exists = all sensing pauses (own
 VISION_PAUSE = os.path.join(HOME, "vision/PAUSE")   # sicht pause also pauses us (retina-frei on -> sicht pause)
 FEED_STOP_FLAG = os.path.join(STATE, "FEED_RELEASED")
 
+# Owner name: env RETINA_SELF_OWNER > STATE/OWNER file > 'gabriel'
+def _resolve_owner():
+    """Resolve owner name lazily so tests that set RETINA_SELF_STATE before importing still work."""
+    owner = os.environ.get("RETINA_SELF_OWNER")
+    if owner and owner.strip():
+        return owner.strip()
+    owner_file = os.path.join(STATE, "OWNER")
+    try:
+        with open(owner_file, "r") as f:
+            owner = f.read().strip()
+            if owner:
+                return owner
+    except OSError:
+        pass
+    return "gabriel"
+
+OWNER = _resolve_owner()
+
+def set_owner(name):
+    """Write owner name to STATE/OWNER with mode 600."""
+    if not name or not name.strip():
+        raise ValueError("owner name cannot be empty")
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    owner_file = os.path.join(STATE, "OWNER")
+    with open(owner_file, "w") as f:
+        f.write(name.strip())
+    os.chmod(owner_file, 0o600)
+    # Update the module-level OWNER for the current process
+    global OWNER
+    OWNER = name.strip()
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS person(id INTEGER PRIMARY KEY, name TEXT, kind TEXT DEFAULT 'auto', created REAL, last_seen REAL, n_voice INT DEFAULT 0, n_face INT DEFAULT 0, note TEXT);
 CREATE TABLE IF NOT EXISTS personvec(id INTEGER PRIMARY KEY, person_id INT, ts REAL, backend TEXT, modality TEXT, vec BLOB, source TEXT);

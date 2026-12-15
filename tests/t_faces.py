@@ -8,6 +8,8 @@ import sqlite3 as _s
 _s.connect(os.path.join(d, "unified.db")).executescript("CREATE TABLE f2_retina_obs(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, ent_id TEXT, art TEXT, wert TEXT, konf REAL, quelle TEXT, evid TEXT);")
 os.environ["RSELF_FACE_JOIN"], os.environ["RSELF_FACE_NEW"] = "0.30", "0.20"
 sys.path[:0] = [os.path.expanduser("~/retina-self")]
+SOCK = "\0rs-test-" + str(os.getpid())
+os.environ["RETINA_SELF_FACE_SOCK"] = SOCK[1:]
 import numpy as np
 from rself import persons, common, faces
 
@@ -51,7 +53,7 @@ def send_observations(obs_dict, delay=0.3):
         for name, idx in order:
             vec = obs_dict[name][idx]
             data = struct.pack("f" * 128, *vec)
-            sock.sendto(data, "\0retina-self-face")
+            sock.sendto(data, SOCK)
             time.sleep(delay)
         time.sleep(1.0)  # wait for processing
     finally:
@@ -85,7 +87,7 @@ stop_event2, listener_thread2 = start_listener()
 try:
     sock2 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
-        sock2.sendto(b"not a valid vector", "\0retina-self-face")
+        sock2.sendto(b"not a valid vector", SOCK)
         time.sleep(0.2)
         # Should not crash or create new persons
         rows2 = persons.list_persons()
@@ -108,7 +110,7 @@ try:
             vec = identities["id0"]
             data = struct.pack("f" * 128, *vec)
             for _ in range(3):
-                sock3.sendto(data, "\0retina-self-face")
+                sock3.sendto(data, SOCK)
                 time.sleep(0.1)
             time.sleep(0.5)
             # n_face should not have increased

@@ -24,14 +24,15 @@ def _centroid(vecs):
 
 
 def _ensure_owner_row(c, backend):
-    """Ensure person row for 'gabriel' kind='owner' exists."""
-    r = c.execute("SELECT id FROM person WHERE name='gabriel' AND kind='owner'").fetchone()
+    """Ensure person row for owner kind='owner' exists."""
+    owner = common.OWNER
+    r = c.execute("SELECT id FROM person WHERE name=? AND kind='owner'", (owner,)).fetchone()
     if r:
         return r[0]
     t = common.now()
-    c.execute("INSERT INTO person(name,kind,created,last_seen,n_voice,n_face,note) VALUES(?,?,?,?,?,?,?)",
-              ("gabriel", "owner", t, t, 0, 0, "enrolled owner"))
-    return c.lastrowid
+    cur = c.execute("INSERT INTO person(name,kind,created,last_seen,n_voice,n_face,note) VALUES(?,?,?,?,?,?,?)",
+                    (owner, "owner", t, t, 0, 0, "enrolled owner"))
+    return cur.lastrowid
 
 
 def _get_person_vecs(c, person_id, backend, modality="voice"):
@@ -59,7 +60,7 @@ def _obs_person(name, person_id, action, score, source):
                key=f"person-{person_id}")
 
 
-def assign_voice(pcm, source="mic", backend=voiceid.DEFAULT_BACKEND):
+def _assign_voice(pcm, source="mic", backend=voiceid.DEFAULT_BACKEND):
     """Embed pcm via voiceid backend; match to enrolled owner or auto persons.
     Returns (person_id, name, score, action) where action in {'matched','created','ambiguous','skipped'}."""
     embed_fn = voiceid.BACKENDS.get(backend)
@@ -73,16 +74,17 @@ def assign_voice(pcm, source="mic", backend=voiceid.DEFAULT_BACKEND):
     if vec is None:
         return (None, None, 0.0, "skipped")
 
+    owner = common.OWNER
     c = common.db()
     try:
         # 1) enrolled owner verification
-        owner_label, owner_score, _ = voiceid.verify(pcm, who="gabriel", backend=backend, min_margin=0.0)
-        if owner_label == "gabriel":
+        owner_label, owner_score, _ = voiceid.verify(pcm, who=owner, backend=backend, min_margin=0.0)
+        if owner_label == owner:
             pid = _ensure_owner_row(c, backend)
             _append_vec(c, pid, vec, backend, source)
             c.commit()
-            _obs_person("gabriel", pid, "matched", owner_score, source)
-            return (pid, "gabriel", owner_score, "matched")
+            _obs_person(owner, pid, "matched", owner_score, source)
+            return (pid, owner, owner_score, "matched")
 
         # 2) compare to auto persons (kind != 'owner') with same backend
         best_pid, best_name, best_score = None, None, -1.0
@@ -130,7 +132,7 @@ def _obs_person_seen(name, person_id, action, score, source, modality):
                key=key)
 
 
-def assign_face(vec, source="camera", backend="sface-2021dec"):
+def _assign_face(vec, source="camera", backend="sface-2021dec"):
     """Match a 128-d SFace embedding to enrolled owner or auto persons.
     Returns (person_id, name, score, action) where action in {'matched','created','ambiguous','skipped'}."""
     v = np.asarray(vec, np.float32).ravel()
@@ -141,7 +143,7 @@ def assign_face(vec, source="camera", backend="sface-2021dec"):
     c = common.db()
     try:
         # 1) enrolled owner: compare to all faceprint references for 'gabriel'
-        rows = c.execute("SELECT vec FROM faceprint WHERE who='gabriel' ORDER BY ts").fetchall()
+        rows = c.execute("SELECT vec FROM faceprint WHERE who=? ORDER BY ts", (common.OWNER,)).fetchall()
         if rows:
             best_owner_score = -1.0
             for (b,) in rows:
@@ -156,13 +158,13 @@ def assign_face(vec, source="camera", backend="sface-2021dec"):
                 if not hasattr(assign_face, "_last_drift") or now - assign_face._last_drift >= 600:
                     assign_face._last_drift = now
                     try:
-                        face.drift(v, who="gabriel")
+                        face.drift(v, who=common.OWNER)
                     except Exception:
                         pass
                 _append_vec(c, pid, v, backend, source, modality="face")
                 c.commit()
-                _obs_person_seen("gabriel", pid, "matched", best_owner_score, source, "face")
-                return (pid, "gabriel", best_owner_score, "matched")
+                _obs_person_seen(common.OWNER, pid, "matched", best_owner_score, source, "face")
+                return (pid, common.OWNER, best_owner_score, "matched")
 
         # 2) compare to auto persons (kind != 'owner') with face vectors for this backend
         best_pid, best_name, best_score = None, None, -1.0
@@ -238,3 +240,22 @@ def delete_person(person_id):
     c.execute("DELETE FROM staging WHERE key=? AND status!='promoted'", (f"face-{person_id}",))
     c.commit(); c.close()
     return n > 0
+
+
+def _bridge(modality, res):
+    """Push a one-line, name-only notice to the Machine God GUI (never audio/transcripts). Failure never affects assignment."""
+    try:
+        if res[1] and res[3] in ("matched", "created"):
+            from . import bridge
+            bridge.emit(modality, (bridge.format_voice if modality == "audio" else bridge.format_face)(res[1], res[2]))
+    except Exception:
+        pass
+    return res
+
+
+def assign_voice(pcm, source="mic", backend=voiceid.DEFAULT_BACKEND):
+    return _bridge("audio", _assign_voice(pcm, source, backend))
+
+
+def assign_face(vec, source="camera", backend="sface-2021dec"):
+    return _bridge("video", _assign_face(vec, source, backend))

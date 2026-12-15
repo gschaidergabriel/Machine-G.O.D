@@ -82,6 +82,9 @@ def main():
     for ch in chans: ch.start()
     threading.Thread(target=lambda: asyncio.run(asr_worker(asrq, stop)), daemon=True).start()
     threading.Thread(target=faces.listener, args=(stop,), daemon=True).start()
+    try:
+        from . import camface; threading.Thread(target=camface.run, args=(stop,), daemon=True).start()   # no-op without cameras.json
+    except Exception as e: print('camface off:', type(e).__name__, flush=True)
     roots = [os.path.expanduser(p) for p in os.environ.get("RETINA_SELF_ROOTS", "~/repos/github_all").split(":")]
     saves = activity.Saves(roots); tracker = activity.Tracker()
     voice_ts = 0.0; t_act = 0; sys_env = {}; pending = []; t_ref = time.time()
@@ -121,14 +124,14 @@ def main():
                             passive.learn(pcm, t0)
                         except Exception:
                             pass
-                if speaker == "gabriel": voice_ts = time.time()
+                if speaker == common.OWNER: voice_ts = time.time()
             else:
                 speaker = "system"
                 n = len(pcm) // 480
                 for i, e in enumerate(np.sqrt((pcm[:n * 480].reshape(n, 480) ** 2).mean(1))): sys_env[int(t0 / 0.03) + i] = float(e)
                 for k in [k for k in sys_env if k < int(t0 / 0.03) - 2000]: del sys_env[k]
                 # system-channel speech = other voices: kept as impostor embeddings (vectors only) to calibrate the threshold
-                if os.environ.get("RETINA_SELF_IMPOSTORS", "1") == "1": voiceid.add("gabriel", pcm, kind="impostor", note="system-channel")
+                if os.environ.get("RETINA_SELF_IMPOSTORS", "1") == "1": voiceid.add(common.OWNER, pcm, kind="impostor", note="system-channel")
             rid = store_row(source, t0, pcm, speaker, score, flags.strip())
             asrq.put((rid, source, pcm))
         except queue.Empty:

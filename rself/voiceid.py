@@ -131,8 +131,10 @@ def add(who, pcm, kind="enrol", backend=DEFAULT_BACKEND, note=""):
     c.commit(); c.close()
     return True
 
-def verify(pcm, who="gabriel", backend=DEFAULT_BACKEND, min_margin=0.0):
+def verify(pcm, who=None, backend=DEFAULT_BACKEND, min_margin=0.0):
     """Return (label, score, thr). label = who or 'unknown'. Probabilistic; 'unknown' when weak or not enrolled."""
+    if who is None:
+        who = common.OWNER
     c = common.db(); g, i = _load(c, who, backend); c.close()
     if len(g) < 3: return "unknown", 0.0, None     # not enough enrolment clips
     v, n = BACKENDS[backend](pcm)
@@ -142,7 +144,9 @@ def verify(pcm, who="gabriel", backend=DEFAULT_BACKEND, min_margin=0.0):
     s = float(x @ cen / (np.linalg.norm(x) * np.linalg.norm(cen) + 1e-9))
     return (who if s >= thr + min_margin else "unknown"), round(s, 3), round(thr, 3)
 
-def stats(who="gabriel", backend=DEFAULT_BACKEND):
+def stats(who=None, backend=DEFAULT_BACKEND):
+    if who is None:
+        who = common.OWNER
     c = common.db(); g, i = _load(c, who, backend); c.close()
     if len(g) < 3: return {"enrolled": len(g), "impostors": len(i)}
     mu, sd, cen, thr, gs, isc = _model(g, i)

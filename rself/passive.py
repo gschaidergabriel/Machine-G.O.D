@@ -46,7 +46,7 @@ def _add_vec(c, vec, kind, note):
     """Store an already computed embedding as owner voiceprint row (same row format as voiceid.add)."""
     v = np.asarray(vec, np.float32)
     c.execute("INSERT INTO voiceprint(who,ts,backend,dim,vec,kind,note) VALUES(?,?,?,?,?,?,?)",
-              ("gabriel", common.now(), DEFAULT_BACKEND, len(v), v.tobytes(), kind, note))
+              (common.OWNER, common.now(), DEFAULT_BACKEND, len(v), v.tobytes(), kind, note))
 
 def _count_clips(c):
     row = c.execute("SELECT COUNT(*) FROM passive_clip").fetchone()
@@ -96,7 +96,7 @@ def learn(pcm, t_utt):
             return False, "cap_reached"
 
         # Check if owner voice is enrolled (>=3 enrol clips)
-        stats = voiceid.stats(who="gabriel", backend=DEFAULT_BACKEND)
+        stats = voiceid.stats(who=common.OWNER, backend=DEFAULT_BACKEND)
         enrolled = stats.get("enrolled", 0)
 
         # Embed the utterance
@@ -109,7 +109,7 @@ def learn(pcm, t_utt):
 
         if enrolled >= 3:
             # Verify against enrolled voiceprint
-            label, score, thr = voiceid.verify(pcm, who="gabriel", backend=DEFAULT_BACKEND, min_margin=0.0)
+            label, score, thr = voiceid.verify(pcm, who=common.OWNER, backend=DEFAULT_BACKEND, min_margin=0.0)
             if thr is None:
                 return False, "no_threshold"
             # Accept if score >= 0.5 * thr + 0.5 * LOOSE = 0.5 * (thr + LOOSE)
@@ -124,7 +124,7 @@ def learn(pcm, t_utt):
             accept_threshold = max(LOOSE, thr - 0.05)   # near-verified only: adapts to drift, never admits borderline voices
             if score >= accept_threshold:
                 # Store as passive clip
-                voiceid.add("gabriel", pcm, kind="enrol", backend=DEFAULT_BACKEND, note="passive-face")
+                voiceid.add(common.OWNER, pcm, kind="enrol", backend=DEFAULT_BACKEND, note="passive-face")
                 c.execute("INSERT INTO passive_clip(ts,vec,score,state) VALUES(?,?,?,?)",
                           (t_utt, vec.tobytes(), score, "accepted"))
                 c.commit()
@@ -163,7 +163,7 @@ def learn(pcm, t_utt):
                                 c.execute("UPDATE passive_clip SET state='rejected' WHERE ts=?", (ts,))
                         c.commit()
                         if promoted > 0:
-                            common.obs("gabriel", "stimme_angelernt", "passive-face", 0.6,
+                            common.obs(common.OWNER, "stimme_angelernt", "passive-face", 0.6,
                                        evid={"promoted": promoted, "source": "passive"},
                                        key="voice-passive")
                         c.commit()

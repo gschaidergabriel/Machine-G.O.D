@@ -7,12 +7,12 @@ from . import common
 
 OWNER_EMB = os.path.expanduser(os.environ.get("RETINA_SELF_OWNER_EMB", "~/vision/owner/emb.npy"))
 
-def add_ref(vec, who="gabriel", note="", backend="sface-2021dec"):
+def add_ref(vec, who=common.OWNER, note="", backend="sface-2021dec"):
     v = np.asarray(vec, np.float32).ravel(); v = v / (np.linalg.norm(v) + 1e-9)
     c = common.db(); c.execute("INSERT INTO faceprint(who,ts,backend,dim,vec,note) VALUES(?,?,?,?,?,?)", (who, common.now(), backend, len(v), v.tobytes(), note)); c.commit(); c.close()
     common.obs(who, "aussehen_referenz", f"dim={len(v)}", 1.0, evid={"backend": backend, "note": note}, key=f"ref-{note}-{common.now():.0f}", explicit=True)
 
-def drift(vec, who="gabriel"):
+def drift(vec, who=common.OWNER):
     """cosine to each dated reference (oldest first) and to the mean; stores drift rows + one Retina obs. Returns list[(ref_ts, cos)]."""
     v = np.asarray(vec, np.float32).ravel(); v = v / (np.linalg.norm(v) + 1e-9)
     c = common.db(); rows = c.execute("SELECT ts,vec FROM faceprint WHERE who=? ORDER BY ts", (who,)).fetchall()

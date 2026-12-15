@@ -2,7 +2,7 @@
 import os, socket, struct, threading, time
 from . import common, persons, passive
 
-SOCKET_NAME = "\0retina-self-face"
+SOCKET_NAME = "\0" + os.environ.get("RETINA_SELF_FACE_SOCK", "retina-self-face")
 EXPECTED_BYTES = 512  # 128 * 4 bytes (float32)
 RECV_TIMEOUT = 1.0
 
@@ -32,7 +32,7 @@ def listener(stop_event):
             try:
                 vec = struct.unpack("f" * 128, data)
                 pid, name, score, action = persons.assign_face(vec, source="camera", backend="sface-2021dec")
-                if name == "gabriel" and action == "matched":
+                if name == common.OWNER and action == "matched":
                     passive.note_owner_face(time.time())
             except Exception:
                 pass

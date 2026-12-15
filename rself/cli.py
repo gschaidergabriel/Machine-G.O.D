@@ -31,6 +31,10 @@ def main():
     pd = s.add_parser("person-del"); pd.add_argument("id", type=int)
     co = s.add_parser("claim-owner"); co.add_argument("person_id", type=int)
     s.add_parser("passive-status")
+    bs = s.add_parser("bridge-setup"); bs.add_argument("url", nargs="?", default="http://127.0.0.1:8861")
+    cf = s.add_parser("claim-owner-face"); cf.add_argument("person_id", type=int)
+    ca = s.add_parser("camera-add"); ca.add_argument("name"); ca.add_argument("url", help="rtsp://... or 'auto' for the local webcam"); ca.add_argument("--fps", type=float, default=1.0)
+    on = s.add_parser("owner-name"); on.add_argument("name")
     x = a.parse_args()
     if x.c == "consent-grant":
         os.makedirs(common.STATE, mode=0o700, exist_ok=True)
@@ -56,8 +60,8 @@ def main():
             print(f"clip {i+1}/{x.clips}: speak now...", flush=True); pcm = rec_mic(x.seconds)
             e = np.sqrt((pcm[:len(pcm) // 480 * 480].reshape(-1, 480) ** 2).mean(1))
             if np.percentile(e, 90) < 0.02: print(f"  too quiet (p90 rms {np.percentile(e, 90):.4f} < 0.02): speak louder/closer, skipped"); continue   # room noise is not a voice
-            r = voiceid.add("gabriel", pcm, note=f"enrol-clip-{i+1}"); ok += bool(r); print("  stored" if r else "  too little speech, skipped")
-        common.obs("gabriel", "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, evid={"backend": voiceid.DEFAULT_BACKEND}, key="voice-enrol", explicit=ok >= 3)
+            r = voiceid.add(common.OWNER, pcm, note=f"enrol-clip-{i+1}"); ok += bool(r); print("  stored" if r else "  too little speech, skipped")
+        common.obs(common.OWNER, "stimme_angelernt", f"{ok} clips", 1.0 if ok >= 3 else 0.3, evid={"backend": voiceid.DEFAULT_BACKEND}, key="voice-enrol", explicit=ok >= 3)
         print(json.dumps(voiceid.stats()))
     elif x.c == "voice-verify":
         print("speak now..." , flush=True); pcm = rec_mic(x.seconds)
@@ -127,10 +131,29 @@ def main():
         for backend, vec_blob in rows:
             vec = np.frombuffer(vec_blob, np.float32)
             c.execute("INSERT INTO voiceprint(who,ts,backend,dim,vec,kind,note) VALUES(?,?,?,?,?,?,?)",
-                      ("gabriel", common.now(), backend, len(vec), vec_blob, "enrol", "claim-owner"))
+                      (common.OWNER, common.now(), backend, len(vec), vec_blob, "enrol", "claim-owner"))
         c.commit(); c.close()
         persons.delete_person(x.person_id)
-        print(f"claimed owner: moved {len(rows)} voice vectors from person {x.person_id} to gabriel")
+        print(f"claimed owner: moved {len(rows)} voice vectors from person {x.person_id} to {common.OWNER}")
+    elif x.c == "claim-owner-face":
+        c = common.db()
+        rows = c.execute("SELECT backend, vec FROM personvec WHERE person_id=? AND modality='face'", (x.person_id,)).fetchall()
+        if not rows: c.close(); sys.exit("no face vectors for that person")
+        for backend, blob in rows:
+            c.execute("INSERT INTO faceprint(who,ts,backend,dim,vec,note) VALUES(?,?,?,?,?,?)", (common.OWNER, common.now(), backend, len(blob) // 4, blob, "claim-owner-face"))
+        c.commit(); c.close(); persons.delete_person(x.person_id)
+        print(f"claimed owner face: moved {len(rows)} face vectors from person {x.person_id} to {common.OWNER}")
+    elif x.c == "camera-add":
+        os.makedirs(common.STATE, mode=0o700, exist_ok=True); pth = os.path.join(common.STATE, "cameras.json")
+        try: cams = json.load(open(pth))
+        except Exception: cams = []
+        cams = [k for k in cams if k.get("name") != x.name] + [{"name": x.name, "url": x.url, "fps": x.fps, "enabled": True}]
+        json.dump(cams, open(pth, "w")); os.chmod(pth, 0o600); print("camera", x.name, "added (url not shown); effective after service restart")
+    elif x.c == "bridge-setup":
+        from . import bridge
+        ids = bridge.setup(x.url); print("registered (blocked until approved in the Devices page):", ids)
+    elif x.c == "owner-name":
+        common.set_owner(x.name); print("owner is now", common.OWNER)
     elif x.c == "passive-status":
         status = passive.get_status()
         print(json.dumps({"passive_clips": status, "total": sum(status.values())}))
