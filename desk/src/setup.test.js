@@ -16,7 +16,7 @@ var src = fs.readFileSync(path.join(__dirname, 'setup.js'), 'utf8');
 assert.ok(!/innerHTML|eval\(|document\.write/.test(src), 'textContent only');
 var built = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 assert.ok(built.indexOf('MGSetup') > 0 && built.indexOf("nav_tg: 'Telegram'") > 0 && built.indexOf("id: 'whatsapp'") > 0, 'built into the desk');
-// cookie import: only the browser profile Chrome last used is ticked; ticking every profile mixed accounts (Gabriel, Khalid, Firefox) and broke the logins
+// cookie import: only the browser profile Chrome last used is ticked; ticking every profile mixed several people's accounts and broke the logins
 assert.strictEqual(S.preselect({ cookies: 500, suggested: false }), false);
 assert.strictEqual(S.preselect({ cookies: 5, suggested: true }), true);
 assert.strictEqual(S.preselect({ cookies: 0, suggested: true }), false);
