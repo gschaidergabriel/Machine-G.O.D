@@ -41,6 +41,17 @@ class Immune:
         if (self.state_dir / "ARMED").exists(): return "armed"
         return "shadow"
 
+    def _armed_only(self):
+        """ARMED per playbook: ids listed in ARMED_ONLY act, everything else only plans; no file = all armed"""
+        try:
+            return sorted({l.strip() for l in open(self.state_dir / "ARMED_ONLY") if l.strip()})
+        except OSError:
+            return None
+
+    def _armed_for(self, pb_id: str) -> bool:
+        only = self._armed_only()
+        return self._mode() == "armed" and (only is None or pb_id in only)
+
     def _record_body_state(self, signs: Dict[str, Any], worker: str = "host"):
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("INSERT INTO body_state (entity, worker, signs_json, created_at) VALUES (?, ?, ?, ?)", (ENTITY, worker, json.dumps(signs), time.time()))
@@ -108,7 +119,7 @@ class Immune:
             pb_id = pb["id"]
             if self._should_skip_playbook(pb_id):
                 self._create_repair_request(pb_id); continue
-            if mode == "shadow":
+            if mode == "shadow" or (mode == "armed" and not self._armed_for(pb_id)):
                 self._incident(pb_id, "planned")
                 if pb_id == "unknown" and "diagnosis_sign" in pb:
                     self._incident(pb_id, "planned", diagnosis=env.ask(f"Diagnose: {pb['diagnosis_sign']}"))
@@ -170,7 +181,7 @@ class Immune:
             return "off"
         if mode == "hold":
             return "held"
-        if mode == "shadow":
+        if mode == "shadow" or not self._armed_for("ladder"):
             self._incident(f"request:{request_id}", "planned")
             return "planned"
 
@@ -270,7 +281,7 @@ class Immune:
         with sqlite3.connect(self.db_path) as conn:
             incidents_open = conn.execute("SELECT count(*) FROM incidents WHERE entity = ? AND state IN ('planned', 'held', 'needs_arm')", (ENTITY,)).fetchone()[0]
             playbooks = {row[0]: {"tries": row[1], "successes": row[2]} for row in conn.execute("SELECT id, tries, successes FROM playbooks WHERE entity = ?", (ENTITY,))}
-        return {"mode": mode, "incidents_open": incidents_open, "playbooks": playbooks}
+        return {"mode": mode, "armed_only": self._armed_only(), "incidents_open": incidents_open, "playbooks": playbooks}
 
 class RealEnv:
     def __init__(self, mgd_home, gui_url='http://127.0.0.1:8861', dry=False, mgd_bin=None):
