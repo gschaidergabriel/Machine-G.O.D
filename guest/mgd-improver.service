@@ -1,0 +1,17 @@
+[Unit]
+Description=MGD DB improver (mem_doc / mem_fts / probe from the guest unified.db; 0 tokens, no network, no model)
+After=mgd-brain.service
+Requires=mgd-brain.service
+
+[Service]
+Type=oneshot
+User=mg
+Environment=HOME=/home/mg
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=60%
+MemoryMax=700M
+TimeoutStartSec=900
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+ExecStart=/usr/bin/python3 /opt/mgd/mgd_improver.py run --batch 2000

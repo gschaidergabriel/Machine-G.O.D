@@ -55,7 +55,7 @@ class Valence:
             v += self.weights[i] * x
         return v
 
-    def step(self, F, z_self, z_world4, z_goal):
+    def step(self, F, z_self, z_world4, z_goal, r_extra=0.0):
         """
         One TD(0) step.
         Returns: dict with keys r, delta, V, tonic_da, r_pred_prev
@@ -68,6 +68,7 @@ class Valence:
             r = _clamp(-(F - self.prev_F), -1.0, 1.0)
         else:
             r = 0.0  # first step, no previous F
+        r = _clamp(r + float(r_extra or 0.0), -1.0, 1.0)   # world organ: reward for a world that became more predictable
 
         # TD error: delta = r + gamma * V(t) - V(t-1)
         if self.prev_V is not None:

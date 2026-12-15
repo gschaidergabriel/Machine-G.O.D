@@ -5,3 +5,5 @@ __pycache__/
 secret/
 stage/
 guest/generated/
+# TLS material of the VM status server: never in git
+guest/opt/mgd/status/*.pem

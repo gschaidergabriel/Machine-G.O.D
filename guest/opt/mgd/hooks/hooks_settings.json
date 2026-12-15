@@ -1,0 +1,247 @@
+{
+ "hooks": {
+  "Stop": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/stop_sound.py",
+      "timeout": 10,
+      "async": true
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/andreas_claude/bin/hooks.py stop"
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/udb/udb_hook.py",
+      "timeout": 5
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 -I /opt/mgd/hooks/freezwang/fz.py hook",
+      "timeout": 10
+     }
+    ]
+   }
+  ],
+  "SessionStart": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/andreas_claude/bin/hooks.py start"
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/andreas_claude/bin/letzte-chats.py",
+      "timeout": 15
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 -I /opt/mgd/hooks/titan/titan_mx.py",
+      "timeout": 12
+     }
+    ],
+    "matcher": ""
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/orchestrator/hooks/reentry.py",
+      "timeout": 3
+     }
+    ],
+    "matcher": "startup|resume|clear|compact"
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "bash -c 'f=$(ls -t \"$HOME\"/.claude/state/zwischenstand/*.md 2>/dev/null | head -1); [ -n \"$f\" ] && cat \"$f\"; exit 0'",
+      "timeout": 5
+     }
+    ],
+    "matcher": "compact"
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "bash -c 'f=$(ls -t \"$HOME\"/.claude/state/zwischenstand/*.md 2>/dev/null | head -1); [ -n \"$f\" ] && cat \"$f\"; exit 0'",
+      "timeout": 5
+     }
+    ],
+    "matcher": "compact"
+   }
+  ],
+  "PostToolUse": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/udb/udb_hook.py",
+      "timeout": 3
+     }
+    ],
+    "matcher": "*"
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/orchestrator/hooks/agent_start.py",
+      "timeout": 3
+     }
+    ],
+    "matcher": "Agent|Task"
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/von_gabriel/hooks/merke_spur.py hook",
+      "timeout": 5
+     }
+    ],
+    "matcher": "*"
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/von_gabriel/hooks/raum_sicht_hook.py",
+      "timeout": 5
+     }
+    ],
+    "matcher": "*"
+   }
+  ],
+  "SessionEnd": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/udb/udb_hook.py",
+      "timeout": 5
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/orchestrator/hooks/session_end.py",
+      "timeout": 3
+     }
+    ]
+   }
+  ],
+  "UserPromptSubmit": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 -I /opt/mgd/hooks/titan/titan_mx.py",
+      "timeout": 12
+     }
+    ],
+    "matcher": ""
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/frank3/reentry.py prompt",
+      "timeout": 8
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 -I /opt/mgd/hooks/freezwang/fz.py hook",
+      "timeout": 10
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 -I /opt/mgd/hooks/free_tokens_anhang.py",
+      "timeout": 3
+     }
+    ]
+   }
+  ],
+  "PreToolUse": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/pool_gate.py",
+      "timeout": 3
+     }
+    ],
+    "matcher": "*"
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 -I /opt/mgd/hooks/freezwang/fz.py hook",
+      "timeout": 10
+     }
+    ],
+    "matcher": "Bash|Agent|Task|Workflow|Write|Edit|MultiEdit|NotebookEdit|mcp__virtual-office__organ|mcp__claude-in-chrome__javascript_tool|mcp__claude-in-chrome__browser_batch"
+   }
+  ],
+  "SubagentStop": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/orchestrator/hooks/subagent_stop.py",
+      "timeout": 3
+     }
+    ]
+   }
+  ],
+  "StopFailure": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python3 /opt/mgd/hooks/orchestrator/hooks/stop_failure.py",
+      "timeout": 3
+     }
+    ],
+    "matcher": "rate_limit"
+   }
+  ]
+ }
+}

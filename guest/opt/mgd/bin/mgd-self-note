@@ -1,0 +1,4 @@
+#!/bin/sh
+base=$(dirname "$(readlink -f "$0")")
+if [ "${base##*/}" = bin ]; then base=$(dirname "$base"); fi
+exec python3 "$base/mgd_self_notes.py" "$@"

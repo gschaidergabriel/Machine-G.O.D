@@ -20,7 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mgd_grf_data as DA  # noqa: E402
 import mgd_grf_selfmodel as SM  # noqa: E402
 
-PARTS = ("self", "valence", "narrative", "agenda", "meta", "mirror", "persist", "opinion", "interest")
+PARTS = ("self", "valence", "narrative", "agenda", "meta", "mirror", "persist", "opinion", "interest", "counterfactual", "world", "time")
+CHAT = ["chat_n", "chat_on"]   # world-organ input channels from the chat return path
+CLOCK = ["clock_dilation", "clock_late"]   # world-organ input channels from the pulse clock (time organ)
 K = 4
 
 
@@ -83,7 +85,14 @@ class GRF:
         import mgd_grf_agenda as AG, mgd_grf_meta as ME, mgd_grf_mirror as MI, mgd_grf_narrative as NA, mgd_grf_valence as VA
         self.std_x, self.std_u = DA.Std(len(DA.X)), DA.Std(len(DA.USER))
         self.sm, self.val, self.nar = SM.SelfModel(len(DA.X), k=K), VA.Valence(k=K), NA.Narrative(k=K)
-        self.meta, self.mir, self.ag = ME.MetaGrid(), MI.Mirror(k=K, du=len(DA.USER)), AG.Agenda(k=K)
+        self.time_on = mode("time") != "off"
+        self.world = None
+        if mode("world") != "off":
+            import mgd_grf_world as WO
+            names = DA.X + DA.USER + CHAT + (CLOCK if self.time_on else [])
+            self.world = WO.World(len(names), names=names)
+        self.meta = ME.MetaGrid(ME.ORGANS + (("world",) if self.world else ()) + (("time",) if self.time_on else ()))
+        self.mir, self.ag = MI.Mirror(k=K, du=len(DA.USER)), AG.Agenda(k=K)
         self.op = self.it = None
         if mode("opinion") != "off":
             import mgd_grf_opinion as OP
@@ -100,6 +109,8 @@ class GRF:
             s["op"] = self.op.snapshot()
         if self.it:
             s["it"] = self.it.snapshot()
+        if self.world:
+            s["world"] = self.world.snapshot()
         return s
 
     def restore(self, s):
@@ -110,6 +121,8 @@ class GRF:
             self.op.restore(s["op"])
         if self.it and "it" in s:
             self.it.restore(s["it"])
+        if self.world and "world" in s:   # old snapshots without a world keep the fresh model
+            self.world.restore(s["world"])
 
     def vector(self, c, t=None, emb=None, learn_std=True):
         f, flags = DA.features(c, t, extra={"agenda_result": self.prev["agenda_result"], "confidence_self": self.prev["confidence_self"]}, emb=emb)
@@ -122,6 +135,21 @@ class GRF:
         now = time.time() if t is None else t
         f, flags, xz, uz = self.vector(c, t, emb)
         P = {}
+        W = None
+        pulse, tsum = {}, None
+        if self.time_on:
+            try:
+                import mgd_grf_time as TM
+                pulse = TM.read_pulse(now=now)
+                tsum = TM.TimeSense(sd).summary()
+            except Exception:
+                pulse, tsum = {}, None
+        if self.world:
+            nch = float(flags.get("chat_events") or 0) if isinstance(flags.get("chat_events"), (int, float)) else 0.0
+            u = list(xz) + list(uz) + [math.log1p(nch), 1.0 if nch > 0 else 0.0]
+            if self.time_on:
+                u += [pulse.get("dilation") or 1.0, math.log1p(pulse.get("late_1h") or 0)]
+            W = self.world.step(u, now)
         s = self.sm.step(xz)
         P["self_model"] = s
         z, hist = s["z_self"], self.prev["recon_hist"]
@@ -132,7 +160,13 @@ class GRF:
         self.prev["recon_hist"] = (hist + [s["recon_loss"]])[-64:]
         zg = self.prev["z_goal"]
         nself = len(DA.SELF)
-        v = self.val.step(s["F"], z, xz[nself:nself + 4], zg)
+        r_extra, ps = 0.0, self.prev.get("S_w")
+        if W and W["S_w"] is not None and ps is not None:
+            r_extra = max(-0.5, min(0.5, ps - W["S_w"])) * 0.5   # less world surprise than last step = reward
+        r_threat = -0.5 * flags.get("chat_threat", 0.0)
+        v = self.val.step(s["F"], z, xz[nself:nself + 4], zg, r_extra=r_extra + r_threat)
+        v["r_threat"] = r_threat
+        v["r_world"] = r_extra
         v["wrote_db"] = False
         if mode("valence") == "on" and cw is not None:
             v["wrote_db"] = bool(self.val.write_tonic(cw, v["tonic_da"], now))
@@ -143,17 +177,39 @@ class GRF:
         outcomes = {"router": (f["grid_agree"] > 0.5) if f["grid_n"] > 0 else None,
                     "valence": None if v.get("r_pred_prev") is None or v["r"] == 0 else ((v["r_pred_prev"] >= 0) == (v["r"] >= 0)),
                     "narrative": None if self.prev["steps"] < 2 else (not n["miss"]), "self_model": sm_ok}
+        if W:
+            outcomes["world"] = W["hit"] if W["n"] > 2 else None
+        if self.time_on:
+            last = (tsum or {}).get("last") or {}
+            fresh = last.get("ts") is not None and last.get("ts") != self.prev.get("time_obs_ts") and last.get("abs_log_err") is not None
+            outcomes["time"] = (last["abs_log_err"] <= math.log(1.5)) if fresh else None
+            if fresh:
+                self.prev["time_obs_ts"] = last["ts"]
+            P["time"] = {"n": (tsum or {}).get("n", 0), "skill": (tsum or {}).get("skill"), "median_factor": (tsum or {}).get("median_factor"),
+                         "dilation": pulse.get("dilation"), "gap_class": pulse.get("gap_class")}
         m = self.meta.step(n.get("regime", "steady"), outcomes)
         P["meta_grid"] = m
         P["mirror"] = self.mir.step(uz, z, s["z_var"])
+        if W:
+            self.world.log_episodes(now, v["r"], n.get("regime"), sd)
+            P["world"] = {"w": W["w"], "S_w": W["S_w"], "skill": W["skill"], "hit": W["hit"], "err": W["err"], "persist_err": W["persist_err"],
+                          "entities": self.world.entity_summary(3)}
+            if W["S_w"] is not None:
+                self.prev["S_w"] = W["S_w"]
+        boost = m.get("explore_boost", 2.0 if m["explore"] else 1.0)
+        if W and W["S_w"] is not None:
+            boost *= 1.0 + min(1.0, max(0.0, W["S_w"] - 1.0))   # explore where the world model fails
+        P["explore_boost"] = boost
         if act and mode("agenda") != "off" and probes is not None:
             postf = post if (mode("agenda") == "on" and post) else (lambda g: False)
-            a = self.ag.step(z, zg, m["confidence_self"], m.get("explore_boost", 2.0 if m["explore"] else 1.0), probes, postf, sd, now)
+            a = self.ag.step(z, zg, m["confidence_self"], boost, probes, postf, sd, now)
             if a.get("result") is not None:
                 self.prev["agenda_result"] = float(a["result"])
             P["agenda"] = a
         facts = {"z_self": z, "surprise_self": s["recon_loss"], "tonic_da": v["tonic_da"], "regime": n.get("regime"), "narrative": n.get("text"),
                  "confidence_self": m["confidence_self"], "kl_self_user": P["mirror"]["kl"], "steps": self.prev["steps"] + 1}
+        if W:
+            facts.update({"world": P["world"]["entities"], "world_skill": W["skill"], "world_S_w": W["S_w"]})
         facts.update({"narrative_regime": n.get("regime"), "narrative_miss": bool(n.get("miss")), "narrative_text": n.get("text", "")})
         if act and llm and ((self.it and fetch and mode("interest") != "off") or (self.op and mode("opinion") != "off")):
             shadow = None  # shadow mode writes opinions/readings to a private DB in the state dir, never to the brain DB
@@ -293,13 +349,39 @@ def _persist(g, sd):
 
 
 def cmd_live(args, sd):
+    """one live step; serialised by a lock so the salience interrupt (hook) and the timer never step at the same time"""
+    import fcntl
     os.makedirs(sd, mode=0o700, exist_ok=True)
+    with open(os.path.join(sd, "live.lock"), "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        return _cmd_live(args, sd)
+
+
+def _cmd_live(args, sd):
     g, warm, why = _warm(sd)
     c, cw = _open(args)
     restored = [round(v, 6) for v in g.sm.z_self] if warm else None
+    # Snapshot before step for counterfactual
+    import copy
+    pre_snapshot = copy.deepcopy(g.snapshot())   # step() mutates the live objects the snapshot points to
+    t_step = time.time()
     rec = g.step(c, cw, sd, probes=probes_for(c, g), post=gwt_post(sd) if args.write_db else None,
                  llm=pool_llm() if not args.no_llm else None, fetch=arxiv_fetch() if not args.no_llm else None)
+    if g.time_on:   # the duration sense also learns how long its own GRF step takes
+        try:
+            import mgd_grf_time as TM
+            pt = (rec.get("parts") or {}).get("time") or {}
+            TM.TimeSense(sd).observe("grf_step", TM.feats(0, None, pt.get("dilation")), time.time() - t_step, time.time())
+        except Exception:
+            pass
     rec["warm_start"], rec["warm_reason"], rec["restored_z_self"] = warm, why, restored
+    # Counterfactual sweep
+    if mode("counterfactual") != "off":
+        try:
+            import mgd_grf_counterfactual as CF
+            rec.setdefault("parts", {})["counterfactual"] = {"sweep": CF.standard_sweep(pre_snapshot, c)}
+        except Exception as e:
+            rec.setdefault("parts", {})["counterfactual"] = {"error": type(e).__name__}
     _persist(g, sd)
     append_jsonl(os.path.join(sd, "grf_log.jsonl"), rec)
     if cw is not None:
