@@ -148,12 +148,24 @@ def fetch_papers(q: str, n: int, fetcher: Optional[Callable[[str], str]] = None)
         return parse_search_html((fetcher or _get)(url), n)
 
 
+def _host_clock() -> dict:
+    tz = ""
+    try:
+        tz = os.path.realpath("/etc/localtime").split("/zoneinfo/", 1)[1]
+    except (IndexError, OSError):
+        tz = time.strftime("%Z")
+    return {"unix": time.time(), "tz": tz, "utc_offset_s": int(time.localtime().tm_gmtoff)}
+
+
 class ArxivGateHandler(http.server.BaseHTTPRequestHandler):
     db: sqlite3.Connection = None
     last_request: float = 0.0
     blocked_until: float = 0.0
 
     def do_GET(self) -> None:
+        if urllib.parse.urlparse(self.path).path == "/clock":   # host clock + time zone for the guest's time sense (no outbound call)
+            self._send(200, _host_clock())
+            return
         if _is_off():
             self._send(503, {"error": "gate_off"})
             return

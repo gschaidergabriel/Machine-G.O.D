@@ -6,6 +6,7 @@ MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/fro
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
 MAILPORT=${MGD_MAIL_PORT:-8866}
+FILESPORT=${MGD_FILES_PORT:-8868}   # files bridge: create/convert/viewer (sync/mgd_files.py serve)
 DESKPORT=${MGD_DESK_PORT:-8867}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
@@ -43,7 +44,7 @@ cmd_up() {
     -object rng-builtin,id=rng0 -device virtio-rng-pci,rng=rng0 \
     -device virtio-serial-pci -chardev "socket,id=js,path=$RUN/jspace.sock,server=on,wait=off" \
     -device virtserialport,chardev=js,name=jspace \
-    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn 8867,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
+    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn 8867,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
     -device virtio-net-pci,netdev=net0 \
     -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
 }
@@ -119,6 +120,19 @@ mail_up() {
 mail_down() {
   local p; [ -s "$RUN/mail.pid" ] && p="$(cat "$RUN/mail.pid")" && grep -qa mgd_mailsrv.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
   rm -f "$RUN/mail.pid"
+}
+
+# host side of the files bridge: 127.0.0.1:$FILESPORT, the guest reaches it at 10.0.2.100:$FILESPORT (files are made on the host, headless engines in ~/mgd/engines)
+files_up() {
+  curl -sf -m 2 "http://127.0.0.1:$FILESPORT/health" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN"
+  setsid nohup python3 -I "$ROOT/sync/mgd_files.py" serve "$FILESPORT" >"$RUN/files.log" 2>&1 9>&- &
+  echo $! >"$RUN/files.pid"
+}
+
+files_down() {
+  local p; [ -s "$RUN/files.pid" ] && p="$(cat "$RUN/files.pid")" && grep -qa mgd_files.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/files.pid"
 }
 
 wachat_pid() {
@@ -224,6 +238,7 @@ cmd_down() {
   wachat_down
   browser_down
   mail_down
+  files_down
   phone_down
   mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
@@ -258,6 +273,7 @@ cmd_open() {
   phone_up
   browser_up
   mail_up
+  files_up
   wachat_up
   gui_open && return 0
   local uiport="$PORT"; desk_enabled && desk_up && uiport="$DESKPORT"
