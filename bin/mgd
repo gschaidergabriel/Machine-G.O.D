@@ -8,6 +8,7 @@ PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PO
 MAILPORT=${MGD_MAIL_PORT:-8866}
 FILESPORT=${MGD_FILES_PORT:-8868}   # files bridge: create/convert/viewer (sync/mgd_files.py serve)
 DESKPORT=${MGD_DESK_PORT:-8874}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
+ANDROIDPORT=${MGD_ANDROID_PORT:-8869}; ANDROIDAGENT=${MGD_ANDROID_AGENT_PORT:-8876}   # agent: host port 8876, in the VM it stays 10.0.2.100:8874
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
 usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest" >&2; exit 1; }
@@ -44,7 +45,7 @@ cmd_up() {
     -object rng-builtin,id=rng0 -device virtio-rng-pci,rng=rng0 \
     -device virtio-serial-pci -chardev "socket,id=js,path=$RUN/jspace.sock,server=on,wait=off" \
     -device virtserialport,chardev=js,name=jspace \
-    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn 8867,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
+    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn 8867,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
     -device virtio-net-pci,netdev=net0 \
     -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
 }
@@ -115,6 +116,19 @@ mail_up() {
   mkdir -p "$RUN"
   MGD_MAIL_PORT="$MAILPORT" setsid nohup python3 "$ROOT/guest/opt/mgd/mgd_mailsrv.py" >"$RUN/mail.log" 2>&1 9>&- &
   echo $! >"$RUN/mail.pid"
+}
+
+# Android workstation bridge (host side, stdlib only, installs nothing until the user clicks Approve in the page)
+android_up() {
+  curl -sf -m 2 "http://127.0.0.1:$ANDROIDPORT/health" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN"
+  MGD_GUI_PORT="$PORT" setsid nohup python3 -I "$ROOT/sync/mgd_android.py" serve "$ANDROIDPORT" "$ANDROIDAGENT" >"$RUN/android.log" 2>&1 9>&- &
+  echo $! >"$RUN/android.pid"
+}
+
+android_down() {
+  local p; [ -s "$RUN/android.pid" ] && p="$(cat "$RUN/android.pid")" && grep -qa mgd_android.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/android.pid"
 }
 
 mail_down() {
@@ -243,6 +257,7 @@ cmd_down() {
   browser_down
   mail_down
   files_down
+  android_down
   phone_down
   mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
@@ -278,6 +293,7 @@ cmd_open() {
   browser_up
   mail_up
   files_up
+  android_up
   wachat_up
   gui_open && return 0
   local uiport="$PORT"; desk_enabled && desk_up && uiport="$DESKPORT"

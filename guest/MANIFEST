@@ -114,3 +114,4 @@ opt/mgd/koerper_zwilling/sim.py	/opt/mgd/koerper_zwilling/sim.py	0755
 opt/mgd/koerper_zwilling/test_zwilling.py	/opt/mgd/koerper_zwilling/test_zwilling.py	0755
 opt/mgd/koerper_zwilling/twin.py	/opt/mgd/koerper_zwilling/twin.py	0755
 opt/mgd/koerper_zwilling/zwilling.py	/opt/mgd/koerper_zwilling/zwilling.py	0755
+opt/mgd/bin/mgd-android	/opt/mgd/bin/mgd-android	0755
