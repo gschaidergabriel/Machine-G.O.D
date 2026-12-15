@@ -17,6 +17,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
 import time
 
 HOME = os.path.expanduser("~")
@@ -141,8 +142,28 @@ def _like(domains):
     return cond, args
 
 
+_BUSY = threading.Lock()
+
+
 def transfer(profile, domains, audit=None, confirm=zenity_confirm, stop=stop_agent_chrome, start=None):
-    """Copy the encrypted cookie rows of the ticked domains from the owner's Chrome profile into MGD's Chrome. Returns (http_code, dict)."""
+    """One transfer at a time (one dialog at a time). Returns (http_code, dict)."""
+    if not _BUSY.acquire(blocking=False):
+        return 409, {"error": "Another transfer is waiting for your answer on the desktop dialog."}
+    try:
+        return _transfer(profile, domains, audit, confirm, stop, start)
+    except (sqlite3.Error, OSError) as e:
+        if start:
+            try:
+                start()
+            except Exception:
+                pass
+        return 500, {"error": "copy failed, Machine God's old cookies were kept: %s" % str(e)[:140]}
+    finally:
+        _BUSY.release()
+
+
+def _transfer(profile, domains, audit, confirm, stop, start):
+    """Copy the encrypted cookie rows of the ticked domains from the owner's Chrome profile into MGD's Chrome."""
     try:
         pdir = _profile_dir(profile)
     except ValueError as e:
@@ -189,7 +210,10 @@ def transfer(profile, domains, audit=None, confirm=zenity_confirm, stop=stop_age
         con = sqlite3.connect(work)
         try:
             con.execute("ATTACH DATABASE ? AS src", (sdb,))
-            con.execute("INSERT OR REPLACE INTO main.cookies SELECT * FROM src.cookies WHERE " + cond.replace("host_key", "src.cookies.host_key"), args)
+            # Chrome versions differ in column sets: copy only the columns both tables have (names come from PRAGMA, never from the request)
+            cols = [r[1] for r in con.execute("PRAGMA main.table_info(cookies)")]
+            cols = ", ".join('"%s"' % c for c in cols if c in {r[1] for r in con.execute("PRAGMA src.table_info(cookies)")})
+            con.execute("INSERT OR REPLACE INTO main.cookies (%s) SELECT %s FROM src.cookies WHERE %s" % (cols, cols, cond.replace("host_key", "src.cookies.host_key")), args)
             con.commit()
             con.execute("DETACH DATABASE src")
         finally:
