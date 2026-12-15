@@ -27,7 +27,7 @@ Scope: intro never shows the finished UI first; the host side (desk server + sup
 - [x] G5: Rust crate builds and its unit tests pass
   CHECK: bash -c 'cd rust && nice cargo test --release 2>&1 | tail -30'
   EXPECT: test result: ok
-  EVIDENCE: automatic-evidence=v1; definition-sha256=42f07691849ddb1a7a284f87cbed347fa44d15d8c48112679d62a796b67c1a4f; exit=0; EXPECT=matched; output-sha256=b2030cd05902ee36f9257c775ca640f5c978139ab69ba1a206faa0234fa1253d; output-bytes=1144; shell=/bin/sh; cwd=/home/immortal369/mgd-ui-wt; path=a512a57eae6b/18 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=42f07691849ddb1a7a284f87cbed347fa44d15d8c48112679d62a796b67c1a4f; exit=0; EXPECT=matched; output-sha256=414e1383431164fe58074b2264d11e30dce50f0b74f6e0200b4b88bffbfe2dc0; output-bytes=1162; shell=/bin/sh; cwd=/home/immortal369/mgd-ui-wt; path=a512a57eae6b/18 entries
 
 - [x] G6: Rust desk server contract (page, assets, proxy, rebinding refusal, classic skin injection, healthz)
   CHECK: python3 tests/rust_desk_check.py

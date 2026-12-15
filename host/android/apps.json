@@ -1,0 +1,12 @@
+{
+ "frankenstein": {
+  "label": "FranKenstein",
+  "package": "dev.omega.home",
+  "assumed": true,
+  "note": "Best match found on this machine: the OMEGA phone app (dev.omega.home). Replace apk_candidates when a dedicated build exists.",
+  "apk_candidates": [
+   "~/omega-phone/app/build/omega.apk",
+   "~/phone-backup-2026-10-30/dev.omega.home-v0.4.apk"
+  ]
+ }
+}
