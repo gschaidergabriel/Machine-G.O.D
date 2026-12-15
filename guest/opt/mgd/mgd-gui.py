@@ -2181,6 +2181,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, frank_name().public())      # {} until he has chosen: the header shows nothing, no comment
             elif u.path == "/api/name/envelope":
                 self.reply(200, frank_name().envelope())    # the identity field for inter-Frank messages
+            elif u.path == "/api/name/peers":
+                self.reply(200, {"peers": frank_name().peers()})
+            elif u.path == "/api/name/peer":                # ?fid=<id>[&summarize=1]: profile + last 200 events; summarize = one model call, on demand
+                n, q = frank_name(), parse_qs(u.query)
+                if q.get("summarize"):
+                    n.peer_summary((q.get("fid") or [""])[0], force=True)
+                self.reply(200, n.peer((q.get("fid") or [""])[0]))
             elif u.path == "/api/name/guard":
                 self.reply(200, frank_name().guard.status())
             elif u.path == "/api/name/persona":
@@ -2279,12 +2286,14 @@ class Handler(BaseHTTPRequestHandler):
             return omni_proxy(self, "POST")
         if self.headers.get("X-MGD") != "1":
             return self.reply(404, {"error": "not found"})
-        if u.path in ("/api/name/verify", "/api/name/rollback"):
+        if u.path in ("/api/name/verify", "/api/name/rollback", "/api/name/encounter"):
             n = int(self.headers.get("Content-Length") or 0)
             try:
                 b = json.loads(self.rfile.read(min(n, 65536)) or b"{}")
             except ValueError:
                 return self.reply(400, {"error": "bad json"})
+            if u.path == "/api/name/encounter":             # {frank_id|fid, kind, text, ref}: what happened with another Frankenstein (redacted, in name.db only)
+                return self.reply(200, frank_name().handle_encounter(b if isinstance(b, dict) else {}))
             if u.path == "/api/name/verify":                # inbound inter-Frank message: who claims to speak?
                 return self.reply(200, frank_name().verify(b))
             return self.reply(200, frank_name().rollback(b.get("to_id")))

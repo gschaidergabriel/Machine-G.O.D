@@ -41,3 +41,35 @@ Scope: self-chosen second name, identity field, bounded drift. Name only from th
   CHECK: python3 guest/opt/mgd/test_mgd_name.py
   EXPECT: NAME_TESTS_OK 8
   EVIDENCE: automatic-evidence=v1; definition-sha256=3eaa481504089fa7ed51699632a2db68c5783e247bdb27b47aa81f15071b803e; exit=0; EXPECT=matched; output-sha256=7140227ced441a57f6481d2a95faddf1c8a10346f46ca66b0800a75094bb789b; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/mgd-name-wt; path=a512a57eae6b/18 entries
+
+- [ ] N9: whole name module green (19 tests; supersedes the count in N8)
+  CHECK: python3 guest/opt/mgd/test_mgd_name.py
+  EXPECT: NAME_TESTS_OK 19
+
+- [ ] N10: entity id: 24 Crockford chars, >=3 letters, stable across a rename, history kept
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_entity_id_format_letters_stable_across_rename();print(\"EID_OK\")'"
+  EXPECT: EID_OK
+
+- [ ] N11: he answers to machinegod / machine god / machine g.o.d. / frankenstein / frank / own name; no hit on frankly/frankfurt
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_addressed_true_and_false();print(\"ADDR_OK\")'"
+  EXPECT: ADDR_OK
+
+- [ ] N12: verify new/known/renamed/conflict/self; profile created on first sight
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_verify_new_known_renamed_conflict_self_and_profile();print(\"PEER_OK\")'"
+  EXPECT: PEER_OK
+
+- [ ] N13: encounter: kinds, 2000-char cap, per-peer event cap, secret redaction; summary due rules
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_encounter_redaction_caps_kinds();print(\"ENC_OK\")'"
+  EXPECT: ENC_OK
+
+- [ ] N14: lexicon: absent/partial file safe; lookup by name or meaning; lexicon pick checked; prompts carry no name of ours
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_prompts_never_contain_names_of_ours_and_lexicon_only_via_his_keywords();print(\"PROMPT_OK\")'"
+  EXPECT: PROMPT_OK
+
+- [ ] N15: meaning always required; fit check weekly, two 'does not fit' before a rename
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_critique_must_support_meaning_and_fit_needs_two_verdicts();print(\"FIT_OK\")'"
+  EXPECT: FIT_OK
+
+- [ ] N16: old 16-hex fid migrated to entity id, old fid still recognised; public() shape
+  CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_old_fid_migration();print(\"MIG_OK\")'"
+  EXPECT: MIG_OK
