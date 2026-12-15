@@ -2328,6 +2328,7 @@ if __name__ == "__main__":
     except Exception as e:
         print("media watcher off:", e)
     ThreadingHTTPServer.daemon_threads = True
+    ThreadingHTTPServer.allow_reuse_address = True  # avoid "Address already in use" on quick restarts (TIME_WAIT)
     OMNI["ok"] = omnibrain_probe()  # prime once so the first /health is right; /health itself must stay instant
     threading.Thread(target=omni_refresh, daemon=True).start()
     if os.environ.get("MGD_GWT_IMMUNE", "1") != "0":
@@ -2338,4 +2339,4 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
-    ThreadingHTTPServer((os.environ.get("MGD_GUI_BIND", "0.0.0.0"), PORT), Handler).serve_forever()   # in the VM 0.0.0.0 (QEMU forwards host 127.0.0.1 only); a local run on the host should set MGD_GUI_BIND=127.0.0.1
+    ThreadingHTTPServer((os.environ.get("MGD_GUI_BIND", "127.0.0.1"), PORT), Handler).serve_forever()   # in the VM 0.0.0.0 (QEMU forwards host 127.0.0.1 only); a local run on the host should set MGD_GUI_BIND=127.0.0.1
