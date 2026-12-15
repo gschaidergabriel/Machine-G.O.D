@@ -227,6 +227,8 @@ def delete_person(person_id):
     c = common.db()
     # delete personvec rows
     c.execute("DELETE FROM personvec WHERE person_id=?", (person_id,))
+    # delete trait rows
+    c.execute("DELETE FROM trait WHERE person_id=?", (person_id,))
     # delete person row
     n = c.execute("DELETE FROM person WHERE id=?", (person_id,)).rowcount
     # delete staging rows where key='person-<id>' or 'face-<id>' and not promoted

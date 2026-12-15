@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS staging(id INTEGER PRIMARY KEY, ent_id TEXT, art TEXT
   n INT DEFAULT 1, first_ts REAL, last_ts REAL, status TEXT DEFAULT 'tentative', flag TEXT, world_id INT, promoted_ts REAL, promoted_n INT, UNIQUE(ent_id,art,key));
 CREATE TABLE IF NOT EXISTS reflection(id INTEGER PRIMARY KEY, ts REAL, staging_id INT, decision TEXT, reason TEXT);
 CREATE TABLE IF NOT EXISTS drift(id INTEGER PRIMARY KEY, ts REAL, modality TEXT, metric TEXT, value REAL, ref_ts REAL);
+CREATE TABLE IF NOT EXISTS trait(id INTEGER PRIMARY KEY, person_id INT, trait TEXT, value TEXT, score REAL, ts REAL, source TEXT, evid TEXT);
+CREATE INDEX IF NOT EXISTS trait_person_trait_value ON trait(person_id, trait, value);
 """
 
 def now(): return time.time()

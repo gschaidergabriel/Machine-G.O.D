@@ -1,7 +1,7 @@
 """retina-ich: consent, enrolment, status, preferences, forget. One user (Gabriel), one machine."""
 import argparse, json, os, sys, time, subprocess
 import numpy as np
-from . import common, voiceid, prefs, reflect, persons
+from . import common, voiceid, prefs, reflect, persons, traits
 
 def rec_mic(seconds):
     p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "pulse", "-i", "@DEFAULT_SOURCE@", "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
@@ -24,6 +24,7 @@ def main():
     pr = s.add_parser("promote"); pr.add_argument("id", type=int)
     f = s.add_parser("forget"); f.add_argument("what", choices=["voice", "face", "prefs", "utterances", "all"])
     pl = s.add_parser("person-list")
+    ps = s.add_parser("person-show"); ps.add_argument("id", type=int)
     prn = s.add_parser("person-rename"); prn.add_argument("id", type=int); prn.add_argument("name")
     pd = s.add_parser("person-del"); pd.add_argument("id", type=int)
     x = a.parse_args()
@@ -73,6 +74,31 @@ def main():
     elif x.c == "person-list":
         for r in persons.list_persons():
             print(r)
+    elif x.c == "person-show":
+        c = common.db()
+        person = c.execute("SELECT id,name,kind,created,last_seen,n_voice,n_face,note FROM person WHERE id=?", (x.id,)).fetchone()
+        c.close()
+        if not person:
+            print("not found")
+        else:
+            print(f"id={person[0]} name={person[1]} kind={person[2]} created={person[3]:.0f} last_seen={person[4]:.0f} n_voice={person[5]} n_face={person[6]} note={person[7]}")
+            # Vec counts per backend/modality
+            c = common.db()
+            vecs = c.execute("SELECT backend,modality,count(*) FROM personvec WHERE person_id=? GROUP BY backend,modality", (x.id,)).fetchall()
+            c.close()
+            if vecs:
+                for backend, modality, count in vecs:
+                    print(f"  vecs: {backend}/{modality}={count}")
+            # Traits summary
+            summary = traits.summary(x.id)
+            if summary:
+                print("  traits:")
+                for trait, data in summary.items():
+                    print(f"    {trait} (sharpness={data['sharpness']:.3f}):")
+                    for value, mean_score, n, posterior in data["values"]:
+                        print(f"      {value}: mean={mean_score:.3f} n={n} posterior={posterior:.3f}")
+            else:
+                print("  traits: (none)")
     elif x.c == "person-rename":
         ok = persons.rename(x.id, x.name)
         print("renamed" if ok else "not found")

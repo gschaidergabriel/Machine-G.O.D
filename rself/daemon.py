@@ -2,7 +2,7 @@
 plus activity sensing and face vector listener. Lowprio. Honors CONSENT / PAUSE / sicht PAUSE. No audio ever touches disk."""
 import asyncio, os, queue, sys, threading, time, json
 import numpy as np
-from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces
+from . import common, audio, voiceid, activity, reflect, asr as asrmod, persons, faces, traits
 
 BACKLOG_MAX = 6          # ASR is slow under load: drop oldest un-transcribed utterances beyond this (speaker id + row are already stored)
 
@@ -49,6 +49,28 @@ async def asr_worker(q, stop):
         c = common.db()
         if r.get("text") is not None:
             c.execute("UPDATE utterance SET text=?,lang=? WHERE id=?", (r["text"], r.get("lang"), rid))
+            # Add language and dialect traits for mic utterances
+            if source == "mic":
+                ok_active, _ = common.active()
+                if ok_active:
+                    # Get speaker name from utterance row
+                    row = c.execute("SELECT speaker FROM utterance WHERE id=?", (rid,)).fetchone()
+                    if row and row[0] and row[0] not in ("unknown", "system"):
+                        speaker_name = row[0]
+                        # Find person by name
+                        person_row = c.execute("SELECT id FROM person WHERE name=?", (speaker_name,)).fetchone()
+                        if person_row:
+                            pid = person_row[0]
+                            lang = r.get("lang")
+                            conf = r.get("conf", 1.0)
+                            if lang:
+                                # Language trait
+                                for lcode, lscore in traits.lang_scores(lang, conf).items():
+                                    traits.add(pid, "language", lcode, lscore, "asr", evid={"conf": conf})
+                                # Dialect traits
+                                dialect_map = traits.dialect_scores(r["text"], lang)
+                                for dialect, dscore in dialect_map.items():
+                                    traits.add(pid, "dialect", dialect, dscore, "asr", evid={"text_snippet": r["text"][:100]})
         else:
             c.execute("UPDATE utterance SET flags=flags||? WHERE id=?", (" asr:" + str(r.get("discarded") or r.get("error")), rid))
         c.commit(); c.close()
@@ -77,6 +99,12 @@ def main():
                         pid, name, sc, action = persons.assign_voice(pcm)
                         if action in ("matched", "created"):
                             speaker, score = name, sc
+                            # Extract gender trait from f0
+                            ok_active, _ = common.active()
+                            if ok_active:
+                                gender_scores = traits.f0_gender(pcm)
+                                for gender, gscore in gender_scores.items():
+                                    traits.add(pid, "gender", gender, gscore, "f0_gender", evid={"median_f0_hz": "estimated"})
                         else:
                             speaker, score = "unknown", 0.0
                     except Exception:
