@@ -166,7 +166,11 @@ desk_up() {
   curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0
   [ -f "$(desk_dir)/index.html" ] || return 1
   mkdir -p "$RUN"
-  setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  # Host-Ebene in Rust (stabil, mit Skin fuer /classic/); ohne gebaute Binaerdatei faellt es auf den Python-Server zurueck
+  local rs="$ROOT/rust/target/release/mgd-desk"
+  if [ -x "$rs" ]; then setsid nohup nice -n 10 "$rs" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  else setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  fi
   echo $! >"$RUN/desk.pid"
   for _ in $(seq 1 10); do curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0; sleep 0.5; done
   return 1
@@ -279,7 +283,7 @@ cmd_open() {
   local uiport="$PORT"; desk_enabled && desk_up && uiport="$DESKPORT"
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }
   # 16:9 by default: 1624x948 outer = exactly 1600x900 page area (measured; Chrome frame is 24x48). Override: MGD_WINDOW=W,H
-  setsid nohup "$c" "--app=http://127.0.0.1:$uiport" --class=MGD --window-size="${MGD_WINDOW:-1624,948}" --user-data-dir="$MGD_HOME/chrome" --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
+  setsid nohup "$c" "--app=http://127.0.0.1:$uiport" --class=MGD --window-size="${MGD_WINDOW:-1624,948}" --user-data-dir="$MGD_HOME/chrome" --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check >/dev/null 2>&1 9>&- &
 }
 
 cmd_selftest() {
