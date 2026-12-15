@@ -107,3 +107,17 @@ opt/mgd/assets/studio.js	/opt/mgd/assets/studio.js	0644
 opt/mgd/assets/studio.css	/opt/mgd/assets/studio.css	0644
 opt/mgd/assets/logins.js	/opt/mgd/assets/logins.js	0644
 opt/mgd/assets/logins.css	/opt/mgd/assets/logins.css	0644
+opt/mgd/bin/mgd-file	/opt/mgd/bin/mgd-file	0755
+opt/mgd/mgd_claimguard.py	/opt/mgd/mgd_claimguard.py	0755
+opt/mgd/mgd_filecards.py	/opt/mgd/mgd_filecards.py	0755
+mgd-zwilling.service	/etc/systemd/system/mgd-zwilling.service	0644
+opt/mgd/bin/mgd-zwilling	/opt/mgd/bin/mgd-zwilling	0755
+opt/mgd/koerper_zwilling/LIMITS.md	/opt/mgd/koerper_zwilling/LIMITS.md	0644
+opt/mgd/koerper_zwilling/__init__.py	/opt/mgd/koerper_zwilling/__init__.py	0755
+opt/mgd/koerper_zwilling/pipeline.py	/opt/mgd/koerper_zwilling/pipeline.py	0755
+opt/mgd/koerper_zwilling/sampler.py	/opt/mgd/koerper_zwilling/sampler.py	0755
+opt/mgd/koerper_zwilling/sense.py	/opt/mgd/koerper_zwilling/sense.py	0755
+opt/mgd/koerper_zwilling/sim.py	/opt/mgd/koerper_zwilling/sim.py	0755
+opt/mgd/koerper_zwilling/test_zwilling.py	/opt/mgd/koerper_zwilling/test_zwilling.py	0755
+opt/mgd/koerper_zwilling/twin.py	/opt/mgd/koerper_zwilling/twin.py	0755
+opt/mgd/koerper_zwilling/zwilling.py	/opt/mgd/koerper_zwilling/zwilling.py	0755

@@ -1439,6 +1439,11 @@ body{font-size:13px;line-height:1.45}
 #panes{container-type:size}
 @media(min-width:801px){.pane#p-mg{inset:auto;left:50%;top:0;transform:translateX(-50%);width:min(100cqw,calc(100cqh*16/9));height:min(100cqh,calc(100cqw*9/16))}}
 #mgt{flex:1;min-height:0;position:relative;overflow:hidden}
+#fcards{position:absolute;right:16px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:20;max-width:300px}
+#fcards .fc{display:flex;gap:10px;align-items:center;background:#171b25;border:1px solid #2a3042;border-radius:10px;padding:6px 8px;cursor:pointer;box-shadow:0 4px 14px #0008}
+#fcards .fc:hover{border-color:#7c8cff}#fcards .fc img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#0c0f16}
+#fcards .fc b{display:block;font:600 13px system-ui,sans-serif;color:#e6e9f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+#fcards .fc span{font:12px system-ui,sans-serif;color:#8b93aa}#fcards .fc i{font-style:normal;color:#8b93aa;padding:0 4px}
 #mgt .xterm{height:100%;padding:8px 6px 6px 14px}
 #mgt .xterm-viewport{background:transparent!important}
 #qs{display:flex;align-items:center;gap:8px;flex:none;padding:9px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0e1014,#0a0b0e);overflow-x:auto;scrollbar-width:none}
@@ -1720,6 +1725,18 @@ const stepDiv=RC("div");stepDiv.appendChild(await renderSteps(status.schritt));p
 panel.appendChild(await renderFragen());panel.appendChild(await renderKapazitaeten())}
 async function poll(){await renderPanel()}
 renderPanel();PHONE_TIMER=setInterval(poll,3000)}
+const FC={seen:{},timer:0,last:""};
+function fcScan(t,term){if(t!="mg")return;clearTimeout(FC.timer);FC.timer=setTimeout(async()=>{
+ const b=term.buffer.active;let x="";for(let i=Math.max(0,b.length-90);i<b.length;i++){const l=b.getLine(i);if(l)x+=(l.isWrapped?"":" ")+l.translateToString(true)}
+ if(x.indexOf("/")<0||x===FC.last)return;FC.last=x;
+ try{const r=await (await fetch("/api/filecards",{method:"POST",headers:{"X-MGD":"1","content-type":"application/json"},body:JSON.stringify({text:x})})).json();(r.cards||[]).forEach(fcAdd)}catch(e){}},1500)}
+function fcAdd(c){if(FC.seen[c.path])return;FC.seen[c.path]=1;let box=document.getElementById("fcards");if(!box){box=document.createElement("div");box.id="fcards";document.getElementById("mgt").appendChild(box)}
+ const d=document.createElement("div");d.className="fc";d.title="Open "+c.path;
+ const im=document.createElement("img");im.alt="";im.src="/api/filecards/thumb?path="+encodeURIComponent(c.path);
+ const w=document.createElement("div");const n=document.createElement("b");n.textContent=c.name;const m=document.createElement("span");m.textContent=c.kind+" - "+Math.max(1,Math.round((c.bytes||0)/1024))+" KB - click to open";w.append(n,m);
+ const x=document.createElement("i");x.textContent="x";x.title="Dismiss";x.onclick=e=>{e.stopPropagation();d.remove()};
+ d.onclick=async()=>{m.textContent="opening...";try{const r=await (await fetch("/api/filecards/open",{method:"POST",headers:{"X-MGD":"1","content-type":"application/json"},body:JSON.stringify({path:c.path})})).json();if(r.ok&&r.url){window.open(r.url,"_blank");m.textContent="opened in viewer"}else m.textContent="could not open: "+(r.reason||"error")}catch(e){m.textContent="could not open"}};
+ d.append(im,w,x);box.appendChild(d);while(box.children.length>4)box.firstChild.remove()}
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
  if(term&&term.modes.mouseTrackingMode!="none")term.reset();   // the old process died on its live welcome: drop its dead cards and its mouse mode
@@ -1730,7 +1747,7 @@ function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
  const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
- ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
+ ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>{term.write(new Uint8Array(e.data));fcScan(t,term)};ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
  S[t]={term,fit,ws,send};{const host=document.getElementById(t=="mg"?"mgt":"p-"+t);let rq=0;if(host&&window.ResizeObserver)new ResizeObserver(()=>{if(rq)return;rq=setTimeout(()=>{rq=0;if(host.clientWidth>40&&host.clientHeight>40&&S[t]&&S[t].ws===ws)send()},60)}).observe(host)}   // refit whenever the pane changes size (tab switch, banner folding): a stale 1-row fit made the console unscrollable
  if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
 let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false,STREAM_CAT="",STREAM_Q="",STREAM_COUNTS={},STREAM_SEEN=0,STREAM_UNREAD=0;
@@ -1962,7 +1979,38 @@ def chat_get(path, q):
     return (404 if "error" in r else 200), r
 
 
-JSON_POSTS = {"/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
+def _files_url():
+    return os.environ.get("MGD_FILES_URL", "http://10.0.2.100:8868")
+
+
+def filecards_post(body):
+    """/api/filecards {text}: one card per file that really exists on the owner's computer (mgd_filecards asks the files bridge)"""
+    import mgd_filecards
+    return 200, {"cards": mgd_filecards.cards(str(body.get("text", ""))[:20000])[:6]}
+
+
+def filecards_open(body):
+    """/api/filecards/open {path}: the bridge answers with the viewer URL (carries the per-start token); the page opens it on the owner's computer"""
+    req = urllib.request.Request(_files_url() + "/file/open", data=json.dumps({"path": str(body.get("path", ""))}).encode(),
+                                 headers={"X-MGD": "1", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return 200, json.load(r)
+    except Exception as e:
+        return 502, {"ok": False, "reason": "files bridge not reachable: %s" % e}
+
+
+def filecards_thumb(path):
+    """/api/filecards/thumb?path=: the bridge's thumbnail (PNG) for one card, or a 404"""
+    req = urllib.request.Request(_files_url() + "/file/thumb?path=" + quote(path, safe=""), headers={"X-MGD": "1"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return 200, r.read(), r.headers.get("Content-Type", "image/png")
+    except Exception:
+        return 404, b"", "image/png"
+
+
+JSON_POSTS = {"/api/filecards": filecards_post, "/api/filecards/open": filecards_open, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2093,6 +2141,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, profile_get())
             elif u.path in ("/api/chat/poll", "/api/chat/history", "/api/chat/status"):
                 self.reply(*chat_get(u.path, parse_qs(u.query)))
+            elif u.path == "/api/filecards/thumb":
+                c, b, ct = filecards_thumb(parse_qs(u.query).get("path", [""])[0])
+                self.reply(c, b, ct)
             elif u.path == "/api/sessions":
                 self.reply(*sessions()[0].handle(sessions()[1], "GET", u.path, None))
             elif u.path == "/api/retina/devices":
