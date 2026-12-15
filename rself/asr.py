@@ -3,14 +3,18 @@ while a session is open; no cold model load here). Token minted locally from the
 import asyncio, json, sys, os
 import numpy as np
 sys.path.insert(0, os.path.expanduser("~/omega-voice"))
-from server import token as vtoken     # reuse the service's own minting
-import websockets
+try:
+    from server import token as vtoken     # reuse the service's own minting
+    import websockets
+except ImportError:                        # machine without omega-voice: no ASR, rows keep empty text
+    vtoken = websockets = None
 
 URL = "ws://127.0.0.1:8871/voice"
 
 class Session:
     def __init__(self, lang="auto"): self.lang, self.ws = lang, None
     async def open(self):
+        if vtoken is None: raise RuntimeError('asr unavailable (no omega-voice)')
         self.ws = await websockets.connect(URL, max_size=None)
         await self.ws.send(json.dumps({"t": "start", "token": vtoken.mint(), "lang": self.lang, "voice": "default", "v": 1}))
         while True:
