@@ -39,12 +39,12 @@ In the UI there is a mode "Claude Code + auto omnipool" with three variants: def
    - deploys through `image/patch_image.py` with rollback;
    - can restore snapshots.
 4. **Body sense (FranKenstein):** the time block, pulse, cdaemon, GRF and /api/* feed `body_state`. The in-guest agent gets a tool `report_fault(symptom, evidence, priority)` that writes a `repair_request`; it can also see the immune status.
-5. **Escalation ladder (cheapest first):** playbook → smallH diagnosis (omnipool) → strong free coding model (omnipool `code`) → **Claude Code headless on the host**, which uses the vault keys there; keys never enter the VM. Each step:
+5. **Escalation ladder (cheapest first):** playbook → smallH diagnosis (omnipool) → strong free coding model (omnipool `code`) → **Claude Code headless on the host**, over the logged-in `claude` CLI (Gabriel 2026-12-15: no API key); nothing of it enters the VM. Each step:
    - works in a throw-away git worktree;
    - must pass the relevant tests + a live check;
    - is then deployed via patch_image with rollback.
    It is logged in the immune DB and in `merke.py tat`.
-6. **UI mode "Claude Code + auto omnipool"** (model picker group `claudecode`), served by the host relay so the key stays on the host:
+6. **UI mode "Claude Code + auto omnipool"** (model picker group `claudecode`), served by the host relay; its paid route is the host's logged-in `claude` CLI, no API key:
    - `claudecode-default`: the Claude Code default model.
    - `claudecode-auto`: the omnipool decides per request, and Claude only when the pool fails the task.
    - `claudecode-intelligence`: a planner that tries strategies (pool first, Claude for planning/review only, model switching, caching, splitting the task). It records cost and outcome per strategy in the immune DB and prefers the cheapest strategy that passed (a bandit), so it stays token-neutral.

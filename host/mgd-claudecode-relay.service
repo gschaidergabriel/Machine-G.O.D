@@ -4,8 +4,7 @@ Description=Machine God claudecode relay 127.0.0.1:8880 (guest model door: pass-
 [Service]
 ExecStart=/usr/bin/python3 %h/mgd-integrate-wt/host/mgd_claudecode_relay.py run
 Environment=MGD_IMMUNE_HOST_DIR=%h/mgd/immune
-# paid route only if this file defines ANTHROPIC_API_KEY; without it claudecode-intelligence falls back to the free route
-EnvironmentFile=-%h/.config/frank_vault/mgd-claudecode.env
+# paid route = the host's logged-in `claude` CLI (no API key, Gabriel 2026-12-15); without a valid login it falls back to the free route
 Nice=5
 Restart=always
 RestartSec=5
