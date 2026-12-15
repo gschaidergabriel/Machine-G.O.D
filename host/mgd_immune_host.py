@@ -97,7 +97,7 @@ class Immune:
                 plays.append({"id": "gui_unhealthy", "actions": [{"kind": "vm_restart"}], "check": lambda s: s.get("health") is True})
         else:
             self._tick_count.pop("gui_unhealthy", None)
-        if not vm_running and needs_recovery:
+        if not vm_running and needs_recovery and stopped_on_purpose:   # on a crash vm_down already fscks both disks
             for img in needs_recovery:
                 plays.append({"id": "journal_dirty", "actions": [{"kind": "fsck", "image": img}], "check": lambda s, i=img: i not in s.get("needs_recovery", [])})
         if any(brain_rows.get(k, 0) > BOOTSTRAP_BOUNDS.get(k, 0) * 10 for k in BOOTSTRAP_BOUNDS):
