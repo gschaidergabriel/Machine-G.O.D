@@ -182,8 +182,12 @@ def test_unknown_sign_asks_smallh_and_stores_the_diagnosis():
     assert diag and "smallH" in diag[-1][0], diag
 
 
-def test_budget_cap_five_claude_escalations_per_day():
+def test_budget_cap_only_when_the_cap_file_sets_one():
+    # Spec change by Gabriel 2026-12-15 ("NO CAP BUT AS LESS AS POSSIBLE"): default no cap, every call ledgered; CLAUDE_CAP file restores a cap.
     im, d = mk()
+    assert all(im.budget_take("claude", "test") for _ in range(7))
+    im, d = mk()
+    open(os.path.join(d, "CLAUDE_CAP"), "w").write("5")
     got = [im.budget_take("claude", "test") for _ in range(7)]
     assert got == [True] * 5 + [False] * 2, got
     assert rows(d, "SELECT count(*) FROM budget_ledger WHERE kind='claude'")[0][0] == 5
