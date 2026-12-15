@@ -109,7 +109,7 @@
 /* Modulmodus: /classic/#mod=studio|android blendet die klassische Huelle aus und zeigt nur die Seite (Bildstudio = KI-Photoshop, Android-Werkbank). */
 (function () {
   'use strict';
-  var m = /[#&]mod=(studio|android)\b/.exec(location.hash); if (!m) return;
+  var m = /[#&]mod=(studio|android|chrome)\b/.exec(location.hash); if (!m) return;
   var mod = m[1], de = document.documentElement; de.classList.add('mgmod', 'mgmod-' + mod);
   function when(cond, fn, n) { if (cond()) return fn(); if ((n || 0) > 300) return; setTimeout(function () { when(cond, fn, (n || 0) + 1); }, 100); }
   if (mod === 'studio') {
@@ -118,9 +118,13 @@
       var root = document.querySelector('.mgs-overlay');   // Esc/Schliessen darf die Seite nicht leer lassen
       if (root) new MutationObserver(function () { if (root.classList.contains('mgs-hidden')) { root.classList.remove('mgs-hidden'); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
     });
+  } else if (mod === 'chrome') {   // Machine Gods eigener Chrome (Live-Ansicht + URL-Leiste) als Vollseite
+    when(function () { return document.querySelector('.tab[data-t="chrome"]'); }, function () { document.querySelector('.tab[data-t="chrome"]').click(); });
   } else {
-    var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = '/skin/android.css'; document.head.appendChild(c);
-    var s = document.createElement('script'); s.src = '/skin/android.js'; document.head.appendChild(s);
+    ['android.css', 'android_phone.css'].forEach(function (f) { var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = '/skin/' + f; document.head.appendChild(c); });
+    var s = document.createElement('script'); s.src = '/skin/android_phone.js';   // zuerst das 3D-Handy, dann die Seite (sie erkennt es an window.mgdPhone3D)
+    s.onload = s.onerror = function () { var a = document.createElement('script'); a.src = '/skin/android.js'; document.head.appendChild(a); };
+    document.head.appendChild(s);
     when(function () { return window.mgdAndroid && document.getElementById('panes'); }, function () { window.mgdAndroid.open(); });
   }
 })();

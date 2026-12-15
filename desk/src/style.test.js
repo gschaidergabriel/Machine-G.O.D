@@ -33,6 +33,7 @@ assert.strictEqual(V.rewrite('Stream', 'de'), 'Loop'); assert.strictEqual(V.rewr
 // Desk: Modul-Ansichten (Bildstudio/Omnisearchy/EntityTube/Android) haben eine Buehne und eine Schienenansicht
 ['id="wk"', 'id="wkBody"', 'body.wk-open .wk{display:block}'].forEach(function (k) { assert(html.indexOf(k) >= 0, 'Buehne: ' + k); });
 ['nav_search', 'nav_tube', 'nav_android', "kind: 'mod'", '/classic/#mod=studio', '/classic/#mod=android', ':8872/'].forEach(function (k) { assert(html.indexOf(k) >= 0, 'Ansicht: ' + k); });
+assert(html.indexOf('{ lang: LANG, theme:') >= 0 && html.indexOf('{ lang: lang,') < 0, 'Omnisearchy bekommt die Desk-Sprache (LANG)');
 assert(!/id: 'img'[^\n]*kind: 'classic'/.test(html), 'Bildstudio ist keine schmale Konsole mehr');
 assert(fs.existsSync(path.join(__dirname, '..', 'skin', 'android.js')) && /mgdAndroid/.test(fs.readFileSync(path.join(__dirname, '..', 'skin', 'android.js'), 'utf8')), 'Android-Seite im Skin, exportiert open');
 // Reduced-Motion-Schutz bleibt

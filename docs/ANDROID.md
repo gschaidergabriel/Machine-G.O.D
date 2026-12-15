@@ -20,7 +20,7 @@ The emulator needs KVM, so it runs on the **host**. The VM reaches the bridge th
 
 ## Ports and trust
 
-- **User port 8869**: the page in the user's browser. Full control, including `/android/approve` and prompt dismissal.
+- **User port 8877**: the page in the user's browser. Full control, including `/android/approve` and prompt dismissal.
 - **Agent port 8874**: the in-VM agent. No approve, no prompt answers, no forced phone start. `tests/android_live.sh` proves approve is refused here.
 - Both listen on 127.0.0.1 only. Host header allowlist (DNS rebinding), POST needs `X-MGD: 1`, Origin must be the GUI (`MGD_GUI_PORT`, default 8861).
 - Switches: `MGD_ANDROID_PORT`, `MGD_ANDROID_AGENT_PORT`, `MGD_ANDROID_NO_WELT_DB=1` (ledger only, no DB write), `MGD_ANDROID_LINKS` (alternate manifest).
@@ -70,3 +70,6 @@ A failed update leaves the old file untouched.
 - First emulator boot of the system image was never completed on this machine (load); gate A9 (install and persistence evidence) is open.
 - "Frankenstein app" = the OMEGA phone app `dev.omega.home` (APK candidates in `apps.json`); change `apps.json` if another app is meant.
 - Deploying into the VM needs a VM restart (guest files + guestfwd), the user's call.
+
+## Reuse of existing data (2026-12-15)
+The workbench never downloads or creates what is already on the machine. SDK, JDK and Gradle live in `~/Android` (`MGD_ANDROID_ROOT`), virtual phones in `~/.android/avd` (`ANDROID_AVD_HOME`). If the configured phone (`mgd_phone`) is missing but another AVD uses the same system image, that one is adopted (`Workstation.avd_name()`), also for the stored "Main phone" session. A real install on a fresh machine fills the same two places, so both cases look identical.
