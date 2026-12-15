@@ -1,0 +1,24 @@
+[package]
+name = "mgd-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Machine God host plane: desk server (page, assets, GUI proxy, classic skin) and the heartbeat supervisor. std only, no dependencies."
+publish = false
+
+[lib]
+name = "mgd_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mgd-desk"
+path = "src/bin/mgd-desk.rs"
+
+[[bin]]
+name = "mgd-heart"
+path = "src/bin/mgd-heart.rs"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

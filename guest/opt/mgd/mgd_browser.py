@@ -503,7 +503,50 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _image_post(self, kind):
+        """AI image studio / research (mgd_imagehost): guest asks, the host CLIs run; audited; one job at a time."""
+        import mgd_imagehost
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 30 * 1024 * 1024)) or b"{}")
+        except ValueError:
+            return self._send(400, {"error": "bad json"})
+        self._send(*mgd_imagehost.start(kind, body if isinstance(body, dict) else {}, audit))
+
+    def _image_get(self, u):
+        import mgd_imagehost
+        if u.path == "/image/status":
+            return self._send(200, mgd_imagehost.status())
+        self._send(*mgd_imagehost.job(parse_qs(u.query).get("id", [""])[0]))
+
+    def _cookies(self, method):
+        """Owner moves his own Chrome logins into MGD's Chrome (mgd_cookies). The copy itself needs a YES on a native desktop dialog."""
+        import mgd_cookies
+        import mgd_chrome
+        u = urlparse(self.path)
+        if method == "GET" and u.path == "/cookies/profiles":
+            return self._send(200, {"profiles": mgd_cookies.profiles(), "presets": mgd_cookies.PRESETS})
+        if method == "GET" and u.path == "/cookies/sites":
+            try:
+                return self._send(200, {"sites": mgd_cookies.sites(parse_qs(u.query).get("profile", [""])[0])})
+            except (ValueError, OSError, __import__("sqlite3").Error) as e:
+                return self._send(400, {"error": str(e)[:160]})
+        if method == "POST" and u.path == "/cookies/transfer":
+            try:
+                b = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 100000)) or b"{}")
+            except ValueError:
+                return self._send(400, {"error": "bad json"})
+            return self._send(*mgd_cookies.transfer(str(b.get("profile", "")), b.get("domains") or [], audit=audit, start=mgd_chrome.ensure))
+        if method == "POST" and u.path == "/cookies/setup":
+            r = mgd_cookies.setup()
+            audit(tool="cookies_setup", chatgpt=r.get("chatgpt"), chrome=r.get("chrome"))
+            return self._send(200, r)
+        self._send(404, {"error": "not found"})
+
     def do_GET(self):
+        if urlparse(self.path).path in ("/cookies/profiles", "/cookies/sites") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+            return self._cookies("GET")
+        if urlparse(self.path).path in ("/image/job", "/image/status") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+            return self._image_get(urlparse(self.path))
         path0 = urlparse(self.path).path
         if path0 in ("/view/tabs", "/view/stream") and self.gui():
             return self.view_get(path0, parse_qs(urlparse(self.path).query))
@@ -601,6 +644,10 @@ class H(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
 
     def do_POST(self):
+        if urlparse(self.path).path in ("/cookies/transfer", "/cookies/setup") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+            return self._cookies("POST")
+        if urlparse(self.path).path in ("/image/generate", "/image/edit", "/research") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+            return self._image_post(urlparse(self.path).path.strip("/").split("/")[-1])
         if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
             try:
                 r = mgd_chromeview.do_input(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}"))

@@ -1,0 +1,43 @@
+/* MGD Android Workbench: black generic phone as a light-weight CSS "3D" model (perspective + stacked slabs, no WebGL) */
+.ph-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.ph-stage{--gx:0;--gy:0;position:relative;width:100%;max-width:640px;height:660px;perspective:1500px;display:grid;place-items:center;touch-action:none;cursor:grab;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.ph-stage.land{height:370px}
+.ph-shadow{position:absolute;left:50%;bottom:14px;width:240px;height:26px;margin-left:-120px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.65),transparent);filter:blur(5px);transition:width .5s,margin .5s}
+.ph-stage.land .ph-shadow{width:420px;margin-left:-210px;bottom:6px}
+.ph-dev{position:relative;width:290px;height:610px;transform-style:preserve-3d;transition:transform .12s ease-out,width .5s cubic-bezier(.2,.8,.2,1),height .5s cubic-bezier(.2,.8,.2,1)}
+.ph-dev.land{width:610px;height:290px}
+.ph-dev.dragging{transition:none;cursor:grabbing}
+.ph-dev.turn{animation:ph-turn .55s cubic-bezier(.2,.8,.2,1)}
+.ph-dev.shaking{animation:ph-shake .6s ease-in-out}
+@keyframes ph-turn{from{rotate:-90deg;scale:.82}to{rotate:0deg;scale:1}}
+@keyframes ph-shake{0%,100%{translate:0 0;rotate:0deg}12%{translate:-14px 3px;rotate:-3deg}28%{translate:15px -2px;rotate:3deg}44%{translate:-12px 2px;rotate:-2deg}60%{translate:10px -1px;rotate:2deg}78%{translate:-5px 0;rotate:-1deg}}
+.ph-slab,.ph-body{position:absolute;inset:0;border-radius:40px}
+.ph-slab{background:#0a0b0f;border:1px solid #1b1d26}
+.ph-body{background:linear-gradient(160deg,#25262d 0,#0b0c10 38%,#050507 100%);border:1px solid #3a3c48;box-shadow:inset 0 0 0 2px #000,0 30px 60px -20px rgba(0,0,0,.8);transition:box-shadow .6s}
+.ph-dev.on .ph-body{box-shadow:inset 0 0 0 2px #000,0 0 46px rgba(122,77,255,.28),0 30px 60px -20px rgba(0,0,0,.8)}
+.ph-bezel{position:absolute;inset:10px;border-radius:31px;background:#000;overflow:hidden}
+.ph-screen{position:absolute;inset:6px;border-radius:26px;overflow:hidden;background:#05060a}
+.ph-img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;cursor:pointer;user-select:none;-webkit-user-drag:none;touch-action:none}
+.ph-off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:26px;color:#8b8fa6;font:13px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 40%,#12131c,#05060a);pointer-events:none}
+.ph-gloss{position:absolute;inset:0;pointer-events:none;background:linear-gradient(calc(115deg + var(--gx)*1deg),rgba(255,255,255,.13) 0,rgba(255,255,255,.03) 34%,transparent 52%);mix-blend-mode:screen}
+.ph-cam{position:absolute;top:15px;left:50%;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#3b4a7a,#05060a 70%);box-shadow:0 0 0 2px #000;pointer-events:none}
+.ph-spk{position:absolute;top:18px;left:50%;width:52px;height:5px;margin-left:-26px;border-radius:3px;background:#0b0c10;display:none}
+.ph-dev.land .ph-cam{top:50%;left:15px;margin:-5px 0 0}
+.ph-key{position:absolute;right:-5px;width:5px;padding:0;border:0;border-radius:0 3px 3px 0;background:linear-gradient(90deg,#2b2d38,#4a4d5e);cursor:pointer;transform:translateZ(-4px);transition:transform .08s,filter .15s}
+.ph-key:hover{filter:brightness(1.5)}.ph-key.down{transform:translate3d(-2px,0,-4px)}
+.ph-key.pwr{top:150px;height:64px}.ph-key.vup{top:238px;height:46px}.ph-key.vdn{top:292px;height:46px}
+.ph-dev.land .ph-key{right:auto;width:auto;height:5px;top:-5px;border-radius:3px 3px 0 0;background:linear-gradient(0deg,#2b2d38,#4a4d5e)}
+.ph-dev.land .ph-key.pwr{left:150px;width:64px;height:5px;top:-5px}.ph-dev.land .ph-key.vup{left:238px;width:46px;height:5px;top:-5px}.ph-dev.land .ph-key.vdn{left:292px;width:46px;height:5px;top:-5px}
+.ph-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.ph-b{padding:7px 13px;border-radius:999px;border:1px solid #3a3c48;background:#13141b;color:#e6e8f2;font:600 12px system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.ph-b:hover{background:#1d1f2b;border-color:#7a4dff}.ph-b:active{transform:scale(.95)}
+.ph-b.on{background:linear-gradient(120deg,#7a4dff,#ff2e88);border-color:transparent;color:#fff}
+.ph-nav{min-width:40px;font-size:15px;padding:5px 12px}
+.and-left.ph-left{width:min(48%,660px);flex:0 0 auto;align-items:center}
+@media(max-width:900px){.and-left.ph-left{width:auto}.ph-stage{height:560px}}
+@media(prefers-reduced-motion:reduce){.ph-dev,.ph-stage,.ph-shadow,.ph-key,.ph-body{transition:none}.ph-dev.turn,.ph-dev.shaking{animation:none}}
+.and-lbl{font-size:12px;opacity:.7}
+.and-meter{width:100%;max-width:640px;border:1px solid #2a2c38;border-radius:12px;padding:10px 12px;background:rgba(10,12,20,.7);font-size:12px;line-height:1.5}
+.and-mrow{display:flex;align-items:center;gap:8px}.and-mrow>span{width:74px;opacity:.75}.and-mrow>b{width:58px;text-align:right}
+.and-mbar{flex:1;height:7px;border-radius:4px;background:#1b2033;overflow:hidden}.and-mbar i{display:block;height:100%;background:linear-gradient(90deg,#7a4dff,#ff2e88);transition:width .6s}.and-mbar i.hot{background:#ff4d5e}
+.and-mrow2{margin-top:4px;font-weight:600}.and-mnote{margin-top:3px;opacity:.6;font-size:11px}

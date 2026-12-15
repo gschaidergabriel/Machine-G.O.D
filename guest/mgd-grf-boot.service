@@ -1,0 +1,17 @@
+[Unit]
+Description=Machine God GRF self-model: warm start + sleep replay before the first user input (functional state, no consciousness claim)
+After=mgd-data.service mgd-brain.service
+Before=mgd-gui.service
+
+[Service]
+Type=oneshot
+User=mg
+Group=mg
+Environment=HOME=/home/mg MGD_GRF=on MGD_GRF_STATE=/home/mg/.brain/grf MGD_ARXIV_GATE=http://10.0.2.100:8867 MGD_GRF_POOL=http://127.0.0.1:8799 MGD_GRF_POOL_KEY_FILE=/home/mg/.secret/omni.key MGD_GWT_DB=/home/mg/.local/share/agentzero/unified.db MGD_GRF_BOOT_S=30
+ExecStart=-/usr/bin/python3 /opt/mgd/mgd_grf.py boot --db /home/mg/.brain/agentzero/unified.db --write-db /home/mg/.brain/agentzero/unified.db
+Nice=19
+TimeoutStartSec=60
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

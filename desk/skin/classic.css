@@ -1,0 +1,37 @@
+/* BREAKOUT-Skin fuer die klassischen Ansichten (Dateien, Bildstudio, Geraete, Terminal, Konsole, Loop).
+   Wird vom Rust-Server in /classic/ eingehaengt, kommt nach dem Seiten-CSS und ueberschreibt nur Variablen und Huelle. */
+:root{--bg:#15131f;--surface:#1c1830;--el:#241e3b;--line:#35295a;--text:#f1edff;--muted:#b9b0da;--dim:#8f85b3;--red:#ff4d5e;--deep:#7a4dff;--wash:#221a3a;--ok:#5cf0a0;--glow:0 0 22px rgba(255,77,94,.3);
+ --bg-elev:#1c1830;--bg-glass:#1c1830;--bg-input:#191528;--bg-card:#1c1830;--line-strong:#7a4dff;--line-focus:#ff4d5e;--ink:#f1edff;--ink-dim:#f1edff;--ink-muted:#b9b0da;--ink-subtle:#8f85b3;--ink-faint:#8f85b3;
+ --ac:#ff4d5e;--ac-dim:#a02a5e;--ac-bg:#2a1634;--ac-strong:#ff7a86;--glass:#1c1830;--glass-strong:#241e3b;--focus-ring:0 0 0 2px #ff4d5e;--radius-sm:8px;--radius:12px;--radius-lg:16px;--radius-xl:20px;--radius-2xl:24px;--shadow-1:0 6px 20px -10px rgba(0,0,0,.6);--shadow-2:0 12px 34px -14px rgba(0,0,0,.7);--shadow-3:0 18px 50px -16px rgba(0,0,0,.75)}
+html,body{background:linear-gradient(135deg,#15131f,#1d1730) fixed,#15131f!important}
+body{position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 11v6M11 14h6' stroke='%23b79cff' stroke-opacity='.38' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");-webkit-mask-image:radial-gradient(ellipse 85% 75% at 50% 62%,#000,rgba(0,0,0,.3) 60%,transparent);mask-image:radial-gradient(ellipse 85% 75% at 50% 62%,#000,rgba(0,0,0,.3) 60%,transparent)}
+body::after{content:"";position:fixed;left:50%;top:63%;width:min(78vw,980px);height:36vh;transform:translate(-50%,-50%);z-index:0;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(255,77,94,.13),rgba(122,77,255,.09) 52%,transparent 78%);filter:blur(22px)}
+body>*{position:relative;z-index:1}
+#bar{background:rgba(28,24,48,.72);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);gap:8px;padding:0 14px}
+.tab{padding:0 16px;margin:7px 0;border-radius:99px;border:1px solid transparent;border-bottom:1px solid transparent;transition:background .2s,color .2s,box-shadow .2s}
+.tab:hover{background:rgba(122,77,255,.16)}
+.tab.on{color:#fff;border-color:transparent;background:linear-gradient(120deg,#7a4dff,#ff2e88);box-shadow:0 8px 22px -10px #ff2e88}
+.tab.on::before{content:"+";color:#fff}
+button,.term-btn,a.term-btn{border-radius:99px;background:var(--el);border-color:var(--line);transition:box-shadow .2s,border-color .2s,transform .15s}
+button:hover,.term-btn:hover{border-color:var(--deep);box-shadow:0 0 0 3px rgba(122,77,255,.22)}
+button:active{transform:scale(.97)}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #ff4d5e;outline-offset:2px}
+input,textarea,select{border-radius:12px!important;background:var(--bg-input);border-color:var(--line)}
+input:focus,textarea:focus{border-color:#ff4d5e!important}
+.page-h,.term-sec h3{color:#ff7a86;letter-spacing:.14em}.page-h::before{content:"+ "}
+.bub{border-radius:14px;border-left:3px solid #ff4d5e;background:linear-gradient(135deg,rgba(255,77,94,.08),rgba(122,77,255,.1));box-shadow:var(--shadow-1)}
+.stream-line.bub.dim{border-left-color:var(--line);opacity:.8}
+.disc{border-radius:99px;border-color:#7a4dff;background:rgba(122,77,255,.14)}
+::-webkit-scrollbar-thumb{border-radius:9px;background:linear-gradient(#7a4dff,#ff2e88)}
+::selection{background:rgba(255,77,94,.38)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Modulmodus (/classic/#mod=...): keine klassische Kopfzeile, Seite fuellt den Rahmen */
+html.mgmod #top,html.mgmod #bar,html.mgmod .tab-wrap,html.mgmod #cb,html.mgmod #ab{display:none!important}
+html.mgmod #panes{margin:0!important;border-radius:0}
+html.mgmod .mgs-topbar-btn[title^="Close"]{display:none!important}
+html.mgmod.mgmod-android #p-android{padding:18px 22px}
+html.mgmod.mgmod-android .and-card,html.mgmod.mgmod-android .and-chat{border-radius:16px;border-color:var(--line);background:linear-gradient(135deg,rgba(255,77,94,.06),rgba(122,77,255,.1))}
+html.mgmod.mgmod-android .and-phone{border-radius:34px;border-color:#7a4dff;box-shadow:0 0 0 1px rgba(255,77,94,.35),0 18px 48px -12px rgba(122,77,255,.55)}
+html.mgmod.mgmod-android .and-msg.f{background:#241e3b}html.mgmod.mgmod-android .and-msg.u{background:linear-gradient(120deg,#7a4dff,#ff2e88);color:#fff}

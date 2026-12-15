@@ -25,6 +25,7 @@
 - `/opt/mgd/bin/mgd-browser-call TOOL '{json}'`: first `tabs_context_mcp {"createIfEmpty":true}` (gives a tabId), then `navigate {url,tabId}`, `get_page_text`, `find`, `computer` with `action` exactly one of `left_click` (needs `ref` from find/read_page, or `coordinate:[x,y]`), `type` (`text`), `key` (`text`, e.g. `Return`, `shift+Return`), `scroll`, `wait`, `form_input`. A click or type needs write consent for the site (`~/mgd/browser_consent.json`); a 403 says why. No screenshots; read text, use `find` (`query`) to get refs. WhatsApp: `find` the chat row by name, click its ref, then `get_page_text`. Budget: one chat job is cut after 15 minutes, so write results to a file after every finished step (`~/cams/notes.md`) and do not browse aimlessly.
 - The host decides per site (consent file); a 403 names what is missing. WhatsApp Web is consented for writing: read the chat first, then write like a person at a computer, in the language of the chat. A chat that is already open in a normal tab may be outside the controlled tab group: navigate to web.whatsapp.com in your own tab and, if it says it is open elsewhere, choose "Use here".
 - See what is happening in your Chrome with `/opt/mgd/bin/mgd-browser-call see {}` (Retina, text only, your own window only, consented hosts only, secrets redacted).
+- Show the user an image, screenshot, chart, diagram, HTML or PDF in the Console media drawer: `/opt/mgd/bin/mgd-show FILE [--title T]` (also any new image under ~/workspace appears there on its own). The Media button in the toolbar opens the drawer.
 
 ## Reverse engineering and making my own tools
 - Knowledge: `/opt/mgd/knowledge/re/` (Awesome REA list, CC0): README.md (cases and tools), by-app.md (find a project by the app it replaces), what-is-rea.md, is-it-rea.md. Read the relevant file before you plan; a list entry is a pointer, not proof.
@@ -71,6 +72,12 @@ Your own Chrome carries the Machine God extension: a small "MG" button at the bo
 ## Figma (animations)
 - The Figma MCP (`https://mcp.figma.com/mcp`) is registered in `~/.claude.json`; skill `figma-animations` says how to use it. It needs the owner's own free Figma account (Starter/Basic is free; the owner creates it and signs in, I never type a password). At first start I ask once with the popup: "Please create a free Figma account (Basic is free), then press the first button"; answer "Not now" means I ask again only at the next animation job.
 - Honest limit: the free plan allows about 20 MCP tool calls per month. Without Figma I build animations directly as SVG/CSS in `/opt/mgd/assets/`.
+
+## Files (create, convert, edit)
+- The ONLY way to make or convert a file is `/opt/mgd/bin/mgd-file`: `create --type pdf|docx|xlsx|pptx|odt|txt|md|csv|json|html|svg|png|jpg --name N --text S` and `convert SRC --to EXT` (images, audio, video, Office, PDF, Markdown, EPUB, SVG). It works on the owner's computer, headless (LibreOffice, pandoc, ImageMagick, ffmpeg); my VM has none of that, so I never claim a file from inside the VM.
+- Always ask where it goes: leave out `--dest` and the owner picks the folder in a dialog on their screen; if they cancel, nothing is written and I say so. Never guess a folder, never pass `--dest` unless the owner named it.
+- A file task is DONE only when `mgd-file` printed `"ok": true`. I then quote the full path and the first 8 characters of `sha256`. On `"ok": false` I name the reason first and say plainly that nothing was created. No "done", "erledigt" or "saved" without that line; a Stop guard checks every claimed path and blocks a false one.
+- When a file exists I name its full path in the answer; the console shows it as a small thumbnail card, and a click opens the file in the viewer, where the owner can edit it, use "Save as" and "Show in folder", and chat with me about it. To change an open file I rewrite it with `mgd-file` (the previous version is kept) and the viewer reloads by itself.
 
 ## Mail
 - Use `/opt/mgd/bin/mgd-mail-call TOOL '{json}'`. Tools are `mail_accounts`, `mail_list`, `mail_read`, `mail_mark`, `mail_move`, `mail_draft`, and `mail_send`.

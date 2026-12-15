@@ -1,0 +1,15 @@
+[Unit]
+Description=MGD digital twin of the machine it runs on (discover, stage, reflect, promote; low priority)
+After=mgd-data.service
+
+[Service]
+Environment=ZWILLING_DB=/home/mg/.zwilling/zwilling.db ZWILLING_STATE_DIR=/home/mg/.zwilling
+ExecStartPre=/bin/sh -c 'until grep -q " /home/mg " /proc/mounts; do sleep 2; done; mkdir -p /home/mg/.zwilling'
+Nice=15
+IOSchedulingClass=idle
+ExecStart=/usr/bin/python3 /opt/mgd/koerper_zwilling/zwilling.py loop 600
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
