@@ -9,6 +9,9 @@ import hashlib, json, os, re, shutil, subprocess, sys, tarfile, threading, time,
 from collections import deque
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mgd_android_profile as prof
+
 HERE = Path(__file__).resolve().parent
 PHONE_VENDORS = {"18d1": "Google", "04e8": "Samsung", "2717": "Xiaomi", "12d1": "Huawei", "2a70": "OnePlus",
                  "22b8": "Motorola", "0fce": "Sony", "1004": "LG", "0bb4": "HTC", "22d9": "Oppo/Realme",
@@ -96,6 +99,7 @@ class Workstation:
         self.events, self.ev_lock = [], threading.Lock()
         self.installing, self.jobs = False, {}
         self.dismissed, self.prompts_cache = set(), []
+        self.meter = prof.Meter()
         self.last_scan = {"devices": [], "usb_phones": [], "prompts": []}
         self.known = self._load("devices.json", {"vidpid": []})
         self.stop = threading.Event()
@@ -125,6 +129,20 @@ class Workstation:
 
     def sdk(self):
         return self.root / "Sdk"
+
+    def avd_name(self):
+        """The virtual phone to use: the configured one, else an EXISTING AVD built on the same system image (reuse, never a second 5 GB copy)."""
+        a = self.links()["avd"]
+        if (self.avd_home / (a["name"] + ".ini")).exists():
+            return a["name"]
+        want = a["image"].replace(";", "/") + "/"
+        for ini in sorted(self.avd_home.glob("*.ini")):
+            try:
+                if f"image.sysdir.1={want}" in (self.avd_home / (ini.stem + ".avd") / "config.ini").read_text():
+                    return ini.stem
+            except OSError:
+                pass
+        return a["name"]
 
     def env(self):
         e = dict(os.environ)
@@ -161,7 +179,7 @@ class Workstation:
         for pkg in L["sdk_packages"]:
             comps.append(("sdk:" + pkg, pkg, (sdk / pkg.replace(";", "/")).exists(), L.get("sdk_mb", {}).get(pkg, 0)))
         a = L["avd"]
-        comps.append(("avd", "Virtual phone " + a["name"], (self.avd_home / (a["name"] + ".ini")).exists(), 0))
+        comps.append(("avd", "Virtual phone " + self.avd_name(), (self.avd_home / (self.avd_name() + ".ini")).exists(), 0))
         comps.append(("gradle", "Gradle " + str(L["gradle"].get("version", "")), (self.root / "gradle/bin/gradle").exists(), L["gradle"].get("mb", 0)))
         return [{"id": i, "label": lab, "present": p, "mb": mb} for i, lab, p, mb in comps]
 
@@ -281,7 +299,7 @@ class Workstation:
                                       expect=lambda: all((sdk / p.replace(";", "/")).exists() for p in missing))
                 if not all((sdk / p.replace(";", "/")).exists() for p in missing):
                     raise RuntimeError(f"sdkmanager exit {rc}, packages still missing")
-            a = L["avd"]
+            a = dict(L["avd"], name=self.avd_name())
             if not (self.avd_home / (a["name"] + ".ini")).exists():
                 self.say("say", f"Creating the virtual phone {a['name']} (it keeps its apps and data like a real phone).")
                 self._run_logged([str(sdk / "cmdline-tools/latest/bin/avdmanager"), "create", "avd", "-n", a["name"],
@@ -311,7 +329,11 @@ class Workstation:
     def sessions(self):
         d = self._load("sessions.json", None)
         if not d:
-            d = {"current": "main", "sessions": {"main": {"name": "Main phone", "avd": self.links()["avd"]["name"], "created": round(now(), 1)}}}
+            d = {"current": "main", "sessions": {"main": {"name": "Main phone", "avd": self.avd_name(), "created": round(now(), 1)}}}
+            self._save("sessions.json", d)
+        main, now_avd = d["sessions"].get("main"), self.avd_name()
+        if main and main["avd"] != now_avd and not (self.avd_home / (main["avd"] + ".ini")).exists() and (self.avd_home / (now_avd + ".ini")).exists():
+            main["avd"] = now_avd      # stored phone is gone, an existing one is used instead
             self._save("sessions.json", d)
         return d
 
@@ -320,7 +342,7 @@ class Workstation:
         sid = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:24] or "s"
         while sid in d["sessions"]:
             sid += "x"
-        avd = self.links()["avd"]["name"]
+        avd = self.avd_name()
         if own_phone:
             avd = "mgd_" + sid.replace("-", "_")
             self._clone_avd(avd)
@@ -332,7 +354,7 @@ class Workstation:
         return d
 
     def _clone_avd(self, avd):
-        base = self.links()["avd"]["name"]
+        base = self.avd_name()
         src, dst = self.avd_home / (base + ".avd"), self.avd_home / (avd + ".avd")
         if src.exists() and not dst.exists():
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns("*.lock", "snapshots", "multiinstance.lock"))
@@ -347,6 +369,32 @@ class Workstation:
         self._save("sessions.json", d)
         self.welt.emit("session_use", session=sid)
         return d
+
+    # ---------- phone class (weak / Redmi-12 class / flagship with AI) and the load estimate ----------
+    def profile_get(self, sid=None):
+        d = self.sessions(); sid = sid or d["current"]; s = d["sessions"].get(sid, {})
+        pid = s.get("profile") if s.get("profile") in prof.PROFILES else prof.DEFAULT
+        return {"current": pid, "classes": prof.listing(), "session": sid}
+
+    def profile_set(self, pid, sid=None):
+        d = self.sessions(); sid = sid or d["current"]
+        if pid not in prof.PROFILES or sid not in d["sessions"]:
+            return {"error": "unknown phone class or session"}
+        if self.phone_state(sid).get("running"):
+            return {"error": "stop the phone first: RAM, cores and screen can only change while it is off"}
+        d["sessions"][sid]["profile"] = pid
+        self._save("sessions.json", d)
+        self.welt.emit("phone_class", session=sid, profile=pid)
+        return self.profile_get(sid)
+
+    def metrics(self, sid=None, ai_load=0.0):
+        d = self.sessions(); s = d["sessions"].get(sid or d["current"])
+        if not s:
+            return {"error": "no such session"}
+        r = self.meter.read(s["avd"])
+        if r is None:
+            return {"running": False, "profile": self.profile_get(sid)["current"]}
+        return {"running": True, "host_cores": round(r[0], 2), "rss_mb": round(r[1]), **prof.estimate(self.profile_get(sid)["current"], r[0], r[1], ai_load)}
 
     def project_dir(self, sid=None):
         sid = sid or self.sessions()["current"]
@@ -396,10 +444,17 @@ class Workstation:
         if not ok and not force:
             return {"error": why, "can_force": True}
         avd = ps["avd"]
+        pid = self.profile_get(sid)["current"]
+        cfg = self.avd_home / (avd + ".avd") / "config.ini"
+        cold = []
+        if cfg.exists():
+            old = cfg.read_text(); new = prof.apply_to_config(old, pid)
+            if new != old:
+                cfg.write_text(new); cold = ["-no-snapshot-load"]      # a different screen/RAM cannot resume the old quickboot snapshot
         log = open(self.state / f"emulator-{avd}.log", "ab")
         # no -wipe-data and no -no-snapshot-save: userdata and the quickboot snapshot persist like a real phone
         subprocess.Popen([str(self.sdk() / "emulator/emulator"), "-avd", avd, "-no-window", "-no-boot-anim", "-gpu", "swiftshader_indirect",
-                          "-netdelay", "none", "-netspeed", "full"], stdout=log, stderr=log, env=self.env(), start_new_session=True)
+                          "-netdelay", "none", "-netspeed", "full"] + cold, stdout=log, stderr=log, env=self.env(), start_new_session=True)
         self.welt.emit("phone_start", avd=avd)
         return {**ps, "note": "starting"}
 
@@ -415,11 +470,36 @@ class Workstation:
         rc, png = self.adb("exec-out", "screencap", "-p", serial=serial, binary=True, timeout=20)
         return png if rc == 0 and png[:4] == b"\x89PNG" else b""
 
+    KEY_RE = re.compile(r"^KEYCODE_[A-Z0-9_]{1,40}$")
+
+    @staticmethod
+    def _g(v):
+        return max(-39.0, min(39.0, float(v)))
+
     def tap(self, serial, kind, **a):
-        args = {"tap": lambda: ["input", "tap", str(int(a["x"])), str(int(a["y"]))],
-                "swipe": lambda: ["input", "swipe"] + [str(int(a[k])) for k in ("x1", "y1", "x2", "y2")] + [str(int(a.get("ms", 200)))],
-                "key": lambda: ["input", "keyevent", str(a["key"])[:30]],
-                "text": lambda: ["input", "text", re.sub(r"[^A-Za-z0-9@._%-]", "", str(a["text"]).replace(" ", "%s"))[:200]]}[kind]()
+        """Input for the virtual phone. Besides tap/swipe/text/key (key: KEYCODE_* only, `long` = long press): rotate (rot 0..3), accel (x,y,z in m/s2), shake."""
+        if kind == "key":
+            if not self.KEY_RE.match(str(a.get("key", ""))):
+                return {"ok": False, "out": "key must look like KEYCODE_HOME"}
+            args = ["input", "keyevent"] + (["--longpress"] if a.get("long") else []) + [str(a["key"])]
+        elif kind == "rotate":
+            rot = str(int(a.get("rot", 0)) % 4)
+            self.adb("shell", "settings", "put", "system", "accelerometer_rotation", "0", serial=serial)
+            rc, out = self.adb("shell", "settings", "put", "system", "user_rotation", rot, serial=serial)
+            return {"ok": rc == 0, "out": out[:200], "rot": int(rot)}
+        elif kind in ("accel", "shake"):
+            seq = [(18, 9.8, 6), (-18, 9.8, -6)] * 3 if kind == "shake" else []
+            seq = seq + [(0, 9.81, 0)] if kind == "shake" else [(self._g(a["x"]), self._g(a["y"]), self._g(a["z"]))]
+            rc, out = 0, ""
+            for i, (x, y, z) in enumerate(seq):
+                rc, out = self.adb("emu", "sensor", "set", "acceleration", "%.2f:%.2f:%.2f" % (self._g(x), self._g(y), self._g(z)), serial=serial)
+                if kind == "shake" and i < len(seq) - 1:
+                    time.sleep(0.09)
+            return {"ok": rc == 0, "out": out[:200]}
+        else:
+            args = {"tap": lambda: ["input", "tap", str(int(a["x"])), str(int(a["y"]))],
+                    "swipe": lambda: ["input", "swipe"] + [str(int(a[k])) for k in ("x1", "y1", "x2", "y2")] + [str(int(a.get("ms", 200)))],
+                    "text": lambda: ["input", "text", re.sub(r"[^A-Za-z0-9@._%-]", "", str(a["text"]).replace(" ", "%s"))[:200]]}[kind]()
         rc, out = self.adb("shell", *args, serial=serial)
         return {"ok": rc == 0, "out": out[:200]}
 

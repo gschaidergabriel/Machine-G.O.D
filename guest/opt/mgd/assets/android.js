@@ -1,8 +1,8 @@
 /* MGD Android Workstation: top-bar button, subpage (phone + chat bubble + sessions), global device popups.
-   Talks to the host bridge directly (user port 8869); nothing is downloaded before the user clicks Approve. No eval, textContent only. */
+   Talks to the host bridge directly (user port 8877); nothing is downloaded before the user clicks Approve. No eval, textContent only. */
 (function () {
   "use strict";
-  var BASE = "http://" + location.hostname + ":8869";
+  var BASE = "http://" + location.hostname + ":8877";
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var st = { status: null, ev: -1, shown: false, job: null, jobAfter: 0, sess: "main", sending: false };
 
@@ -51,29 +51,45 @@
   }
 
   /* ---------- page ---------- */
-  var root, left, right, phoneBox, img, info, sessSel;
+  var root, left, right, phoneBox, img, info, sessSel, ph, clsSel, meter;
   function build() {
     if (root) return;
     var panes = $("#panes"); if (!panes) return;
     root = el("div", "pane page"); root.id = "p-android"; panes.appendChild(root);
     var wrap = el("div", "and-wrap"); root.appendChild(wrap);
     left = el("div", "and-left"); right = el("div", "and-right"); wrap.appendChild(left); wrap.appendChild(right);
-    phoneBox = el("div", "and-phone"); img = el("img"); img.alt = "virtual phone"; img.draggable = false;
-    var off = el("div", "and-off", "The virtual phone is off."); off.id = "and-off";
-    phoneBox.appendChild(img); phoneBox.appendChild(off); left.appendChild(phoneBox);
-    var down = null;
-    function pos(ev) { var r = img.getBoundingClientRect(); return [Math.round((ev.clientX - r.left) / r.width * (img.naturalWidth || 720)), Math.round((ev.clientY - r.top) / r.height * (img.naturalHeight || 1600))]; }
-    img.addEventListener("mousedown", function (ev) { down = pos(ev); ev.preventDefault(); });
-    img.addEventListener("mouseup", function (ev) {
-      if (!down) return; var u = pos(ev), d = down; down = null;
-      var far = Math.abs(u[0] - d[0]) + Math.abs(u[1] - d[1]) > 24;
-      api("/android/input", far ? { kind: "swipe", x1: d[0], y1: d[1], x2: u[0], y2: u[1] } : { kind: "tap", x: u[0], y: u[1] });
-    });
+    var P = window.mgdPhone3D, startPhone = function () { api("/android/phone/start", {}).then(function (r) { if (r.error) say("e", r.error); }); };
+    var inp = function (b) { return api("/android/input", b).then(function () { setTimeout(screen, 350); }); };
+    if (P) {   /* 3D phone (android_phone.js): black model, keys, tilt, shake, portrait/landscape */
+      left.classList.add("ph-left");
+      ph = P.make({
+        onTap: function (x, y) { inp({ kind: "tap", x: x, y: y }); },
+        onSwipe: function (x1, y1, x2, y2, ms) { inp({ kind: "swipe", x1: x1, y1: y1, x2: x2, y2: y2, ms: ms }); },
+        onKey: function (k, long) { inp({ kind: "key", key: k, long: !!long }); },
+        onPower: function (long) { var p = st.status && st.status.phone; if (!p || !p.running) startPhone(); else inp({ kind: "key", key: "KEYCODE_POWER", long: !!long }); },
+        onRotate: function (r) { inp({ kind: "rotate", rotation: r }); },
+        onShake: function () { inp({ kind: "shake" }); },
+        onAccel: function (a) { api("/android/input", { kind: "accel", x: a.x, y: a.y, z: a.z }); }
+      });
+      img = ph.img; left.appendChild(ph.root);
+    } else {
+      phoneBox = el("div", "and-phone"); img = el("img"); img.alt = "virtual phone"; img.draggable = false;
+      var off = el("div", "and-off", "The virtual phone is off."); off.id = "and-off";
+      phoneBox.appendChild(img); phoneBox.appendChild(off); left.appendChild(phoneBox);
+      var down = null;
+      var pos = function (ev) { var r = img.getBoundingClientRect(); return [Math.round((ev.clientX - r.left) / r.width * (img.naturalWidth || 720)), Math.round((ev.clientY - r.top) / r.height * (img.naturalHeight || 1600))]; };
+      img.addEventListener("mousedown", function (ev) { down = pos(ev); ev.preventDefault(); });
+      img.addEventListener("mouseup", function (ev) {
+        if (!down) return; var u = pos(ev), d = down; down = null;
+        var far = Math.abs(u[0] - d[0]) + Math.abs(u[1] - d[1]) > 24;
+        api("/android/input", far ? { kind: "swipe", x1: d[0], y1: d[1], x2: u[0], y2: u[1] } : { kind: "tap", x: u[0], y: u[1] });
+      });
+    }
     var row = el("div", "and-row"); left.appendChild(row);
-    [["Start phone", function () { api("/android/phone/start", {}).then(function (r) { if (r.error) say("e", r.error); }); }],
-     ["Stop phone", function () { api("/android/phone/stop", {}); }],
+    [["Start phone", startPhone],
+     ["Stop phone", function () { api("/android/phone/stop", {}); }]].concat(P ? [] : [
      ["Back", function () { api("/android/input", { kind: "key", key: "KEYCODE_BACK" }); }],
-     ["Home", function () { api("/android/input", { kind: "key", key: "KEYCODE_HOME" }); }]].forEach(function (b) {
+     ["Home", function () { api("/android/input", { kind: "key", key: "KEYCODE_HOME" }); }]]).forEach(function (b) {
       var x = el("button", "", b[0]); x.type = "button"; x.onclick = b[1]; row.appendChild(x);
     });
     var srow = el("div", "and-row"); left.appendChild(srow);
@@ -87,6 +103,11 @@
       api("/android/session/new", { name: n, own_phone: own }).then(function (r) { if (r.error) say("e", r.error); }).then(refresh);
     };
     srow.appendChild(nb);
+    var crow = el("div", "and-row"); left.appendChild(crow);   /* phone class: 1 weak, 2 like a Redmi 12, 3 flagship with AI */
+    clsSel = el("select"); clsSel.title = "Handy-Klasse (nur bei ausgeschaltetem Handy änderbar)";
+    clsSel.onchange = function () { api("/android/profile/set", { id: clsSel.value }).then(function (r) { if (r.error) say("e", r.error); }).then(refresh); };
+    crow.appendChild(el("span", "and-lbl", "Handy-Klasse")); crow.appendChild(clsSel);
+    meter = el("div", "and-meter"); left.appendChild(meter);
     info = el("div", "and-card"); right.appendChild(info);
     var chat = el("div", "and-chat"); right.appendChild(chat);
     log = el("div", "and-log"); chat.appendChild(log);
@@ -126,7 +147,31 @@
     st.sess = cur;
   }
 
+  function syncClass() {
+    api("/android/profile").then(function (d) {
+      if (!clsSel || !d.classes) return;
+      if (!clsSel.options.length) d.classes.forEach(function (c) { var o = el("option", "", c.name); o.value = c.id; o.title = c.like + " · " + c.screen + " · " + c.battery_mah + " mAh"; clsSel.appendChild(o); });
+      clsSel.value = d.current; st.cls = d.classes.filter(function (c) { return c.id === d.current; })[0];
+      var p = st.status && st.status.phone; clsSel.disabled = !!(p && p.running);
+    }).catch(function () {});
+  }
+  function tickMeter() {
+    if (!meter) return;
+    api("/android/metrics").then(function (m) {
+      meter.textContent = "";
+      var c = st.cls ? st.cls.like : "";
+      if (!m.running) { meter.appendChild(el("div", "and-mnote", c ? "Gewählt: " + c + ". Starte das Handy, dann erscheint die geschätzte Last." : "")); return; }
+      [["Auslastung", m.util_pct, "%"], ["RAM", m.ram_pct, "%"]].forEach(function (r) {
+        var row = el("div", "and-mrow"), bar = el("div", "and-mbar"), fill = el("i"); fill.style.width = Math.min(100, r[1]) + "%";
+        if (r[1] > 85) fill.className = "hot"; bar.appendChild(fill);
+        row.appendChild(el("span", "", r[0])); row.appendChild(bar); row.appendChild(el("b", "", r[1] + " " + r[2])); meter.appendChild(row);
+      });
+      meter.appendChild(el("div", "and-mrow2", "Leistung ≈ " + (m.power_mw / 1000).toFixed(2) + " W · Akku hält ≈ " + m.runtime_h + " h" + (m.throttled ? " · drosselt (Hitze)" : "")));
+      meter.appendChild(el("div", "and-mnote", "Schätzung nach Modell der gewählten Klasse; gemessen wird nur der Emulator auf dem Host (" + m.host_cores + " Kerne, " + m.rss_mb + " MB)."));
+    }).catch(function () {});
+  }
   function refresh() {
+    syncClass();
     return api("/android/status").then(function (s) { st.status = s; syncSessions(); renderInfo(); }).catch(function () {
       if (info) { info.textContent = ""; info.appendChild(el("p", "", "The Android bridge is not reachable. Start Machine God Desktop with its Android bridge (bin/mgd up).")); }
     });
@@ -140,18 +185,18 @@
   function screen() {
     var p = st.status && st.status.phone;
     var off = $("#and-off");
-    if (p && p.booted) { img.src = BASE + "/android/screen.png?t=" + Date.now(); if (off) off.style.display = "none"; }
-    else if (off) { off.style.display = ""; off.textContent = p && p.running ? "The phone is booting…" : "The virtual phone is off."; img.removeAttribute("src"); }
+    if (p && p.booted) { img.src = BASE + "/android/screen.png?t=" + Date.now(); if (ph) ph.setOn(true); else if (off) off.style.display = "none"; }
+    else { var tx = p && p.running ? "The phone is booting…" : "The virtual phone is off."; img.removeAttribute("src"); if (ph) ph.setOn(false, tx); else if (off) { off.style.display = ""; off.textContent = tx; } }
   }
-  var t1 = 0, t2 = 0, t3 = 0;
+  var t1 = 0, t2 = 0, t3 = 0, t4 = 0;
   function open() {
     build(); if (!root) return;
     document.querySelectorAll(".tab").forEach(function (x) { x.classList.remove("on"); });
     document.querySelectorAll(".pane").forEach(function (x) { x.classList.toggle("on", x === root); });
     st.shown = true; refresh();
-    clearInterval(t1); clearInterval(t2); clearInterval(t3);
-    t1 = setInterval(function () { if (!root.classList.contains("on")) { st.shown = false; clearInterval(t1); clearInterval(t2); clearInterval(t3); return; } refresh(); }, 3000);
-    t2 = setInterval(events, 1200); t3 = setInterval(screen, 1300);
+    clearInterval(t1); clearInterval(t2); clearInterval(t3); clearInterval(t4);
+    t1 = setInterval(function () { if (!root.classList.contains("on")) { st.shown = false; clearInterval(t1); clearInterval(t2); clearInterval(t3); clearInterval(t4); return; } refresh(); }, 3000);
+    t2 = setInterval(events, 1200); t3 = setInterval(screen, 1300); t4 = setInterval(tickMeter, 2500);
   }
 
   /* ---------- global popups (any page) ---------- */
