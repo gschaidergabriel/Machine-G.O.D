@@ -252,3 +252,11 @@ button.tube-chan:hover { color: var(--tube-text); }
 
 .tube-autonext { display: inline-flex; align-items: center; gap: .35rem; color: var(--tube-muted); cursor: pointer; }
 .tube-autonext input { accent-color: var(--tube-accent); }
+
+/* structured start page */
+.tube-shelves { display: grid; gap: 1.75rem; }
+.tube-shelf-head { display: flex; align-items: center; gap: .75rem; padding-block-end: .5rem; border-block-end: 1px solid var(--tube-border); margin-block-end: .6rem; }
+.tube-shelf-head .tube-section-title { margin: 0; }
+.tube-shelf-head .tube-btn { margin-inline-start: auto; }
+.tube-shelf-count { color: var(--tube-muted); font-size: .85rem; }
+.tube-shelf-row { grid-auto-columns: min(70%, 16rem); }

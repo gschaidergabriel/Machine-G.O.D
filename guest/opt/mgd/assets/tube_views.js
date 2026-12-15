@@ -127,25 +127,50 @@
     next();
   }
 
-  async function load(target, url, list){
+  async function load(target, url, list, render = fill){
     const key = 'tube:c:' + url;
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch(e) {}
-    if(cached && cached.length) fill(target, cached, list); // instant paint from the last visit, refreshed below
+    if(cached && cached.length) render(target, cached, list); // instant paint from the last visit, refreshed below
     try {
       const { items } = await api(url);
       try { localStorage.setItem(key, JSON.stringify(items.slice(0, 48))); } catch(e) {}
-      if(!cached || JSON.stringify(cached.map(i => i.id)) !== JSON.stringify(items.slice(0, 48).map(i => i.id))) fill(target, items, list);
+      if(!cached || JSON.stringify(cached.map(i => i.id)) !== JSON.stringify(items.slice(0, 48).map(i => i.id))) render(target, items, list);
     } catch {
       if(cached && cached.length) return;
       target.replaceChildren(message('common.error', 'Something went wrong.', true));
     }
   }
 
+  // structured start page: one titled shelf per group, each a snap-scrolling row with "show all"
+  const SHELF = 10;
+  function shelves(target, items, list){
+    if(!items.length){ target.replaceChildren(message('common.empty', 'No videos found.')); return; }
+    const groups = [];
+    const quick = items.filter(i => i.duration && i.duration < 300);
+    if(quick.length >= 4) groups.push([t('home.quick') === 'home.quick' ? 'Quick watches' : t('home.quick'), quick]);
+    const bySrc = {};
+    items.forEach(i => { (bySrc[i.source || 'other'] = bySrc[i.source || 'other'] || []).push(i); });
+    Object.keys(bySrc).forEach(k => groups.push([sources[k] || k, bySrc[k]]));
+    target.replaceChildren(...groups.map(([name, arr]) => {
+      const row = el('div', { class: 'tube-rec-row tube-shelf-row' });
+      const section = el('section', { class: 'tube-shelf' });
+      const head = el('div', { class: 'tube-shelf-head' }, [el('h2', { class: 'tube-section-title' }, [name]), el('span', { class: 'tube-shelf-count' }, [String(arr.length)])]);
+      row.append(...arr.slice(0, SHELF).map((item, i) => { const n = video(item, list); n.style.setProperty('--i', i); return n; }));
+      if(arr.length > SHELF){
+        const all = el('button', { class: 'tube-btn tube-btn-sm', type: 'button' }, [t('watch.show_more') + ' (' + arr.length + ')']);
+        all.onclick = () => { const g = el('div', { class: 'tube-grid' }); fill(g, arr, list); row.replaceWith(g); all.remove(); };
+        head.append(all);
+      }
+      section.append(head, row);
+      return section;
+    }));
+  }
+
   views.home = function(container, params = {}){
     const { cat } = routeParams('home', params);
     const selected = Object.keys(categories).includes(cat) ? cat : 'all';
-    const grid = el('div', { class: 'tube-grid' }, skeletons(8));
+    const grid = el('div', { class: 'tube-shelves' }, [el('div', { class: 'tube-grid' }, skeletons(8))]);
     const recs = el('section', { class: 'tube-rec-section', hidden: '' });
     container.replaceChildren(chips(categories, selected, 'home.', id => nav('home', id === 'all' ? {} : { cat: id })), recs, grid);
 
@@ -158,7 +183,7 @@
       recs.hidden = false;
     }).catch(() => {});
     const query = selected === 'tech' ? 'technology' : selected;
-    return load(grid, selected === 'all' ? '/home' : path('/search', { q: query }), false);
+    return load(grid, selected === 'all' ? '/home' : path('/search', { q: query }), false, shelves);
   };
 
   views.search = function(container, params = {}){
