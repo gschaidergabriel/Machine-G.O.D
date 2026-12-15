@@ -161,7 +161,7 @@ def self_line(grf: dict, prev_path: str) -> str:
         if prev_z and z_self and len(prev_z) == 4 and len(z_self) == 4 and tonic is not None and prev_tonic is not None:
             dz = [z_self[i] - prev_z[i] for i in range(4)]
             lines.append(f"since previous step [grf ts={_fmt_iso(prev_ts)}] ({dt:.0f}s): dz=[{', '.join(f'{v:.3f}' for v in dz)}], dtonic={tonic - prev_tonic:+.3f}, {('regime ' + str(prev_regime) + ' -> ' + str(regime)) if regime != prev_regime else 'regime unchanged'}")
-    lines.append("These are measured organ values of this system, not feelings. When you report on them, cite [grf ts=...]; when something is not in this block, say you do not know.")
+    lines.append("These are measured organ values of this system, not feelings. When you report on them, cite [grf ts=...]; when a question about your own state is not answered by this block, say you do not know. Questions about the outside world: answer from general knowledge with an honest confidence. The opinion line is your opinion organ's current stance; when asked for your view, state that stance as such.")
     out = "\n".join(lines)
     return out[:2000]
 

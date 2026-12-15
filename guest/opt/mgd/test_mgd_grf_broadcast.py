@@ -55,7 +55,8 @@ def test_self_line_header_and_content():
         assert "weakest cell: router (mean 0.500, evidence 2)" in out
         assert "predicted next z: 1.805, 1.428, 0.504, -0.157" in out
         assert "last sleep: 2026-" in out and "improved" in out
-        assert out.endswith("when something is not in this block, say you do not know.")
+        assert "not answered by this block, say you do not know." in out
+        assert out.endswith("when asked for your view, state that stance as such.")   # world knowledge stays allowed (calibration), opinion is voiced
 
 
 def test_self_line_continuity_dz_and_dtonic():
