@@ -222,12 +222,27 @@ def save_upload(name, data):
     return 200, out
 
 
+def logins(method, p, qs, read_body):
+    """Owner moves his Chrome cookies into MGD's Chrome; the work and the human YES dialog live on the host."""
+    if method == "GET" and p == "/api/logins/profiles":
+        return _j(*bridge("GET", "/cookies/profiles", timeout=10))
+    if method == "GET" and p == "/api/logins/sites":
+        return _j(*bridge("GET", "/cookies/sites?profile=" + urllib.parse.quote(qs.get("profile", [""])[0]), timeout=30))
+    if method == "POST" and p == "/api/logins/transfer":      # waits for the human on the host desktop (up to 120 s)
+        return _j(*bridge("POST", "/cookies/transfer", json.loads(read_body(100000) or b"{}"), timeout=150))
+    if method == "POST" and p == "/api/logins/setup":
+        return _j(*bridge("POST", "/cookies/setup", {}, timeout=90))
+    return _j(404, {"error": "not found"})
+
+
 # ---- HTTP -------------------------------------------------------------------------------------------
 def handle(method, path, headers, read_body):
     """-> (status, headers, body). read_body(limit) returns the raw request body."""
     u = urllib.parse.urlparse(path)
     p = u.path
     qs = urllib.parse.parse_qs(u.query)
+    if p.startswith("/api/logins/"):
+        return logins(method, p, qs, read_body)
     if method == "GET" and p == "/api/image/status":
         code, r = bridge("GET", "/image/status", timeout=6)
         return _j(200, {"bridge": code == 200, "studio": bool(r.get("studio")), "research": bool(r.get("research")), "busy": r.get("busy"),

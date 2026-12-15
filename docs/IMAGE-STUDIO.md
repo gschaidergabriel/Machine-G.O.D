@@ -93,3 +93,15 @@ Host requirements: `bild` (or `~/omega-browser/studio/bild.py`) for generate / e
 - **The mask is lossy.** At most 6 bounding rectangles are sent, not the exact brush shape, and the mask image itself is not sent.
 - **The side chat is not an LLM interpreter.** Your text goes straight to the studio as the instruction (optionally with the marked regions).
 - Chat composer bug found while writing these screenshots: an earlier stylesheet hid the input on desktop. It is fixed and `tests/ui_check.py` now fails if CSS hides the composer.
+
+## Logins: move your browser accounts into Machine God
+
+The **Logins** button (next to Studio) copies the login cookies of the sites you tick from one of YOUR Chrome profiles into Machine God's own Chrome (`~/mgd/chrome-agent`). After that, ChatGPT (and anything else you ticked) is signed in there, the Machine God browser extension runs in that Chrome, and Machine God sets itself up: it starts its Chrome, loads the extension, checks ChatGPT's login by page text, and reports the Codex bridge (`codex`, `chatgpt-task`, `pcbridge-gate`, `pcbridge-remote`); if the Codex CLI is present the Codex bridge switch is turned on.
+
+Safety, all enforced on the host (`mgd_cookies.py`), not in the GUI:
+- Cookie values are never read, returned or logged. Encrypted rows are copied inside SQLite; the audit line holds profile, domain names and counts.
+- Only ticked domains are copied. Passwords and history are never touched.
+- A native desktop dialog must be answered Yes by a human. No display, no answer or No means 403 and nothing is copied, so nothing inside the VM can start a transfer.
+- Machine God's Chrome is stopped for the copy; the old Cookies file is saved as `Cookies.bak-<time>` and the transfer merges.
+
+Not verified: copying real Chrome-encrypted (v11) cookies, which assumes both profiles share the same OS keyring key.
