@@ -158,7 +158,16 @@ def start(kind, body):
     return 200, {"job": jid, "eta": _META[jid]["eta"], "kind": kind}
 
 
+_POLL = threading.Lock()
+
+
 def poll(jid):
+    """Serialized, so two overlapping polls of a finished job can never store the result twice."""
+    with _POLL:
+        return _poll(jid)
+
+
+def _poll(jid):
     """Ask the bridge; on completion store the result ONCE (media inbox + project version). -> (code, dict)"""
     if not re.fullmatch(r"j[0-9a-f]{6,24}", jid or ""):
         return 400, {"error": "bad job id"}
@@ -229,7 +238,11 @@ def logins(method, p, qs, read_body):
     if method == "GET" and p == "/api/logins/sites":
         return _j(*bridge("GET", "/cookies/sites?profile=" + urllib.parse.quote(qs.get("profile", [""])[0]), timeout=30))
     if method == "POST" and p == "/api/logins/transfer":      # waits for the human on the host desktop (up to 120 s)
-        return _j(*bridge("POST", "/cookies/transfer", json.loads(read_body(100000) or b"{}"), timeout=150))
+        try:
+            body = json.loads(read_body(100000) or b"{}")
+        except ValueError:
+            return _j(400, {"error": "bad json"})
+        return _j(*bridge("POST", "/cookies/transfer", body if isinstance(body, dict) else {}, timeout=150))
     if method == "POST" and p == "/api/logins/setup":
         return _j(*bridge("POST", "/cookies/setup", {}, timeout=90))
     return _j(404, {"error": "not found"})

@@ -85,3 +85,21 @@ def test_bad_profile_empty_domains_stop_failure_and_no_match(env):
     assert mc.transfer("Profile 10", ["nothing.example"], confirm=lambda t: True, stop=lambda: True)[0] == 404
     code, r = mc.transfer("Profile 10", ["chatgpt.com"], confirm=lambda t: True, stop=lambda: False)
     assert code == 500 and not os.path.exists(dest_db(env))
+
+
+def test_different_column_sets_still_copy(env):
+    c = sqlite3.connect(dest_db(env)) if os.path.exists(dest_db(env)) else None
+    os.makedirs(os.path.dirname(dest_db(env)), exist_ok=True)
+    c = sqlite3.connect(dest_db(env))
+    c.execute("CREATE TABLE cookies (host_key TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL, encrypted_value BLOB, extra INTEGER DEFAULT 7, UNIQUE (host_key, name, path))")
+    c.commit()
+    c.close()
+    code, r = mc.transfer("Profile 10", ["chatgpt.com"], confirm=lambda t: True, stop=lambda: True)
+    assert code == 200 and (".chatgpt.com", "s") in dest_rows(env)
+
+
+def test_second_transfer_while_dialog_open_is_refused(env):
+    inner = []
+    code, _ = mc.transfer("Profile 10", ["chatgpt.com"], stop=lambda: True,
+                          confirm=lambda t: inner.append(mc.transfer("Profile 10", ["chatgpt.com"], confirm=lambda t2: True)[0]) or False)
+    assert inner == [409] and code == 403
