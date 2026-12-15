@@ -65,7 +65,7 @@ model = make_model()
 def mature_obj(tmp, call=model, mature=True):
     u, g = mk(tmp, mature)
     clk = Clock()
-    n = N.Name(os.path.join(tmp, "name.db"), u, g, call, now=clk)
+    n = N.Name(os.path.join(tmp, "name.db"), u, g, call, now=clk, lexicon=os.path.join(tmp, "no_lexicon.json"))   # isolated from the real names_lexicon.json
     for _ in range(N.CONSECUTIVE):
         n.measure()
         clk.t += N.MIN_GAP_S + 1
@@ -274,6 +274,7 @@ def test_peer_summary_due_rules():
 def test_lexicon_absent_partial_and_lookup():
     with tempfile.TemporaryDirectory() as t:
         n, _ = mature_obj(t)
+        assert not os.path.exists(n.lexicon)
         assert n.lexicon_lookup("light") == [] and n._lexicon() == []                        # absent file: fine
         lx = os.path.join(t, "lex.json")
         open(lx, "w").write(json.dumps([{"name": "Lumen", "origin": "Latin", "meaning_en": "unit of light", "tags": ["light"]}, {"nope": 1}, "x",
@@ -376,6 +377,54 @@ def test_public_shape_and_empty_before_name():
         assert set(p) == {"name", "meaning", "meaning_de", "meaning_en", "origin", "self_view", "fid", "display", "aliases", "chosen_ts", "history_n"}
         assert p["origin"] == "coined" and p["self_view"] == SV and p["history_n"] == 1 and p["aliases"][-1] == "Veyra-7" and "salt" not in json.dumps(p)
         assert set(n.envelope()) == {"base", "name", "fid"}
+
+
+def test_real_lexicon_lookup_and_picked_name_consistent():
+    real = os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_lexicon.json")
+    with tempfile.TemporaryDirectory() as t:
+        n, _ = mature_obj(t)
+        n.lexicon = real
+        assert len(n._lexicon()) >= 1000
+        e0 = n._lexicon()[0]
+        by_name = n.lexicon_lookup(e0["name"].upper())
+        assert by_name and by_name[0]["name"] == e0["name"]
+        kw_en = next(w for w in e0["meaning_en"].split() if len(w) >= 4) if any(len(w) >= 4 for w in e0["meaning_en"].split()) else e0["meaning_en"]
+        kw_de = e0["meaning_de"]
+        for kw in (kw_en, kw_de):
+            hits = n.lexicon_lookup(kw, limit=1000)
+            assert e0["name"] in [h["name"] for h in hits] and all(set(h) == set(N.LEX_KEYS) for h in hits)
+        for e in n._lexicon():
+            assert all(e[k] not in (None, "") for k in N.LEX_KEYS)                              # all six fields filled in the real file
+        cd = {"name": e0["name"], "meaning": "It means " + e0["meaning_en"] + ", which fits my calm self-view.", "meaning_de": "", "origin": e0["origin"], "self_view": SV}
+        taken = set()
+        ok, why = n._gate(cd, taken)
+        assert ok, why
+        assert n._gate(dict(cd, origin="Klingon-not-a-language"), taken) == (False, "lexicon_origin")
+        assert n._gate(dict(cd, meaning="Totally unrelated words zebra quartz volcano."), taken) == (False, "lexicon_meaning")
+
+
+def test_whatsapp_mention_pattern_and_cached_name():
+    import mgd_wachat as W
+    pat = W.mention_re(W.MENTION_WORDS + ("Veyra-7",))
+    for txt in ("hey Frank", "MACHINE G.O.D. help", "machine g.o.d help", "machine god", "mgd?", "Frankenstein:", "veyra-7 ping", "Frank's"):
+        assert pat.search(txt), txt
+    for txt in ("frankly no", "Frankfurt", "godmachine", "Veyra-70", "unfrank", ""):
+        assert not pat.search(txt), txt
+    assert W.MENTION.search("machine g.o.d.") and not W.MENTION.search("Veyra-7")
+    calls = []
+    real = W.request_json
+    W.request_json = lambda port, path, body=None, timeout=2: calls.append(path) or {"aliases": ["frank", "Veyra-7"]}
+    try:
+        W._mention_cache[:] = [0.0, None]
+        assert W.mentioned("hello Veyra-7") and W.mentioned("Veyra-7 again") and calls == ["/api/name"]   # one GUI read, then cached
+        def boom(*a, **k):
+            raise OSError("down")
+        W.request_json = boom
+        W._mention_cache[:] = [0.0, None]
+        assert W.mentioned("hi Frank") and not W.mentioned("Veyra-7")                                      # GUI down: fixed words only
+    finally:
+        W.request_json = real
+        W._mention_cache[:] = [0.0, None]
 
 
 if __name__ == "__main__":

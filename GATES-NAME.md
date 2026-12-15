@@ -42,9 +42,9 @@ Scope: self-chosen second name, identity field, bounded drift. Name only from th
   EXPECT: NAME_TESTS_OK 8
   EVIDENCE: automatic-evidence=v1; definition-sha256=3eaa481504089fa7ed51699632a2db68c5783e247bdb27b47aa81f15071b803e; exit=0; EXPECT=matched; output-sha256=7140227ced441a57f6481d2a95faddf1c8a10346f46ca66b0800a75094bb789b; output-bytes=16; shell=/bin/sh; cwd=/home/immortal369/mgd-name-wt; path=a512a57eae6b/18 entries
 
-- [ ] N9: whole name module green (19 tests; supersedes the count in N8)
+- [ ] N9: whole name module green (21 tests; supersedes the count in N8)
   CHECK: python3 guest/opt/mgd/test_mgd_name.py
-  EXPECT: NAME_TESTS_OK 19
+  EXPECT: NAME_TESTS_OK 21
 
 - [ ] N10: entity id: 24 Crockford chars, >=3 letters, stable across a rename, history kept
   CHECK: bash -c "cd guest/opt/mgd && python3 -c 'import test_mgd_name as T;T.test_entity_id_format_letters_stable_across_rename();print(\"EID_OK\")'"

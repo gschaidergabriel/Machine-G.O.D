@@ -37,7 +37,29 @@ owner asked, in the language the owner names.
 
 """
 RETRY = "\nprevious attempt hung, do the smallest next step first"
-MENTION = re.compile(r"\b(?:frank|frankenstein|machine god|machinegod|mgd)\b", re.IGNORECASE)
+MENTION_WORDS = ("frank", "frankenstein", "machine god", "machinegod", "machine g.o.d.", "mgd")
+_mention_cache = [0.0, None]    # [fetched at, compiled pattern]: the chosen name is read from the local GUI (GET /api/name) at most every 5 minutes
+
+
+def mention_re(words):
+    """word-boundary, case-insensitive pattern over the fixed words plus his own aliases ('frankly' / 'Frankfurt' do not match)"""
+    alts = sorted({w.strip().lower() for w in words if isinstance(w, str) and w.strip()}, key=len, reverse=True)
+    return re.compile("(?<!\\w)(?:" + "|".join(r"\s+".join(map(re.escape, a.rstrip(".").split())) + (r"\.?" if a.endswith(".") else "") for a in alts) + ")(?!\\w)", re.IGNORECASE)
+
+
+MENTION = mention_re(MENTION_WORDS)
+
+
+def mentioned(text):
+    now = time.monotonic()
+    if _mention_cache[1] is None or now - _mention_cache[0] > 300:
+        words = MENTION_WORDS
+        try:
+            words = words + tuple((request_json(os.getenv("MGD_GUI_PORT", "8861"), "/api/name", timeout=1) or {}).get("aliases") or ())
+        except Exception:    # GUI down or odd answer: the fixed words still work
+            pass
+        _mention_cache[:] = [now, mention_re(words)]
+    return bool(_mention_cache[1].search(text or ""))
 APPROVAL = re.compile(r"ja (.+)", re.IGNORECASE)
 TEMPLATE = ("FranKenstein (Gabriels KI): gesehen, ich kuemmere mich, das dauert ein "
             "bisschen. Auftraege fuehre ich auf Gabriels Ansage aus.")
@@ -394,7 +416,7 @@ class Watcher:
         known = set(seen)
         for row in rows:
             name, preview = row["name"], row["preview"]
-            if row["is_self"] or row["unread"] <= 0 or not MENTION.search(preview):
+            if row["is_self"] or row["unread"] <= 0 or not mentioned(preview):
                 continue
             key = digest("|".join((name, preview, row["time"])))
             if key in known:
