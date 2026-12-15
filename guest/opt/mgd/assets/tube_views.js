@@ -1,15 +1,13 @@
 (function(){
   'use strict';
 
-  const { api, el, nav, skeleton, t, toast, views } = window.EntityTube;
+  const { api, el, nav, skeleton, skeletons, t, toast, views } = window.EntityTube;
   const base = location.protocol + '//' + location.hostname + ':8872';
   const categories = { all: 'All', music: 'Music', gaming: 'Gaming', science: 'Science',
     news: 'News', tech: 'Technology', documentary: 'Documentary' };
   const sources = { all: 'All', youtube: 'YouTube', bilibili: 'Bilibili', niconico: 'Niconico',
     dailymotion: 'Dailymotion', peertube: 'PeerTube', archive: 'Internet Archive',
     templates: 'Templates', tv: 'TV' };
-  const gridStyle = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px';
-  const buttonStyle = 'font:inherit;color:inherit;background:#121214;border:1px solid #26262b;border-radius:8px;cursor:pointer';
 
   function label(key, fallback){
     const value = t(key);
@@ -34,12 +32,11 @@
   }
 
   function chips(options, selected, namespace, select){
-    return el('div', { class: 'tube-chip-row', style: 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px' },
+    return el('div', { class: 'tube-chip-row' },
       Object.entries(options).map(([id, name]) => el('button', {
         type: 'button',
         class: 'tube-chip' + (id === selected ? ' active' : ''),
         'aria-pressed': String(id === selected),
-        style: buttonStyle + ';padding:6px 12px' + (id === selected ? ';background:#c81e28' : ''),
         onclick: () => select(id)
       }, [label(namespace + id, name)])));
   }
@@ -71,46 +68,40 @@
   function video(item, list){
     const title = item.title || label('common.untitled', 'Untitled');
     const media = el('div', {
-      class: list ? 'tube-list-thumb' : 'tube-thumb',
-      style: 'position:relative;aspect-ratio:16/9;background:#121214;overflow:hidden;border-radius:8px'
+      class: list ? 'tube-list-thumb' : 'tube-thumb'
     }, [
       el('img', { src: base + path('/tube/thumb', { id: item.id }), alt: '', loading: 'lazy',
-        style: 'display:block;width:100%;height:100%;object-fit:cover',
-        onerror: event => { event.currentTarget.hidden = true; event.currentTarget.style.display = 'none'; } })
+        onerror: event => { event.currentTarget.hidden = true; } })
     ]);
     if (Number(item.duration) > 0) {
-      media.append(el('span', { class: 'tube-dur', style: 'position:absolute;inset:auto 6px 6px auto;background:#0a0a0b;padding:2px 4px' },
+      media.append(el('span', { class: 'tube-dur' },
         [duration(item.duration)]));
     }
     const openButton = el('button', {
-      type: 'button', style: 'font:inherit;color:inherit;background:transparent;border:0;padding:0;text-align:start;cursor:pointer',
+      type: 'button', class: 'tube-open',
       onclick: () => open(item)
     }, [title]);
     media.addEventListener('click', () => open(item));
-    media.style.cursor = 'pointer';
 
-    const details = [el('h3', { class: list ? 'tube-list-title' : 'tube-title', style: 'margin:0' }, [openButton])];
+    const details = [el('h3', { class: list ? 'tube-list-title' : 'tube-title' }, [openButton])];
     if (item.channel) {
       details.push(el('button', {
-        type: 'button', class: 'tube-chan', style: buttonStyle + ';margin-block:4px;padding:2px 6px',
+        type: 'button', class: 'tube-chan',
         onclick: () => nav('channel', item.channel_id ? { id: item.channel_id, name: item.channel } : { q: item.channel })
       }, [item.channel]));
     }
     if (item.source) {
-      details.push(el('div', { class: 'tube-meta', style: 'color:#8a8a94' },
+      details.push(el('div', { class: 'tube-meta' },
         [label('search.source.' + item.source, sources[item.source] || item.source)]));
     }
-    const style = list
-      ? 'display:grid;grid-template-columns:minmax(100px, min(42%,320px)) minmax(0,1fr);gap:16px'
-      : 'display:grid;align-content:start;gap:8px';
-    return el('article', { class: list ? 'tube-list-row' : 'tube-card', style }, [
+    return el('article', { class: list ? 'tube-list-row' : 'tube-card', 'data-id': item.id }, [
       media, el('div', { class: list ? 'tube-list-meta' : 'tube-info' }, details)
     ]);
   }
 
   function fill(target, items, list){
     target.replaceChildren(...(items.length
-      ? items.map(item => video(item, list))
+      ? items.map((item, i) => { const node = video(item, list); node.style.setProperty('--i', Math.min(i, 15)); return node; })
       : [message('common.empty', 'No videos found.')]));
   }
 
@@ -126,14 +117,14 @@
   views.home = function(container, params = {}){
     const { cat } = routeParams('home', params);
     const selected = Object.keys(categories).includes(cat) ? cat : 'all';
-    const grid = el('div', { class: 'tube-grid', style: gridStyle }, [skeleton()]);
-    const recs = el('section', { class: 'tube-rec-section', hidden: '', style: 'margin-bottom:24px' });
+    const grid = el('div', { class: 'tube-grid' }, skeletons(8));
+    const recs = el('section', { class: 'tube-rec-section', hidden: '' });
     container.replaceChildren(chips(categories, selected, 'home.', id => nav('home', id === 'all' ? {} : { cat: id })), recs, grid);
 
     const heading = label('home.recommended', 'Recommended for you');
     api('/recs?n=12').then(({ items }) => {
       if (!items.length) return;
-      const row = el('div', { class: 'tube-rec-row', style: 'display:grid;grid-auto-flow:column;grid-auto-columns:min(75%,240px);gap:16px;overflow-x:auto;padding-bottom:8px' });
+      const row = el('div', { class: 'tube-rec-row' });
       fill(row, items, false);
       recs.append(el('h2', { class: 'tube-section-title' }, [heading]), row);
       recs.hidden = false;
@@ -146,7 +137,7 @@
     const { q = '', src } = routeParams('search', params);
     const query = q.trim();
     const selected = Object.keys(sources).includes(src) ? src : 'all';
-    const list = el('div', { class: 'tube-list', style: 'display:grid;gap:16px' }, [skeleton()]);
+    const list = el('div', { class: 'tube-list' }, skeletons(4));
     const filters = chips(sources, selected, 'search.source.', id => {
       nav('search', id === 'all' ? { q: query } : { q: query, src: id });
     });
@@ -163,7 +154,7 @@
     try {
       const { subscriptions } = await api('/subs');
       let subscribed = subscriptions.some(entry => entry.channel_id === channelId);
-      const button = el('button', { type: 'button', class: 'tube-btn tube-btn-sub', style: buttonStyle });
+      const button = el('button', { type: 'button', class: 'tube-btn tube-btn-sub' });
       function update(){
         button.textContent = subscribed
           ? label('watch.unsubscribe', 'Unsubscribe')
@@ -202,7 +193,7 @@
 
     const title = name.trim() || query || channelId;
     const header = el('header', { class: 'tube-chan-header' }, [el('h1', {}, [title])]);
-    const grid = el('div', { class: 'tube-grid', style: gridStyle }, [skeleton()]);
+    const grid = el('div', { class: 'tube-grid' }, skeletons(8));
     container.replaceChildren(el('section', { class: 'tube-channel' }, [header, grid]));
 
     const request = channelId ? { id: channelId } : { q: query };

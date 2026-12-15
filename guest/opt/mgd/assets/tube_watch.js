@@ -17,7 +17,7 @@
       return;
     }
 
-    const wrap = el('div', { class: 'tube-watch' });
+    const wrap = el('div', { class: 'tube-watch' + (ET.prefs && ET.prefs.get('theater') ? ' theater' : '') });
     const main = el('div', { class: 'tube-watch-main' });
     const side = el('div', { class: 'tube-watch-side' });
     wrap.append(main, side);
@@ -56,6 +56,12 @@
         if(state.autoplay && side.dataset.nextId) nav('watch', { id: side.dataset.nextId });
       };
       pw.append(vid);
+      ET.state.player = { vid, id, title: v.title };
+      const resume = ET.ux ? ET.ux.takeMini(id) : null;
+      const startAt = resume != null ? resume : Number(params.t) || 0;
+      if(startAt > 0){
+        vid.addEventListener('loadedmetadata', () => { vid.currentTime = startAt; if(resume != null) vid.play().catch(()=>{}); }, { once: true });
+      }
 
       const vr = el('div', { class: 'tube-vlc-row' });
       [['play_vlc', false], ['play_vlc_full', true], ['play_here', null]].forEach(([k, fs]) => {
@@ -69,7 +75,7 @@
         }
         vr.append(b);
       });
-      vid.src = ET.apiBase + '/tube/stream?id=' + encodeURIComponent(v.id);
+      vid.src = ET.apiBase + '/tube/stream?id=' + encodeURIComponent(id); // the id the card used; v.id can carry a source prefix the stream rejects
       pw.append(vr);
 
       const cw = el('div', { class: 'tube-vlc-ctl', hidden: true });
@@ -131,7 +137,7 @@
       const list = el('div', { class: 'tube-related-list' });
       items.slice(0, 20).forEach((it, i) => {
         if(i === 0) side.dataset.nextId = it.id;
-        const row = el('div', { class: 'tube-related-row' });
+        const row = el('div', { class: 'tube-related-row', 'data-id': it.id });
         const th = el('div', { class: 'tube-related-thumb' });
         const img = el('img', { src: ET.apiBase + '/tube/thumb?id=' + encodeURIComponent(it.id), alt: '', loading: 'lazy' });
         if(it.duration) th.append(el('span', { class: 'tube-duration' }, [formatDur(it.duration)]));

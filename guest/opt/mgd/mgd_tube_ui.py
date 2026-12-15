@@ -7,13 +7,17 @@ ASSETS_DIR = Path(__file__).with_name("assets")
 ASSET_FILES = [
     "tube_langs.js",
     "tube_i18n.js",
+    "tube_i18n_ux.js",
     "tube_core.js",
     "tube_views.js",
     "tube_lib.js",
     "tube_watch.js",
     "tube_settings.js",
+    "tube_preview.js",
+    "tube_ux.js",
     "tube_cards.js",
     "tube.css",
+    "tube_ux.css",
 ]
 
 def _read_asset(name: str) -> str:
@@ -24,7 +28,7 @@ def _read_asset(name: str) -> str:
         return ""
 
 # Build concatenated assets (CSS first, then JS in dependency order)
-CSS = _read_asset("tube.css")
+CSS = _read_asset("tube.css") + "\n" + _read_asset("tube_ux.css")
 JS_PARTS = [_read_asset(n) for n in ASSET_FILES if n.endswith(".js")]
 COMBINED_JS = "\n".join(js for js in JS_PARTS if js)
 COMBINED_JS += """

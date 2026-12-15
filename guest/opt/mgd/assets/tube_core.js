@@ -21,7 +21,9 @@
   function toast(msg, kind='info'){
     const t = el('div', { class: 'tube-toast tube-toast-' + kind }, [msg]);
     document.getElementById('tube-toasts').appendChild(t);
-    setTimeout(()=> t.remove(), kind==='error' ? 8000 : 3000);
+    const life = kind==='error' ? 8000 : 3000;
+    setTimeout(()=> t.classList.add('out'), life - 220);
+    setTimeout(()=> t.remove(), life);
   }
 
   function skeleton(){
@@ -32,8 +34,13 @@
     ]);
   }
 
+  function skeletons(n){
+    return Array.from({ length: n }, ()=> skeleton());
+  }
+
   function card(item){
-    const c = el('div', { class: 'tube-card', 'data-id': item.id });
+    const c = el('div', { class: 'tube-card', 'data-id': item.id, tabindex: '0' });
+    c.addEventListener('keydown', e=>{ if(e.target===c && (e.key==='Enter' || e.key===' ')){ e.preventDefault(); c.click(); } });
     const thumb = el('div', { class: 'tube-thumb' }, [
       el('img', { src: API_BASE + '/tube/thumb?id=' + item.id, alt: '', loading: 'lazy' }),
       item.duration ? el('span', { class: 'tube-dur' }, [formatDur(item.duration)]) : null
@@ -72,6 +79,7 @@
   };
 
   function nav(view, params){
+    if(window.EntityTube.ux) window.EntityTube.ux.fresh = true;
     const q = new URLSearchParams(params).toString();
     location.hash = '#tube/' + view + (q ? '/' + q : '');
   }
@@ -88,8 +96,18 @@
   async function router(){
     const { view, params } = parseHash();
     const main = document.getElementById('tube-main');
-    main.innerHTML = '';
-    main.appendChild(skeleton());
+    const ux = window.EntityTube.ux;
+    const fresh = !!(ux && ux.fresh);
+    if(ux){ ux.fresh = false; ux.beforeRoute(view); }
+    const shell = document.getElementById('tube-root');
+    const gridView = ['home', 'search', 'channel', 'history'].includes(view);
+    const place = ()=>{
+      main.innerHTML = '';
+      if(gridView) main.appendChild(el('div', { class: 'tube-grid' }, skeletons(8)));
+      else main.appendChild(skeleton());
+    };
+    if(ux) await ux.swap(place); else place();
+    if(shell) shell.classList.add('is-loading');
     try{
       const fn = routes[view] || routes.home;
       await fn(main, params);
@@ -97,6 +115,8 @@
       main.innerHTML = '';
       main.appendChild(errorPanel(EntityTube.t('common.error') + ': ' + e.message));
     }
+    if(shell) shell.classList.remove('is-loading');
+    if(ux){ ux.apply(); ux.restoreScroll(fresh); }
   }
 
   const views = {};
@@ -124,6 +144,10 @@
 
   function buildMasthead(){
     const logo = el('div', { class: 'tube-logo' }, [
+      el('button', { class: 'tube-btn tube-btn-icon tube-navtoggle', type: 'button', 'aria-label': EntityTube.t('nav.toggle'),
+        'aria-expanded': 'true', onclick: ()=> EntityTube.ux && EntityTube.ux.toggleNav() }, [
+        el('svg', { viewBox: '0 0 24 24', width: 20, height: 20 }, [el('path', { fill: 'currentColor', d: 'M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z' })])
+      ]),
       el('svg', { class: 'tube-badge', viewBox: '0 0 24 24', width: 28, height: 28 }, [
         el('path', { fill: '#c81e28', d: 'M8 5v14l11-7-11-7z' })
       ]),
@@ -182,7 +206,12 @@
     });
     document.addEventListener('click', ()=> langPanel.classList.add('hidden'));
 
-    return el('header', { class: 'tube-masthead' }, [logo, search, langBtn, langPanel]);
+    const densBtn = el('button', { class: 'tube-btn tube-btn-icon tube-dens-btn', type: 'button', 'aria-label': EntityTube.t('settings.density'),
+      title: EntityTube.t('settings.density'), onclick: ()=> EntityTube.ux && EntityTube.ux.cycleDensity() }, [
+      el('svg', { viewBox: '0 0 24 24', width: 20, height: 20 }, [el('path', { fill: 'currentColor', d: 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z' })])
+    ]);
+    const tools = el('div', { class: 'tube-tools' }, [densBtn, langBtn, langPanel]);
+    return el('header', { class: 'tube-masthead' }, [logo, search, tools]);
   }
 
   function buildNav(){
@@ -238,7 +267,7 @@
     });
 
     document.addEventListener('keydown', e=>{
-      if(e.key==='/' && e.target.tagName!=='INPUT' && e.target.tagName!=='TEXTAREA'){
+      if(e.key==='/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable){
         e.preventDefault(); document.getElementById('tube-search-in').focus();
       }
       if(e.key==='Escape'){
@@ -246,6 +275,8 @@
       }
     });
 
+    document.documentElement.dir = ['ar','he','fa','ur'].includes(LANG.ui) ? 'rtl' : 'ltr';
+    if(window.EntityTube.ux) window.EntityTube.ux.mount(document.getElementById('tube-root'));
     window.addEventListener('hashchange', router);
     router();
   }
@@ -275,6 +306,6 @@
   window.EntityTube = {
     apiBase: API_BASE,
     api, t: (k,v)=>{ const dict=window.TUBE_I18N?.[LANG.ui]||window.TUBE_I18N?.en||{}; let s=dict[k]||k; if(v) Object.entries(v).forEach(([kk,vv])=> s=s.replace('{'+kk+'}',vv)); return s; },
-    views, nav, state: {}, card, play, toast, el, skeleton, init
+    views, nav, state: {}, card, play, toast, el, skeleton, skeletons, init
   };
 })();
