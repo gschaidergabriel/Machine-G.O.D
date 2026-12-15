@@ -196,10 +196,9 @@
     { id: 'telegram', icon: 'telegram', k: 'nav_tg', kind: 'mod', kw: 'telegram bot bridge botfather einrichten setup', native: 'tg' },
     { id: 'whatsapp', icon: 'whatsapp', k: 'nav_wa', kind: 'mod', kw: 'whatsapp verknuepfen link qr einrichten setup', native: 'wa' },
     { id: 'android', icon: 'android', k: 'nav_android', kind: 'mod', kw: 'android werkbank workbench phone handy app entwickler', src: function () { return '/classic/#mod=android'; } },
-    { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'classic', kw: 'devices geräte handy' },
+    { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'mod', kw: 'devices geräte handy kamera mikrofon retina freigeben', native: 'dev' },
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
-    { id: 'term', icon: 'terminal', k: 'nav_term', kind: 'classic', kw: 'terminal konsole shell' },
     { id: 'set', icon: 'settings', k: 'nav_set', kind: 'tab', tab: 'set', kw: 'settings einstellungen' },
     { id: 'chromeset', icon: 'chrome', k: 'nav_chromeset', kind: 'mod', hidden: true, kw: 'browser cookies importieren standardbrowser desktop icon einrichten setup', native: 'chrome' }   // last on purpose: Alt+N indices of the rail stay
   ];
@@ -248,7 +247,8 @@
     var out = $('#wkOut'); var u = v.src ? v.src() : ''; out.href = u || '#'; out.style.display = u ? '' : 'none';
     if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
     var node;
-    if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
+    if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
+    else if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
     else if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: LANG, theme: 'dark', api: '/api/search' }); }
     else if (v.src) { node = document.createElement('iframe'); node.src = v.src(); node.title = t(v.k); node.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; fullscreen'); }
     else { node = el('div', 'wk-native note', t('none')); }
@@ -645,7 +645,7 @@
     row(t('set_lang'), seg([['de', 'Deutsch'], ['en', 'English']], LANG, setLang));
     var bb = el('button', 'btn fx', t('banner_show')); bb.type = 'button'; bb.onclick = function () { if (banner_.state() === 'collapsed') banner_.toggle(); }; row(t('set_banner'), bb);
     var bs = el('button', 'btn fx', t('nav_chromeset')); bs.type = 'button'; bs.onclick = function () { openView('chromeset'); }; row(t('set_browser'), bs);
-    var cl = el('a', 'btn fx', t('open')); cl.href = consoleUrl() || '#'; cl.target = '_blank'; cl.rel = 'noopener'; row(t('set_classic'), cl);
+    // Gabriel 2026-12-15: no way back to the old console/terminal (Settings link removed, Terminal rail entry removed)
     var rs = el('button', 'btn dng fx', t('clear')); rs.type = 'button'; rs.onclick = clearAll; row(t('set_clear'), rs);
   }
   function clearAll() {
