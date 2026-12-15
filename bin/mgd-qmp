@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""mgd-qmp SOCKET COMMAND: send one QMP command (e.g. system_powerdown) to the VM's QMP socket; exit 0 if QEMU accepted it."""
+import json, socket, sys
+
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(5)
+try:
+    s.connect(sys.argv[1])
+    f = s.makefile("rw")
+    json.loads(f.readline())                                   # greeting
+    for cmd in ("qmp_capabilities", sys.argv[2]):
+        f.write(json.dumps({"execute": cmd}) + "\n"); f.flush()
+        while True:
+            r = json.loads(f.readline())
+            if "return" in r or "error" in r:
+                break                                          # skip async events
+        if "error" in r:
+            sys.exit("qmp %s: %s" % (cmd, r["error"]))
+except (OSError, ValueError) as e:
+    sys.exit("qmp: %s" % e)
