@@ -218,6 +218,32 @@ class Immune:
 
         return "failed"
 
+    def escalate_open(self, fixer, retry_after: int):
+        now = time.time()
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute("""
+                SELECT id FROM repair_requests
+                WHERE state = 'open'
+                ORDER BY priority, id
+            """).fetchall()
+        try:
+            for (rid,) in rows:
+                with sqlite3.connect(self.db_path) as conn:
+                    incident = conn.execute("""
+                        SELECT created_at FROM incidents
+                        WHERE playbook = ? AND state IN ('rolled_back', 'failed', 'planned')
+                        ORDER BY created_at DESC LIMIT 1
+                    """, (f"request:{rid}",)).fetchone()
+                if incident and incident[0] > now - retry_after:
+                    continue
+                result = self.escalate(rid, fixer)
+                if result in ("failed", "budget_exhausted"):   # wait retry_after before the next ladder run
+                    self._incident(f"request:{rid}", "failed")
+        finally:
+            cleanup = getattr(fixer, "cleanup", None)
+            if callable(cleanup):
+                cleanup()
+
     def report_fault(self, symptom: str, evidence: str, priority: int, worker: str = "frankenstein") -> int:
         with sqlite3.connect(self.db_path) as conn:
             return conn.execute("INSERT INTO repair_requests (entity, worker, symptom, evidence, priority, state, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)", (ENTITY, worker, symptom, evidence, priority, time.time())).lastrowid
@@ -593,12 +619,17 @@ def make_server(immune, host='127.0.0.1', port=8869):
     Handler.immune = immune
     return http.server.ThreadingHTTPServer((host, port), Handler)
 
-def loop(immune, env, ticks=None, interval=60):
+def loop(immune, env, ticks=None, interval=60, fixer=None, retry_after=6*3600):
     while True:
         try:
             immune.tick(env)
         except Exception as exc:
             print(exc)
+        if fixer is not None:
+            try:
+                immune.escalate_open(fixer, retry_after)
+            except Exception as exc:
+                print(exc)
         if ticks is not None:
             ticks -= 1
             if ticks <= 0:
@@ -616,7 +647,8 @@ def main():
             threading.Thread(target=srv.serve_forever, daemon=True).start()
         except OSError as exc:
             print(exc)
-        loop(im, env)
+        fixer = RealFixer(repo=os.environ.get('MGD_IMMUNE_REPO', str(Path(__file__).resolve().parent.parent)), state_dir=state_dir)
+        loop(im, env, fixer=fixer)
         return
     print(json.dumps(Immune(state_dir).status()))
 
