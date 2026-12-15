@@ -1,0 +1,7 @@
+[Unit]
+Description=omnipool smallH enforcement heartbeat (measures, writes HERZSCHLAG.json / OFFEN)
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/omnipool/tools/herzschlag.py
+Nice=10
+TimeoutStartSec=120

@@ -1,0 +1,10 @@
+rotation test 2026-12-15 after deploy: 40 parallel calls via omnipool-auto -> 40x HTTP 200
+distinct nvidia keys: 8 duplicate slots: {'nvidia': {'d8798240': 2, '1c72c4ab': 2}}
+nvidia 05894b03 calls 7 ok 7 429 0 auth 0
+nvidia 1c72c4ab calls 7 ok 7 429 0 auth 0
+nvidia 48f5808e calls 6 ok 6 429 0 auth 0
+nvidia 8e805c38 calls 7 ok 7 429 0 auth 0
+nvidia a801d599 calls 7 ok 7 429 0 auth 0
+nvidia d8798240 calls 7 ok 7 429 0 auth 0
+nvidia e498d974 calls 6 ok 6 429 0 auth 0
+nvidia fc618a09 calls 5 ok 5 429 0 auth 0

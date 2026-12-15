@@ -1,0 +1,7 @@
+[Unit]
+Description=omnipool heartbeat every 60 s
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+[Install]
+WantedBy=timers.target

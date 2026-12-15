@@ -1,0 +1,14 @@
+EXEMPT (omnipool-ok marker, omnipool first, direct only if unreachable): 12
+   ~/.claude/star/vorraum/frei_worker.py
+   ~/.claude/star/vorraum/intelli.py
+   ~/.claude/star/vorraum/raum_pool.py
+   ~/.claude/star/vorraum/vorstufe.py
+   ~/.config/frank_vault/ask.sh
+   ~/.local/bin/frank-read
+   ~/frankenstein-3.0/artifacts/bin/frank-read
+   ~/frankenstein-3.0/artifacts/star/modules/retrieval_layer/retrieval_layer.py
+   ~/powercontext-pilot/lora/poolcall.py
+   ~/powercontext-pilot/mund_route.py
+   ~/powercontext-pilot/mund_say.py
+   ~/powercontext-pilot/pc_pool.py
+BYPASS static_files=0 runtime_procs=0

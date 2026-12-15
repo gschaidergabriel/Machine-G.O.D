@@ -1,0 +1,33 @@
+~/.claude/star/vorraum/frei_worker.py  hits=4 hosts=api.groq.com,api.z.ai,integrate.api.nvidia.com,openrouter.ai line=34
+~/.claude/star/vorraum/intelli.py  hits=1 hosts=openrouter.ai line=582
+~/.claude/star/vorraum/raum_pool.py  hits=9 hosts=api.groq.com,api.mistral.ai,api.z.ai,integrate.api.nvidia.com,openrouter.ai line=32  (mentions omnipool)
+~/.claude/star/vorraum/vorstufe.py  hits=1 hosts=integrate.api.nvidia.com line=30
+~/.config/frank_vault/ask.sh  hits=9 hosts=api.deepseek.com,api.groq.com,api.mistral.ai,integrate.api.nvidia.com,openrouter.ai line=16  (mentions omnipool)
+~/.local/bin/frank-read  hits=7 hosts=api.groq.com,api.mistral.ai,api.together.xyz,openrouter.ai line=15
+~/frankenstein-3.0/artifacts/bin/frank-read  hits=7 hosts=api.groq.com,api.mistral.ai,api.together.xyz,openrouter.ai line=15
+~/frankenstein-3.0/artifacts/star/modules/retrieval_layer/retrieval_layer.py  hits=4 hosts=api.groq.com,api.mistral.ai line=22
+~/powercontext-pilot/lora/poolcall.py  hits=3 hosts=api.groq.com,api.mistral.ai,integrate.api.nvidia.com line=60
+~/powercontext-pilot/mund_route.py  hits=7 hosts=api.groq.com,api.mistral.ai,api.sambanova.ai,api.z.ai,generativelanguage.googleapis.com,integrate.api.nvidia.com,openrouter.ai line=16
+~/powercontext-pilot/mund_say.py  hits=5 hosts=api.groq.com,api.z.ai,integrate.api.nvidia.com,openrouter.ai line=22
+~/powercontext-pilot/pc_pool.py  hits=1 hosts=api.groq.com line=6
+~/powercontext-pilot/work/office3/orig/pc_pool.py  hits=1 hosts=api.groq.com line=6
+~/powercontext-pilot/work/office3/pc_pool.py  hits=1 hosts=api.groq.com line=6
+RUNTIME chrome pid=3226004 generativelanguage.googleapis.com
+RUNTIME claude pid=2751017 api.anthropic.com
+RUNTIME claude pid=1498687 api.anthropic.com
+RUNTIME claude pid=3257557 api.anthropic.com
+RUNTIME claude pid=2855929 api.anthropic.com
+RUNTIME claude pid=3229005 api.anthropic.com
+RUNTIME claude pid=1294936 api.anthropic.com
+RUNTIME claude pid=1474433 api.anthropic.com
+RUNTIME claude pid=3109058 api.anthropic.com
+RUNTIME claude pid=1226017 api.anthropic.com
+RUNTIME claude pid=2761595 api.anthropic.com
+RUNTIME claude pid=1315292 api.anthropic.com
+RUNTIME claude-desktop pid=17662 api.anthropic.com
+RUNTIME claude pid=54205 api.anthropic.com
+RUNTIME crush pid=3402536 integrate.api.nvidia.com
+RUNTIME chrome pid=21468 api.anthropic.com
+RUNTIME python3 pid=3417408 integrate.api.nvidia.com
+RUNTIME crush pid=3405859 integrate.api.nvidia.com
+BYPASS static_files=14 runtime_procs=18
