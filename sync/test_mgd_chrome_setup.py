@@ -20,7 +20,7 @@ class T(unittest.TestCase):
         c.execute("CREATE TABLE meta(key TEXT, value TEXT)")
         c.execute("INSERT INTO meta VALUES('version','24')")
         c.execute("CREATE TABLE cookies(host_key TEXT,name TEXT,value TEXT,encrypted_value BLOB,path TEXT,expires_utc INT,is_secure INT,is_httponly INT,samesite INT)")
-        c.execute("INSERT INTO cookies VALUES('.a.example','sid','',?, '/', 13300000000000000,1,1,1)", (enc_v10("SECRET-A", b"h" * 32),))
+        c.execute("INSERT INTO cookies VALUES('.a.example','sid','',?, '/', 13900000000000000,1,1,1)", (enc_v10("SECRET-A", b"h" * 32),))
         c.execute("INSERT INTO cookies VALUES('b.example','t','plain-b','', '/', 0,0,0,-1)")
         c.commit()
         c.close()
@@ -71,8 +71,8 @@ class T(unittest.TestCase):
 
     def test_two_profiles_never_mix_one_site(self):
         # both profiles are logged in to a.example with different accounts: mixing their cookies breaks both logins, one profile must win per site
-        self._second_chrome([(".a.example", "sid", "OTHER-A", 13300000000000000), (".a.example", "extra", "OTHER-X", 13300000000000000),
-                             ("c.example", "z", "C", 13300000000000000)])
+        self._second_chrome([(".a.example", "sid", "OTHER-A", 13900000000000000), (".a.example", "extra", "OTHER-X", 13900000000000000),
+                             ("c.example", "z", "C", 13900000000000000)])
         r = self.s.do_import(self.s.browsers()["nonce"], [{"id": "p1"}, {"id": "p3"}])
         got = {(c["domain"], c["name"]): c["value"] for c in self.got}
         self.assertEqual(got[(".a.example", "sid")], "SECRET-A")
@@ -82,7 +82,7 @@ class T(unittest.TestCase):
         self.assertNotIn("OTHER", json.dumps(r))
 
     def test_expired_cookies_are_not_sent(self):
-        self._second_chrome([("old.example", "o", "OLD", 13000000000000000), ("new.example", "n", "NEW", 13300000000000000)])
+        self._second_chrome([("old.example", "o", "OLD", 13000000000000000), ("new.example", "n", "NEW", 13900000000000000)])
         self.s.do_import(self.s.browsers()["nonce"], [{"id": "p3"}])
         self.assertEqual([c["name"] for c in self.got], ["n"])
 
@@ -94,7 +94,7 @@ class T(unittest.TestCase):
         self.assertEqual(s.state()["imported"], 1)
 
     def test_listing_suggests_only_the_last_used_chrome_profile(self):
-        self._second_chrome([("c.example", "z", "C", 13300000000000000)])
+        self._second_chrome([("c.example", "z", "C", 13900000000000000)])
         (self.d / "Local State").write_text(json.dumps({"profile": {"last_used": "Profile 2"}}))
         for p in self.profs:
             p["root"] = self.d
