@@ -1,20 +1,37 @@
-# entityos-mgd
+<div align="center">
 
-Machine God Desktop (MGD): the EntityOS VM with the Machine God harness inside, configured like the Claude Code of this laptop. All language-model calls go to API-OMNI-BRAIN (omnipool) on the host; there are no local models. Full design: [SPEC.md](SPEC.md).
+# MACHINE G.O.D.
 
-## Layout
+**A sealed VM with a mind inside, and a short list of doors to the outside.**
 
-| Path | What |
-|---|---|
-| `bin/mgd` | host app: `build`, `sync`, `up`, `down`, `status`, `open`, `audit-local`, `selftest`; QEMU with `restrict=on` and a few `guestfwd` ports to the host |
-| `image/` | rootless image build and patching (`build_image.sh`, `inject.py`, `patch_image.py`, which prints a `ROLLBACK.sh` per deploy) |
-| `guest/` | everything that runs inside the VM: `opt/mgd/*` (GUI, GWT, bio layer, GRF organs), systemd units, `MANIFEST` |
-| `sync/` | host-side bridges and gates (DB gateway, Telegram, arXiv gate) with their user units in `sync/systemd/` |
-| `tools/deploy-gui.sh` | deploy guest files into the image and restart the VM |
-| `docs/` | specs, status notes and bench results per subsystem |
-| `tests/` | host-side tests |
+EntityOS guest on QEMU/KVM, the Machine God harness, a global-workspace cognition layer and persistent memory.
+All model calls go through one host port. No keys, no DNS and no internet inside.
 
-GUI: `http://127.0.0.1:8861` (host forward to guest port 8851).
+</div>
+
+> This page is the architecture in four pictures. Everything shown comes from the code in this repo (ports from `bin/mgd`, units from `guest/MANIFEST`, flows from `sync/` and `guest/opt/mgd/`). Source of the graphics: [tools/make_arch_svgs.py](tools/make_arch_svgs.py).
+
+## 1 · The system
+
+![System: host, QEMU wall, VM](docs/img/arch-1-system.svg)
+
+The VM runs with QEMU user-net `restrict=on`. The only way out is five forwarded ports to services on the host, each of which audits what passes: the omnipool (8799), the browser bridge (8865), mail (8866), the arXiv gate (8867) and the files bridge (8868). You open the GUI at `http://127.0.0.1:8861`.
+
+## 2 · Inside the VM
+
+![Four layers inside the VM](docs/img/arch-2-inside-the-vm.svg)
+
+Interface on top, the harness that talks to the model, a cognition layer (global workspace, router, immune and bio layers, self-model) and persistent memory below. The GUI is the only door for you.
+
+## 3 · Who may do what
+
+![Trust boundaries and the human gate](docs/img/arch-3-trust-and-gates.svg)
+
+The VM can only ask. The host bridge decides, runs one job at a time and writes an audit line. Moving your browser logins needs a human Yes in a native desktop dialog on the host; without it nothing is copied. Cookie values are never read, only copied encrypted by SQL.
+
+## 4 · The repository
+
+![Repository layout and branches](docs/img/arch-4-repository.svg)
 
 ## Current state (2026-12-15)
 
@@ -33,7 +50,7 @@ What the VM and Machine God gained in this round:
 - **Self-model organs (GRF):** self-state block, time organ, countdown, world organ, counterfactual engine ([docs/GRF_SELF_MODEL.md](docs/GRF_SELF_MODEL.md)).
 - **Immune layer and bug fixes:** crash recovery of the VM (reported back up with the GUI answering 18 s after a kill) and the fix merged in `integrate/immune-bugfix-20261215`.
 
-Honest limits: the image studio never produced a real ChatGPT image here, the cookie transfer was not run for real, and the EntityTube UI redesign is still in progress. Branches live under `entityos/*` in this repo; nothing here is merged to `main` yet.
+Honest limits: the image studio never produced a real ChatGPT image here, the cookie transfer was not run for real, and the EntityTube UI redesign is still in progress. Work lands on branches first; `main` is the curated current state of the VM (see graphic 4).
 
 ## Subsystems (docs)
 
