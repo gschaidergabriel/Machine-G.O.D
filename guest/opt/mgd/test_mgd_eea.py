@@ -75,6 +75,14 @@ def test_every_decision_event_and_frame_is_logged_append_only_and_replays_determ
     assert e.replay_ok() is True
 
 
+def test_replay_survives_a_restart_on_the_same_persistent_log():
+    e, d, posts, calls, clock = mk()
+    drive(e, d, clock, 20, pe=lambda i: 0.0 if i < 5 else 0.6)        # q climbs above 0
+    e2 = E.EEA(d, e.store.c.execute("PRAGMA database_list").fetchone()[2])   # GUI restart: new epoch, q starts at 0 again
+    drive(e2, d, clock, 10, pe=0.6)
+    assert len({r["epoch"] for r in e2.store.rows("state_frames")}) == 2
+    assert e2.replay_ok() is True
+
 def test_unstable_state_suspends_ignition():
     e, d, posts, calls, clock = mk(mode="hybrid")
     drive(e, d, clock, 5, pe=0.0)
