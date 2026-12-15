@@ -21,7 +21,12 @@ def dead_port():
 
 
 def run(arg):
-    return subprocess.run([sys.executable, CONN, arg], input=b"hi", capture_output=True, timeout=20).stdout
+    # stdin stays open like qemu's guestfwd pipe; mgd-omni-conn ends when the host side closes
+    p = subprocess.Popen([sys.executable, CONN, arg], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    p.stdin.write(b"hi"); p.stdin.flush()
+    out = p.stdout.read()
+    p.stdin.close(); p.wait(timeout=20)
+    return out
 
 
 def test_single_port_unchanged():
