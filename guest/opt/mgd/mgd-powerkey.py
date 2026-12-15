@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """mgd-powerkey: clean shutdown on QMP system_powerdown via ACPI power key."""
 import os
-import re
 import struct
 import subprocess
 import sys
@@ -24,7 +23,7 @@ def find_device(root: str = "/sys/class/input") -> str | None:
     try:
         names = sorted(
             (n for n in os.listdir(root) if n.startswith("event")),
-            key=lambda s: int(re.search(r"event(\d+)", s).group(1)) if re.search(r"event(\d+)", s) else 0,
+            key=lambda s: int(s[5:]) if s[5:].isdigit() else 0,
         )
         for name in names:
             dev_name_path = os.path.join(root, name, "device", "name")
@@ -40,17 +39,26 @@ def find_device(root: str = "/sys/class/input") -> str | None:
 def main() -> int:
     for mod in ("button", "evdev"):
         subprocess.run(["modprobe", mod], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    while True:
+    dev = None
+    for _ in range(60):  # 5 minutes timeout
         dev = find_device()
         if dev:
             break
         time.sleep(5)
-    with open(dev, "rb", buffering=0) as f:
-        while True:
-            data = f.read(EV.size * 16)
-            if power_pressed(data):
-                print("Power key pressed, shutting down")
-                return subprocess.run(["systemctl", "poweroff"]).returncode
+    if not dev:
+        return 1
+    try:
+        with open(dev, "rb", buffering=0) as f:
+            while True:
+                data = f.read(EV.size * 16)
+                if not data:
+                    break
+                if power_pressed(data):
+                    print("Power key pressed, shutting down")
+                    return subprocess.run(["systemctl", "poweroff"]).returncode
+    except OSError:
+        pass
+    return 1
 
 
 if __name__ == "__main__":
