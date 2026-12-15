@@ -191,6 +191,17 @@ class TestInstall(Base):
 
 
 class TestSessions(Base):
+    def test_existing_avd_on_same_image_is_reused(self):
+        img = json.loads(self.links.read_text())["avd"]["image"]
+        (self.avd / "pixel8.avd").mkdir()
+        (self.avd / "pixel8.ini").write_text("path=x\n")
+        (self.avd / "pixel8.avd/config.ini").write_text("image.sysdir.1=" + img.replace(";", "/") + "/\n")
+        (self.avd / "other.avd").mkdir()
+        (self.avd / "other.ini").write_text("path=y\n")
+        (self.avd / "other.avd/config.ini").write_text("image.sysdir.1=system-images/android-35/x/\n")
+        self.assertEqual(self.ws.avd_name(), "pixel8")
+        self.assertEqual(self.ws.sessions()["sessions"]["main"]["avd"], "pixel8")
+
     def test_sessions_persist_and_phone_data_is_not_wiped(self):
         self.ws.session_new("Game prototype")
         again = self.make()
@@ -303,6 +314,34 @@ class TestWelt(Base):
         self.assertIn("no device", self.ws.install_app("frankenstein")["error"])
         self.apk.unlink()
         self.assertIn("no APK", self.ws.install_app("frankenstein")["error"])
+
+
+class TestInput(Base):
+    """The virtual phone's hardware keys, rotation and sensors: arguments are checked, nothing reaches the shell unchecked."""
+    def test_keys_are_whitelisted_and_long_press_works(self):
+        self.assertTrue(self.ws.tap("emulator-5554", "key", key="KEYCODE_VOLUME_UP")["ok"])
+        self.assertTrue(self.ws.tap("emulator-5554", "key", key="KEYCODE_POWER", long=True)["ok"])
+        bad = self.ws.tap("emulator-5554", "key", key="KEYCODE_HOME; rm -rf /")
+        self.assertFalse(bad["ok"])
+        c = self.calls()
+        self.assertTrue(any(x.endswith("shell input keyevent KEYCODE_VOLUME_UP") for x in c))
+        self.assertTrue(any(x.endswith("shell input keyevent --longpress KEYCODE_POWER") for x in c))
+        self.assertFalse(any("rm -rf" in x for x in c))
+
+    def test_rotate_locks_accelerometer_and_sets_rotation(self):
+        self.assertEqual(self.ws.tap("emulator-5554", "rotate", rot=1)["rot"], 1)
+        self.assertEqual(self.ws.tap("emulator-5554", "rotate", rot=5)["rot"], 1)   # wraps like a quarter turn count
+        c = " | ".join(self.calls())
+        self.assertIn("settings put system accelerometer_rotation 0", c)
+        self.assertIn("settings put system user_rotation 1", c)
+
+    def test_accel_is_clamped_and_shake_ends_at_rest(self):
+        self.ws.tap("emulator-5554", "accel", x=500, y=-500, z=0)
+        self.assertIn("emu sensor set acceleration 39.00:-39.00:0.00", self.calls()[-1])
+        self.ws.tap("emulator-5554", "shake")
+        c = [x for x in self.calls() if "sensor set acceleration" in x]
+        self.assertGreaterEqual(len(c), 7)
+        self.assertTrue(c[-1].endswith("0.00:9.81:0.00"))
 
 
 class TestHTTP(Base):

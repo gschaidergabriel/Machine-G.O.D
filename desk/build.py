@@ -56,6 +56,6 @@ open(os.path.join(sk, "classic.js"), "w", encoding="utf-8").write(rd("vocab.js")
 print("built skin/classic.{css,js}")
 
 # Android-Werkbank: Seite und Stil kommen aus dem Gast-Asset und werden vom Skin im Modulmodus geladen (kein VM-Deploy noetig)
-for n in ("android.js", "android.css"):
+for n in ("android.js", "android.css", "android_phone.js", "android_phone.css"):
     open(os.path.join(sk, n), "w", encoding="utf-8").write(open(os.path.join(d, "..", "guest", "opt", "mgd", "assets", n), encoding="utf-8").read())
 print("copied skin/android.{js,css}")
