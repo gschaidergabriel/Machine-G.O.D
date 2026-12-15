@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""mgd-android: build and run Android apps on the owner's computer through the Android workstation bridge.
+
+  mgd-android status | sessions | devices | welt
+  mgd-android phone start|stop|state            the persistent virtual phone (keeps apps and data)
+  mgd-android shot OUT.png                      screenshot of the phone
+  mgd-android tap X Y | swipe X1 Y1 X2 Y2 | key KEYCODE | text "hello"
+  mgd-android ls [DIR] | read PATH | write PATH (text on stdin)      files of the CURRENT session's project dir only
+  mgd-android build [SUBDIR] [TASK] | job ID | install-apk PATH      gradle build runs on the host
+  mgd-android install-app NAME [--serial S]     put a registered app (e.g. frankenstein) on a connected phone
+  mgd-android run PACKAGE [--serial S] | geo [--serial S] | links-update
+
+Prints ONE JSON value. Installing the workstation itself is the owner's click in the Android page, never yours.
+"""
+import json, os, sys
+import urllib.error, urllib.request
+
+URL = os.environ.get("MGD_ANDROID_URL", "http://10.0.2.100:8874")
+
+
+def call(method, route, body=None, raw=False):
+    req = urllib.request.Request(URL + route, method=method, headers={"X-MGD": "1", "content-type": "application/json"},
+                                 data=None if body is None else json.dumps(body).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return r.read() if raw else json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.load(e)
+        except Exception:
+            return {"error": "bridge HTTP %s" % e.code}
+    except Exception as e:
+        return {"error": "android bridge unreachable (%s): is Machine God Desktop up?" % e}
+
+
+def opt(args, name):
+    if name in args:
+        i = args.index(name)
+        v = args[i + 1]
+        del args[i:i + 2]
+        return v
+    return None
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd, rest = a[0], a[1:]
+    serial = opt(rest, "--serial")
+    s = {"serial": serial} if serial else {}
+    if cmd in ("status", "sessions", "devices", "welt"):
+        out = call("GET", "/android/" + cmd)
+    elif cmd == "phone":
+        out = call("GET", "/android/phone") if not rest or rest[0] == "state" else call("POST", "/android/phone/" + rest[0], {})
+    elif cmd == "shot":
+        png = call("GET", "/android/screen.png", raw=True)
+        if isinstance(png, dict) or not png:
+            out = {"error": "no screenshot (is the phone running?)"}
+        else:
+            open(rest[0], "wb").write(png)
+            out = {"ok": True, "path": rest[0], "bytes": len(png)}
+    elif cmd == "tap":
+        out = call("POST", "/android/input", {"kind": "tap", "x": rest[0], "y": rest[1], **s})
+    elif cmd == "swipe":
+        out = call("POST", "/android/input", {"kind": "swipe", **dict(zip(("x1", "y1", "x2", "y2"), rest[:4])), **s})
+    elif cmd in ("key", "text"):
+        out = call("POST", "/android/input", {"kind": cmd, cmd: rest[0], **s})
+    elif cmd == "ls":
+        out = call("GET", "/android/files?path=" + (rest[0] if rest else ""))
+    elif cmd == "read":
+        out = call("GET", "/android/file?path=" + rest[0])
+    elif cmd == "write":
+        out = call("POST", "/android/file", {"path": rest[0], "text": sys.stdin.read()})
+    elif cmd == "build":
+        out = call("POST", "/android/build", {"sub": rest[0] if rest else "", "task": rest[1] if len(rest) > 1 else "assembleDebug"})
+    elif cmd == "job":
+        out = call("GET", "/android/job?id=" + rest[0])
+    elif cmd == "install-apk":
+        out = call("POST", "/android/apk/install", {"path": rest[0], **s})
+    elif cmd == "install-app":
+        out = call("POST", "/android/app/install", {"app": rest[0], **s})
+    elif cmd == "run":
+        out = call("POST", "/android/app/run", {"package": rest[0], **s})
+    elif cmd == "geo":
+        out = call("GET", "/android/geo" + ("?serial=" + serial if serial else ""))
+    elif cmd == "links-update":
+        out = call("POST", "/android/links/update", {})
+    else:
+        out = {"error": "unknown command %s, see --help" % cmd}
+    print(json.dumps(out))
+    return 1 if isinstance(out, dict) and out.get("error") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
