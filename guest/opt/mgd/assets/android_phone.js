@@ -4,6 +4,7 @@
 (function (root) {
   "use strict";
   var G = 9.81, D2R = Math.PI / 180;
+  var L = (function () { var en = false; try { en = root.localStorage.getItem("mgdesk.lang") === "en"; } catch (e) { /* storage blocked */ } return function (de, e) { return en ? e : de; }; })();   /* labels follow the Desk language */
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function r2(n) { return Math.round(n * 100) / 100 + 0; }   /* + 0 turns -0 into 0 */
 
@@ -84,14 +85,14 @@
     function shake() { dev.classList.remove("shaking"); void dev.offsetWidth; dev.classList.add("shaking"); o.onShake(); }
 
     var bar = el("div", "ph-bar");
-    var holdBtn = btn("ph-b", "Neigung halten", "Hält die Neigung nach dem Loslassen (nochmal drücken: zurück zur Ruhe)", function () {
+    var holdBtn = btn("ph-b", L("Neigung halten", "Hold tilt"), L("Hält die Neigung nach dem Loslassen (nochmal drücken: zurück zur Ruhe)", "Keeps the tilt after you let go (press again to return to rest)"), function () {
       hold = !hold; holdBtn.classList.toggle("on", hold); holdBtn.setAttribute("aria-pressed", hold ? "true" : "false");
       if (!hold) { rx = 0; ry = 0; apply(); sendAccel(true); }
     });
     holdBtn.setAttribute("aria-pressed", "false");
-    [["◁", "Zurück", "KEYCODE_BACK"], ["○", "Home", "KEYCODE_HOME"], ["▢", "Übersicht", "KEYCODE_APP_SWITCH"]].forEach(function (b) { bar.appendChild(btn("ph-b ph-nav", b[0], b[1], function () { o.onKey(b[2], false); })); });
-    bar.appendChild(btn("ph-b", "↻ Drehen", "Hochformat / Querformat", function () { o.onRotate(land ? 0 : 1); setLand(!land); }));
-    bar.appendChild(btn("ph-b", "Schütteln", "Das Handy schütteln (Beschleunigungssensor)", shake));
+    [["◁", L("Zurück", "Back"), "KEYCODE_BACK"], ["○", "Home", "KEYCODE_HOME"], ["▢", L("Übersicht", "Overview"), "KEYCODE_APP_SWITCH"]].forEach(function (b) { bar.appendChild(btn("ph-b ph-nav", b[0], b[1], function () { o.onKey(b[2], false); })); });
+    bar.appendChild(btn("ph-b", L("↻ Drehen", "↻ Rotate"), L("Hochformat / Querformat", "Portrait / landscape"), function () { o.onRotate(land ? 0 : 1); setLand(!land); }));
+    bar.appendChild(btn("ph-b", L("Schütteln", "Shake"), L("Das Handy schütteln (Beschleunigungssensor)", "Shake the phone (accelerometer)"), shake));
     bar.appendChild(holdBtn);
     var wrap = el("div", "ph-wrap"); wrap.appendChild(stage); wrap.appendChild(bar);
 
