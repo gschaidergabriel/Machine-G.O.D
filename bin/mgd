@@ -240,7 +240,9 @@ cmd_down() {
   # a hard stop leaves needs_recovery: replay the journal now, so offline edits (debugfs) are not undone at the next mount
   local img
   for img in "$MGD_HOME/data.img" "$MGD_HOME/brain.img"; do
-    [ -f "$img" ] && dumpe2fs -h "$img" 2>/dev/null | grep -q needs_recovery && e2fsck -fy "$img" >/dev/null 2>&1
+    [ -f "$img" ] || continue
+    # no pipe into grep -q (pipefail+SIGPIPE) and e2fsck exit 1 means "fixed": neither may end down under set -e
+    case "$(dumpe2fs -h "$img" 2>/dev/null || true)" in *needs_recovery*) e2fsck -fy "$img" >/dev/null 2>&1 || true ;; esac
   done
   return 0
 }
