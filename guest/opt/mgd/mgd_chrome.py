@@ -4,6 +4,7 @@ It speaks the same tool surface as the browser extension Claude uses (tabs_conte
 computer{left_click,type,key,scroll,wait,hover}, form_input) so the agent's habits carry over. Own code, stdlib only; nothing of any extension is copied.
 The user logs in (Google, WhatsApp, ...) once in THIS window; the session stays in the profile. Host side only. DevTools port is 127.0.0.1 only."""
 import base64, json, os, socket, struct, subprocess, time, urllib.request
+import mgd_overlay   # red arrow pointer + edge glow, same directory
 
 HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 PROFILE = os.path.join(HOME, "chrome-agent")
@@ -83,6 +84,7 @@ def ensure():
     except OSError:
         pass
     os.makedirs(PROFILE, exist_ok=True)
+    apply_theme()
     subprocess.Popen(["google-chrome", "--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1",
                       "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -95,6 +97,37 @@ def ensure():
         except OSError:
             pass
     raise RuntimeError("Machine God's Chrome did not start")
+
+
+# Blue frame so Machine God's Chrome is told apart from the owner's own Chrome at a glance. Chrome reads these profile prefs at start
+# (the same keys "Customize Chrome > colour" writes); system_theme 0 = not GTK, else the GTK theme hides the colour.
+THEME_ARGB = 0xFF2F7BFF          # electric blue
+THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 2}   # signed int32, vibrant, dark
+
+
+def apply_theme():
+    """Write the blue theme into the profile before Chrome starts (Chrome is not running here, so it cannot overwrite it). Never raises."""
+    f = os.path.join(PROFILE, "Default", "Preferences")
+    try:
+        try:
+            d = json.load(open(f))
+        except (OSError, ValueError):
+            d = {}
+        b = d.setdefault("browser", {}).setdefault("theme", {})
+        e = d.setdefault("extensions", {}).setdefault("theme", {})
+        if all(b.get(k) == v for k, v in THEME.items()) and e.get("system_theme") == 0 and not e.get("id"):
+            return
+        b.update(THEME)
+        b.pop("saved_local_theme", None)
+        e["system_theme"] = 0
+        e.pop("id", None)
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        tmp = f + ".mgd-tmp"
+        with open(tmp, "w") as o:
+            json.dump(d, o)
+        os.replace(tmp, f)
+    except OSError:
+        pass
 
 
 EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
@@ -154,25 +187,21 @@ KEYS = {"enter": ("Enter", 13), "tab": ("Tab", 9), "escape": ("Escape", 27), "es
         "arrowdown": ("ArrowDown", 40), "arrowup": ("ArrowUp", 38), "arrowleft": ("ArrowLeft", 37), "arrowright": ("ArrowRight", 39), "space": (" ", 32)}
 
 
-CURSOR_JS = """((x,y)=>{let c=document.getElementById('__mgd_cursor');if(!c){c=document.createElement('div');c.id='__mgd_cursor';c.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;margin:-3px 0 0 -3px;border-radius:50%%;background:#e8590c;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.6);transition:left .25s ease,top .25s ease;left:'+x+'px;top:'+y+'px';document.documentElement.appendChild(c)}c.style.left=x+'px';c.style.top=y+'px'})(%s,%s)"""
 LAST_POS = {}
 
 
-def glide(w, x, y):
+def glide(w, x, y, click=False):
     """Machine God's own pointer: events go straight into the page over DevTools (the desktop mouse is never touched, no focus is taken). The pointer travels in a few
-    steps and an orange dot shows where it is, so hover menus fire like for a person and the owner can watch."""
+    steps and a glowing red arrow (mgd_overlay) shows where it is, so hover menus fire like for a person and the owner can watch."""
     x0, y0 = LAST_POS.get("p", (x, y))
     for i in range(1, 5):
         w.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x0 + (x - x0) * i / 4, "y": y0 + (y - y0) * i / 4})
-    try:
-        ev(w, CURSOR_JS % (float(x), float(y)))
-    except Exception:
-        pass
+    mgd_overlay.show(w, x, y, click=click)      # never raises
     LAST_POS["p"] = (x, y)
 
 
 def mouse(w, x, y, kind="click", n=1):
-    glide(w, x, y)
+    glide(w, x, y, click=kind != "hover")
     if kind == "hover":
         return
     for t in ("mousePressed", "mouseReleased"):
