@@ -116,13 +116,13 @@ class WA:
         d = HOME / "walink"
         d.mkdir(mode=0o700, parents=True, exist_ok=True)
         (d / "result.json").unlink(missing_ok=True)
-        cls.proc = subprocess.Popen([sys.executable, "-I", str(GUEST / "mgd_walink.py")], cwd=GUEST, env={**os.environ, "PYTHONPATH": str(GUEST)},
+        cls.proc = subprocess.Popen([sys.executable, "-s", str(GUEST / "mgd_walink.py")], cwd=GUEST, env={**os.environ, "PYTHONPATH": str(GUEST)},
                                     stdout=subprocess.DEVNULL, stderr=(d / "setup.log").open("ab"), start_new_session=True)
         return {"ok": True}
 
     @classmethod
     def test_line(cls):
-        r = run(sys.executable, "-I", str(GUEST / "mgd_walink.py"), "--confirm", timeout=120)
+        r = run(sys.executable, "-s", str(GUEST / "mgd_walink.py"), "--confirm", timeout=120)
         return {"ok": r.returncode == 0, "out": (r.stdout or r.stderr)[-200:]}
 
 
