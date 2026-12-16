@@ -28,12 +28,15 @@ cmd_build() {
 
 cmd_up() {
   omni_up
+  bridges_up   # mgd down stops them all; a VM restart (down + up) must bring them back, also when the VM is already running
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
   vm_pid >/dev/null && return 0
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
-  local accel=tcg cpu=max
+  local accel=tcg cpu=max i
+  # at boot /dev/kvm gets the user's ACL only at login (seen: VM 15:17, ACL 15:19): wait for it instead of falling back to slow TCG for the whole uptime
+  for i in $(seq 1 "${MGD_KVM_WAIT:-180}"); do { [ ! -e /dev/kvm ] || [ "${MGD_KVM:-auto}" = tcg ] || { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; } && break; sleep 1; done
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
   qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp 2 -m 3072 \
     -nodefaults -no-user-config -display none -monitor none -no-reboot \
@@ -291,6 +294,8 @@ chrome_bin() { for b in google-chrome google-chrome-stable chromium chromium-bro
 note() { command -v notify-send >/dev/null && notify-send -a "Machine God" -i machine-god "$1" "${2:-}" 2>/dev/null || true; }  # a desktop click has no terminal: say what happens
 
 gui_open() { pgrep -af -- "--class=MGD" | grep -qE -- "chrome.*--app=http://127.0.0.1:($PORT|$DESKPORT)( |$)"; }
+
+bridges_up() { mb_up; phone_up; browser_up; mail_up; files_up; android_up; setup_up; wachat_up; }
 
 cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
