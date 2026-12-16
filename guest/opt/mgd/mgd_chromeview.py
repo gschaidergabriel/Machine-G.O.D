@@ -5,12 +5,12 @@ The view is a DevTools screencast of the agent's real Chrome (JPEG frames over S
 (Google, WhatsApp) right in the GUI. The agent itself still reads text only, never these frames. Same module pattern as mgd_minibrowser: inject(page)."""
 import json, select, socket, time, urllib.parse
 
-UI_CSS = r"""#p-chrome{padding:12px}#p-chrome.on{display:flex;flex-direction:column}
-#cvp{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}.cvh{display:flex;gap:6px;align-items:center}.cvn{color:#ef5359;letter-spacing:1.5px;font-size:12px;margin-right:6px}
+UI_CSS = r"""#p-chrome{padding:12px;overflow:hidden;height:100%;box-sizing:border-box}#p-chrome.on{display:flex;flex-direction:column}
+#cvp{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}.cvh{display:flex;gap:6px;align-items:center;position:sticky;top:0;z-index:5;background:#0b0b0d;padding:4px 120px 4px 0}#cvu{font-size:15px!important}.cvn{color:#ef5359;letter-spacing:1.5px;font-size:12px;margin-right:6px}
 .cvh button,.cvh select{font:inherit;color:#ececf0;background:#101012;border:1px solid #28282e;border-radius:3px;padding:5px 9px;cursor:pointer}.cvh button:hover{border-color:#ef5359;background:#271416}
 #cvu{flex:1;font:inherit;color:#ececf0;background:#0b0b0d;border:1px solid #28282e;border-radius:3px;padding:6px 9px}#cvu:focus{outline:none;border-color:#ef5359}
 #cvs{color:#7f7f8c;font-size:11px;min-height:14px}#cvw{flex:1;min-height:0;overflow:auto;border:1px solid #28282e;background:#000;display:flex;align-items:flex-start;justify-content:center;outline:none}#cvw:focus{border-color:#a72b32}
-#cvi{max-width:100%;height:auto;cursor:default;user-select:none}"""
+#cvi{width:100%;height:auto;cursor:default;user-select:none}"""
 UI_HTML = r"""<div id="cvp"><div class="cvh"><span class="cvn">CHROME</span><button id="cvk" type="button" title="back">&larr;</button><button id="cvf" type="button" title="forward">&rarr;</button><button id="cvr" type="button" title="reload">&#8635;</button><input id="cvu" type="text" placeholder="URL or search (Machine God's own Chrome)" autocomplete="off" spellcheck="false" maxlength="2048"><button id="cvg" type="button">Go</button><select id="cvt" title="tab"></select></div><div id="cvs"></div><div id="cvw" tabindex="0"><img id="cvi" alt="" draggable="false"></div></div>"""
 UI_JS = r"""(function(){
 var BR=location.protocol+"//"+location.hostname+":"+(window.MGD_BROWSER_PORT||8865);
@@ -96,7 +96,7 @@ def stream(write, tid):
     w2 = mc.WS(x["webSocketDebuggerUrl"], timeout=30)
     try:
         w.call("Page.bringToFront")   # a background tab renders no frames; the user opened this view on purpose
-        w.call("Page.startScreencast", {"format": "jpeg", "quality": 55, "maxWidth": 1400, "maxHeight": 1000, "everyNthFrame": 1})
+        w.call("Page.startScreencast", {"format": "jpeg", "quality": 70, "maxWidth": 1920, "maxHeight": 1200, "everyNthFrame": 1})
         while True:
             if not select.select([w.s], [], [], 2)[0]:
                 write(_shot(w2))

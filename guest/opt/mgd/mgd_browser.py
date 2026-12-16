@@ -558,12 +558,13 @@ def _run_tesseract(png_bytes):
 
 
 GUI_PORT = int(os.environ.get("MGD_GUI_PORT", "8861"))
+DESK_PORT = int(os.environ.get("MGD_DESK_PORT", "8867"))   # the Desk page (mgd-desk.service) embeds the same Chrome view
 
 
 class H(BaseHTTPRequestHandler):
     def gui(self):
         """The GUI page (the only web origin allowed to see/drive the Chrome view)."""
-        return self.headers.get("Origin") in ("http://127.0.0.1:%d" % GUI_PORT, "http://localhost:%d" % GUI_PORT)
+        return self.headers.get("Origin") in tuple("http://%s:%d" % (h, port) for port in (GUI_PORT, DESK_PORT) for h in ("127.0.0.1", "localhost"))
 
     def cors(self):
         self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
