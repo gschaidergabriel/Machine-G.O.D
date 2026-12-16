@@ -789,3 +789,36 @@ def test_talk_reply_carries_the_persona_brief(setup, monkeypatch):
                       send_mention=lambda name, text: {"ok": True}, quick_reply=lambda p, deep=False: prompts.append(p) or "yo", pause=lambda: None)
     watcher._poll_talk()
     assert prompts and prompts[0].startswith("WHO YOU ARE RIGHT NOW: test-worldview")
+
+
+def test_old_command_is_skipped_not_run(setup):
+    # 2026-12-16: a command queued on Dec 5 ran 11 days later and messaged Andreas; anything older than an hour is dropped unrun
+    bridge, chat, state = setup
+    state.queue.append(dict(id="x", text="answer Andreas about the webcam", digest="d-old", seen_ts=0))
+    watcher = Watcher(bridge, chat, lambda: 10_000, state, native_send=bridge.send)
+    watcher.poll()
+    assert all("Andreas" not in p for p in chat.prompts) and "d-old" in state.answered
+    assert all(item["digest"] != "d-old" for item in state.queue)
+
+
+def test_failed_send_gives_up_after_three_tries(setup):
+    # 'draft mismatch' was retried every 3 s forever (12088 attempts); three tries, then it stops typing
+    bridge, chat, state = setup
+    sent = []
+    watcher = Watcher(bridge, chat, lambda: 100, state,
+                      native_send=lambda text: (sent.append(text), {"ok": False, "error": "draft mismatch"})[1])
+    for _ in range(12):
+        watcher.poll()
+    assert len(sent) == 3 and not state.queue and len(state.unconfirmed) == 1
+
+
+def test_text_the_bridge_sent_is_not_a_command(setup):
+    # Machine God's own wa_send_chat text in the self chat ('FranKenstein hier. ...') came back as a new command
+    bridge, chat, state = setup
+    state.directory.mkdir(parents=True, exist_ok=True)
+    (state.directory / "bridge_sent.json").write_text(json.dumps(["FranKenstein hier. Zu der Webcam."]))
+    bridge.add("FranKenstein hier. Zu der Webcam.")
+    watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send)
+    for _ in range(3):
+        watcher.poll()
+    assert all("Webcam" not in p for p in chat.prompts)

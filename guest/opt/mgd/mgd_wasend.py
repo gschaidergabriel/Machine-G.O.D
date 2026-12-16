@@ -412,6 +412,10 @@ def _send(page, text, now, sleep, timeout, name=None):
             if len(paragraph) > 160:
                 sleep(random.uniform(0.15, 0.45))    # a person does not paste a whole paragraph in one instant
     if page.ev(COMPOSER_JS).split() != text.split():
+        for kind in ("keyDown", "keyUp"):    # never leave the half-typed draft standing in the owner's chat
+            page.call("Input.dispatchKeyEvent", {"type": kind, "key": "a", "code": "KeyA", "modifiers": 2, "commands": ["selectAll"]})
+        for kind in ("keyDown", "keyUp"):
+            page.call("Input.dispatchKeyEvent", {"type": kind, "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8})
         return {"ok": False, "error": "draft mismatch"}
     if name is not None and page.ev(HEADER_JS) != name:
         return {"ok": False, "error": "chat not open"}

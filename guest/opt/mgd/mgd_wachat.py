@@ -37,6 +37,8 @@ owner asked, in the language the owner names.
 
 """
 RETRY = "\nprevious attempt hung, do the smallest next step first"
+MAX_COMMAND_AGE_S = 3600   # 2026-12-16: a command queued on Dec 5 ran 11 days later and messaged people; older ones are dropped unrun
+MAX_SEND_TRIES = 3         # a send that keeps failing ('draft mismatch') was retyped every 3 s forever
 MENTION = re.compile(r"\b(?:frank|frankenstein|machine god|machinegod|mgd)\b", re.IGNORECASE)
 APPROVAL = re.compile(r"ja (.+)", re.IGNORECASE)
 TEMPLATE = ("FranKenstein (Gabriels KI): gesehen, ich kuemmere mich, das dauert ein "
@@ -443,6 +445,10 @@ class Watcher:
         own = set(self.state.sent_texts)
         own.update(item["reply"] for item in self.state.queue + self.state.unconfirmed
                    if "reply" in item)
+        try:    # what Machine God sent through the bridge (wa_send_chat) shows up in the self chat too: it is his own text, not a command
+            own.update(json.loads((self.state.directory / "bridge_sent.json").read_text()))
+        except (OSError, ValueError, TypeError):
+            pass
         cursor = self.state.data.get("cursor")
         start = 0
         for index, row in enumerate(messages):
@@ -504,6 +510,10 @@ class Watcher:
                                   "multiple WhatsApp tabs", "draft mismatch"} or (
                 "requires write consent" in result.get("error", "")):
             item.pop("submitted")
+            item["send_tries"] = item.get("send_tries", 0) + 1
+            if item["send_tries"] >= MAX_SEND_TRIES:    # give up: park it, stop typing into the owner's chat
+                self.state.queue.remove(item)
+                self.state.unconfirmed.append(item)
         else:
             self.state.queue.remove(item)
             self.state.unconfirmed.append(item)
@@ -693,6 +703,11 @@ class Watcher:
                 return self._confirmed(item)
 
         status = "idle"
+        while (self.state.queue and "reply" not in self.state.queue[0] and not self.state.queue[0].get("job")
+               and self.now() - self.state.queue[0].get("seen_ts", self.now()) > MAX_COMMAND_AGE_S):
+            stale = self.state.queue.pop(0)    # too old to act on: never run it
+            self.state.answered.append(stale["digest"])
+            self.state.save()
         if self.state.queue:
             item = self.state.queue[0]
             if item.get("job"):
