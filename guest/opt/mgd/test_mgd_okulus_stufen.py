@@ -39,7 +39,7 @@ def mk(lines=None, reply=None, rotation="stub", mode="active"):
     rt = GR.Router(s, clock=lambda: T[0])
     calls, st = [], {"lines": lines if lines is not None else feed()}
 
-    def llm(modell, system, prompt, timeout):
+    def llm(modell, system, prompt, timeout, **kw):
         calls.append({"modell": modell, "system": system, "prompt": prompt})
         return reply if reply is not None else antwort()
     rot = ROT.Rotation(lambda k: [{"provider": "groq", "model": "m1", "p": 0.7, "lat": 1.0, "status": "ok"}], llm, clock=lambda: T[0]) if rotation == "stub" else rotation
@@ -178,7 +178,7 @@ R_TIEFEN = ROT.TIEFEN
 
 
 def test_every_model_fails_okulus_still_delivers_a_marked_verdict_and_no_gwt_post():
-    def kaputt(m, system, prompt, timeout):
+    def kaputt(m, system, prompt, timeout, **kw):
         raise OSError("down")
     rot = ROT.Rotation(lambda k: [{"provider": "groq", "model": "m1", "p": 0.7, "lat": 1.0, "status": "ok"}, {"provider": "nvidia", "model": "m2", "p": 0.6, "lat": 1.0, "status": "ok"}], kaputt, clock=lambda: T[0])
     f, rt, calls, st, d, fl = mk(rotation=rot)
@@ -236,6 +236,18 @@ def test_head_movement_alone_is_no_news_and_interaction_or_a_person_at_night_mak
     assert c.execute("select tiefe,grund from okulus_rotation order by id desc limit 1").fetchone() == ("tief", "person nachts")
     c.close()
     T[0] = saved
+
+
+def test_routine_depths_ask_for_a_compact_answer_only_the_deep_one_gets_the_full_schema():
+    f, rt, calls, st, d, fl = mk()
+    for n, stufe in f.stufen.items():
+        flach, mittel, tief = stufe.system_fuer("flach"), stufe.system_fuer("mittel"), stufe.system_fuer("tief")
+        assert "KOMPAKTMODUS" in flach and "KOMPAKTMODUS" in mittel and "KOMPAKTMODUS" not in tief and tief == stufe.system, n
+        assert len(flach) > len(stufe.system) and "unter 120 Woertern" in flach and "2 moeglichkeiten" in mittel
+    ra = ROT.Rotation(lambda k: [{"provider": "groq", "model": "m1", "p": 0.7, "lat": 1.0, "status": "ok"}], lambda m, sy, pr, t, **kw: (calls.append({"modell": m, "system": sy, "kw": kw}), antwort())[1], clock=lambda: T[0])
+    f2, *_ = mk(rotation=ra)
+    f2.tick("aussen-b")
+    assert calls[-1]["kw"]["max_tokens"] in (ROT.MAX_TOKENS["flach"], ROT.MAX_TOKENS["mittel"]) and "KOMPAKTMODUS" in calls[-1]["system"], calls[-1]["kw"]      # the first beats of a stage (thalamus learning) are 'mittel'
 
 
 def test_a_blind_stage_reports_blind_and_a_silent_outdoor_camera_is_named_not_assumed_quiet():

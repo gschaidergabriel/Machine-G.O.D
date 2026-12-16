@@ -426,7 +426,7 @@ class Okulus:
         ue = bool(self._x("SELECT 1 FROM okulus_hypothese WHERE status IN ('bestaetigt','widerlegt') AND ausgang_ts>? AND brier>=? LIMIT 1", (self.z("gwt_ts", 0), GWT_UEBERRASCHUNG)))
         sig = ROT.signale_aus(v, len(neu), len(offene), ue, st.sicht_texte(self._bloecke), st.interaktion(self._bloecke), jetzt)
         tiefe, grund = ROT.tiefe_bestimmen(sig)
-        res = self.rotation.denke(st.name, tiefe, st.system, prompt, lambda t: parse(t, offene_ids, st.lagen)) if self.rotation else {"erg": None, "versuche": [], "klasse": "", "modell": "", "anbieter": "", "fallback": True}
+        res = self.rotation.denke(st.name, tiefe, st.system_fuer(tiefe), prompt, lambda t: parse(t, offene_ids, st.lagen)) if self.rotation else {"erg": None, "versuche": [], "klasse": "", "modell": "", "anbieter": "", "fallback": True}
         self._rot_tel = {"tiefe": tiefe, "grund": grund, "res": res}
         if res["erg"] is not None:
             return res["erg"], res["modell"], "", False

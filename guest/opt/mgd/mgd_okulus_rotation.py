@@ -13,10 +13,16 @@ import json, os, re, socket, threading, time, urllib.error, urllib.request
 
 TIEFEN = ("flach", "mittel", "tief")
 KETTE = {"flach": ("json", "de", "reason"), "mittel": ("de", "json", "reason"), "tief": ("reason", "de", "json")}      # class order per depth: own class, then the nearest lighter, last the other one
-BUDGET_S = {"flach": 45.0, "mittel": 90.0, "tief": 160.0}                      # whole tick, all attempts together
-VERSUCH_S = {"flach": 25.0, "mittel": 45.0, "tief": 90.0}                     # one attempt
+# 2026-12-16 13:55 (time-out fix, measured live: 7 of 9 attempts timed out after 45 s, budget gone after 2 attempts): short attempts, room for >= 4 of them, compact answers for routine depths, learned per-model latency
+BUDGET_S = {"flach": 60.0, "mittel": 100.0, "tief": 220.0}                     # whole tick, all attempts together (flach/mittel: >= 4 attempts of the default length fit)
+VERSUCH_S = {"flach": 9.0, "mittel": 14.0, "tief": 60.0}                      # one attempt, model with no track record yet
+VERSUCH_MAX = {"flach": 25.0, "mittel": 40.0, "tief": 90.0}                    # upper limit of the learned time limit (2.5 x the model's own measured latency + 3 s, at least MIN_LIMIT_S)
+MIN_LIMIT_S = 8.0
+MAX_TOKENS = {"flach": 1000, "mittel": 1300, "tief": 1800}                     # output room per depth. Measured 2026-12-16 with gpt-oss-120b: at 500 the hidden reasoning ate the budget and the JSON was cut off in 2 of 4 answers, at 900 and 1200 12 of 12 were whole (2.5 s). Routine depths still answer short because the system text asks for it
 MIN_VERSUCH_S = 6.0                                                            # less budget left than this: no new attempt
-SPEED_W = {"flach": 0.010, "mittel": 0.004, "tief": 0.0005}                    # score = p - w * latency(s): a routine reflection prefers fast, a deep one the best
+SPEED_W = {"flach": 0.030, "mittel": 0.015, "tief": 0.002}                     # score = quality - w * latency(s): a routine reflection prefers fast models (measured: groq gpt-oss-120b 3 s vs nvidia reasoning 20-50 s), a deep one the best
+LANGSAM_S = 120.0                                                              # after a time-out the provider is demoted for this long (the next attempt goes to another provider)
+LANGSAM_STRAFE = 0.30
 # depth thresholds (constants on purpose; justified in docs/umzug/okulus-drei-stufen.md and the report)
 TIEF_Z = 8.0                                                                   # |z| from which a single deviation counts as a burst on its own (the thalamus burst_z is 6; the host original uses 6 too)
 MITTEL_OFFENE = 3                                                              # this many open readings = enough unfinished business for a normal (not a flat) reflection
@@ -25,8 +31,9 @@ RANG_ALTER_S = 120.0                                                           #
 RANG_HART_S = 6 * 3600.0                                                       # a cached ranking older than this is used only when nothing else exists (and says so)
 FETCH_S = 5.0                                                                  # /api/waehle must answer within this
 ANBIETER_FENSTER_S = 45.0                                                      # a provider used by another stage within this window is demoted (spread)
-ANBIETER_STRAFE = 0.12                                                         # score penalty per recent use / per call in flight at that provider
-BREAKER = {"429": (90.0, 600.0), "5xx": (60.0, 1800.0), "timeout": (120.0, 1800.0), "kein_json": (300.0, 3600.0), "auth": (1800.0, 1800.0), "fehler": (60.0, 900.0)}   # (first cool-down, cap) in seconds, doubling
+ANBIETER_STRAFE = 0.12                                                         # score penalty per call IN FLIGHT at that provider (three stages never pile onto one provider at the same moment)
+ANBIETER_ZULETZT = 0.03                                                        # small penalty per use within ANBIETER_FENSTER_S (spread over time without pushing a stage onto an unproven slow model)
+BREAKER = {"429": (90.0, 600.0), "5xx": (60.0, 1800.0), "timeout": (120.0, 1800.0), "kein_json": (30.0, 1800.0), "auth": (1800.0, 1800.0), "fehler": (60.0, 900.0)}   # (first cool-down, cap) in seconds, doubling
 PERSON = re.compile(r"\b(person|personen|mensch|menschen|gesicht|gesichter|fussgaenger|fußgänger)\b", re.I)
 KEINE_PERSON = re.compile(r"\b(niemand|keine\s+person|keiner|0\s+person)", re.I)
 KOPPEL_VERHAELTNIS = {"beide_abweichend": "bestaetigt", "nur_sicht_abweichend": "nur_sicht", "nur_gehoer_abweichend": "nur_gehoer", "beide_ueblich": "unabhaengig"}
@@ -105,9 +112,9 @@ def fetch_bauen(base, timeout=FETCH_S):
 
 def llm_bauen(base, key_file, max_tokens=1800):
     """llm(model, system, prompt, timeout) through the omnipool (anthropic format). HTTP errors propagate as urllib.error.HTTPError (classified by the rotation)."""
-    def call(model, system, prompt, timeout=60.0):
+    def call(model, system, prompt, timeout=60.0, max_tokens=max_tokens):
         key = open(key_file).read().strip()
-        body = {"model": model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": prompt}]}
+        body = {"model": model, "max_tokens": int(max_tokens or 1800), "system": system, "messages": [{"role": "user", "content": prompt}]}
         rq = urllib.request.Request(base + "/v1/messages", json.dumps(body).encode(), {"content-type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": key})
         d = json.load(urllib.request.urlopen(rq, timeout=timeout))
         return "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
@@ -150,6 +157,7 @@ class Rotation:
     def __init__(self, fetch, llm, lerne=None, skip=None, clock=time.time, cache_pfad=None):
         self.fetch, self.llm, self.lerne, self.skip, self.clock, self.cache_pfad = fetch, llm, lerne, skip, clock, cache_pfad
         self.kuehl, self.rang, self.inflight, self.zuletzt, self.letzte = {}, {}, {}, {}, {}
+        self.eigen, self.langsam = {}, {}                                  # own track record per model {n, ok, lat (EWMA of successes)}, providers demoted after a time-out
         self.stat = {"versuche": 0, "erfolge": 0, "fehler": {}, "ohne_modell": 0, "cache_genutzt": 0, "fetch_fehler": 0}
         self._l = threading.RLock()
         self._laden()
@@ -158,6 +166,9 @@ class Rotation:
     def _laden(self):
         try:
             d = json.load(open(self.cache_pfad, encoding="utf-8")) if self.cache_pfad else {}
+            for m, e in (d.get("_eigen") or {}).items():
+                if isinstance(e, dict) and all(isinstance(e.get(x), (int, float)) for x in ("n", "ok", "lat")):
+                    self.eigen[m] = {"n": float(e["n"]), "ok": float(e["ok"]), "lat": float(e["lat"])}
             for k, v in d.items():
                 if k in ("json", "de", "reason", "code", "long") and isinstance(v, dict) and isinstance(v.get("rang"), list):
                     self.rang[k] = (float(v.get("ts") or 0.0), v["rang"])
@@ -170,7 +181,7 @@ class Rotation:
         try:
             os.makedirs(os.path.dirname(os.path.abspath(self.cache_pfad)), exist_ok=True)
             tmp = self.cache_pfad + ".tmp"
-            json.dump({k: {"ts": ts, "rang": r} for k, (ts, r) in self.rang.items()}, open(tmp, "w", encoding="utf-8"))
+            json.dump(dict({k: {"ts": ts, "rang": r} for k, (ts, r) in self.rang.items()}, _eigen=self.eigen), open(tmp, "w", encoding="utf-8"))
             os.replace(tmp, self.cache_pfad)
         except OSError:
             pass
@@ -231,6 +242,7 @@ class Rotation:
         now, w = self.clock(), SPEED_W.get(tiefe, 0.004)
         with self._l:
             kuehl = {m for m, b in self.kuehl.items() if b["bis"] > now}
+            eigen, langsam = dict(self.eigen), {p for p, t in self.langsam.items() if t > now}
             last = {p: [t for t in ts if now - t < ANBIETER_FENSTER_S] for p, ts in self.zuletzt.items()}
             fl = dict(self.inflight)
         out, seen = [], set()
@@ -239,8 +251,19 @@ class Rotation:
             if m in seen or m in kuehl or m in rest or m in vermeiden:
                 continue
             seen.add(m)
+            e = eigen.get(m)
             lat = x.get("lat")
-            score = x["p"] - w * (float(lat) if lat is not None else 20.0) - ANBIETER_STRAFE * (fl.get(x["provider"], 0) + len(last.get(x["provider"], [])))
+            lat = float(lat) if lat is not None else 20.0
+            if e and e["ok"] >= 1:
+                lat = e["lat"]                                                   # own measurement beats the pool's average
+            q = (e["ok"] + 1.0) / (e["n"] + 2.0) if e and e["n"] >= 1 else 0.5   # own success rate (neutral until the first try)
+            score = x["p"] * min(1.0, 0.4 + 1.2 * q) - w * lat - ANBIETER_STRAFE * fl.get(x["provider"], 0) - ANBIETER_ZULETZT * len(last.get(x["provider"], []))
+            if e and e["n"] >= 2 and e["ok"] == 0:
+                score -= 0.6                                                     # tried and never answered usably
+            if x["provider"] in langsam:
+                score -= LANGSAM_STRAFE
+            if tiefe != "tief" and lat > 2 * VERSUCH_S[tiefe]:
+                score -= 0.5                                                     # a routine reflection does not wait for a slow model while fast ones are left
             out.append((score, m, x["provider"]))
         out.sort(key=lambda t: (-t[0], t[1]))
         return [(m, p) for _s, m, p in out]
@@ -256,6 +279,29 @@ class Rotation:
             self.zuletzt.setdefault(prov, []).append(self.clock())
             self.zuletzt[prov] = self.zuletzt[prov][-8:]
             return m, prov
+
+    def limit(self, modell, tiefe, rest):
+        """time limit of one attempt: for a model with a track record 2.5 x its own latency + 3 s (between MIN_LIMIT_S and the depth's maximum), else the depth's default; never more than the budget left"""
+        with self._l:
+            e = self.eigen.get(modell)
+        t = min(VERSUCH_MAX[tiefe], max(MIN_LIMIT_S, 2.5 * e["lat"] + 3.0)) if e and e["ok"] >= 1 else VERSUCH_S[tiefe]
+        return min(t, rest)
+
+    def _merke(self, modell, prov, fehler, lat):
+        """own track record: success -> latency EWMA; timeout / no JSON / server error -> counts as a failure (429 and auth say nothing about the model); a time-out demotes the provider for a while"""
+        if fehler in ("429", "auth"):
+            return
+        with self._l:
+            e = self.eigen.setdefault(modell, {"n": 0.0, "ok": 0.0, "lat": lat})
+            e["n"] += 1
+            if not fehler:
+                e["lat"] = lat if e["ok"] == 0 else 0.6 * e["lat"] + 0.4 * lat
+                e["ok"] += 1
+            if e["n"] > 20:
+                e["n"], e["ok"] = e["n"] / 2, e["ok"] / 2
+            if fehler == "timeout":
+                self.langsam[prov] = self.clock() + LANGSAM_S
+            self._sichern()
 
     # ---- one reflection
     def denke(self, stufe, tiefe, system, prompt, parse, budget_s=None):
@@ -280,7 +326,7 @@ class Rotation:
                         break
                     m, prov = pick
                     tried.add(m)
-                    v = self._versuch(stufe, kl, tiefe, m, prov, system, prompt, parse, min(VERSUCH_S[tiefe], rest))
+                    v = self._versuch(stufe, kl, tiefe, m, prov, system, prompt, parse, self.limit(m, tiefe, rest))
                     versuche.append(v["telemetrie"])
                     if v["erg"] is not None:
                         res.update(erg=v["erg"], modell=m, anbieter=prov, klasse=kl)
@@ -304,7 +350,7 @@ class Rotation:
         self.stat["versuche"] += 1
         fehler, erg = "", None
         try:
-            text = self.llm(modell, system, prompt, timeout)
+            text = self.llm(modell, system, prompt, timeout, max_tokens=MAX_TOKENS.get(tiefe, 900))
             erg = parse(text)
             if erg is None:
                 fehler = "kein_json"
@@ -314,6 +360,7 @@ class Rotation:
             with self._l:
                 self.inflight[prov] = max(0, self.inflight.get(prov, 1) - 1)
         lat = self.clock() - t0
+        self._merke(modell, prov, fehler, lat)
         if fehler:
             self.stat["fehler"][fehler] = self.stat["fehler"].get(fehler, 0) + 1
             self._kuehlen(modell, fehler)
@@ -330,4 +377,5 @@ class Rotation:
     def status(self):
         with self._l:
             return {"kuehl": self.kuehl_n(), "stat": dict(self.stat, fehler=dict(self.stat["fehler"])), "letzte": {k: dict(v) for k, v in self.letzte.items()},
-                    "rangliste_alter_s": {k: int(self.clock() - ts) for k, (ts, _r) in self.rang.items()}}
+                    "rangliste_alter_s": {k: int(self.clock() - ts) for k, (ts, _r) in self.rang.items()},
+                    "eigen": {m: {"n": round(e["n"], 1), "ok": round(e["ok"], 1), "lat_s": round(e["lat"], 1)} for m, e in sorted(self.eigen.items(), key=lambda kv: -kv[1]["n"])[:12]}}

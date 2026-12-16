@@ -18,6 +18,7 @@ class Welt:
     """a pool + models stub with a manual clock: llm() advances the clock by the latency the script says"""
 
     def __init__(self, rangs, verhalten=None, t0=100000.0):
+        self.kw = []
         self.t, self.rangs, self.verhalten, self.calls, self.fetches, self.lernt = [t0], rangs, verhalten or {}, [], [], []
         self.pool_haengt = False
 
@@ -30,11 +31,11 @@ class Welt:
             raise socket.timeout("timed out")
         return self.rangs.get(klasse, [])
 
-    def llm(self, modell, system, prompt, timeout):
-        self.calls.append((modell, timeout))
+    def llm(self, modell, system, prompt, timeout, **kw):
+        self.calls.append((modell, timeout)); self.kw.append(kw)
         v = self.verhalten.get(modell, ("ok", 1.0))
         art, dauer = v if not callable(v) else v()
-        self.t[0] += dauer
+        self.t[0] += min(dauer, timeout)                                                          # a real call is cut at its time limit
         if art == "429":
             raise urllib.error.HTTPError("u", 429, "rate", {}, None)
         if art == "500":
@@ -169,7 +170,7 @@ def test_pool_hangs_the_cached_ranking_carries_on_and_survives_a_restart():
 
 
 def test_provider_spread_demotes_the_provider_another_stage_is_using():
-    w = Welt({"json": rang(("groq", "g1", 0.80, 1.0), ("groq", "g2", 0.79, 1.0), ("nvidia", "n1", 0.74, 1.0))})
+    w = Welt({"json": rang(("groq", "g1", 0.80, 1.0), ("groq", "g2", 0.79, 1.0), ("nvidia", "n1", 0.785, 1.0))})
     r = w.rot()
     first, _ = r.kandidaten("json", "flach")
     assert first[0] == ("g1", "groq")
@@ -187,7 +188,7 @@ def test_provider_spread_demotes_the_provider_another_stage_is_using():
 def test_time_budget_per_tick_is_kept():
     w = Welt({"json": rang(*[("groq", "m%d" % i, 0.9 - i * 0.01, 1.0) for i in range(10)])}, {"m%d" % i: ("timeout", 20.0) for i in range(10)})
     res = w.rot().denke("kopf", "flach", "S", "P", parse)
-    assert res["erg"] is None and res["ms"] <= (R.BUDGET_S["flach"] + R.VERSUCH_S["flach"]) * 1000 and len(res["versuche"]) <= 3, (res["ms"], len(res["versuche"]))
+    assert res["erg"] is None and res["ms"] <= R.BUDGET_S["flach"] * 1000 and 4 <= len(res["versuche"]) <= int(R.BUDGET_S["flach"] / R.MIN_VERSUCH_S), (res["ms"], len(res["versuche"]))
     assert max(t for _m, t in w.calls) <= R.VERSUCH_S["flach"] and all(t <= R.BUDGET_S["flach"] for _m, t in w.calls)
 
 
@@ -222,7 +223,7 @@ def test_three_stages_do_not_pile_onto_the_same_provider_at_the_same_time():
     w = Welt({"json": rang(("groq", "g1", 0.80, 1.0), ("nvidia", "n1", 0.79, 1.0), ("openrouter", "o1", 0.78, 1.0))})
     gleichzeitig, maxi, lock = {}, {}, threading.Lock()
 
-    def llm(modell, system, prompt, timeout):
+    def llm(modell, system, prompt, timeout, **kw):
         with lock:
             gleichzeitig[modell] = gleichzeitig.get(modell, 0) + 1
             maxi[modell] = max(maxi.get(modell, 0), gleichzeitig[modell])
@@ -235,6 +236,62 @@ def test_three_stages_do_not_pile_onto_the_same_provider_at_the_same_time():
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert max(maxi.values()) == 1 and len(maxi) == 3, maxi                                       # each stage got a different model/provider while the others were calling
+
+
+def test_time_limits_are_short_and_at_least_four_attempts_fit_into_a_routine_budget():
+    assert R.BUDGET_S["flach"] >= 4 * R.VERSUCH_S["flach"] and R.BUDGET_S["mittel"] >= 4 * R.VERSUCH_S["mittel"] and R.VERSUCH_S["flach"] <= 15 and R.VERSUCH_S["mittel"] <= 25
+    w = Welt({"json": rang(*[("p%d" % (i % 3), "m%d" % i, 0.9 - i * 0.01, 5.0) for i in range(8)])}, {"m%d" % i: ("timeout", None) for i in range(8)})
+    w.verhalten = {m: ("timeout", R.VERSUCH_S["flach"]) for m in w.verhalten}
+    res = w.rot().denke("kopf", "flach", "S", "P", parse)
+    assert res["erg"] is None and len(res["versuche"]) >= 4, len(res["versuche"])                    # the measured failure was: two attempts of 45 s and the budget was gone
+    assert all(t <= R.VERSUCH_S["flach"] for _m, t in w.calls) and res["ms"] <= (R.BUDGET_S["flach"] + 1) * 1000
+
+
+def test_max_tokens_and_the_answer_size_follow_the_depth():
+    w = Welt({"json": rang(("groq", "a", 0.9, 1.0)), "de": rang(("groq", "a", 0.9, 1.0)), "reason": rang(("groq", "a", 0.9, 1.0))})
+    for tiefe in R.TIEFEN:
+        w.rot().denke("kopf", tiefe, "S", "P", parse)
+    assert [k["max_tokens"] for k in w.kw] == [R.MAX_TOKENS[t] for t in R.TIEFEN] and R.MAX_TOKENS["flach"] < R.MAX_TOKENS["mittel"] < R.MAX_TOKENS["tief"] <= 1800
+    assert R.MAX_TOKENS["flach"] >= 900 and R.MAX_TOKENS["mittel"] >= 1000          # measured live: at 500 reasoning models cut the JSON off (2 of 4 answers), at 900 and more 12 of 12 were whole
+
+
+def test_a_time_out_demotes_the_provider_and_the_measured_latency_sets_order_and_limit():
+    w = Welt({"json": rang(("groq", "g-slow", 0.80, 3.0), ("groq", "g2", 0.79, 3.0), ("nvidia", "n1", 0.70, 3.0))}, {"g-slow": ("timeout", 12.0), "g2": ("ok", 2.0), "n1": ("ok", 4.0)})
+    r = w.rot()
+    first = r.denke("kopf", "flach", "S", "P", parse)
+    assert first["versuche"][0]["modell"] == "g-slow" and first["versuche"][0]["fehler"] == "timeout"
+    assert first["modell"] == "n1", first["versuche"]                                              # after the time-out the next attempt went to ANOTHER provider (groq is demoted), not to the groq sibling
+    w.t[0] += 200
+    again = r.denke("kopf", "flach", "S", "P", parse)
+    assert again["versuche"][0]["modell"] != "g-slow" and again["erg"] is not None, again["versuche"]    # the model that hung is not tried first again (track record), a proven or fresh fast one is
+    assert r.eigen["n1"]["ok"] == 1 and 3.0 < r.eigen["n1"]["lat"] < 5.0 and r.eigen["g-slow"]["ok"] == 0
+    assert 8.0 <= r.limit("n1", "flach", 100.0) <= 14.0 and r.limit("unbekannt", "flach", 100.0) == R.VERSUCH_S["flach"] and r.limit("n1", "flach", 5.0) == 5.0      # learned limit, default for strangers, never more than the budget left
+
+
+def test_success_rate_with_a_model_stays_above_80_percent_when_most_of_the_pool_hangs():
+    import random
+    rnd = random.Random(7)
+    modelle = [("p%d" % (i % 4), "m%02d" % i, 0.9 - i * 0.01, rnd.choice([3.0, 20.0, 50.0])) for i in range(14)]
+    gut = set(rnd.sample([m[1] for m in modelle], 4))                                              # only 4 of 14 answer; the others hang (as measured live: 7 of 9 timed out)
+    w = Welt({k: rang(*modelle) for k in ("json", "de", "reason")}, {m[1]: (("ok", 2.5) if m[1] in gut else ("timeout", R.VERSUCH_S["mittel"])) for m in modelle})
+    r = w.rot()
+    erfolg = 0
+    for i in range(60):
+        w.t[0] += 31.0
+        res = r.denke(("kopf", "aussen-a", "aussen-b")[i % 3], ("flach", "mittel")[i % 2], "S", "P", parse)
+        erfolg += res["erg"] is not None
+    assert erfolg / 60 >= 0.9, erfolg                                                              # the track record and the breakers find the working models and keep them
+    assert w.verhalten and sum(1 for m, _t in w.calls if m in gut) > len(w.calls) / 2             # most calls end up at the models that answer
+
+
+def test_the_track_record_survives_a_restart():
+    d = tempfile.mkdtemp(prefix="okurot-")
+    KEEP.append(d)
+    pfad = os.path.join(d, "rang.json")
+    w = Welt({"json": rang(("groq", "a", 0.9, 3.0), ("nvidia", "b", 0.6, 5.0))}, {"a": ("timeout", 12.0), "b": ("ok", 3.0)})
+    w.rot(cache_pfad=pfad).denke("kopf", "flach", "S", "P", parse)
+    r2 = w.rot(cache_pfad=pfad)
+    assert r2.eigen["b"]["ok"] == 1 and r2.eigen["a"]["ok"] == 0 and r2.eigen["a"]["n"] == 1
 
 
 def main():
