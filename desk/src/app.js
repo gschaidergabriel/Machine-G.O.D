@@ -14,7 +14,7 @@
       tagline: 'Deine KI-Werkbank auf diesem Rechner', t_banner: 'Banner ein-/ausklappen', t_palette: 'Suchen und Befehle (Strg+K)', t_theme: 'Design wechseln (Dunkel/Dämmerung)', t_drawer: 'Seitenfenster (Strg+J)', nav_menu: 'Menü', nav_label: 'Navigation',
       sessions: 'Sitzungen', new_sess: 'Neue Sitzung', search_ph: 'Sitzungen durchsuchen', pin: 'Leiste fixieren', t_pin: 'Leiste fixieren (Strg+B)', t_rename: 'Zum Umbenennen klicken', chat_log: 'Chatverlauf',
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
-      attach_soon: 'Anhänge kommen bald', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
+      attach_soon: 'Datei anhängen (oder Strg+V / hineinziehen)', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
       nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
@@ -41,7 +41,7 @@
       tagline: 'Your AI workbench on this machine', t_banner: 'Expand/collapse banner', t_palette: 'Search and commands (Ctrl+K)', t_theme: 'Switch theme (dark/dusk)', t_drawer: 'Side panel (Ctrl+J)', nav_menu: 'Menu', nav_label: 'Navigation',
       sessions: 'Sessions', new_sess: 'New session', search_ph: 'Search sessions', pin: 'Pin sidebar', t_pin: 'Pin sidebar (Ctrl+B)', t_rename: 'Click to rename', chat_log: 'Conversation',
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
-      attach_soon: 'Attachments are coming soon', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
+      attach_soon: 'Attach file (or Ctrl+V / drag in)', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
       nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
@@ -443,14 +443,14 @@
     var b = $('#bSend');
     b.classList.toggle('stop', run); b.classList.toggle('wait', wait);
     b.title = run ? t('t_stop') : t('t_send'); b.setAttribute('aria-label', run ? t('stop') : t('send'));
-    b.disabled = wait || (!run && !$('#inp').value.trim());
+    b.disabled = wait || (!run && !$('#inp').value.trim() && !(att && att.has()));
     renderStatus(); renderActivity();
   }
   function renderAll(scroll, quiet) { renderList(); renderBar(); renderTranscript(quiet); if (scroll) toBottom(); }
   function refresh() { renderList(); renderBar(); }
   function autosize() {
     var i = $('#inp'); i.style.height = 'auto'; i.style.height = Math.min(216, i.scrollHeight) + 'px';
-    $('#bSend').disabled = !!pendingSend[curId] || (!isRunning(curId) && !i.value.trim());
+    $('#bSend').disabled = !!pendingSend[curId] || (!isRunning(curId) && !i.value.trim() && !(att && att.has()));
   }
 
   function select(id) {
@@ -553,7 +553,13 @@
     var r = runs[curId]; if (!r) return;
     api('/api/chat/cancel', { post: true, body: { job: r.job } }).then(function (d) { if (d.error) toast(d.error); });
   }
-  function onSend() { if (isRunning(curId)) return stopRun(); var i = $('#inp'), tx = i.value; if (!tx.trim()) return; i.value = ''; autosize(); sendText(tx); }
+  function onSend() {
+    if (isRunning(curId)) return stopRun(); var i = $('#inp'), tx = i.value;
+    if (att && att.busy()) { toast(att.busyText()); return; }
+    if (!tx.trim() && !(att && att.has())) return;
+    if (att) tx = att.take(tx);
+    i.value = ''; autosize(); sendText(tx);
+  }
 
   /* ---------- models / auth ---------- */
   function loadModels() {
@@ -1078,7 +1084,7 @@
   $('#bPal').onclick = function () { pal.open(); };
   $('#bTheme').onclick = toggleTheme;
   $('#emblem').onclick = function () { banner_.toggle(); };
-  $('#bAttach').onclick = function () { toast(t('attach_soon')); };
+  var att = window.MGAttach ? window.MGAttach.mount({ inp: $('#inp'), btn: $('#bAttach'), cmpw: $('#cmpw'), before: $('#pill'), toast: toast, onChange: autosize }) : null;  // Strg+V / Drag&Drop / Knopf -> /api/upload
   $('#bSend').onclick = onSend;
   $('#q').oninput = renderList;
   $('#ttl').onclick = function () {
