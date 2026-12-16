@@ -47,3 +47,15 @@ class T_(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_open_mg_chrome_starts_the_separate_app_only_for_http_urls():
+    import mgd_setup
+    got = []
+    assert mgd_setup.open_mg_chrome(None, runner=lambda c, **k: got.append(c))[0] == 200
+    assert got[-1][0].endswith("/bin/mgd-chrome") and len(got[-1]) == 1
+    assert mgd_setup.open_mg_chrome("https://example.org/x", runner=lambda c, **k: got.append(c))[0] == 200 and got[-1][1] == "https://example.org/x"
+    n = len(got)
+    for bad in ("file:///etc/passwd", "javascript:alert(1)", "--user-data-dir=/tmp", "https://a b"):
+        assert mgd_setup.open_mg_chrome(bad, runner=lambda c, **k: got.append(c))[0] == 400
+    assert len(got) == n
