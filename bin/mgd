@@ -26,12 +26,15 @@ cmd_build() {
 
 cmd_up() {
   omni_up
+  browser_up; wachat_up   # mgd down stops them; the host immune does down + up, so up must bring them back (unit-backed, same code as the desktop checkout)
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
   vm_pid >/dev/null && return 0
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
-  local accel=tcg cpu=max
+  local accel=tcg cpu=max i
+  # at boot /dev/kvm gets the user's ACL only at login (seen: VM 15:17, ACL 15:19): wait for it instead of falling back to slow TCG for the whole uptime
+  for i in $(seq 1 "${MGD_KVM_WAIT:-180}"); do { [ ! -e /dev/kvm ] || [ "${MGD_KVM:-auto}" = tcg ] || { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; } && break; sleep 1; done
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
   qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp 2 -m 3072 \
     -nodefaults -no-user-config -display none -monitor none -no-reboot -qmp "unix:$RUN/qmp.sock,server=on,wait=off" \
