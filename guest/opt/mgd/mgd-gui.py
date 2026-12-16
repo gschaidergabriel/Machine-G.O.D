@@ -234,6 +234,21 @@ def gwt_immune_view(path, q=None, post=False):
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
+def immun_view(method, path, body, headers):
+    """the complete immune system (mgd_immun.py): GET /api/immun = the common status (written by the root thread in mgd-immune.py), POST /api/immun/ruf|tick (X-MGD) and
+    /api/immun/doktor (derived token of the host doctor). This process (user mg) only touches files in ~/.machine-god/immun, never the immune DB."""
+    try:
+        import mgd_immun
+        side = mgd_immun.FileSide(mgd_immun.default_cfg(HOME))
+        try:
+            tok = mgd_immun.doktor_token(open(os.path.join(HOME, ".secret", "db.token")).read().strip())
+        except OSError:
+            tok = ""
+        return mgd_immun.http_view(side, method, path, body, dict(headers.items()), tok)
+    except Exception as e:
+        return 500, {"error": type(e).__name__}
+
+
 _okulus = _vorstufe = None
 
 
@@ -623,18 +638,28 @@ def gwt_okulus():
         import mgd_okulus, mgd_gwt_immune as I
         eyes = gwt_eyes()
         key = os.path.join(HOME, ".secret", "omni.key")
-        _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
-                                    retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
-                                    picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+        if os.environ.get("MGD_OKULUS_STUFEN", "1") == "0":      # rollback: the earlier single Okulus (db okulus.db, class reason)
+            _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
+                                        retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
+                                        picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+        else:                                                    # 2026-12-16: THREE pre-stages (head / outdoor A / outdoor B), one shared depth-aware rotation (docs/umzug/okulus-drei-stufen.md)
+            import mgd_okulus_stufen as OS, mgd_okulus_rotation as ROT
+            db_dir = os.path.join(HOME, ".local", "share", "gwt-immune")
+            rot = ROT.Rotation(ROT.fetch_bauen(BASE), ROT.llm_bauen(BASE, key), lerne=ROT.lerne_bauen(BASE), skip=lambda: gwt_roles().banned_models(),
+                               cache_pfad=os.path.join(db_dir, "okulus-rangliste.json")) if os.path.isfile(key) else None
+            _okulus = OS.OkulusStufen(gwt_router(gwt_store()), db_dir, retina=retina(), flags_dir=os.path.join(HOME, ".machine-god", "okulus"), rotation=rot)
     return _okulus
 
 
-def gwt_okulus_loop():
-    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none)"""
+def gwt_okulus_loop(stufe=None, versatz=0):
+    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none). Three-stage mode: one thread per stage (head, outdoor A, outdoor B), staggered by `versatz` seconds;
+    the stages share one rotation (provider spread). The earlier single Okulus (MGD_OKULUS_STUFEN=0) runs as one loop."""
+    time.sleep(versatz)
     while True:
         try:
-            if OMNI["ok"]:
-                gwt_okulus().tick()
+            if OMNI["ok"] or stufe:                              # three-stage mode: the rotation has its own last resort (verdict from the numbers), so the beat does not wait for the pool
+                ok = gwt_okulus()
+                ok.tick(stufe) if stufe else ok.tick()
         except Exception:
             pass
         time.sleep(30)
@@ -1144,6 +1169,8 @@ def catalog():
     try:
         ids = [x["id"] for x in omni_call("GET", "/v1/models")["data"]]
         groups.append({"group": "omnibrain", "note": "omnipool classes and switchyard", "models": [{"id": i, "usable": True} for i in ids if i.startswith("omnipool-")]})
+        cc = [{"id": i, "usable": True} for i in ids if i.startswith("claudecode-")]   # host relay 8880: default free, auto free first, intelligence paid
+        if cc: groups.append({"group": "claudecode", "note": "Claude Code strategies on the host relay; keys stay on the host", "models": cc})
         prov = {}
         for r in omni_call("GET", "/api/modelle", 15):
             prov.setdefault(r["provider"], []).append({"id": "%s/%s" % (r["provider"], r["model"]), "usable": r["status"] == "ok" and not r.get("gone"), "status": r["status"]})
@@ -1233,6 +1260,28 @@ def selftest():
     except OSError as ex:
         out, rc, err = "", 127, str(ex)
     return {"text": out, "rc": rc, "ms": int((time.time() - t0) * 1000), "stderr_tail": err[-300:]}
+
+
+def grf_status():
+    """/api/grf: the GRF self-model's last logged step (numbers and short functional texts only; docs/GRF_SELF_MODEL.md). Read-only."""
+    d = os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf")
+    out = {"state_dir": d, "state": os.path.exists(os.path.join(d, "grf_state.json")), "log_lines": 0, "last": None, "last_sleep": None}
+    try:
+        with open(os.path.join(d, "grf_log.jsonl")) as f:
+            lines = f.read().splitlines()
+        out["log_lines"] = len(lines)
+        for ln in reversed(lines):
+            try:
+                rec = json.loads(ln)
+            except ValueError:   # a line GRF is still appending (or a torn one) must not hide the last good step
+                continue
+            if "parts" in rec and out["last"] is None:
+                out["last"] = rec
+            if "sleep" in rec and out["last_sleep"] is None:
+                out["last_sleep"] = rec
+    except (OSError, ValueError):
+        pass
+    return out
 
 
 def brain_status():
@@ -1551,6 +1600,12 @@ def okulus_log_get(q):
         ok = gwt_okulus()
     except (ImportError, OSError, sqlite3.Error) as e:
         return 200, {"items": [], "last": 0, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    if hasattr(ok, "log"):                                                  # three stages: the verdicts of all of them in time order, each with its stage
+        try:
+            items, last = ok.log(after, limit)
+            return 200, {"items": items, "last": last}
+        except (OSError, sqlite3.Error) as e:
+            return 200, {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     try:
         ok._init()
         c = sqlite3.connect(ok.db_path, timeout=10)
@@ -1710,6 +1765,11 @@ body{font-size:13px;line-height:1.45}
 #panes{container-type:size}
 @media(min-width:801px){.pane#p-mg{inset:auto;left:50%;top:0;transform:translateX(-50%);width:min(100cqw,calc(100cqh*16/9));height:min(100cqh,calc(100cqw*9/16))}}
 #mgt{flex:1;min-height:0;position:relative;overflow:hidden}
+#fcards{position:absolute;right:16px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:20;max-width:300px}
+#fcards .fc{display:flex;gap:10px;align-items:center;background:#171b25;border:1px solid #2a3042;border-radius:10px;padding:6px 8px;cursor:pointer;box-shadow:0 4px 14px #0008}
+#fcards .fc:hover{border-color:#7c8cff}#fcards .fc img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#0c0f16}
+#fcards .fc b{display:block;font:600 13px system-ui,sans-serif;color:#e6e9f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+#fcards .fc span{font:12px system-ui,sans-serif;color:#8b93aa}#fcards .fc i{font-style:normal;color:#8b93aa;padding:0 4px}
 #mgt .xterm{height:100%;padding:8px 6px 6px 14px}
 #mgt .xterm-viewport{background:transparent!important}
 #qs{display:flex;align-items:center;gap:8px;flex:none;padding:9px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0e1014,#0a0b0e);overflow-x:auto;scrollbar-width:none}
@@ -1780,14 +1840,22 @@ body .stream-log{padding:8px 16px 14px}
 .stream-filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.stream-filters .sf{padding:.3em .8em;min-height:28px;font-size:.66rem}.stream-filters .sf[aria-pressed=true]{border-color:var(--red);color:var(--text)}
 #stream-q{margin-left:auto;min-width:160px;padding:6px 10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:12px}
 .stream-none{color:var(--muted);padding:14px 4px}.stream-line[hidden]{display:none!important}
+#time-pill{position:fixed;right:16px;bottom:16px;z-index:100;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.6);font:inherit;display:none}
+#time-pill.on{display:block}
+#time-pill .big{font-size:18px;font-weight:700;color:var(--text);line-height:1.2}
+#time-pill .detail{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4}
+#time-pill .rev{font-size:11px;color:var(--dim);margin-top:2px}
+#time-pill .bar{height:3px;background:var(--line);border-radius:2px;margin-top:6px;overflow:hidden}
+#time-pill .bar>i{display:block;height:100%;background:var(--red);transition:width .2s}
+#time-pill .overrun{font-size:11px;color:#ffb340;margin-top:4px}
+#time-pill .done{font-size:13px;color:var(--ok);margin-top:4px}
 .tab .ub{font-style:normal;margin-left:8px;padding:0 6px;background:var(--mg-hot,#ff2d37);color:#000;font-size:11px;font-weight:700;line-height:17px;letter-spacing:0}
-</style><link rel="stylesheet" href="/assets/animations.css"><link rel="stylesheet" href="/assets/metal.css"><link rel="stylesheet" href="/assets/material.css"><link rel="stylesheet" href="/assets/pixel.css"><link rel="stylesheet" href="/assets/cc-desktop.css"><script defer src="/assets/cc-desktop.js"></script></head><body><div id="hd"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
-<div id="bar"><div class="tab-wrap" role="tablist"><div class="tab tab-underline on" data-t="mg">Console</div><div class="tab tab-underline" data-t="search">OmniSearch</div><div class="tab tab-underline" data-t="omni">Omni Brain</div><div class="tab tab-underline" data-t="roles">Free API</div><div class="tab tab-underline" data-t="stream">Consciousness Stream</div><div class="tab tab-underline" data-t="settings">Settings</div></div>
-<button id="cb" type="button" title="open your own Chrome window">My Chrome</button><button id="sb" title="show or hide the connections panel">Connections</button><button id="re" title="reconnect this tab">Reconnect</button></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="qs" role="toolbar" aria-label="quick start"><span class="ql">Quick start</span><button class="chip" data-q="Analyze this codebase: structure and relationships" type="button"><i>&lt;/&gt;</i>Analyze code <kbd>Alt+1</kbd></button><button class="chip" data-q="Help me isolate a bug: cause before symptoms" type="button"><i>[!]</i>Isolate a bug <kbd>Alt+2</kbd></button><button class="chip" data-q="Review the architecture: from design to proof" type="button"><i>{ }</i>Review architecture <kbd>Alt+3</kbd></button><button class="chip" data-s="/help" type="button"><i>/</i>Commands</button><button class="chip" data-s="/model" type="button"><i>◈</i>Model</button><button class="qx" id="qx" type="button" title="hide quick start" aria-label="hide quick start">hide</button></div><div id="mgt"></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
-<aside id="side"><h5>CONNECTIONS</h5><div class="hint">live state, click to switch</div><div id="cn" class="card-hud"></div><span id="epq" class="card-hud none" title="EPQ">EPQ: …</span>
-<h5>SESSION</h5><button id="mb" title="choose model">model: …</button><button id="au" title="how the FranKenstein terminal gets its model: Omni Brain (no Claude subscription) or the CLI login">auth: …</button>
-<div class="motto">Measure first.<br>Then believe.</div></aside></div>
+</style><script>try{localStorage.removeItem("mgd.session")}catch(e){}</script><link rel="stylesheet" href="/assets/ui4.css"><link rel="stylesheet" href="/assets/media.css"><link rel="stylesheet" href="/assets/studio.css"><link rel="stylesheet" href="/assets/logins.css"><script defer src="/assets/media.js"></script><script defer src="/assets/studio.js"></script><script defer src="/assets/logins.js"></script><script defer src="/assets/dissolve.js"></script><script defer src="/assets/ui4.js"></script></head><body><div id="top"><div id="hd"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="sub">THE MACHINE GOD · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
+<div id="bar"><div class="tab-wrap" role="tablist"><div class="tab on" data-t="mg" data-i="&gt;_">Console</div><div class="tab" data-t="search" data-i="&#8981;">Search</div><div class="tab" data-t="omni" data-i="&#9672;">Omni Brain</div><div class="tab" data-t="roles" data-i="&#8268;">Free API</div><div class="tab" data-t="stream" data-i="&#8779;">Stream</div><div class="tab" data-t="settings" data-i="&#9881;">Settings</div></div>
+<button id="cb" type="button" title="Open the agent's own Chrome window on your desktop">My Chrome</button><button id="sb" title="Connections: ChatGPT, Grok, GitHub, EPQ">Connections</button><button id="re" title="Reconnect the console">Reconnect</button></div></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="tbar" role="toolbar" aria-label="Console tools"><button id="tnew" type="button" title="Start a fresh console session">New</button><button id="mb" title="Choose the model">model: …</button><button id="au" title="How the console gets its model: Omni Brain or the CLI login">auth: …</button><span class="sp"></span><button id="tcmd" type="button" title="Commands, sessions, models, shortcuts (Ctrl+K)">Commands <span class="kbd">Ctrl K</span></button><button id="tmedia" type="button" title="Screenshots, charts and diagrams Machine God produced">Media <span class="bd">0</span></button><button id="tfs" type="button" title="Focus mode: hide the top bar (F11 in the console)">Focus</button></div><div id="mgt"></div><div id="sbar" class="bad"><span class="dot"></span><span id="sst">Connecting…</span><span class="sp"></span><span class="hint"><span class="kbd">Ctrl K</span> commands · <span class="kbd">Alt 1-7</span> tabs · <span class="kbd">F11</span> focus</span></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
+<aside id="side"><h5>Connections</h5><div class="hint">live state, click a switch to turn it on or off</div><div id="cn" class="card-hud"></div><div class="qlinks" id="ql"></div><h5>State</h5><span id="epq" class="card-hud none" title="EPQ">EPQ: …</span>
+<div class="motto">Measure first.<br>Then believe.</div><div id="time-pill" title="Countdown = Machine God's own learned guess of how long this reply takes. It updates live as it works (tool calls, overrun) and gets more accurate over time. It is an estimate, not a deadline."></div></aside></div><div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
 const J=(u,o)=>fetch(u,o).then(r=>r.json());
 const msg=t=>{document.getElementById("msg").textContent=t;setTimeout(()=>{document.getElementById("msg").textContent=""},9000)};
@@ -1950,9 +2018,9 @@ list.appendChild(RC("div","dev-group",label));if(!devs.length)list.appendChild(R
 async function addDevice(){const n=document.getElementById("dev-name"),m=document.getElementById("dev-mod"),tk=document.getElementById("dev-token"),name=n.value.trim();if(!name)return devMsg("name required",true);
 try{const r=await POSTJ("/api/retina/register",{name,modality:m.value});if(r.error)return devMsg(r.error,true);n.value="";devMsg("device added. new devices start blocked");
 tk.textContent="token for "+name+" (copy it now, it is not shown again): "+r.token;tk.style.display="block";loadRetinaDevices()}catch(e){devMsg(e.message,true)}}
-function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",it.kurz||""));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
+function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",(it.stufe?"["+it.stufe+"] ":"")+(it.kurz||"")));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
 async function loadOkulus(){const log=document.getElementById("okulus-log"),st=document.getElementById("okulus-status");if(!log)return;
-try{const s=await J("/api/gwt/okulus");st.textContent=s.line||"(no status yet)"}catch(e){}
+try{const s=await J("/api/gwt/okulus");st.textContent=(s.line||"(no status yet)")+(s.rotation?" | "+s.rotation:"")}catch(e){}
 try{const d=await J("/api/gwt/okulus/log?after="+OKULUS_AFTER+"&limit=100");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
 const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no reflections yet ("+d.error+")"}
 d.items.forEach(it=>log.appendChild(okulusLine(it)));OKULUS_AFTER=d.last||OKULUS_AFTER;while(log.childElementCount>500)log.firstElementChild.remove();if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
@@ -1994,18 +2062,31 @@ const stepDiv=RC("div");stepDiv.appendChild(await renderSteps(status.schritt));p
 panel.appendChild(await renderFragen());panel.appendChild(await renderKapazitaeten())}
 async function poll(){await renderPanel()}
 renderPanel();PHONE_TIMER=setInterval(poll,3000)}
+const FC={seen:{},timer:0,last:""};
+function fcScan(t,term){if(t!="mg")return;clearTimeout(FC.timer);FC.timer=setTimeout(async()=>{
+ const b=term.buffer.active;let x="";for(let i=Math.max(0,b.length-90);i<b.length;i++){const l=b.getLine(i);if(l)x+=(l.isWrapped?"":" ")+l.translateToString(true)}
+ if(x.indexOf("/")<0||x===FC.last)return;FC.last=x;
+ try{const r=await (await fetch("/api/filecards",{method:"POST",headers:{"X-MGD":"1","content-type":"application/json"},body:JSON.stringify({text:x})})).json();(r.cards||[]).forEach(fcAdd)}catch(e){}},1500)}
+function fcAdd(c){if(FC.seen[c.path])return;FC.seen[c.path]=1;let box=document.getElementById("fcards");if(!box){box=document.createElement("div");box.id="fcards";document.getElementById("mgt").appendChild(box)}
+ const d=document.createElement("div");d.className="fc";d.title="Open "+c.path;
+ const im=document.createElement("img");im.alt="";im.src="/api/filecards/thumb?path="+encodeURIComponent(c.path);
+ const w=document.createElement("div");const n=document.createElement("b");n.textContent=c.name;const m=document.createElement("span");m.textContent=c.kind+" - "+Math.max(1,Math.round((c.bytes||0)/1024))+" KB - click to open";w.append(n,m);
+ const x=document.createElement("i");x.textContent="x";x.title="Dismiss";x.onclick=e=>{e.stopPropagation();d.remove()};
+ d.onclick=async()=>{m.textContent="opening...";try{const r=await (await fetch("/api/filecards/open",{method:"POST",headers:{"X-MGD":"1","content-type":"application/json"},body:JSON.stringify({path:c.path})})).json();if(r.ok&&r.url){window.open(r.url,"_blank");m.textContent="opened in viewer"}else m.textContent="could not open: "+(r.reason||"error")}catch(e){m.textContent="could not open"}};
+ d.append(im,w,x);box.appendChild(d);while(box.children.length>4)box.firstChild.remove()}
 function open(t){const old=S[t];if(old&&old.ws&&old.ws.readyState<2)return;
  let term=old&&old.term,fit=old&&old.fit;
  if(term&&term.modes.mouseTrackingMode!="none")term.reset();   // the old process died on its live welcome: drop its dead cards and its mouse mode
- if(!term){term=new Terminal({fontSize:14,cursorBlink:true,theme:{background:"#0b0b0d",foreground:"#ececf0",cursor:"#ef5359"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById(t=="mg"?"mgt":"p-"+t));
+ if(!term){term=new Terminal({fontSize:14,fontFamily:'ui-monospace,"JetBrains Mono","Cascadia Mono","DejaVu Sans Mono",Menlo,Consolas,monospace',scrollback:20000,cursorBlink:true,theme:{background:"#0b0b0d",foreground:"#ececf0",cursor:"#ef5359"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(document.getElementById(t=="mg"?"mgt":"p-"+t));
   term.onData(d=>{const w=S[t].ws;if(w&&w.readyState==1)w.send(d)});term.attachCustomWheelEventHandler(e=>{if(term.buffer.active.type!=="normal")return true;term.scrollLines((e.deltaY<0?-1:1)*(e.deltaMode===0?Math.max(1,Math.round(Math.abs(e.deltaY)/20)):3));return false});   // the chat lives in the scrollback (inline TUI): the wheel always scrolls it, even while the welcome cards have mouse reporting on; fullscreen (alt screen) keeps passing wheel events to the app
   if(t=="mg")barLinks(t,term);}
  const ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?term="+t+(t=="mg"&&localStorage.getItem("mgd.session")?"&session="+encodeURIComponent(localStorage.getItem("mgd.session")):""));ws.binaryType="arraybuffer";
  const send=()=>{fit.fit();if(ws.readyState==1)ws.send(JSON.stringify({resize:[term.cols,term.rows]}))};
  // connection state lives in the GUI chrome: writing it into the terminal lands inside the TUI's frame and shifts its rows
  const disc=on=>{const p=document.getElementById("p-"+t);let b=p.querySelector(".disc");if(on&&!b){b=RC("div","disc","[disconnected] click to reconnect");b.onclick=()=>show(t);p.appendChild(b)}else if(!on&&b)b.remove()};
- ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>term.write(new Uint8Array(e.data));ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
- S[t]={term,fit,ws,send};if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
+ ws.onopen=()=>{disc(false);send()};ws.onmessage=e=>{term.write(new Uint8Array(e.data));fcScan(t,term)};ws.onclose=()=>{if(S[t]&&S[t].ws===ws)disc(true)};
+ S[t]={term,fit,ws,send};{const host=document.getElementById(t=="mg"?"mgt":"p-"+t);let rq=0;if(host&&window.ResizeObserver)new ResizeObserver(()=>{if(rq)return;rq=setTimeout(()=>{rq=0;if(host.clientWidth>40&&host.clientHeight>40&&S[t]&&S[t].ws===ws)send()},60)}).observe(host)}   // refit whenever the pane changes size (tab switch, banner folding): a stale 1-row fit made the console unscrollable
+ if(t=="mg"){MRUN=MD?MD.current:null;if(MD)loadModels()}}
 let STREAM_TIMER=null,STREAM_LAST=0,STREAM_PAUSED=false,STREAM_CAT="",STREAM_Q="",STREAM_COUNTS={},STREAM_SEEN=0,STREAM_UNREAD=0;
 try{STREAM_SEEN=parseInt(localStorage.getItem("mg.stream.seen")||"0",10)||0}catch(e){}
 function setUnread(n){STREAM_UNREAD=n;const t=document.querySelector('.tab[data-t="stream"]');if(!t)return;let b=t.querySelector(".ub");if(!n){if(b)b.remove();return}if(!b){b=document.createElement("i");b.className="ub";b.setAttribute("aria-label","unread thoughts");t.appendChild(b)}b.textContent=n>99?"99+":String(n)}
@@ -2068,6 +2149,62 @@ document.getElementById("vk").onclick=async()=>{const k=document.getElementById(
 vget();setInterval(vget,15000);pollUnread();setInterval(pollUnread,30000);
 document.getElementById("cb").onclick=async()=>{const b=document.getElementById("cb"),u=location.protocol+"//"+location.hostname+":8865/chrome/open";try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-MGD":"1"},body:"{}"});b.title=r.ok?"Chrome window opened":"bridge refused ("+r.status+")"}catch(e){b.title="host bridge unreachable (is Machine God open on the host?)"}};
 document.getElementById("sb").onclick=()=>{document.body.classList.toggle(innerWidth<=900?"so":"ns");setTimeout(()=>S[cur]&&S[cur].send&&S[cur].send(),50)};
+const TP=document.getElementById("time-pill");
+let tpState={active:false,lastObs:null,remain:0,eta:0,tickTimer:null,pollTimer:null,postTimer:null};
+function tpDur(s){if(s<0)s=0;const m=Math.floor(s/60),sec=Math.floor(s%60);return m?`${m} min ${sec} s`:`${sec} s`}
+function tpFormat(s){return `~${tpDur(s)} left`}
+function tpDetail(d){if(!d||!d.basis)return"";const b=d.basis;return`Machine God's own estimate for this reply \u00b7 learned from ${b.n} past turns \u00b7 typical error x${b.typical_factor?b.typical_factor.toFixed(2):"?"}`}
+function tpRev(d){if(!d||d.revisions<=1)return"";return`revised ${d.revisions}x, last: ${d.last_reason||"?"}`}
+function tpBar(elapsed,remain){const tot=elapsed+remain;if(!tot)return 0;return Math.min(100,Math.max(0,(elapsed/tot)*100))}
+function tpRender(d){
+  if(!d){TP.classList.remove("on");TP.innerHTML="";return}
+  if(d.active){
+    TP.classList.add("on");
+    const rem=Math.max(0,d.remaining_s||0);
+    let html=`<div class="big">${tpFormat(rem)}</div><div class="detail">${tpDetail(d)}</div>`;
+    const rev=tpRev(d);
+    if(rev)html+=`<div class="rev">${rev}</div>`;
+    html+=`<div class="bar"><i style="width:${tpBar(d.elapsed_s||0,rem)}%"></i></div>`;
+    if(d.overrun)html+=`<div class="overrun">taking longer than its estimate - new guess ~${tpDur(rem)} left</div>`;
+    TP.innerHTML=html;
+    tpState.remain=rem;tpState.eta=d.eta||0;tpState.lastObs=d;
+  }else if(tpState.doneUntil&&Date.now()<tpState.doneUntil){
+    return;
+  }else if(tpState.lastObs&&tpState.remain>0){
+    const L=d.last||{};
+    const actual=Math.max(0,L.actual_s!=null?L.actual_s:(tpState.lastObs.elapsed_s||0));
+    const pred=L.pred_s!=null?L.pred_s:(tpState.lastObs.pred_s||0);
+    tpState.remain=0;tpState.doneUntil=Date.now()+8000;
+    TP.classList.add("on");
+    TP.innerHTML=`<div class="big">done in ${tpDur(actual)} (estimated ${pred?tpDur(pred):"?"})</div>`;
+    if(tpState.postTimer)clearTimeout(tpState.postTimer);
+    tpState.postTimer=setTimeout(()=>{TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0;tpState.doneUntil=0},8000);
+  }else{
+    TP.classList.remove("on");TP.innerHTML="";tpState.lastObs=null;tpState.remain=0;
+  }
+}
+function tpTick(){
+  if(!tpState.active||tpState.remain<=0)return;
+  tpState.remain=Math.max(0,tpState.remain-1);
+  const big=TP.querySelector(".big");if(big)big.textContent=tpFormat(tpState.remain);
+  const barI=TP.querySelector(".bar i");if(barI)barI.style.width=tpBar((tpState.lastObs?.elapsed_s||0)+1,tpState.remain)+"%";
+  if(tpState.eta&&Date.now()/1000>=tpState.eta&&!tpState.lastObs?.overrun){
+    const ov=TP.querySelector(".overrun");if(!ov){const d=document.createElement("div");d.className="overrun";TP.appendChild(d)}TP.querySelector(".overrun").textContent="taking longer than its estimate - new guess ~"+tpDur(tpState.remain)+" left";
+  }
+}
+async function tpPoll(){
+  if(document.visibilityState!=="visible")return;
+  try{const r=await fetch("/api/time/turn",{headers:{"X-MGD":"1"}});const d=await r.json();tpState.active=d.active||false;tpRender(d)}catch(e){}
+}
+function tpStart(){
+  if(tpState.pollTimer)clearInterval(tpState.pollTimer);
+  if(tpState.tickTimer)clearInterval(tpState.tickTimer);
+  tpState.pollTimer=setInterval(tpPoll,2000);
+  tpState.tickTimer=setInterval(tpTick,1000);
+  tpPoll();
+}
+document.addEventListener("visibilitychange",tpStart);
+tpStart();
 window.addEventListener("resize",()=>S[cur]&&S[cur].send&&S[cur].send());show("mg");
 document.querySelector(".tab-wrap").setAttribute("role","tablist");
 document.querySelectorAll(".tab").forEach((x,i)=>{x.setAttribute("role","tab");x.tabIndex=0;x.setAttribute("aria-label",x.textContent.trim()+" (Alt+"+(i+1)+")");x.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();show(x.dataset.t)}else if(e.key=="ArrowRight"||e.key=="ArrowLeft"){const a=[...document.querySelectorAll(".tab")],j=(a.indexOf(x)+(e.key=="ArrowRight"?1:a.length-1))%a.length;a[j].focus();e.preventDefault()}}});
@@ -2235,7 +2372,38 @@ def chat_get(path, q):
     return (404 if "error" in r else 200), r
 
 
-JSON_POSTS = {"/api/amygdala/appraise": amygdala_appraise, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
+def _files_url():
+    return os.environ.get("MGD_FILES_URL", "http://10.0.2.100:8868")
+
+
+def filecards_post(body):
+    """/api/filecards {text}: one card per file that really exists on the owner's computer (mgd_filecards asks the files bridge)"""
+    import mgd_filecards
+    return 200, {"cards": mgd_filecards.cards(str(body.get("text", ""))[:20000])[:6]}
+
+
+def filecards_open(body):
+    """/api/filecards/open {path}: the bridge answers with the viewer URL (carries the per-start token); the page opens it on the owner's computer"""
+    req = urllib.request.Request(_files_url() + "/file/open", data=json.dumps({"path": str(body.get("path", ""))}).encode(),
+                                 headers={"X-MGD": "1", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return 200, json.load(r)
+    except Exception as e:
+        return 502, {"ok": False, "reason": "files bridge not reachable: %s" % e}
+
+
+def filecards_thumb(path):
+    """/api/filecards/thumb?path=: the bridge's thumbnail (PNG) for one card, or a 404"""
+    req = urllib.request.Request(_files_url() + "/file/thumb?path=" + quote(path, safe=""), headers={"X-MGD": "1"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return 200, r.read(), r.headers.get("Content-Type", "image/png")
+    except Exception:
+        return 404, b"", "image/png"
+
+
+JSON_POSTS = {"/api/amygdala/appraise": amygdala_appraise, "/api/filecards": filecards_post, "/api/filecards/open": filecards_open, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2269,11 +2437,47 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return body
 
+    def media(self, method):
+        """/api/media*: Console media viewer (mgd_media): screenshots, charts, diagrams the model put in the inbox"""
+        import mgd_media
+        n = int(self.headers.get("Content-Length") or 0) if method == "POST" else 0
+        st, hd, body = mgd_media.handle(method, self.path, {}, lambda: self.rfile.read(min(n, 65536)))
+        self.send_response(st)
+        for k, v in hd.items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def image(self, method):
+        """/api/image/*, /api/upload, /api/research: AI image studio + file drops (mgd_image); ChatGPT work goes through the host bridge"""
+        import mgd_image
+        n = int(self.headers.get("Content-Length") or 0) if method == "POST" else 0
+        st, hd, body = mgd_image.handle(method, self.path, self.headers, lambda lim: self.rfile.read(min(n, lim)))
+        if self.path.startswith("/api/logins/setup") and st == 200:      # self-setup after the owner moved his logins: switch the Codex bridge on when codex exists
+            try:
+                r = json.loads(body)
+                if (r.get("codex") or {}).get("codex_cli"):
+                    r["codex_bridge_switch"] = connector_set("chatgpt", True)[1]
+                body = json.dumps(r).encode()
+            except (ValueError, TypeError, KeyError):
+                pass
+        self.send_response(st)
+        for k, v in hd.items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         try:
+            if self.path.startswith("/api/media"):
+                return self.media("GET")
+            if self.path.startswith(("/api/image/", "/api/logins/")):
+                return self.image("GET")
             u = urlparse(self.path)
             if u.path == "/":
-                self.reply(200, __import__("mgd_chromeview").inject(sessions()[0].inject(PAGE)), "text/html; charset=utf-8")
+                self.reply(200, __import__("mgd_tube_ui").inject(__import__("mgd_chromeview").inject(sessions()[0].inject(PAGE))), "text/html; charset=utf-8")
             elif u.path == "/api/search":
                 self.reply(200, omni_search(parse_qs(u.query).get("q", [""])[0]))
             elif u.path == "/health":
@@ -2284,6 +2488,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, config())
             elif u.path == "/api/immune":
                 self.reply(200, immune_status())
+            elif u.path == "/api/immun":
+                self.reply(*immun_view("GET", u.path, {}, self.headers))
             elif u.path == "/api/pool":
                 self.reply(200, pool_view())
             elif u.path == "/api/models":
@@ -2294,6 +2500,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, auth_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
+            elif u.path == "/api/time/turn":
+                try:
+                    import mgd_grf_time as TM
+                    self.reply(200, TM.TimeSense().turn_status(time.time()))
+                except Exception:
+                    self.reply(200, {"active": False})
+            elif u.path == "/api/grf":
+                self.reply(200, grf_status())
             elif u.path == "/api/epq":
                 self.reply(200, epq_status("probe=1" in (u.query or "")))
             elif u.path == "/api/epq/selftest":
@@ -2348,6 +2562,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, profile_get())
             elif u.path in ("/api/chat/poll", "/api/chat/history", "/api/chat/status"):
                 self.reply(*chat_get(u.path, parse_qs(u.query)))
+            elif u.path == "/api/filecards/thumb":
+                c, b, ct = filecards_thumb(parse_qs(u.query).get("path", [""])[0])
+                self.reply(c, b, ct)
             elif u.path == "/api/sessions":
                 self.reply(*sessions()[0].handle(sessions()[1], "GET", u.path, None))
             elif u.path == "/api/retina/devices":
@@ -2397,6 +2614,10 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
+        if self.path.startswith("/api/media"):
+            return self.media("POST")
+        if self.path.startswith(("/api/image/", "/api/upload", "/api/research", "/api/logins/")):
+            return self.image("POST")
         """/api/immune/drill?unit=<unit>: ask the immune daemon (root) to stop one registered unit once, to prove it brings it back."""
         u = urlparse(self.path)
         if u.path.startswith("/omni/"):
@@ -2416,6 +2637,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
+        if u.path.startswith("/api/immun/"):
+            body = self.json_body()
+            return None if body is None else self.reply(*immun_view("POST", u.path, body, self.headers))
         if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily", "/api/gwt/immune/arm"):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
         if u.path in ("/api/omni/respawn", "/api/omni/probe", "/api/omni/rescan"):
@@ -2435,7 +2659,11 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/cdaemon/tick":
             return self.reply(200, {"fired": gwt_cdaemon().tick_all(), "status": gwt_cdaemon().status()})
         if u.path == "/api/gwt/okulus/tick":
-            return self.reply(200, {"result": gwt_okulus().tick()})
+            r = gwt_okulus().tick()
+            if isinstance(r, dict):                          # three stages: "result" stays ONE word (the most active), the per-stage words come along
+                rank = ("gedacht", "ohne_modell", "fehler", "unbrauchbar", "gewoehnt", "zu_frueh", "unveraendert", "druck", "aus", "keine_sicht")
+                return self.reply(200, {"result": min(r.values(), key=lambda w: rank.index(w) if w in rank else 99), "stufen": r})
+            return self.reply(200, {"result": r})
         if u.path == "/api/gwt/vorfilter/lauf":            # a free helper reports a run (agent, review ...): it comes back into every other session once (mgd_rueckgriff.Ledger)
             n = int(self.headers.get("Content-Length") or 0)
             try:
@@ -2547,13 +2775,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    try:
+        import mgd_media
+        threading.Thread(target=lambda: [(mgd_media.watch_workspace(), time.sleep(6)) for _ in iter(int, 1)], daemon=True).start()
+    except Exception as e:
+        print("media watcher off:", e)
     ThreadingHTTPServer.daemon_threads = True
     OMNI["ok"] = omnibrain_probe()  # prime once so the first /health is right; /health itself must stay instant
     threading.Thread(target=omni_refresh, daemon=True).start()
     if os.environ.get("MGD_GWT_IMMUNE", "1") != "0":
         threading.Thread(target=gwt_immune_loop, daemon=True).start()
     if os.environ.get("MGD_OKULUS", "1") != "0":
-        threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+        if os.environ.get("MGD_OKULUS_STUFEN", "1") == "0":
+            threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+        else:
+            for _i, _st in enumerate(("kopf", "aussen-a", "aussen-b")):
+                threading.Thread(target=gwt_okulus_loop, args=(_st, 10 * _i), daemon=True).start()
     if os.environ.get("MGD_CDAEMON", "1") != "0":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":

@@ -42,6 +42,8 @@ KIND_CONCEPT = {
     "cdaemon.workspace": ("workspace", "workspace", 2.0),
     "cdaemon.reflection": ("memory", "memory", 2.0),
     "okulus.urteil": ("evidence", "evidence", 2.0),
+    "okulus.kopf": ("evidence", "evidence", 2.0),
+    "okulus.aussen": ("evidence", "evidence", 2.0),
     "okulus.inhalt": ("context", "context", 2.0),
     "kanal.zustand": ("context", "context", 2.0),
     "kanal.ausfall": ("failure", "recovery", 0.5),

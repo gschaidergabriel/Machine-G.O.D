@@ -1,0 +1,16 @@
+[Unit]
+Description=Machine God: Host-Doktor (smallH repariert MGD von aussen; Schattenmodus bis die Datei ~/mgd/doktor/ARMED existiert, Stopp mit ~/mgd/doktor/AUS)
+After=default.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=1500
+ExecStart=/usr/bin/python3 %h/entityos-mgd/bin/mgd-doktor loop
+Restart=always
+RestartSec=10
+Nice=10
+MemoryMax=250M
+
+[Install]
+WantedBy=default.target

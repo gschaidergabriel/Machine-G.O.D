@@ -8,8 +8,13 @@ Sources, each with the gate the host already has:
                  2026-11-30 rule: no hearing for Okulus on this machine unless Andreas/Gabriel say so), AUDIO_AN is present and HOERSINN_AUS is not.
   Kanaele:       mail monitor, WhatsApp watch and adb phone state as `Z|kanal-<mail|wa|phone>|z=..;neu=..` (docs/umzug/kanaele.md): connected?, counters in buckets, age class; NEVER content
                  (the mail log is only stat()ed, the WhatsApp watch log is read for its numeric fields only, the phone gives the adb state word). Switch: file KANAELE_AUS in the config dir.
-Usage: mgd-okulus-feed register | status | once [--zeige] | daemon.   Never prints a token. `--zeige` prints the lines (Andreas only); without it only channel, key and length."""
+Devices (2026-12-15): EVERY real device is its own Retina device with its own switch (Bildschirm N, Kamera X, Mikrofon X, Browser, Kanal Mail/WhatsApp/Handy, Lernzahlen; the content track
+  adds Inhalt Mail/WhatsApp/Handy in okulus_inhalt.py). A line is pushed ONLY through the device it belongs to (okulus_geraete.geraet_fuer); a blocked device (403) silences exactly its own lines. A device that shows
+  up for the first time is registered and starts BLOCKED. Andreas' choice per device name is kept by bin/mgd-retina-ensure.
+Usage: mgd-okulus-feed register | status | migrate | once [--zeige] | daemon.   Never prints a token. `--zeige` prints the lines (Andreas only); without it only channel, key and length."""
 import hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import okulus_geraete as G
 
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("MGD_FEED_CONF", os.path.join(HOME, ".config", "mgd", "okulus-feed"))
@@ -18,7 +23,7 @@ KAMERAD = os.path.join(VISION, "kamerad")
 BASE = "http://127.0.0.1:%s" % os.environ.get("MGD_GUI_PORT", "8851")
 HEARTBEAT_S, TAKT_S, PUSH_MAX, LINE_MAX, ZAHLEN_ALTER_S, HOER_ALTER_S, EV_MAX = 120.0, 15.0, 1900, 240, 3 * 3600, 90.0, 20
 GEHEIM = re.compile(r"(nvapi-[A-Za-z0-9_\-]{10,}|sk-[A-Za-z0-9_\-]{16,}|gsk_[A-Za-z0-9]{16,}|\b[0-9a-fA-F]{32,}\b|Bearer\s+\S+|(?i:password|passwort|token|secret|api[_-]?key)\s*[=:]\s*\S+)")
-GERAETE = {"sehen": ("host-sehen", "video"), "hoeren": ("host-hoeren", "audio")}
+BACKOFF_S = 30.0                                       # a blocked device (403) is asked again only after this long: no hammering of Andreas' gate
 
 
 def scrub(t):
@@ -37,21 +42,32 @@ def normal(t):
 
 
 # ---- sources -> records (channel, key, text)
+def _schirm_nr(text):
+    m = re.match(r"^Schirm\s*(\d+)", str(text or ""))
+    return int(m.group(1)) if m else None
+
+
 def sehen_records(h, kameras=True):
-    """retina_sicht.hook_sicht() result -> [('S'|'K', key, text)]. Only an 'ok'/'veraltet' state delivers; 'aus'/'pause'/'keine_daten' = nothing leaves."""
+    """retina_sicht.hook_sicht() result -> [('S'|'K', key, text)]. Only an 'ok'/'veraltet' state delivers; 'aus'/'pause'/'keine_daten' = nothing leaves.
+    Screens: schirm-N, live-N and bild-N all carry the screen number N (the line itself starts with 'Schirm N'), so each belongs to exactly one screen device."""
     if not h or h.get("zustand") not in ("ok", "veraltet"):
         return []
     out = []
     for z in h.get("zeilen") or []:
         m = re.match(r"^(Schirm\s*\d+)\s*:\s*(.*)$", str(z))
         out.append(("S", slug(m.group(1)) if m else "schirm", scrub(m.group(2) if m else z)[:LINE_MAX]))
-    if h.get("live"):
-        out.append(("S", "live", scrub("; ".join(h["live"]))[:LINE_MAX]))
+    for i, b in enumerate(h.get("live") or []):
+        n = _schirm_nr(b)
+        out.append(("S", "live-%d" % n if n else "live", scrub(b)[:LINE_MAX]))
     for i, b in enumerate((h.get("bild") or [])[:4]):
-        out.append(("S", "bild%d" % (i + 1), scrub(b)[:LINE_MAX]))
+        n = _schirm_nr(b)
+        out.append(("S", "bild-%d" % n if n else "bild%d" % (i + 1), scrub(b)[:LINE_MAX]))
     for i, k in enumerate((h.get("kameras") or []) if kameras else []):
         m = re.match(r"^Kamera\s+([^:,;()]{1,30})", str(k))
-        out.append(("K", slug(m.group(1)) if m else "kamera%d" % (i + 1), scrub(k)[:LINE_MAX]))
+        key = slug(m.group(1)) if m else "kamera%d" % (i + 1)
+        if m:
+            G.merke_name("K", key, m.group(1))
+        out.append(("K", key, scrub(k)[:LINE_MAX]))
     return [r for r in out if r[2]]
 
 
@@ -68,6 +84,19 @@ def zahlen_records(kam=None, jetzt=None):
         if t:
             out.append(("Z", key, scrub(t)[:LINE_MAX]))
     return out
+
+
+def mikro_ort(ref, kam):
+    """microphone ref (kamera-<IP ending>) -> the place slug of ITS camera, proven from the camera configuration: <vision>/kameras.json (name, ref) + <kamerad>/orte.json (name -> place). '' when it cannot be proven (never guessed).
+    Sent as the extra field `ort=` of the H line; the device key (and with it Andreas' release) stays untouched, the guest ties the ear to its eye by this field."""
+    try:
+        cams = json.load(open(os.path.join(os.path.dirname(os.path.abspath(kam)), "kameras.json"), encoding="utf-8"))
+        cams = cams if isinstance(cams, list) else cams.get("kameras", [])
+        cam = next(c for c in cams if isinstance(c, dict) and c.get("ref") == ref)
+        orte = {str(k).strip().lower(): (v.get("ort") if isinstance(v, dict) else v) for k, v in json.load(open(os.path.join(kam, "orte.json"), encoding="utf-8")).items()}
+        return slug(orte.get(str(cam.get("name")).strip().lower()) or orte.get(str(ref).lower()) or cam.get("ort") or cam.get("name") or "", 40) if cam.get("name") or cam.get("ort") else ""
+    except Exception:                                   # noqa: BLE001  StopIteration (not in the configuration) included
+        return ""
 
 
 def hoeren_records(kam=None, jetzt=None, conf=None):
@@ -92,6 +121,9 @@ def hoeren_records(kam=None, jetzt=None, conf=None):
         kv += ["n30=%d" % len(ev), "aktiv=" + ",".join(slug(a, 20) for a in sorted(q.get("aktuell") or [])), "lernt=%d" % (1 if q.get("lernt") else 0), "tz=" + slug(q.get("tz") or "?", 12)]
         if ev:
             kv.append("ev=" + ",".join("%s@%d" % (slug(e.get("art"), 20), float(e["ts"])) for e in ev))
+        ort = mikro_ort(ref, kam)
+        if ort:
+            kv.append("ort=" + ort)
         out.append(("H", slug(ref), ";".join(kv)))
     return out
 
@@ -256,10 +288,10 @@ class KanalQuelle:
 
 
 def lines_for(records):
-    """records -> {'sehen': [lines], 'hoeren': [lines]} in the feed grammar"""
-    d = {"sehen": [], "hoeren": []}
+    """records -> {Geraet: [lines]} in the feed grammar: every line under the one device it belongs to"""
+    d = {}
     for ch, key, text in records:
-        d["hoeren" if ch == "H" else "sehen"].append("%s|%s|%s" % (ch, key, text))
+        d.setdefault(G.geraet_fuer(ch, key), []).append("%s|%s|%s" % (ch, key, text))
     return d
 
 
@@ -282,45 +314,39 @@ def _req(path, body, timeout=5.0, base=None):
         return json.loads(resp.read().decode())
 
 
-def load_devices(conf=None):
+def vm_geraete():
+    """GET /api/retina/devices -> [device dicts], or None when the VM or its Retina does not answer (then nothing is concluded from it)"""
     try:
-        return json.load(open(os.path.join(conf or CONF, "devices.json"), encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+        with urllib.request.urlopen(urllib.request.Request(BASE + "/api/retina/devices", headers={"X-MGD": "1"}), timeout=4) as r:
+            d = json.loads(r.read().decode())
+    except Exception:                                   # noqa: BLE001
+        return None
+    return None if d.get("error") or not isinstance(d.get("devices"), list) else d["devices"]
 
 
-def save_devices(d, conf=None):
-    conf = conf or CONF
-    os.makedirs(conf, mode=0o700, exist_ok=True)
-    p = os.path.join(conf, "devices.json")
-    fd = os.open(p + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump(d, fh)
-    os.replace(p + ".tmp", p)
-
-
-def register(req=_req, conf=None):
-    """create the push devices once; the token goes to the 0600 file and nowhere else. They stay NOT approved: Andreas approves them in the GUI (Retina devices). -> {kind: id}"""
-    dev = load_devices(conf)
-    for kind, (name, modality) in GERAETE.items():
-        if kind not in dev:
-            r = req("/api/retina/register", {"name": name, "modality": modality})
-            dev[kind] = {"id": r["id"], "token": r["token"]}
-            save_devices(dev, conf)
-    return {k: v["id"] for k, v in dev.items()}
+def vm_ids():
+    devs = vm_geraete()
+    return None if devs is None else {x.get("id") for x in devs}
 
 
 class Feeder:
-    """one beat: read the sources, push what changed (and everything every HEARTBEAT_S). The sources and the transport are injected (tests)."""
+    """one beat: read the sources, push what changed (and everything every HEARTBEAT_S) - each line through ITS OWN device. The sources and the transport are injected (tests).
+    push(device, text): PermissionError = this device is blocked (403); `static` devices are registered (blocked) even before they have a line, so they show up in the Desk."""
 
-    def __init__(self, sources, push, clock=time.time):
-        self.sources, self.push, self.clock = sources, push, clock
-        self.last, self.sent_at, self.denied = {}, {}, {}
+    def __init__(self, sources, push, clock=time.time, static=()):
+        self.sources, self.push, self.clock, self.static = sources, push, clock, tuple(static)
+        self.last, self.sent_at, self.denied, self.sperre_bis = {}, {}, {}, {}
 
     def beat(self):
-        """-> {'sehen': n_lines, 'hoeren': n_lines, 'denied': [...]}; never raises"""
-        res = {"sehen": 0, "hoeren": 0, "denied": []}
+        """-> {'geraete': {device key: n_lines}, 'zeilen': total, 'denied': [device keys]}; never raises"""
+        res = {"geraete": {}, "zeilen": 0, "denied": []}
         try:
+            ens = getattr(self.push, "ensure", None)
+            for dev in self.static if ens else ():
+                try:
+                    ens(dev)
+                except Exception:                       # noqa: BLE001  VM down: the next beat tries again
+                    break
             recs = []
             for src in self.sources:
                 try:
@@ -329,23 +355,30 @@ class Feeder:
                     pass
             per = lines_for(recs)
             now = self.clock()
-            for kind, lines in per.items():
+            for dev, lines in per.items():
+                kind = dev.key
+                if now < self.sperre_bis.get(kind, 0):
+                    res["denied"].append(kind)           # blocked a moment ago: not asked again before the backoff is over
+                    continue
                 fresh = [ln for ln in lines if hashlib.sha1(normal(ln).encode()).hexdigest() != self.last.get(ln.split("|", 2)[0] + "|" + ln.split("|", 2)[1])]
                 if not fresh and not (lines and now - self.sent_at.get(kind, 0) >= HEARTBEAT_S):
                     continue
                 batch = lines if (now - self.sent_at.get(kind, 0) >= HEARTBEAT_S) else fresh
                 try:
                     for c in chunks(batch):
-                        self.push(kind, c)
+                        self.push(dev, c)
                 except PermissionError:
-                    res["denied"].append(kind)           # 403: not approved yet (or revoked): Andreas' gate, never worked around
+                    res["denied"].append(kind)           # 403: not approved yet (or blocked by Andreas): HIS gate, never worked around
+                    self.sperre_bis[kind] = now + BACKOFF_S
                     continue
                 except Exception:                       # noqa: BLE001  VM down / GUI not up: try again next beat
                     continue
+                self.sperre_bis.pop(kind, None)
                 for ln in batch:
                     self.last[ln.split("|", 2)[0] + "|" + ln.split("|", 2)[1]] = hashlib.sha1(normal(ln).encode()).hexdigest()
                 self.sent_at[kind] = now
-                res[kind] = len(batch)
+                res["geraete"][kind] = len(batch)
+                res["zeilen"] += len(batch)
         except Exception:                               # noqa: BLE001
             pass
         return res
@@ -364,48 +397,76 @@ def real_sources():
     return srcs
 
 
-def real_push(conf=None, req=_req):
-    def push(kind, text):
-        d = load_devices(conf).get(kind)
-        if not d:
-            raise RuntimeError("not registered")
+def real_push(conf=None, req=None, owner="feed", vm=None):
+    """the feeder's transport: push(device, text); `.ensure(device)` registers a device (blocked) without pushing. Tokens live in <conf>/geraete-<owner>.json (0600)."""
+    return G.Transport(owner, req or _req, conf or CONF, vm_ids=vm_ids if vm is None else vm)
+
+
+def register(req=None, conf=None):
+    """register the always-present feed devices (Kanal x3, Lernzahlen, Browser) once; they stay NOT approved. -> {device name: id}"""
+    t = real_push(conf, req, vm=False)
+    return {d.name: t.ensure(d)["id"] for d in G.STATIC_FEED}
+
+
+def status(conf=None):
+    conf = conf or CONF
+    vm = vm_geraete()
+    byid = {d.get("id"): d for d in (vm or [])}
+    reg = G.registry_laden(conf, "feed")
+    return {"vm_erreichbar": vm is not None, "geraete": {v.get("name") or k: {"gruppe": G.gruppe_von(v.get("name"), v.get("modality")), "freigegeben": (byid.get(v["id"]) or {}).get("approved") if vm is not None else None}
+                                                        for k, v in sorted(reg.items())},
+            "hoeren_opt_in": os.path.exists(os.path.join(conf, "HOEREN_AN"))}
+
+
+def migrate(conf=None, srcs=None, vm=None, jetzt=None):
+    """ONE-TIME migration (2026-12-15): devices that flow through an APPROVED collective device today (host-sehen / host-hoeren / host-inhalt, approved by Andreas 2026-12-10) inherit 'approved' in wahl.json,
+    where mgd-retina-ensure picks it up when the new device registers. Everything else (not flowing, e.g. Browser without consent) is simply recorded as blocked when it appears.
+    Never overwrites an existing entry. -> {'freigegeben': [...names], 'gesperrt': [...names]} (names only)"""
+    conf = conf or CONF
+    devs = vm_geraete() if vm is None else vm
+    if devs is None:
+        raise RuntimeError("VM retina not reachable: nothing seeded")
+    legacy = {d["name"]: bool(d.get("approved")) for d in devs if d.get("name") in G.LEGACY}
+    recs = []
+    for src in (srcs if srcs is not None else real_sources()):
         try:
-            req("/api/retina/push", {"id": d["id"], "token": d["token"], "text": text})
-        except urllib.error.HTTPError as e:
-            if e.code == 403:
-                raise PermissionError("not approved") from e
-            raise
-    return push
-
-
-def status(req=None, conf=None):
-    dev = load_devices(conf)
-    try:
-        with urllib.request.urlopen(urllib.request.Request(BASE + "/api/retina/devices"), timeout=3) as r:
-            vm = {d["id"]: d for d in json.loads(r.read().decode()).get("devices", [])}
-    except Exception:                                   # noqa: BLE001
-        vm = None
-    return {"vm_erreichbar": vm is not None, "geraete": {k: {"id": v["id"], "freigegeben": (vm or {}).get(v["id"], {}).get("approved") if vm is not None else None} for k, v in dev.items()},
-            "hoeren_opt_in": os.path.exists(os.path.join(conf or CONF, "HOEREN_AN"))}
+            recs += src()
+        except Exception:                               # noqa: BLE001
+            pass
+    flie = list(lines_for(recs)) + [G.kanal_geraet(k) for k in ("mail", "wa", "phone")] + list(G.STATIC_INHALT)
+    seen, uniq = set(), []
+    for d in flie:
+        if d.name not in seen:
+            seen.add(d.name)
+            uniq.append(d)
+    neu, ja, nein = G.migration_seed(G.wahl_laden(conf), uniq, legacy, jetzt or time.time())
+    G.wahl_speichern(conf, neu)
+    return {"freigegeben": ja, "gesperrt": nein}
 
 
 def main(argv):
     cmd = argv[0] if argv else "status"
     if cmd == "register":
-        print(json.dumps({"registriert": register(), "hinweis": "Andreas muss die Geraete in der GUI (Retina-Geraete) freigeben; ohne Freigabe kommt nichts an."}))
+        print(json.dumps({"registriert": sorted(register()), "hinweis": "Andreas gibt jedes Geraet einzeln im Desk (Reiter Geraete) frei; ohne Freigabe kommt nichts an."}))
     elif cmd == "status":
         print(json.dumps(status()))
+    elif cmd == "migrate":
+        print(json.dumps(migrate()))
     elif cmd in ("once", "daemon"):
         zeige = "--zeige" in argv
         shown = []
+        real = real_push()
 
-        def push(kind, text):
-            if zeige:
-                print("[%s]\n%s" % (kind, text))
-            else:
-                shown.append((kind, len(text)))
-            return real_push()(kind, text)
-        f = Feeder(real_sources(), push)
+        class Zeig:
+            ensure = staticmethod(real.ensure)
+
+            def __call__(self, dev, text):
+                if zeige:
+                    print("[%s]\n%s" % (dev.name, text))
+                else:
+                    shown.append((dev.name, len(text)))
+                return real(dev, text)
+        f = Feeder(real_sources(), Zeig(), static=G.STATIC_FEED)
         while True:
             r = f.beat()
             if cmd == "once":

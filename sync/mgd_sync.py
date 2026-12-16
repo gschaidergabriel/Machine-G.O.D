@@ -164,6 +164,9 @@ def filter_settings():
         s, _added = HS.merge(s, json.load(open(HS.OVERLAY)))
     except (ImportError, OSError, ValueError) as e:
         say("WARN hooks overlay not merged: %s" % e)
+    # Machine God claim guard: blocks "done/saved" claims about a file that does not exist (kill switch ~/.mgd/claimguard.off, fails open)
+    # Machine God claim guard: blocks "done/saved" claims about a file that does not exist (kill switch ~/.mgd/claimguard.off, fails open)
+    hooks.setdefault("Stop", []).append({"hooks": [{"type": "command", "command": "python3 /opt/mgd/mgd_claimguard.py", "timeout": 10}]})
     return s, kept, local_lines, not_ported
 
 

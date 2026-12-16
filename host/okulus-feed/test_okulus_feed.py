@@ -7,6 +7,7 @@ GUEST = os.path.join(HERE, "..", "..", "guest", "opt", "mgd")
 sys.path.insert(0, HERE)
 sys.path.insert(0, GUEST)
 import okulus_feed as F
+import okulus_geraete as G
 import mgd_retina as RT
 import mgd_okulus as O
 
@@ -26,7 +27,7 @@ HOOK = {"zustand": "ok", "grund": "", "zeilen": ["Schirm 1: Web, hell; Themen: h
 def test_sehen_records_follow_the_hosts_own_gate():
     r = F.sehen_records(HOOK)
     ch = {(c, k) for c, k, _t in r}
-    assert ("S", "schirm-1") in ch and ("S", "schirm-2") in ch and ("S", "live") in ch and ("K", "tor") in ch and ("K", "112") in ch, ch
+    assert ("S", "schirm-1") in ch and ("S", "schirm-2") in ch and ("S", "live-2") in ch and ("S", "bild-1") in ch and ("K", "tor") in ch and ("K", "112") in ch, ch
     txt = " ".join(t for _c, _k, t in r)
     assert "hunter2" not in txt and "|" not in txt, txt                                      # secrets scrubbed, the field separator cannot appear inside a text
     for z in ("aus", "pause", "keine_daten"):
@@ -73,11 +74,28 @@ def test_hearing_needs_the_opt_in_and_the_audio_switch_and_sends_numbers_only():
     assert F.hoeren_records(kam, now + 200, conf) == []                                        # stale state (> 90 s): silence is not sent as 'quiet'
 
 
+def test_each_microphone_line_carries_the_place_of_its_own_camera_proven_from_the_configuration():
+    kam0, conf, now = _hoer_dir()
+    vis = tmp()                                                                                  # its own <vision>/kamerad layout: never the real or the shared temp directory
+    kam = os.path.join(vis, "kamerad")
+    shutil.copytree(kam0, kam)
+    open(os.path.join(conf, "HOEREN_AN"), "w").close(), open(os.path.join(kam, "AUDIO_AN"), "w").close()
+    json.dump([{"name": "Kamera 216", "ip": "x", "ref": "kamera-216"}, {"name": "Reolink", "ip": "x", "ref": "kamera-54"}], open(os.path.join(vis, "kameras.json"), "w"))
+    json.dump({"Kamera 216": {"ort": "Werkstatt"}, "Reolink": {"ort": "TorFixZuZufahrtReolink"}}, open(os.path.join(kam, "orte.json"), "w"))
+    r = dict((k, t) for _c, k, t in F.hoeren_records(kam, now, conf))
+    assert r["kamera-216"].endswith("ort=werkstatt") and r["kamera-54"].endswith("ort=torfixzuzufahrtreolink"), r         # the DEVICE key stays kamera-<n> (Andreas' release untouched), the place rides along
+    json.dump([{"name": "Kamera 216", "ip": "x", "ref": "kamera-216"}], open(os.path.join(vis, "kameras.json"), "w"))
+    r = dict((k, t) for _c, k, t in F.hoeren_records(kam, now, conf))
+    assert "ort=" not in r["kamera-54"] and "ort=werkstatt" in r["kamera-216"], r                                          # a microphone the configuration does not know: no place, nothing guessed
+    os.unlink(os.path.join(vis, "kameras.json"))
+    assert all("ort=" not in t for _c, _k, t in F.hoeren_records(kam, now, conf))
+
+
 def test_what_the_host_sends_is_read_back_by_the_guest_exactly():
     kam, conf, now = _hoer_dir()
     open(os.path.join(conf, "HOEREN_AN"), "w").close(), open(os.path.join(kam, "AUDIO_AN"), "w").close()
     lines = F.lines_for(F.sehen_records(HOOK) + F.hoeren_records(kam, now, conf))
-    st = O.feed_state([{"age_s": 1, "name": "x", "line": ln} for ln in lines["sehen"] + lines["hoeren"]])
+    st = O.feed_state([{"age_s": 1, "name": "x", "line": ln} for v in lines.values() for ln in v])
     assert st["S"]["schirm-1"].startswith("Web, hell") and "Person nah" in st["K"]["tor"], st
     g = O.gehoer_text(st, now)
     assert g and g["zahlen"]["abw"] == 5.2 and g["zahlen"]["n30"] == 1 and "Knall/Impuls" in g["text"], g
@@ -104,54 +122,99 @@ class Vm:
         raise AssertionError(path)
 
 
-def test_register_stores_the_token_privately_and_nothing_arrives_before_approval():
+def test_register_stores_the_tokens_privately_and_nothing_arrives_before_approval():
     vm, conf = Vm(), tmp()
     ids = F.register(vm.req, conf)
-    assert set(ids) == {"sehen", "hoeren"} and F.register(vm.req, conf) == ids                  # once
-    assert oct(os.stat(os.path.join(conf, "devices.json")).st_mode & 0o777) == "0o600"
-    f = F.Feeder([lambda: F.sehen_records(HOOK)], F.real_push(conf, vm.req))
+    assert set(ids) == {d.name for d in G.STATIC_FEED} and F.register(vm.req, conf) == ids                  # once
+    assert oct(os.stat(os.path.join(conf, "geraete-feed.json")).st_mode & 0o777) == "0o600"
+    assert not any(d["approved"] for d in vm.ret.list_devices()), "a new device starts blocked"
+    now = [1000.0]
+    f = F.Feeder([lambda: F.sehen_records(HOOK)], F.real_push(conf, vm.req, vm=False), clock=lambda: now[0], static=G.STATIC_FEED)
     r = f.beat()
-    assert r["denied"] == ["sehen"] and vm.ret.recent() == [] and not vm.pushes, r             # 403: Andreas' gate is respected, never worked around
-    vm.ret.approve(ids["sehen"])
+    assert set(r["denied"]) == {"schirm-1", "schirm-2", "kamera-tor", "kamera-112"} and vm.ret.recent() == [] and not vm.pushes, r      # 403: Andreas' gate is respected, never worked around
+    names = {d["name"] for d in vm.ret.list_devices()}
+    assert {"Bildschirm 1", "Bildschirm 2", "Kamera Tor", "Kamera 112", "Kanal Mail", "Lernzahlen", "Browser (Chrome-Tabs)"} <= names, names
+    assert not any(d["approved"] for d in vm.ret.list_devices())
+
+
+def test_a_blocked_device_silences_exactly_its_own_lines_and_the_others_go_on():
+    vm, conf = Vm(), tmp()
+    now = [1000.0]
+    f = F.Feeder([lambda: F.sehen_records(HOOK)], F.real_push(conf, vm.req, vm=False), clock=lambda: now[0])
+    f.beat()                                                                                        # registers everything (blocked) and learns nothing
+    by = {d["name"]: d["id"] for d in vm.ret.list_devices()}
+    vm.ret.approve(by["Bildschirm 1"])
+    vm.ret.approve(by["Kamera Tor"])
+    now[0] += F.BACKOFF_S + 1
     r = f.beat()
-    assert r["sehen"] > 0 and any(x["line"].startswith("K|") for x in vm.ret.recent()), r
+    assert set(r["geraete"]) == {"schirm-1", "kamera-tor"} and set(r["denied"]) == {"schirm-2", "kamera-112"}, r
+    got = {x["name"]: x["line"].split("|")[1] for x in vm.ret.recent()}
+    assert got == {"Bildschirm 1": "bild-1", "Kamera Tor": "tor"} or set(got) == {"Bildschirm 1", "Kamera Tor"}, got
+    assert all((x["line"].startswith("K|") and x["name"] == "Kamera Tor") or (x["line"].split("|")[1] in ("schirm-1", "bild-1") and x["name"] == "Bildschirm 1") for x in vm.ret.recent()), "every line sits under ITS device"
+    vm.ret.revoke(by["Bildschirm 1"])                                                              # Andreas blocks screen 1: its lines stop, the camera goes on
+    n0 = len(vm.ret.recent())
+    now[0] += F.HEARTBEAT_S + 1
+    r = f.beat()
+    assert "schirm-1" in r["denied"] and "kamera-tor" in r["geraete"], r
+    assert not any(x["name"] == "Bildschirm 1" for x in vm.ret.recent()) and len(vm.ret.recent()) >= 1 and n0 >= 1
     eyes = O.own_retina(vm.ret)()
-    assert "Kamera tor" in eyes["text"] and "schirm-1" in eyes["text"], eyes
+    assert "Kamera tor" in eyes["text"] and "schirm-1" not in eyes["text"], eyes
+
+
+def test_a_new_device_appears_automatically_and_starts_blocked_and_a_rebuilt_vm_is_registered_again():
+    vm, conf = Vm(), tmp()
+    recs = [[("K", "tor", "leer")]]
+    ids_alive = [None]
+    push = F.real_push(conf, vm.req, vm=lambda: {d["id"] for d in vm.ret.list_devices()})
+    now = [1000.0]
+    f = F.Feeder([lambda: recs[0]], push, clock=lambda: now[0])
+    f.beat()
+    recs[0] = [("K", "tor", "leer"), ("K", "neue-kamera", "Person")]
+    G.merke_name("K", "neue-kamera", "Neue Kamera")
+    f.beat()
+    d = {x["name"]: x for x in vm.ret.list_devices()}
+    assert "Kamera Neue Kamera" in d and d["Kamera Neue Kamera"]["approved"] is False, list(d)
+    vm.ret._devices.clear()                                                                         # the VM was rebuilt: all ids are gone
+    push.letzte_pruefung = -1e18
+    now[0] += F.BACKOFF_S + 1
+    f.beat()
+    d = {x["name"]: x for x in vm.ret.list_devices()}
+    assert {"Kamera Tor", "Kamera Neue Kamera"} <= set(d) and not any(x["approved"] for x in d.values()), "registered again, blocked"
 
 
 def test_feeder_pushes_changes_and_a_heartbeat_not_the_same_thing_every_beat():
     sent, now = [], [1000.0]
     recs = [[("S", "schirm-1", "terminal build"), ("K", "tor", "leer")]]
-    f = F.Feeder([lambda: recs[0]], lambda kind, text: sent.append((kind, text)), clock=lambda: now[0])
+    f = F.Feeder([lambda: recs[0]], lambda dev, text: sent.append((dev.name, text)), clock=lambda: now[0])
     f.beat()
-    assert len(sent) == 1 and sent[0][1].count("\n") == 1                                         # first beat: everything
+    assert sorted(sent) == [("Bildschirm 1", "S|schirm-1|terminal build"), ("Kamera Tor", "K|tor|leer")], sent    # first beat: everything, each line under its device
     now[0] += 15
     f.beat()
-    assert len(sent) == 1                                                                         # unchanged: silence
+    assert len(sent) == 2                                                                         # unchanged: silence
     recs[0] = [("S", "schirm-1", "terminal build"), ("K", "tor", "Person nah, 4 s, Konfidenz 0.8")]
     now[0] += 15
     f.beat()
-    assert len(sent) == 2 and sent[1][1] == "K|tor|Person nah, 4 s, Konfidenz 0.8", sent       # only the changed line
+    assert len(sent) == 3 and sent[2] == ("Kamera Tor", "K|tor|Person nah, 4 s, Konfidenz 0.8"), sent       # only the changed line
     recs[0] = [("S", "schirm-1", "terminal build 12:01:05"), ("K", "tor", "Person nah, 9 s, Konfidenz 0.7")]
     now[0] += 15
     f.beat()
-    assert len(sent) == 2, "clock times, ages and confidences are no change"
+    assert len(sent) == 3, "clock times, ages and confidences are no change"
     now[0] += F.HEARTBEAT_S
     f.beat()
-    assert len(sent) == 3 and sent[2][1].count("\n") == 1, sent                                   # heartbeat: all lines again
+    assert len(sent) == 5, sent                                                                   # heartbeat: all lines again, per device
 
 
 def test_a_broken_source_or_a_down_vm_never_stops_the_beat():
     def boom():
         raise RuntimeError("x")
 
-    def down(kind, text):
+    def down(dev, text):
         raise urllib.error.URLError("refused")
     f = F.Feeder([boom, lambda: [("S", "a", "b")]], down)
-    assert f.beat() == {"sehen": 0, "hoeren": 0, "denied": []}
+    assert f.beat() == {"geraete": {}, "zeilen": 0, "denied": []}
     sent = []
-    f2 = F.Feeder([boom, lambda: [("S", "a", "b")]], lambda k, t: sent.append(t))
-    assert f2.beat()["sehen"] == 1 and sent == ["S|a|b"]
+    f2 = F.Feeder([boom, lambda: [("S", "a", "b")]], lambda d, t: sent.append(t))
+    assert f2.beat()["zeilen"] == 1 and sent == ["S|a|b"]
 
 
 def test_chunks_stay_inside_the_push_limit_and_lines_inside_500():

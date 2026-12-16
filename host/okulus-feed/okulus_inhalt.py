@@ -6,13 +6,14 @@ Reads (READ-ONLY, sends nothing, marks nothing as read, changes/deletes nothing)
   mail  : IMAP (GNOME Online Accounts, like bin/mail-wichtig-telegram.py), INBOX selected read-only, BODY.PEEK (sets no flag), only text parts (attachments: neither content nor file name), first run = baseline (no backlog).
   wa    : the desktop notifications of WhatsApp Web via dbus-monitor (listening only, everything that is not WhatsApp is dropped at once).
   phone : `dumpsys notification` over the running adb server (only messenger/SMS/mail apps leave; nothing when no phone is bound).
-Gates: the Retina device `host-inhalt` needs Andreas' approval in the GUI (until then the sources are not even asked), switch files in the config dir (INHALT_AUS, INHALT_MAIL_AUS, INHALT_WA_AUS, INHALT_PHONE_AUS),
+Gates: ONE Retina device per channel (`Inhalt Mail`, `Inhalt WhatsApp`, `Inhalt Handy`, 2026-12-15; before: one collective `host-inhalt`), each needs Andreas' approval in the GUI (until then THAT channel's source is not even asked), switch files in the config dir (INHALT_AUS, INHALT_MAIL_AUS, INHALT_WA_AUS, INHALT_PHONE_AUS),
 hourly caps per channel. The service is NOT enabled by this file (no systemd entry): `bin/mgd-okulus-inhalt register|status|once [--zeige]|daemon|trocken [n]`.
 `trocken` (dry run) prints ONLY channel, length and classes, never text."""
 import collections, email, email.header, email.utils, hashlib, hmac, html, importlib.util, json, os, re, sqlite3, subprocess, sys, threading, time, urllib.error
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import okulus_feed as F
+import okulus_geraete as G
 
 HOME = os.path.expanduser("~")
 CONF = F.CONF
@@ -20,7 +21,7 @@ GUEST_OPT = F.GUEST_OPT
 PROFILE_DB = os.environ.get("MGD_FEED_PROFILE_DB", os.path.join(HOME, ".local", "share", "profile", "profile.db"))
 MAIL_STATE = os.environ.get("MGD_FEED_INHALT_MAIL_STATE", os.path.join(HOME, ".local", "state", "mgd-inhalt-mail.json"))
 MAIL_SCRIPT = os.environ.get("MGD_FEED_MAIL_SCRIPT", os.path.join(HOME, "bin", "mail-wichtig-telegram.py"))
-DEVICE_NAME, KANAELE = "host-inhalt", ("mail", "wa", "phone")
+KANAELE = ("mail", "wa", "phone")
 TTL_S, TAKT_S, PUSH_MAX, TEXT_MAX, FETCH_BYTES, DEDUP_MAX = 3600.0, 20.0, 1900, 240, 30000, 5000
 CAPS = {"mail": 30, "wa": 60, "phone": 60}                                  # lines per hour and channel (more is dropped and counted)
 FLAG_ALL, FLAG_KANAL = "INHALT_AUS", "INHALT_%s_AUS"
@@ -425,7 +426,7 @@ def phone_abruf(run=None):
 # ---------------------------------------------------------------- the feeder
 class InhaltFeeder:
     def __init__(self, sources, push, conf=None, clock=time.time, caps=None):
-        """sources {kanal: callable -> [record]}; push(text) delivers to the device (PermissionError = not approved)"""
+        """sources {kanal: callable -> [record]}; push(kanal, text) delivers to the channel's OWN device `Inhalt <Kanal>` (PermissionError = that device is not approved / blocked)"""
         self.sources, self.push, self.conf, self.clock = dict(sources), push, conf or CONF, clock
         self.caps = dict(CAPS, **(caps or {}))
         self.salz = Salz(self.conf).wert
@@ -435,21 +436,28 @@ class InhaltFeeder:
         return not os.path.exists(os.path.join(self.conf, FLAG_ALL)) and not os.path.exists(os.path.join(self.conf, FLAG_KANAL % kanal.upper()))
 
     def beat(self):
-        """-> {gesendet, gedrosselt, denied, aus}. Never raises. While the gate is closed (device not approved) or the VM is down, NO source is asked."""
-        res = {"gesendet": 0, "gedrosselt": 0, "denied": False, "aus": False}
+        """-> {gesendet, gedrosselt, denied, denied_kanaele, aus}. Never raises. While a channel's device is blocked (or the VM is down), THAT channel's source is not asked; the other channels go on."""
+        res = {"gesendet": 0, "gedrosselt": 0, "denied": False, "denied_kanaele": [], "aus": False}
         now = self.clock()
         if os.path.exists(os.path.join(self.conf, FLAG_ALL)):
             res["aus"] = True
             return res
-        try:
-            self.push("")                               # probe: the Retina answers 403 for a device Andreas has not approved
-        except PermissionError:
-            res["denied"] = True
-            return res
-        except Exception:                               # noqa: BLE001  VM down / GUI not up: try again next beat
-            return res
+        ens = getattr(self.push, "ensure", None)
+        for kanal in KANAELE if ens else ():             # the three devices exist (blocked) from the first beat, so Andreas finds them in the Desk even before a channel has anything to say
+            try:
+                ens(kanal)
+            except Exception:                           # noqa: BLE001  VM down: next beat
+                break
         for kanal, src in self.sources.items():
             if kanal not in KANAELE or not self.an(kanal):
+                continue
+            try:
+                self.push(kanal, "")                    # probe: the Retina answers 403 for a device Andreas has not approved (or has blocked)
+            except PermissionError:
+                res["denied"] = True
+                res["denied_kanaele"].append(kanal)
+                continue
+            except Exception:                           # noqa: BLE001  VM down / GUI not up: try again next beat
                 continue
             try:
                 recs = src() or []
@@ -478,19 +486,24 @@ class InhaltFeeder:
                     self.ids.popitem(last=False)
                 self.outbox.append((now, kanal, ln))
         self.outbox = [o for o in self.outbox if now - o[0] <= TTL_S]
-        for chunk in F.chunks([o[2] for o in self.outbox], PUSH_MAX):
-            lines = chunk.split("\n")
-            try:
-                self.push(chunk)
-            except PermissionError:
-                res["denied"] = True
-                return res
-            except Exception:                           # noqa: BLE001
-                return res
-            for ln in lines:
-                self.sent[ln.split("|", 2)[1]].append(now)
-            self.outbox = [o for o in self.outbox if o[2] not in lines]
-            res["gesendet"] += len(lines)
+        for kanal in KANAELE:
+            if kanal in res["denied_kanaele"]:
+                continue
+            mine = [o for o in self.outbox if o[1] == kanal]
+            for chunk in F.chunks([o[2] for o in mine], PUSH_MAX):
+                lines = chunk.split("\n")
+                try:
+                    self.push(kanal, chunk)
+                except PermissionError:
+                    res["denied"] = True
+                    res["denied_kanaele"].append(kanal)
+                    break
+                except Exception:                       # noqa: BLE001
+                    break
+                for ln in lines:
+                    self.sent[ln.split("|", 2)[1]].append(now)
+                self.outbox = [o for o in self.outbox if o[2] not in lines]
+                res["gesendet"] += len(lines)
         return res
 
 
@@ -523,64 +536,45 @@ def real_sources(conf=None):
     return {"mail": MailQuelle(real_factory, real_konten), "wa": WaQuelle(autostart=True), "phone": PhoneQuelle(phone_abruf)}
 
 
-def _dev_file(conf):
-    return os.path.join(conf or CONF, "inhalt-device.json")
+class _Push:
+    """push(kanal, text) through the channel's own device; `.ensure(kanal)` registers it (blocked)"""
+    def __init__(self, transport):
+        self.t = transport
+
+    def __call__(self, kanal, text):
+        return self.t(G.inhalt_geraet(kanal), text)
+
+    def ensure(self, kanal):
+        return self.t.ensure(G.inhalt_geraet(kanal))
 
 
-def load_device(conf=None):
-    try:
-        return json.load(open(_dev_file(conf), encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+def real_push(conf=None, req=None, vm=None):
+    return _Push(G.Transport("inhalt", req or F._req, conf or CONF, vm_ids=F.vm_ids if vm is None else vm))
 
 
-def register(req=F._req, conf=None):
-    """create the push device `host-inhalt` once (token into a 0600 file, never printed). NOT approved: Andreas approves it in the GUI (Retina devices); without that nothing arrives. -> id"""
-    d = load_device(conf)
-    if not d.get("id"):
-        r = req("/api/retina/register", {"name": DEVICE_NAME, "modality": "video"})
-        d = {"id": r["id"], "token": r["token"]}
-        conf = conf or CONF
-        os.makedirs(conf, mode=0o700, exist_ok=True)
-        fd = os.open(_dev_file(conf) + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as fh:
-            json.dump(d, fh)
-        os.replace(_dev_file(conf) + ".tmp", _dev_file(conf))
-    return d["id"]
-
-
-def real_push(conf=None, req=F._req):
-    def push(text):
-        d = load_device(conf)
-        if not d.get("id"):
-            raise RuntimeError("not registered")
-        try:
-            req("/api/retina/push", {"id": d["id"], "token": d["token"], "text": text})
-        except urllib.error.HTTPError as e:
-            if e.code == 403:
-                raise PermissionError("not approved") from e
-            raise
-    return push
+def register(req=None, conf=None):
+    """create the three content devices once (tokens into geraete-inhalt.json, 0600, never printed). NOT approved: Andreas approves each channel in the Desk. -> {device name: id}"""
+    p = real_push(conf, req, vm=False)
+    return {G.inhalt_geraet(k).name: p.ensure(k)["id"] for k in KANAELE}
 
 
 def status(conf=None):
-    d = load_device(conf)
-    vm = None
-    try:
-        import urllib.request
-        with urllib.request.urlopen(urllib.request.Request(F.BASE + "/api/retina/devices"), timeout=3) as r:
-            vm = {x["id"]: x for x in json.loads(r.read().decode()).get("devices", [])}
-    except Exception:                                   # noqa: BLE001
-        pass
     c = conf or CONF
-    return {"registriert": bool(d.get("id")), "vm_erreichbar": vm is not None, "freigegeben": (vm or {}).get(d.get("id"), {}).get("approved") if vm is not None and d else None,
+    vm = F.vm_geraete()
+    byid = {x.get("id"): x for x in (vm or [])}
+    reg = G.registry_laden(c, "inhalt")
+    kan = {}
+    for k in KANAELE:
+        e = reg.get(G.inhalt_geraet(k).key)
+        kan[k] = {"registriert": bool(e), "freigegeben": (byid.get(e["id"]) or {}).get("approved") if e and vm is not None else None}
+    return {"vm_erreichbar": vm is not None, "kanaele": kan,
             "schalter": {"global": not os.path.exists(os.path.join(c, FLAG_ALL)), **{k: not os.path.exists(os.path.join(c, FLAG_KANAL % k.upper())) for k in KANAELE}}}
 
 
 def main(argv):
     cmd = argv[0] if argv else "status"
     if cmd == "register":
-        print(json.dumps({"registriert": register(), "hinweis": "Andreas muss das Geraet host-inhalt in der GUI (Retina-Geraete) freigeben; ohne Freigabe kommt nichts an."}))
+        print(json.dumps({"registriert": sorted(register()), "hinweis": "Andreas gibt jeden Kanal (Inhalt Mail/WhatsApp/Handy) einzeln im Desk (Reiter Geraete) frei; ohne Freigabe kommt nichts an."}))
     elif cmd == "status":
         print(json.dumps(status()))
     elif cmd == "trocken":
@@ -592,11 +586,14 @@ def main(argv):
         zeige = "--zeige" in argv
         push = real_push()
 
-        def p(text):
-            if zeige and text:
-                print(text)
-            return push(text)
-        f = InhaltFeeder(real_sources(), p)
+        class Zeig:
+            ensure = staticmethod(push.ensure)
+
+            def __call__(self, kanal, text):
+                if zeige and text:
+                    print(text)
+                return push(kanal, text)
+        f = InhaltFeeder(real_sources(), Zeig())
         while True:
             r = f.beat()
             if cmd == "once":

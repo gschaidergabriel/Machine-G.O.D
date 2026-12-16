@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""pixy-kopf -- Steuerweg fuer den PIXY-Kopf (Machine God). Spricht nur mit dem lokalen Steuer-Socket (0600); kein Netz.
+  pixy-kopf status | schau <links|rechts|oben|unten|mitte|zu <Person>|winkel PAN TILT> [--sekunden N] | folgen | stopp | ruhe
+  pixy-kopf modus <retina-fuehrt|firmware-folgt|privat> | rauschfilter <an|aus|live> | geste <an|aus> | linse <weit|tele|100..150> | firmware
+  pixy-kopf personen | benennen <Person> <Name> [--profil-id N] | profil-suche <Name> | zusammenfuehren <behalte> <weg>
+  pixy-kopf absicht <Text, z. B. "schau zu Andreas"> | suchen | babbeln [--n 60] | motorik <stand|aus|N> | vergleich <Version> [--n 12]
+  pixy-kopf schirm [status|hier N|setze N PAN TILT|loeschen N|schau N]   (Bildschirme als Blickziele; N = Schirm 1..4 der Retina)
+  pixy-kopf lage [status|sitzen|stehen]   (Tischlage; wird selbst erkannt, Befehl nur zum Korrigieren)
+  pixy-kopf blick [status|an|aus]   (Blickwille: der Kopf waehlt selbst, wohin er schaut; Machine Gods Befehle haben 60 s Vorrang)
+  pixy-kopf einlernen [andreas] [--sekunden N] | einlern-stand | kalibrieren | geraete [--freigeben]"""
+import json
+import os
+import socket
+import sys
+
+SOCK = os.environ.get("PIXY_KOPF_STEUER") or "/run/user/%d/pixy-kopf/steuer.sock" % os.getuid()
+HIER = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(HIER))
+
+
+def frage(req, frist=75):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(frist)
+    try:
+        s.connect(SOCK)
+    except OSError:
+        return {"ok": False, "fehler": "pixy-kopf-Dienst laeuft nicht (systemctl --user start pixy-kopf)"}
+    s.sendall((json.dumps(req) + "\n").encode())
+    buf = b""
+    while b"\n" not in buf:
+        d = s.recv(65536)
+        if not d:
+            break
+        buf += d
+    s.close()
+    return json.loads(buf.decode() or "{}")
+
+
+def opt(args, name, default=None, typ=float):
+    if name in args:
+        i = args.index(name)
+        v = typ(args[i + 1])
+        del args[i:i + 2]
+        return v
+    return default
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help", "hilfe"):
+        print(__doc__)
+        return 0
+    c, rest = a[0], a[1:]
+    req = None
+    if c == "status":
+        req = {"cmd": "status"}
+    elif c == "schau":
+        sek = opt(rest, "--sekunden", 40.0)
+        if not rest:
+            print("schau <links|rechts|oben|unten|mitte|zu <Person>|winkel PAN TILT>")
+            return 2
+        if rest[0] == "winkel":
+            req = {"cmd": "schau", "ziel": "winkel", "pan": float(rest[1]), "tilt": float(rest[2]), "sekunden": sek}
+        else:
+            req = {"cmd": "schau", "ziel": " ".join(rest), "sekunden": sek}
+    elif c in ("folgen", "stopp", "ruhe", "firmware"):
+        req = {"cmd": c}
+    elif c == "modus":
+        req = {"cmd": "modus", "modus": rest[0] if rest else ""}
+    elif c in ("rauschfilter", "geste", "linse"):
+        req = {"cmd": c, "wert": rest[0] if rest else ""}
+    elif c == "personen":
+        req = {"cmd": "personen"}
+    elif c == "benennen":
+        pid = opt(rest, "--profil-id", None, int)
+        if not rest:
+            print("benennen <Person> <Name> [--profil-id N]")
+            return 2
+        req = {"cmd": "benennen", "person": rest[0], "name": " ".join(rest[1:]), "profil_id": pid}
+    elif c == "profil-suche":
+        sys.path.insert(0, os.path.dirname(HIER))
+        import befehle
+        for i, n in befehle.profil_suche(" ".join(rest)):
+            print("%s\t%s" % (i, n))
+        return 0
+    elif c == "zusammenfuehren":
+        req = {"cmd": "zusammenfuehren", "behalte": rest[0], "weg": rest[1]}
+    elif c == "einlernen":
+        sek = opt(rest, "--sekunden", 60.0)
+        req = {"cmd": "einlernen", "person": rest[0] if rest else "andreas", "sekunden": sek}
+    elif c == "einlern-stand":
+        req = {"cmd": "einlernen_ende"}
+    elif c == "absicht":
+        req = {"cmd": "absicht", "text": " ".join(rest)}
+    elif c == "suchen":
+        req = {"cmd": "suchen"}
+    elif c == "babbeln":
+        req = {"cmd": "babbeln", "n": int(opt(rest, "--n", 60, int))}
+    elif c == "motorik":
+        req = {"cmd": "motorik", "wert": rest[0] if rest else "stand"}
+    elif c == "vergleich":
+        n = int(opt(rest, "--n", 12, int))
+        req = {"cmd": "vergleich", "version": rest[0] if rest else "1", "n": n}
+    elif c == "lage":
+        req = {"cmd": "lage", "wert": rest[0] if rest else "status"}
+    elif c == "sperre":
+        req = {"cmd": "sperre", "wert": rest[0] if rest else "status"}
+    elif c == "ruhepunkt":
+        req = {"cmd": "ruhepunkt", "wert": rest[0] if rest else "status"}
+        if req["wert"] == "setze" and len(rest) > 2:
+            req["pan"], req["tilt"] = float(rest[1]), float(rest[2])
+    elif c == "schirm":
+        w = rest[0] if rest else "status"
+        req = {"cmd": "schirm", "wert": w}
+        if len(rest) > 1:
+            req["n"] = int(rest[1])
+        if w == "setze" and len(rest) > 3:
+            req["pan"], req["tilt"] = float(rest[2]), float(rest[3])
+        if w == "schau":
+            req["sekunden"] = opt(rest, "--sekunden", 20.0)
+    elif c == "blick":
+        req = {"cmd": "blick", "wert": rest[0] if rest else "status"}
+    elif c == "stimmen":
+        req = {"cmd": "stimmen"}
+    elif c == "kalibrieren":
+        req = {"cmd": "kal"}
+    elif c == "geraete":
+        req = {"cmd": "geraete", "freigeben": "--freigeben" in rest}
+    else:
+        print(__doc__)
+        return 2
+    r = frage(req)
+    print(json.dumps(r, ensure_ascii=False, indent=1, sort_keys=True))
+    return 0 if r.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

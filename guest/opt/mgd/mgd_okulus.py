@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS okulus_organ(organ TEXT PRIMARY KEY, zweck TEXT, letz
 CREATE TABLE IF NOT EXISTS okulus_zustand(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS okulus_vorstufe(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, alt_ausloeser INTEGER, bedeutsam INTEGER, burst INTEGER, ausgelassen INTEGER, kanaele TEXT);
 """
+ROT_DDL = ("CREATE TABLE IF NOT EXISTS okulus_rotation(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, stufe TEXT, tiefe TEXT, grund TEXT, klasse TEXT, modell TEXT, anbieter TEXT, "
+           "versuch INTEGER, fehlerart TEXT, ms INTEGER, ergebnis TEXT);")      # three-stage mode only: one row per model attempt of a reflection (depth, model, provider, error kind, ms)
 ORGANE = {"sehen": "own Retina text (text only)", "hoeren": "what the GWT carries (not its own posts, no Retina copies)", "gehoer": "optional hearing sense (numbers and labels only)",
           "vorstufe": "thalamus: habituation per channel, routine is filtered before any model", "moeglichkeitsraum": "several readings with probability, expectation, refutation",
           "urteil": "relevance, confidence, one sentence", "gedaechtnis": "own tables okulus_*", "lernen": "old readings against new data, Brier, lessons with evidence",
@@ -162,7 +164,7 @@ def zusammenschau_zeile(zs):
     return z[:280]
 
 
-def parse(text, offene_ids):
+def parse(text, offene_ids, lagen=LAGEN):
     """raw answer -> cleaned dict or None: first complete JSON object, broken parts dropped, never guessed"""
     t, dec, i, obj = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S), json.JSONDecoder(), 0, None
     while obj is None:
@@ -179,7 +181,7 @@ def parse(text, offene_ids):
         i += end if end else 1
     u = obj.get("urteil") if isinstance(obj.get("urteil"), dict) else {}
     lage = str(u.get("lage") or "").strip().lower()
-    out = {"urteil": {"relevanz": _num(u.get("relevanz")), "konfidenz": _num(u.get("konfidenz")), "kurz": _s(u.get("kurz"), 220), "lage": lage if lage in LAGEN else "unklar", "warum": _s(u.get("warum"))},
+    out = {"urteil": {"relevanz": _num(u.get("relevanz")), "konfidenz": _num(u.get("konfidenz")), "kurz": _s(u.get("kurz"), 220), "lage": lage if lage in lagen else "unklar", "warum": _s(u.get("warum"))},
            "moeglichkeiten": [], "bewertung": [], "lehre": None}
     for m in (obj.get("moeglichkeiten") or [])[:MAX_MOEGL]:
         if isinstance(m, dict) and _s(m.get("text")):
@@ -318,7 +320,10 @@ def own_retina(retina, clock=time.time):
 
 
 class Okulus:
-    def __init__(self, router, db_path, clock=time.time, retina=None, hearing=None, llm=None, picker=None, flags_dir=None, mem_ok=None):
+    def __init__(self, router, db_path, clock=time.time, retina=None, hearing=None, llm=None, picker=None, flags_dir=None, mem_ok=None, stufe=None, rotation=None):
+        """stufe = one of the three pre-stages (mgd_okulus_stufen.Stufe: own senses per device, own system text, signal kind, switch AUS-<name>); rotation = the shared mgd_okulus_rotation.Rotation.
+        Without stufe this is the earlier single Okulus, unchanged (archive / rollback MGD_OKULUS_STUFEN=0)."""
+        self.stufe, self.rotation, self._bloecke, self._rot_tel = stufe, rotation, [], None
         self.router, self.db_path, self.clock, self.retina, self.hearing = router, db_path, clock, retina, hearing
         self.llm, self.picker, self.flags, self.mem_ok = llm, picker, flags_dir or os.path.dirname(db_path), mem_ok or _mem_ok
         if self.hearing is None:                        # own_retina() carries its hearing reader: one Retina feeds both senses without extra wiring
@@ -342,6 +347,8 @@ class Okulus:
         c = sqlite3.connect(self.db_path, timeout=10)
         try:
             c.executescript(DDL)
+            if self.stufe:
+                c.execute(ROT_DDL)
             if "zusammenschau" not in [r[1] for r in c.execute("PRAGMA table_info(okulus_urteil)")]:
                 c.execute("ALTER TABLE okulus_urteil ADD COLUMN zusammenschau TEXT")    # a db made before the Sehen+Hoeren reflection existed
             for o, zw in ORGANE.items():
@@ -381,6 +388,8 @@ class Okulus:
 
     # ---- thinking
     def _prompt(self, r, neu, offene, lehren, g, v):
+        if self.stufe:
+            return self.stufe.prompt(self, r, neu, offene, lehren, g, v)
         uhr = lambda t: time.strftime("%d.%m. %H:%M", time.localtime(float(t or 0)))
         z = ["<<<DATEN RETINA (Text, jetzt)", (r or {}).get("text") or "(keine Retina-Sicht: pausiert, aus oder keine Daten)", "DATEN>>>",
              "<<<DATEN GEHOER (jetzt)", (g or {}).get("text") or "(kein Gehoer: aus, pausiert oder kein Mikrofon in diesem Gast)", "DATEN>>>"]
@@ -409,6 +418,37 @@ class Okulus:
                 return erg, m, ""
         return None, "", err
 
+    def _denke_stufe(self, prompt, offene_ids, v, neu, offene, jetzt):
+        """three-stage mode: depth from the thalamus numbers -> the shared rotation (all healthy models, neighbour classes, breakers, provider spread, cache) -> last resort a deterministic verdict from the numbers.
+        -> (result, model, error, ohne_modell). Never returns None: Okulus always delivers something."""
+        import mgd_okulus_rotation as ROT
+        st = self.stufe
+        ue = bool(self._x("SELECT 1 FROM okulus_hypothese WHERE status IN ('bestaetigt','widerlegt') AND ausgang_ts>? AND brier>=? LIMIT 1", (self.z("gwt_ts", 0), GWT_UEBERRASCHUNG)))
+        sig = ROT.signale_aus(v, len(neu), len(offene), ue, st.sicht_texte(self._bloecke), st.interaktion(self._bloecke), jetzt)
+        tiefe, grund = ROT.tiefe_bestimmen(sig)
+        res = self.rotation.denke(st.name, tiefe, st.system, prompt, lambda t: parse(t, offene_ids, st.lagen)) if self.rotation else {"erg": None, "versuche": [], "klasse": "", "modell": "", "anbieter": "", "fallback": True}
+        self._rot_tel = {"tiefe": tiefe, "grund": grund, "res": res}
+        if res["erg"] is not None:
+            return res["erg"], res["modell"], "", False
+        return ROT.urteil_ohne_modell(st.gruppe if not st.kopf else "Kopf", sig, (v or {}).get("text", "") if v else "", jetzt), "ohne-modell", "", True
+
+    def _rot_log(self, jetzt, ergebnis):
+        """telemetry: one row per attempt of this reflection (depth, model, provider, error kind, ms) + the final outcome"""
+        t = self._rot_tel
+        if not t:
+            return
+        res = t["res"]
+        rows = [(jetzt, self.stufe.name, t["tiefe"], t["grund"], x.get("klasse"), x.get("modell"), x.get("anbieter"), i + 1, x.get("fehler") or "", x.get("ms"), "fehler" if x.get("fehler") else "ok") for i, x in enumerate(res.get("versuche") or [])]
+        if not rows or res.get("fallback"):
+            rows.append((jetzt, self.stufe.name, t["tiefe"], t["grund"], "", "", "", len(rows) + 1, "", res.get("ms") or 0, ergebnis))
+        c = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            c.executemany("INSERT INTO okulus_rotation(ts,stufe,tiefe,grund,klasse,modell,anbieter,versuch,fehlerart,ms,ergebnis) VALUES(?,?,?,?,?,?,?,?,?,?,?)", rows)
+            c.execute("DELETE FROM okulus_rotation WHERE id < (SELECT MAX(id) FROM okulus_rotation) - 2000")
+            c.commit()
+        finally:
+            c.close()
+
     def _lerne(self, tick_id, jetzt, erg):
         for b in erg["bewertung"]:
             r = self._x("SELECT p FROM okulus_hypothese WHERE id=? AND status='offen'", (b["id"],))
@@ -436,10 +476,10 @@ class Okulus:
             return "ueberraschung"
         return "herzschlag" if jetzt - seit >= GWT_HERZSCHLAG_S else None
 
-    def _weitergabe(self, jetzt, uid, erg, modell):
+    def _weitergabe(self, jetzt, uid, erg, modell, ohne_modell=False):
         u, n_ent = erg["urteil"], self.bilanz()[0]
         top = max(erg["moeglichkeiten"], key=lambda m: m["p"], default=None)
-        text = "Okulus %s, verarbeitet (%s), Relevanz %.1f, Konfidenz %.1f%s: %s" % (time.strftime("%H:%M", time.localtime(jetzt)), (modell or "?").split("/")[-1][:24], u["relevanz"], u["konfidenz"],
+        text = "%s %s, verarbeitet (%s), Relevanz %.1f, Konfidenz %.1f%s: %s" % (self.stufe.praefix if self.stufe else "Okulus", time.strftime("%H:%M", time.localtime(jetzt)), (modell or "?").split("/")[-1][:24], u["relevanz"], u["konfidenz"],
                                                                                     ", Lernphase %d/%d" % (n_ent, LERNPHASE_N) if n_ent < LERNPHASE_N else "", u["kurz"])
         if top:
             text += " | wahrscheinlichste Deutung (%.0f%%): %s" % (top["p"] * 100, top["text"])
@@ -449,9 +489,9 @@ class Okulus:
         self.zset("line_ts", jetzt)
         an = 0
         h = hashlib.sha1(normal(u["kurz"]).encode()).hexdigest()[:12]
-        if n_ent < LERNPHASE_N or (u["relevanz"] >= RELEVANZ_GWT and u["konfidenz"] >= KONFIDENZ_GWT and h != self.z("gwt_kurz_hash") and jetzt - self.z("gwt_ts", 0) >= GWT_MIN_S
-                                   and self._gwt_grund(jetzt, u["kurz"], top["text"] if top else "", u["lage"])):
-            res = self.router.post("okulus", "okulus.urteil", "lage", text, 0.5 + 0.5 * u["relevanz"], u["kurz"])
+        if not ohne_modell and (n_ent < LERNPHASE_N or (u["relevanz"] >= RELEVANZ_GWT and u["konfidenz"] >= KONFIDENZ_GWT and h != self.z("gwt_kurz_hash") and jetzt - self.z("gwt_ts", 0) >= GWT_MIN_S
+                                   and self._gwt_grund(jetzt, u["kurz"], top["text"] if top else "", u["lage"]))):
+            res = self.router.post("okulus", self.stufe.kind if self.stufe else "okulus.urteil", self.stufe.signal_key if self.stufe else "lage", text, 0.5 + 0.5 * u["relevanz"], u["kurz"])
             if res.get("accepted"):
                 an = 1
                 for k, v in (("gwt_inhalt", u["kurz"] + " " + (top["text"] if top else "")), ("gwt_lage", u["lage"]), ("gwt_kurz_hash", h), ("gwt_ts", jetzt)):
@@ -480,29 +520,32 @@ class Okulus:
 
     def _tick(self):
         jetzt = self.clock()
-        if os.path.exists(os.path.join(self.flags, "AUS")):
+        if os.path.exists(os.path.join(self.flags, "AUS")) or (self.stufe and os.path.exists(os.path.join(self.flags, "AUS-" + self.stufe.name))):
             return "aus"
         self._init()
         if not self.mem_ok():
             self._organ("koerper", "druck", "MemAvailable low")
             return "druck"
-        r = self.retina() if self.retina else None
+        if self.stufe:                                  # three-stage mode: the senses of THIS stage in one snapshot, per device (seeing and hearing of one device stay together)
+            r, g, self._bloecke = self.stufe.sinne(jetzt)
+        else:
+            r = self.retina() if self.retina else None
+            g = self.hearing() if self.hearing else None
         if r:
             r = {"text": scrub(r.get("text"))[:RETINA_MAX], "hash": r.get("hash") or hashlib.sha1(normal(r.get("text")).encode()).hexdigest()[:12], "kamera": scrub(r.get("kamera"))[:RETINA_MAX]}
-        g = self.hearing() if self.hearing else None
         if g:
             g = dict(g, text=scrub(g.get("text")))
             if not g.get("hash"):
                 g["hash"] = hashlib.sha1(normal(g["text"]).encode()).hexdigest()[:12]
         seit = self.z("gwt_seit")
-        neu, nxt = self._gwt_ears(seit, jetzt)
+        neu, nxt = self._gwt_ears(seit, jetzt) if (not self.stufe or self.stufe.gwt_ohren) else ([], seit or 0)
         self._organ("sehen", "ok" if r else "blind", "" if r else "paused/off/no data")
         self._organ("hoeren", "ok", "%d new" % len(neu))
         self._organ("gehoer", "ok" if g else "taub", "active" if g else "off/no microphone")
         if not r and not neu and not g:
             return "keine_sicht"
         self._count("n_gesehen")
-        vz, v = schritt(self.z("vorstufe"), r, g, jetzt)
+        vz, v = self.stufe.schritt(self.z("vorstufe"), self._bloecke, jetzt) if self.stufe else schritt(self.z("vorstufe"), r, g, jetzt)
         self.zset("vorstufe", vz)
         gate = os.path.exists(os.path.join(self.flags, "VORSTUFE_GATE_AN")) and not os.path.exists(os.path.join(self.flags, "VORSTUFE_AUS"))
         self._organ("vorstufe", "ok" if v else "aus", ("bedeutsam" if v["bedeutsam"] else "gewoehnt") + (" (gate on)" if gate else " (measure only)") if v else "no numbers")
@@ -528,12 +571,15 @@ class Okulus:
         if v:
             self._x("INSERT INTO okulus_vorstufe(ts,alt_ausloeser,bedeutsam,burst,ausgelassen,kanaele) VALUES(?,?,?,?,?,?)", (jetzt, int(geaendert), int(v["bedeutsam"]), int(v["burst"]), 0, json.dumps(v["kanaele"])))
         t0 = time.time()
-        erg, modell, err = self._denke(self._prompt(r, neu, offene, lehren, g, v), {o[0] for o in offene})
+        if self.stufe:
+            erg, modell, err, ohne = self._denke_stufe(self._prompt(r, neu, offene, lehren, g, v), {o[0] for o in offene}, v, neu, offene, jetzt)
+        else:
+            (erg, modell, err), ohne = self._denke(self._prompt(r, neu, offene, lehren, g, v), {o[0] for o in offene}), False
         if erg is None:
             self.zset("fehler_n", fehler_n + 1)
             self._organ("moeglichkeitsraum", "fehler" if err else "unbrauchbar", err or "no valid JSON answer")
             return "fehler" if err else "unbrauchbar"
-        self.zset("fehler_n", 0)
+        self.zset("fehler_n", min(fehler_n + 1, 1) if ohne else 0)       # without a model: keep the 4-minute pace, do not hammer the pool; the next beat tries the rotation again
         self._count("n_gedacht")
         tick_id = self._x("INSERT INTO okulus_beobachtung(ts,retina_hash,retina_text,gwt_n,gwt_bis,gehoer_text) VALUES(?,?,?,?,?,?)", (jetzt, (r or {}).get("hash"), (r or {}).get("text"), len(neu), nxt, (g or {}).get("text")), one=True)
         if g:
@@ -548,16 +594,22 @@ class Okulus:
             self._x("UPDATE okulus_lehre SET genutzt=genutzt+1 WHERE aussage IN (%s)" % ",".join("?" * len(lehren)), lehren)
         self.zset("gwt_seit", nxt)
         self.zset("retina_hash", (r or {}).get("hash"))
-        self._weitergabe(jetzt, uid, erg, modell)
+        self._weitergabe(jetzt, uid, erg, modell, ohne)
+        if self.stufe:
+            self._rot_log(jetzt, "ohne_modell" if ohne else "ok")
         for o, d in (("moeglichkeitsraum", "%d readings" % len(erg["moeglichkeiten"])), ("urteil", u["kurz"][:60]), ("lernen", "%d decided" % self.bilanz()[0]), ("gedaechtnis", "tick %d" % tick_id), ("weitergabe", "ok")):
             self._organ(o, "ok", d)
-        return "gedacht"
+        return "ohne_modell" if ohne else "gedacht"
 
     def status(self):
         self._init()
         n, k, b = self.bilanz()
         gesehen, gewoehnt = self.z("n_gesehen", 0), self.z("n_gewoehnt", 0)
-        return {"bilanz": {"n": n, "bestaetigt": k, "brier": b}, "line": self.latest_line(), "line_age_s": round(self.clock() - self.z("line_ts", self.clock()), 1) if self.z("line") else None,
+        rot = {}
+        if self.stufe:
+            r = self._x("SELECT ts,tiefe,grund,klasse,modell,anbieter,versuch,fehlerart,ms,ergebnis FROM okulus_rotation ORDER BY id DESC LIMIT 1")
+            rot = {"stufe": self.stufe.name, "letzte": dict(zip(("ts", "tiefe", "grund", "klasse", "modell", "anbieter", "versuch", "fehlerart", "ms", "ergebnis"), r[0]))} if r else {"stufe": self.stufe.name}
+        return {"stufe": getattr(self.stufe, "name", None), "rotation": rot, "bilanz": {"n": n, "bestaetigt": k, "brier": b}, "line": self.latest_line(), "line_age_s": round(self.clock() - self.z("line_ts", self.clock()), 1) if self.z("line") else None,
                 "entlastung": {"gesehen": gesehen, "gedacht": self.z("n_gedacht", 0), "gewoehnt": gewoehnt, "share": round(gewoehnt / gesehen, 3) if gesehen else 0.0},
                 "organs": {o: {"status": s, "detail": d, "letzter_lauf": t} for o, s, d, t in self._x("SELECT organ,status,detail,letzter_lauf FROM okulus_organ")}}
 
