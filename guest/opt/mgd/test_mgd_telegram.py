@@ -651,3 +651,141 @@ def test_telegram_nachrichten_cli_options_still_work(tmp_path):
     assert data[0]["text"] == "Hallo CLI" and data[0]["beantwortet"] is False
     out = subprocess.run([_sys.executable, os.path.expanduser("~/bin/telegram-nachrichten"), "--neu", "--marke", "t"], capture_output=True, text=True, env=env)
     assert "Marke" in out.stdout
+
+
+# ---- image stage: OCR + free vision model before the model is asked ----
+def make_img(tmp_path, ocr, describe, caption="stimmen diese Werte?", polls=("Ja, stimmen.",)):
+    files = Files()
+    b, tg, chat, _ = make3(tmp_path, [[tgmsg(9, None, photo=[{"file_id": "s", "file_size": 5}], caption=caption)]], files=files,
+                           polls=list(polls), ocr=ocr, describe=describe)
+    return b, tg, chat
+
+
+def boom(why):
+    def f(path):
+        raise RuntimeError(why)
+    return f
+
+
+def test_image_ocr_and_vision_both_in_prompt(tmp_path):
+    b, tg, chat = make_img(tmp_path, lambda p: "Netz 230 V\nAkku 71 %", lambda p: "Foto eines Displays: Netz 230 V, Akku 71 %")
+    b.step()
+    prompt = chat.sends[0]["text"]
+    assert "Andreas hat ein Bild geschickt" in prompt and "stimmen diese Werte?" in prompt
+    assert "OCR: Netz 230 V\nAkku 71 %" in prompt and "Bildbeschreibung: Foto eines Displays" in prompt
+    assert "Datei auf dem Host:" in prompt and "eingang" in prompt and "sag nicht, du könntest das Bild nicht sehen" in prompt
+    assert tg.sent(7)[-1] == "Ja, stimmen."
+    assert verlauf(tmp_path)[0]["bildtext"].startswith("Foto eines Displays")
+
+
+def test_image_vision_down_ocr_still_used(tmp_path):
+    b, tg, chat = make_img(tmp_path, lambda p: "Akku 71 %", boom("Bildmodell: HTTP 429 (3 Wege)"))
+    b.step()
+    prompt = chat.sends[0]["text"]
+    assert "OCR: Akku 71 %" in prompt and "nicht verfügbar" in prompt and "HTTP 429" in prompt
+
+
+def test_image_ocr_down_vision_still_used(tmp_path):
+    b, tg, chat = make_img(tmp_path, boom("OCR: Zeitüberschreitung (60 s)"), lambda p: "Zahl 42")
+    b.step()
+    prompt = chat.sends[0]["text"]
+    assert "Bildbeschreibung: Zahl 42" in prompt and "OCR: (nichts erkannt)" in prompt
+
+
+def test_image_both_down_honest_message_and_no_model_call(tmp_path):
+    b, tg, chat = make_img(tmp_path, boom("OCR: Zeitüberschreitung (60 s)"), boom("Bildmodell: Zeitlimit (2 Wege)"))
+    b.step()
+    assert chat.sends == []
+    answer = tg.sent(7)[-1]
+    assert "nicht lesen" in answer and "OCR" in answer and "Bildmodell" in answer and "eingang" in answer and "schreib mir kurz" in answer
+
+
+def test_image_stage_skipped_for_voice_and_plain_documents(tmp_path):
+    calls = []
+    b, tg, chat, files = make3(tmp_path, [[tgmsg(9, None, document={"file_id": "d", "file_size": 5, "file_name": "a.pdf", "mime_type": "application/pdf"})]],
+                               files=Files(path="documents/a.pdf"), ocr=lambda p: calls.append(p) or "x", describe=lambda p: calls.append(p) or "y")
+    b.step()
+    assert calls == [] and "HOST" in chat.sends[0]["text"]
+
+
+def test_image_document_gets_image_stage(tmp_path):
+    b, tg, chat, files = make3(tmp_path, [[tgmsg(9, None, document={"file_id": "d", "file_size": 5, "file_name": "s.png", "mime_type": "image/png"}, caption="lies")]],
+                               files=Files(path="documents/s.png"), ocr=lambda p: "TEXT", describe=lambda p: "BESCHR")
+    b.step()
+    assert "OCR: TEXT" in chat.sends[0]["text"]
+
+
+def test_describe_image_falls_through_ways_within_one_limit(tmp_path, monkeypatch):
+    from urllib.error import HTTPError
+    import io as _io
+    img = tmp_path / "a.jpg"
+    img.write_bytes(b"\xff\xd8\xff" + b"0" * 50)
+    seen, clock_ = [], [0.0]
+
+    class Resp:
+        def __init__(self, text): self.text = text
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, *a): return json.dumps({"choices": [{"message": {"content": self.text}}]}).encode()
+
+    def fake(request, timeout):
+        seen.append((request.full_url, json.loads(request.data)["model"], request.get_header("Authorization"), timeout))
+        if len(seen) == 1:
+            raise HTTPError(request.full_url, 429, "x", {}, _io.BytesIO(b""))
+        return Resp("Wert 42,5 kW")
+    monkeypatch.setattr(mgd_telegram, "urlopen", fake)
+    ways = lambda: iter([("http://omni", "nvidia/vl", "K1"), ("https://openrouter.ai/x", "nvidia/vl:free", "K2")])
+    assert mgd_telegram.describe_image(img, ways=ways, now=lambda: clock_[0]) == "Wert 42,5 kW"
+    assert seen[1][1].endswith(":free") and seen[0][3] <= 60
+    # paid-model guard: every OpenRouter way uses a ':free' model
+    monkeypatch.setattr(mgd_telegram, "_env_keys", lambda *p: ["OR"] if p == ("OPENROUTER",) else [])
+    monkeypatch.setattr(mgd_telegram, "OMNIPOOL_KEY", tmp_path / "nokey")
+    assert [w[1] for w in mgd_telegram.vl_ways()] == ["nvidia/nemotron-3.5-super-vl:free"]
+
+
+def test_describe_image_error_text_has_no_key_or_url(tmp_path, monkeypatch):
+    img = tmp_path / "a.jpg"
+    img.write_bytes(b"\xff\xd8\xff")
+    from urllib.error import URLError
+    monkeypatch.setattr(mgd_telegram, "urlopen", lambda r, timeout: (_ for _ in ()).throw(URLError("http://127.0.0.1:8799 SECRETKEY")))
+    try:
+        mgd_telegram.describe_image(img, ways=lambda: iter([("http://omni", "m", "SECRETKEY")]))
+    except RuntimeError as e:
+        assert "SECRETKEY" not in str(e) and "8799" not in str(e) and "URLError" in str(e)
+    else:
+        raise AssertionError("expected failure")
+
+
+def test_describe_image_time_limit(tmp_path):
+    img = tmp_path / "a.jpg"
+    img.write_bytes(b"\xff\xd8\xff")
+    t = iter([0.0, 100.0, 100.0])
+    try:
+        mgd_telegram.describe_image(img, ways=lambda: iter([("u", "m", "k")]), now=lambda: next(t))
+    except RuntimeError as e:
+        assert "Zeitlimit" in str(e)
+    else:
+        raise AssertionError("no limit")
+
+
+def test_ocr_image_uses_tesseract_niced_with_limit(monkeypatch):
+    class R:
+        returncode, stdout, stderr = 0, "Zeile 1\n\n  \nZeile 2  \n", ""
+    seen = {}
+
+    def run(cmd, **kw):
+        seen["cmd"], seen["kw"] = cmd, kw
+        return R()
+    monkeypatch.setattr(mgd_telegram.subprocess, "run", run)
+    assert mgd_telegram.ocr_image("/x.jpg") == "Zeile 1\nZeile 2"
+    assert seen["cmd"][:3] == ["nice", "-n", "10"] and "deu+eng" in seen["cmd"] and seen["kw"]["timeout"] == 60
+
+    def slow(cmd, **kw):
+        raise mgd_telegram.subprocess.TimeoutExpired(cmd, 60)
+    monkeypatch.setattr(mgd_telegram.subprocess, "run", slow)
+    try:
+        mgd_telegram.ocr_image("/x.jpg")
+    except RuntimeError as e:
+        assert "Zeitüberschreitung" in str(e)
+    else:
+        raise AssertionError

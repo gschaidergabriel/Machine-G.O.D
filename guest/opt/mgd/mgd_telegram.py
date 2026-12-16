@@ -11,8 +11,11 @@ TELEGRAM_BOT_TOKEN= line in $MGD_TG_TOKEN_FILE (default ~/.config/frank_vault/te
 import hashlib
 import json
 import os
+import base64
+import io
 import re
 import secrets
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -71,6 +74,17 @@ STT_MODEL = "small"                      # faster-whisper model in the host's HF
 KAMERAD_FEEDBACK = Path("~/.local/share/kamerad/andreas_rueckmeldungen.jsonl")
 KAMERAD_DB = Path("~/vision/kamerad/protokoll.db")
 AN_ANDREAS_IDS = Path("~/.local/state/an-andreas/tg-ids.jsonl")    # an-andreas logs id+text of every message it sends with this bot
+
+# image -> text stage (photos and image documents): local OCR, then a FREE vision model; the text goes into the prompt
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff")
+OCR_TIMEOUT, VL_TIMEOUT, OCR_CHARS, VL_CHARS = 60, 90, 3000, 4000
+VL_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"                  # omnipool route and NVIDIA's free access
+VL_MODEL_OPENROUTER = "nvidia/nemotron-3.5-super-vl:free"            # OpenRouter: ONLY ':free' models, never a paid one
+OMNIPOOL_URL = "http://127.0.0.1:8799/v1/chat/completions"
+OMNIPOOL_KEY = Path("~/.config/omnipool/keys/machine_god.key")
+KEYS_ENV = Path("~/.last-resort/keys.env")
+VL_QUESTION = ("Beschreibe dieses Bild. Gib ALLE sichtbaren Zahlen, Texte, Beschriftungen, Einheiten und Tabellenwerte WÖRTLICH wieder, "
+               "genau so geschrieben wie im Bild (Zeilen und Spalten beibehalten). Nichts raten oder ergänzen; Unleserliches als [unleserlich] markieren.")
 
 
 def now_local():
@@ -250,6 +264,100 @@ def bot_photo(token):
     return photo
 
 
+def is_image(kind, obj, path):
+    return kind == "foto" or (kind == "dokument" and (str(obj.get("mime_type") or "").startswith("image/") or Path(path).suffix.lower() in IMAGE_EXT))
+
+
+def ocr_image(path, timeout=OCR_TIMEOUT):
+    """local OCR (tesseract deu+eng, niced) -> text; raises RuntimeError with a short reason"""
+    binary = "/usr/bin/tesseract" if os.access("/usr/bin/tesseract", os.X_OK) else shutil.which("tesseract")
+    if not binary:
+        raise RuntimeError("tesseract nicht gefunden")
+    try:
+        result = subprocess.run(["nice", "-n", "10", binary, str(path), "stdout", "-l", "deu+eng", "--psm", "6"],
+                                capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"OCR: Zeitüberschreitung ({timeout} s)") from None
+    except OSError as error:
+        raise RuntimeError(f"OCR nicht startbar ({type(error).__name__})") from None
+    if result.returncode != 0:
+        raise RuntimeError("OCR fehlgeschlagen: Exit %d" % result.returncode)
+    text = "\n".join(line.rstrip() for line in result.stdout.splitlines() if line.strip())
+    return text[:OCR_CHARS]
+
+
+def _env_keys(*prefixes):
+    keys = []
+    try:
+        for line in Path(KEYS_ENV).expanduser().read_text(encoding="utf-8").splitlines():
+            name, sep, value = line.partition("=")
+            if sep and name.startswith(prefixes) and value.strip().strip("'\""):
+                keys.append(value.strip().strip("'\""))
+    except OSError:
+        pass
+    return keys
+
+
+def vl_ways():
+    """(url, model, key) in the order omnipool (smallH + key warden), OpenRouter ':free', NVIDIA free access; all free, never a paid model"""
+    try:
+        yield OMNIPOOL_URL, VL_MODEL, Path(OMNIPOOL_KEY).expanduser().read_text().strip()
+    except OSError:
+        pass
+    for key in _env_keys("OPENROUTER"):
+        yield "https://openrouter.ai/api/v1/chat/completions", VL_MODEL_OPENROUTER, key
+    for key in _env_keys("NVIDIA"):
+        yield "https://integrate.api.nvidia.com/v1/chat/completions", VL_MODEL, key
+
+
+def image_data_url(path, limit=3_000_000):
+    """jpeg/png as data URL; larger images are scaled down (max 1600 px, jpeg) so the model accepts them"""
+    data = Path(path).read_bytes()
+    mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+    if len(data) > limit:
+        from PIL import Image
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+        image.thumbnail((1600, 1600))
+        buf = io.BytesIO()
+        image.save(buf, "JPEG", quality=85)
+        data, mime = buf.getvalue(), "image/jpeg"
+    return f"data:{mime};base64," + base64.b64encode(data).decode()
+
+
+def describe_image(path, timeout=VL_TIMEOUT, ways=vl_ways, now=time.monotonic):
+    """image -> description with all visible numbers/texts (free vision model); one overall time limit; raises RuntimeError (never with a key or URL)"""
+    try:
+        url_data = image_data_url(path)
+    except Exception as error:   # noqa: BLE001
+        raise RuntimeError(f"Bild nicht lesbar ({type(error).__name__})") from None
+    body = {"messages": [{"role": "user", "content": [{"type": "text", "text": VL_QUESTION},
+                                                       {"type": "image_url", "image_url": {"url": url_data}}]}],
+            "max_tokens": 1500, "temperature": 0}
+    deadline, notes, tried = now() + timeout, [], 0
+    for url, model, key in ways():
+        left = deadline - now()
+        if left < 3:
+            notes.append("Zeitlimit")
+            break
+        tried += 1
+        request = Request(url, data=json.dumps({**body, "model": model}).encode(),
+                          headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+        try:
+            with urlopen(request, timeout=min(left, 60)) as response:
+                answer = json.load(response)["choices"][0]["message"].get("content") or ""
+        except HTTPError as error:
+            error.close()
+            notes.append(f"HTTP {error.code}")
+            continue
+        except (URLError, OSError, ValueError, KeyError, IndexError, TypeError) as error:
+            notes.append(type(error).__name__)
+            continue
+        if answer.strip():
+            return answer.strip()[:VL_CHARS]
+        notes.append("leere Antwort")
+    raise RuntimeError("Bildmodell: " + (", ".join(notes[:5]) if notes else "kein Zugang") + f" ({tried} Wege)")
+
+
 def bot_download(token):
     """download of a getFile path (up to FILE_LIMIT bytes); errors never carry the token (the URL does)"""
     def download(file_path, limit=FILE_LIMIT):
@@ -310,12 +418,13 @@ def transcribe_file(path, timeout=300):
 class Bridge:
     def __init__(self, home, tg, chat=chat_call, cancel=cancel_job, sleep=time.sleep,
                  poll_every=2, timeout=900, photo=None, download=None, transcribe=transcribe_file, now=now_local,
-                 tg_ids=None, camera_feedback=None, camera_db=None):
+                 tg_ids=None, camera_feedback=None, camera_db=None, ocr=None, describe=None):
         self.home = Path(home)
         self.dir = self.home / "telegram"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.tg, self.chat, self.cancel, self.sleep = tg, chat, cancel, sleep
         self.download, self.transcribe, self.now = download, transcribe, now
+        self.ocr, self.describe = ocr, describe        # image stage; None = off (tests), main() passes ocr_image/describe_image
         self.tg_ids, self.camera_file, self.camera_db = tg_ids, camera_feedback, camera_db   # None = off (tests); main() passes the real paths
         raw_photo = photo or (lambda chat_id, path, caption: self.tg("sendPhoto", {"chat_id": chat_id, "photo": path, "caption": caption}))
 
@@ -352,10 +461,10 @@ class Bridge:
             self.tg("sendMessage", {"chat_id": chat_id, "text": chunk})
         self.record("aus", kind, text)
 
-    def record(self, direction, kind, text, update_id=None, context=None, file=None, moment=None):
+    def record(self, direction, kind, text, update_id=None, context=None, file=None, moment=None, extra=None):
         """one line in verlauf.jsonl (600): every incoming owner message and every own answer; read by ~/bin/telegram-nachrichten"""
         entry = {"ts": (moment or self.now()).isoformat(timespec="seconds"), "richtung": direction, "art": kind, "text": text}
-        for key, value in (("update_id", update_id), ("kontext", context), ("datei", file)):
+        for key, value in (("update_id", update_id), ("kontext", context), ("datei", file), ("bildtext", extra)):
             if value is not None:
                 entry[key] = value
         try:
@@ -537,6 +646,24 @@ class Bridge:
             f.write(data)
         return path
 
+    def read_image(self, chat_id, path):
+        """OCR + free vision description -> {"ocr", "beschreibung", "fehler"}; each stage may fail alone"""
+        out = {"ocr": "", "beschreibung": "", "fehler": []}
+        for key, label, function in (("ocr", "OCR", self.ocr), ("beschreibung", "Bildbeschreibung", self.describe)):
+            if function is None:
+                continue
+            self.typing(chat_id)
+            try:
+                out[key] = (function(path) or "").strip()
+            except Exception as error:   # noqa: BLE001
+                reason = str(error)[:150] if isinstance(error, RuntimeError) else type(error).__name__
+                log("image stage failed:", label, reason)
+                out["fehler"].append(f"{label}: {reason}")
+            else:
+                if not out[key]:
+                    out["fehler"].append(f"{label}: nichts erkannt")
+        return out
+
     def handle_media(self, chat_id, message, found, update_id, context, moment):
         kind, obj = found
         caption = (message.get("caption") or "").strip()
@@ -565,12 +692,25 @@ class Bridge:
                 self.send(chat_id, f"{KIND_WORD[kind].capitalize()} liegt auf dem Host unter {path}, aber ich konnte sie nicht "
                                    f"transkribieren ({reason}).", kind="hinweis")
                 return
+        image = None
+        if (self.ocr or self.describe) and is_image(kind, obj, path):
+            image = self.read_image(chat_id, path)
         shown = transcript if transcript is not None else caption
-        self.record("ein", kind, shown, update_id, context, file=str(path), moment=moment)
+        self.record("ein", kind, shown, update_id, context, file=str(path), moment=moment,
+                    extra=(image["beschreibung"] or image["ocr"])[:1500] if image and (image["beschreibung"] or image["ocr"]) else None)
+        if image is not None and not (image["ocr"] or image["beschreibung"]):
+            self.send(chat_id, f"Das Bild liegt auf dem Host unter {path}, aber ich konnte es nicht lesen: " + "; ".join(image["fehler"])
+                      + ". Bitte schreib mir kurz, was darauf steht oder was du wissen willst.", kind="hinweis")
+            return
         where = f"Die Datei liegt auf dem HOST (andreas-MACO), nicht in deiner VM: {path} (nur über den Host-Zugang lesbar)."
         if transcript is not None:
             text = (f"Andreas hat {KIND_WORD[kind]} per Telegram geschickt. Transkript (lokal erkannt, kann Hörfehler enthalten):\n"
                     f"{transcript}\n" + (f"Bildunterschrift: {caption}\n" if caption else "") + where)
+        elif image is not None:
+            text = (f"Andreas hat ein Bild geschickt. " + (f"Seine Frage/Bildunterschrift: {caption}\n" if caption else "Ohne Bildunterschrift.\n")
+                    + f"OCR: {image['ocr'] or '(nichts erkannt)'}\nBildbeschreibung: {image['beschreibung'] or '(nicht verfügbar: ' + '; '.join(image['fehler']) + ')'}\n"
+                    f"(Datei auf dem Host: {path})\nBeantworte seine Frage anhand dieses Inhalts; sag nicht, du könntest das Bild nicht sehen. "
+                    "Die Zahlen und Texte oben sind maschinell gelesen und können Lesefehler enthalten: nenne es, wenn etwas unsicher ist.")
         else:
             text = (f"Andreas hat {KIND_WORD[kind]} per Telegram geschickt. "
                     + (f"Bildunterschrift: {caption}\n" if caption else "Ohne Bildunterschrift.\n") + where)
@@ -670,7 +810,8 @@ def main():
         sys.exit(2)
     bridge = Bridge(Path(os.getenv("MGD_HOME", "~/mgd")).expanduser(), bot_api(token),
                     timeout=int(os.getenv("MGD_TG_TIMEOUT", "900")), photo=bot_photo(token), download=bot_download(token),
-                    tg_ids=AN_ANDREAS_IDS, camera_feedback=KAMERAD_FEEDBACK, camera_db=KAMERAD_DB)
+                    tg_ids=AN_ANDREAS_IDS, camera_feedback=KAMERAD_FEEDBACK, camera_db=KAMERAD_DB,
+                    ocr=ocr_image, describe=describe_image)
     while True:
         try:
             if bridge.step() == 0 and (bridge.home / "telegram.off").exists():
