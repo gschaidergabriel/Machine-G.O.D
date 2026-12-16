@@ -146,6 +146,22 @@ def normalize(tool, args):
     return args
 
 
+def remember_wa_sent(text):
+    """The WhatsApp watcher reads this list: text Machine God sent himself must never come back from the self chat as a new command."""
+    path = os.path.join(MGD_HOME, "wachat", "bridge_sent.json")
+    try:
+        with open(path) as f:
+            sent = json.load(f)
+    except (OSError, ValueError):
+        sent = []
+    sent = (sent if isinstance(sent, list) else [])[-49:] + [mgd_wasend.clip(text)]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(sent, f, ensure_ascii=False)
+    os.chmod(path + ".tmp", 0o600)
+    os.replace(path + ".tmp", path)
+
+
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
@@ -162,6 +178,8 @@ def check(tool, args):
         if tool == "tabs_create_mcp" and not args.get("url"):
             return "", None
         h = host_of(args.get("url", ""))
+        if h == "web.whatsapp.com":    # every navigate reloaded WhatsApp Web (looked like a new login, 'Use here' takeover): only the wa_* tools touch it
+            return None, "WhatsApp Web is never navigated or opened by hand: use wa_send_chat / wa_send_self"
         return (h, None) if h in hosts else (None, "host %r has no consent (mgd_browser.py allow HOST read|write)" % h)
     if tool == "tabs_context_mcp":
         return "", None
@@ -350,6 +368,8 @@ def handle_call(body):
             result = {"ok": False, "error": "empty"}
         elif tool == "wa_send_chat":
             result = mgd_wasend.send_chat_whatsapp(chat, text)
+            if result.get("ok"):
+                remember_wa_sent(text)
         else:
             result = mgd_wasend.send_whatsapp(text)
         audit(tool=tool, host=host, args=short, ok=result["ok"])

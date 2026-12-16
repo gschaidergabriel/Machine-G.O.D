@@ -28,8 +28,8 @@ def test_read_host_reads_but_never_types(mb):
 
 
 def test_write_host_types_but_no_screenshot_or_js(mb):
-    mb.save_consent({"web.whatsapp.com": "write"})
-    mb.handle_call({"tool": "navigate", "args": {"url": "https://web.whatsapp.com", "tabId": 4711}})
+    mb.save_consent({"example.org": "write"})
+    mb.handle_call({"tool": "navigate", "args": {"url": "https://example.org", "tabId": 4711}})
     assert mb.handle_call({"tool": "computer", "args": {"tabId": 4711, "action": "type", "text": "hallo"}})[0] == 200
     for tool, extra in (("computer", {"action": "screenshot"}), ("javascript_tool", {"text": "1"}), ("file_upload", {}), ("tabs_close_mcp", {})):
         assert mb.handle_call({"tool": tool, "args": dict(extra, tabId=4711)})[0] == 403
@@ -151,3 +151,20 @@ def test_view_routes_only_for_gui_origin(mb, monkeypatch):
     c, body = _req(base + "/view/input", {"type": "key", "id": "T1"}, dict(gui, **{"X-MGD": "1"}))
     assert c == 200 and json.loads(body)["got"] == "key"
     srv.shutdown()
+
+
+def test_whatsapp_web_is_never_navigated_by_hand(mb):
+    # 2026-12-16: the agent navigated WhatsApp Web ~20 times in 10 min (reloads looked like new logins); only the wa_* tools may touch it
+    mb.save_consent({"web.whatsapp.com": "write"})
+    for tool, url in (("navigate", "https://web.whatsapp.com"), ("navigate", "https://web.whatsapp.com/send?phone=1"), ("tabs_create_mcp", "https://web.whatsapp.com")):
+        code, r = mb.handle_call({"tool": tool, "args": {"url": url, "tabId": 4711}})
+        assert code == 403 and "wa_send_chat" in r["error"]
+    assert mb.calls == []
+
+
+def test_wa_send_chat_text_is_remembered_for_the_watcher(mb, monkeypatch, tmp_path):
+    mb.save_consent({"web.whatsapp.com": "write"})
+    monkeypatch.setattr(mb, "wa_chat_allowed", lambda chat: True)
+    monkeypatch.setattr(mb.mgd_wasend, "send_chat_whatsapp", lambda chat, text: {"ok": True, "verified": True})
+    assert mb.handle_call({"tool": "wa_send_chat", "args": {"chat": "Andreas", "text": "FranKenstein hier."}})[0] == 200
+    assert json.loads((tmp_path / "wachat" / "bridge_sent.json").read_text()) == ["FranKenstein hier."]
