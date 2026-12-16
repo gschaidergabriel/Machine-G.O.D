@@ -40,6 +40,8 @@ for mark, f in parts:
         js = rd("vocab.js") + "\n" + js
     if f == "app.js" and os.path.exists(src("omni.js")):
         js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
+    if f == "app.js" and os.path.exists(src("attach.js")):
+        js = rd("attach.js") + "\n" + js  # Chat-Anhaenge: Strg+V, Drag&Drop, Knopf
     if f == "intro.js" and js and os.path.exists(src("intro2.js")):
         js += "\n" + (rd("introsound.js") if os.path.exists(src("introsound.js")) else "") + "\n" + rd("intro2.js")  # v2 wraps the old intro and keeps it as fallback
     js = js.replace("</script", "<\\/script")

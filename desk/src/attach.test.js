@@ -1,0 +1,15 @@
+'use strict';
+var assert = require('assert'), A = require('./attach.js');
+var eq = function (a, b) { assert.strictEqual(a, b); };
+var d = new Date(2026, 11, 16, 9, 5, 7);
+eq(A.name({ name: 'image.png', type: 'image/png' }, d), 'screenshot-20261216-090507.png');
+eq(A.name({ name: '', type: 'image/jpeg' }, d), 'screenshot-20261216-090507.jpg');
+eq(A.name({ name: 'Bericht.pdf', type: 'application/pdf' }, d), 'Bericht.pdf');
+eq(A.check(10, 0), null);
+eq(A.check(A.MAX_BYTES + 1, 0), 'too_big');
+eq(A.check(10, A.MAX_FILES), 'too_many');
+eq(A.build('hallo', [], 'de'), 'hallo');
+eq(A.build(' was ist das? ', [{ path: '/home/mg/.mgd/uploads/a.png' }, { path: null }, { path: '/x/b.pdf' }], 'de'), 'was ist das?\n\n[Anhang: /home/mg/.mgd/uploads/a.png]\n[Anhang: /x/b.pdf]');
+eq(A.build('', [{ path: '/a.png' }], 'de'), 'Siehe Anhang.\n\n[Anhang: /a.png]');
+eq(A.build('  ', [{ path: '/a.png' }], 'en'), 'See attachment.\n\n[Anhang: /a.png]');
+console.log('ATTACH_TESTS_OK');
