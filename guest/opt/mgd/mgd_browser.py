@@ -235,6 +235,21 @@ def open_own_chrome(url, runner=subprocess.Popen):
     return 200, {"ok": True}
 
 
+def show_mgd_chrome(url=None, runner=subprocess.Popen, launcher=None):
+    """Machine God's own Chrome as its own, separate window (not embedded in the Desk): start it if needed, else bring it forward; optional http(s) URL as new tab."""
+    u = (url or "").strip()
+    if u and not re.match(r"https?://[^\s]+$", u):
+        return 400, {"error": "only http(s) urls"}
+    launcher = launcher or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "bin", "mgd-chrome")
+    if not os.path.isfile(launcher):
+        return 500, {"error": "launcher missing"}
+    try:
+        runner([launcher] + ([u] if u else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        return 500, {"error": "launcher failed: %s" % e}
+    return 200, {"ok": True}
+
+
 def ask_user(args, opener=open_popup):
     q = " ".join(str(args.get("question", "")).split())[:600]
     opts = [" ".join(str(o).split())[:80] for o in (args.get("options") or ["Allow", "Deny"])][:6]
@@ -755,7 +770,15 @@ class H(BaseHTTPRequestHandler):
             return self.agent("POST", urlparse(self.path).path)
         if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
             try:
-                r = mgd_chromeview.do_input(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}"))
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
+                if body.get("type") == "open":   # a link clicked in the Desk: open it in Machine God's Chrome (the tab the Browser view shows), never in the Desk's own Chrome
+                    url = str(body.get("url", ""))
+                    if not re.match(r"https?://", url):
+                        raise ValueError("only http/https links")
+                    t = mgd_chromeview.tabs()
+                    r = mgd_chromeview.do_input({"type": "nav", "url": url, "id": t[0]["id"]}) if t else {"tab": mgd_chrome.new_tab(url)}
+                else:
+                    r = mgd_chromeview.do_input(body)
             except Exception as e:
                 r = {"error": str(e)[:200]}
             b = json.dumps(r).encode()
@@ -776,6 +799,18 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 cb = {}
             return self._send(*open_own_chrome(cb.get("url")))
+        if urlparse(self.path).path == "/mgdchrome/show" and self.gui() and self.headers.get("X-MGD") == "1":
+            try:
+                cb = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 3000)) or b"{}")
+            except ValueError:
+                cb = {}
+            code, r = show_mgd_chrome(cb.get("url"))
+            b = json.dumps(r).encode()
+            self.send_response(code)
+            self.cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b)))
+            return self.end_headers() or self.wfile.write(b)
         if urlparse(self.path).path in ("/voice/block", "/voice/popup-speak", "/voice/live") and self.gui() and self.headers.get("X-MGD") == "1":
             try:
                 vb = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1000)) or b"{}")

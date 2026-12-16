@@ -101,6 +101,19 @@ class T(unittest.TestCase):
         b = {x["id"]: x["suggested"] for x in self.s.browsers()["browsers"]}
         self.assertEqual(b, {"p1": False, "p2": False, "p3": True})
 
+    def test_launcher_lands_on_the_desktop_the_user_sees(self):
+        with tempfile.TemporaryDirectory() as h:
+            home = Path(h)
+            (home / ".config").mkdir()
+            (home / "Schreibtisch").mkdir()
+            (home / "Desktop").mkdir()
+            (home / ".config/user-dirs.dirs").write_text('XDG_DESKTOP_DIR="$HOME/Schreibtisch"\n')
+            self.assertEqual(C.desktop_dir(home), home / "Schreibtisch")
+            out = C.install_launcher(root=Path("/x"), home=home)
+            self.assertIn(str(home / "Schreibtisch" / C.DESKTOP_ID), out)
+            self.assertFalse((home / "Desktop" / C.DESKTOP_ID).exists())
+            self.assertIn("Icon=machine-god-chrome", (home / "Schreibtisch" / C.DESKTOP_ID).read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

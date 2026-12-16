@@ -19,7 +19,7 @@ HOME = Path(os.environ.get("MGD_HOME", "~/mgd")).expanduser()
 TOKEN_FILE = Path(os.environ.get("MGD_TG_TOKEN_FILE", "~/.config/frank_vault/telegram.env")).expanduser()
 OTHER_BOT = Path("~/.claude/channels/telegram/.env").expanduser()      # a second poller on the same bot breaks both
 PORT = int(os.environ.get("MGD_SETUP_PORT", "8879"))
-ORIGINS = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (os.environ.get("MGD_GUI_PORT", "8861"), os.environ.get("MGD_DESK_PORT", "8874"), "8874", "8875")}
+ORIGINS = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (os.environ.get("MGD_GUI_PORT", "8861"), os.environ.get("MGD_DESK_PORT", "8874"), "8867", "8874", "8875")}
 TOKEN_RE = re.compile(r"\d+:[A-Za-z0-9_-]{30,}")
 KNOW = {
     "tg": ("Telegram bridge setup. Steps: 1) in Telegram open @BotFather, send /newbot, pick a name and a username ending in 'bot'; "
