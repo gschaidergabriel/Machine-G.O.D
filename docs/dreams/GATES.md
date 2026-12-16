@@ -30,4 +30,4 @@ Scope: Machine God sleeps in the owner's sleep window (asked at first start, cha
   EVIDENCE: pending
 
 - [ ] D6: live look in the desk (preview against the seeded stub): Loop > Träume shows amber day and indigo night cards, Eingehen and Als Sitzung öffnen create a new session, Settings shows Schlaf, first-start card appears once
-  EVIDENCE: pending
+  EVIDENCE: 2026-12-16 built-in browser, desk :8883 -> stub :8893 (tests/dream_api_check.py --serve), DOM read via javascript, no screenshots: first-start card shown after ~12 s, Speichern -> settings asked=true tz=Asia/Phnom_Penh tz_offset_min=420, card not shown again; Loop chips Reflexionen/Träume/Protokoll, sub-chips Alle/Tagträume/Nachtträume; .dream.night colour rgb(143,123,255) 'Zyklus 1/2', .dream.day rgb(255,181,71); Eingehen: typed answer survived a 4.5 s refresh, send -> new conv s-mxq5o679m52 text '[Nachttraum · 16.12. 03:35 · „Die Brücke aus Logzeilen“] ... Ich gehe auf diesen Gedanken von dir ein: <answer>'; Als Sitzung öffnen on day-dream -> composer '[Tagtraum · 15.12. 21:05]\n> Kurz blitzt es auf ...'; Settings shows Schlaf, Schläft um 01:30, Wacht um 09:00, Tagträume.
