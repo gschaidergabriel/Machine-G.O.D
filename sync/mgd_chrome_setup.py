@@ -3,7 +3,7 @@
 Cookie values are credentials. The listing never decrypts anything (domains and counts only); an import needs a single-use nonce that only the listing
 hands out (= the owner saw the list and confirmed once); values go from the copied database straight into Machine God's Chrome over DevTools and are never
 logged or returned (counts only). Other browsers' profiles are never modified: each database is copied to a temp dir and read there."""
-import hashlib, json, shutil, sqlite3, subprocess, sys, tempfile, time, secrets
+import hashlib, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, secrets
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -15,6 +15,8 @@ CHROMIUM = [("Google Chrome", HOME / ".config/google-chrome", "chrome"), ("Chrom
             ("Microsoft Edge", HOME / ".config/microsoft-edge", "chromium"), ("Vivaldi", HOME / ".config/vivaldi", "chromium"), ("Opera", HOME / ".config/opera", "chromium")]
 FIREFOX = [("Firefox", HOME / ".mozilla/firefox"), ("Firefox (snap)", HOME / "snap/firefox/common/.mozilla/firefox"), ("Firefox (flatpak)", HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox")]
 SAMESITE = {0: "None", 1: "Lax", 2: "Strict"}
+import re
+NEVER_COPY = re.compile(r"(^|\.)(google\.[a-z.]+|youtube\.com|googleusercontent\.com|gstatic\.com)$")
 
 
 def find_profiles(chromium=CHROMIUM, firefox=FIREFOX):
@@ -212,6 +214,8 @@ class Setup:
             p = by_id.get(str(s.get("id")))
             if p:
                 c, k = read_selected(p, {str(x) for x in s.get("exclude", [])})
+                guarded = [x for x in c if NEVER_COPY.search(x["domain"])]   # Google logs the owner out everywhere when its session shows up in a second browser (seen 2026-12-16)
+                c, k = [x for x in c if not NEVER_COPY.search(x["domain"])], k + len(guarded)
                 mine = {x["domain"].lstrip(".") for x in c}
                 dropped |= mine & taken                      # one profile per site: two accounts' cookies on one site break both logins
                 cookies += [x for x in c if x["domain"].lstrip(".") not in taken]
@@ -240,12 +244,22 @@ def install_launcher(root=HERE.parent, home=HOME):
            "Exec=%s %%U\nIcon=%s\nTerminal=false\nStartupWMClass=MGD-Chrome\nCategories=Network;WebBrowser;\n"
            "MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\n" % (root / "bin/mgd-chrome", icon))
     out = []
-    for d in (home / ".local/share/applications", home / "Desktop"):
+    desk = desktop_dir(home)
+    for d in (home / ".local/share/applications", desk):
         if d.name == "applications" or d.is_dir():
             d.mkdir(parents=True, exist_ok=True)
             f = d / DESKTOP_ID
             f.write_text(txt)
             f.chmod(0o755)
             out.append(str(f))
-    subprocess.run(["gio", "set", str(home / "Desktop" / DESKTOP_ID), "metadata::trusted", "true"], capture_output=True)
+    subprocess.run(["gio", "set", str(desk / DESKTOP_ID), "metadata::trusted", "true"], capture_output=True)
     return out
+
+
+def desktop_dir(home=HOME):
+    """The desktop folder the desktop actually shows (German systems: ~/Schreibtisch, not ~/Desktop)."""
+    try:
+        d = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, timeout=5, env=dict(os.environ, HOME=str(home))).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ""
+    return Path(d) if d and Path(d) != Path(home) else Path(home) / "Desktop"
