@@ -257,6 +257,59 @@ def escalate(db, key, units, reason):
         LOG("[%s] architect failed: %s" % (key, e))
 
 
+# ---- the complete immune system (mgd_immun.py): the checkers of the host immune system, ported. Runs as ONE low-priority thread in this root process (it survives a dead GUI),
+# SHADOW by default (own ARMED/AUS files in ~/.machine-god/immun), status in ~/.machine-god/immun/status.json -> GET /api/immun. MGD_IMMUN=0 switches the thread off.
+IMMUN_HOME = os.environ.get("MGD_IMMUN_HOME") or "/home/mg"
+IMMUN_INTERVAL_S = 10
+
+
+def immun_make(cfg_over=None):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mgd_immun
+    cfg = mgd_immun.default_cfg(IMMUN_HOME)
+    cfg.update(immune_state=STATE, systemctl=[SYSTEMCTL])
+    cfg.update(cfg_over or {})
+    return mgd_immun.Immun(cfg["db_dir"], cfg["flags_dir"], cfg, restart=restart)
+
+
+def immun_once(cfg_over=None):
+    """one full run of every checker (used by tests and by `mgd-immune.py immun`); returns the common status"""
+    im = immun_make(cfg_over)
+    im.tick(force=True)
+    return im.status()
+
+
+def immun_loop(stop=lambda: False):
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)       # the checkers must never compete with the GUI
+    except (OSError, AttributeError):
+        pass
+    im, last_err = None, 0.0
+    while not stop():
+        try:
+            if im is None:
+                im = immun_make()
+            im.process_requests()
+            im.tick()
+        except Exception as e:
+            im = None
+            if time.time() - last_err > 300:
+                last_err = time.time()
+                LOG("immun loop error: %s" % type(e).__name__)
+        for _ in range(IMMUN_INTERVAL_S * 2):
+            if stop():
+                break
+            time.sleep(0.5)
+
+
+def immun_start(stop=lambda: False):
+    if os.environ.get("MGD_IMMUN") == "0":
+        return None
+    t = threading.Thread(target=immun_loop, args=(stop,), daemon=True, name="immun")
+    t.start()
+    return t
+
+
 class Supervisor:
     def __init__(self):
         self.db = ImmunDB()
@@ -347,6 +400,7 @@ class Supervisor:
         signal.signal(signal.SIGINT, lambda *_: setattr(self, "running", False))
         signal.signal(signal.SIGUSR1, lambda *_: self.now.set())
         LOG("immune system started (%d units, mode %s)" % (len(SERVICE_REGISTRY), "armed" if os.path.exists(ARMED) else "shadow"))
+        immun_start(lambda: not self.running)
         while self.running:
             try:
                 self.tick()
@@ -365,5 +419,7 @@ if __name__ == "__main__":
         print(json.dumps(Supervisor().tick(), indent=2))
     elif arg == "status":
         print(open(os.path.join(STATE, "status.json")).read())
+    elif arg == "immun":
+        print(json.dumps(immun_once(), indent=1))
     else:
         Supervisor().run()

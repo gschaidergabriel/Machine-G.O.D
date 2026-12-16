@@ -5,6 +5,7 @@ Additive read-only extras for the cockpit tab (GET only, fixed paths, loopback t
   /hostapi/desk      {desk, gui:{tcp, http}} what the page needs to tell "VM off" from "VM starting" from "ready"
   /hostapi/route     the router's /route/stats (127.0.0.1:8798): stages, breakers, savings estimate
   /hostapi/chatgpt   the ChatGPT adapter's token-free /health (127.0.0.1:18871): transport, ways, budget (no error texts)
+  GET/HEAD /ui-assets/NAME serves PAGE_DIR/assets/NAME (flat names, png webp svg woff2 jpg only).
 Loopback only, stdlib only. It never adds the X-MGD header: the page has to send it itself, so the GUI's cross-site guard still works.
 Requests whose Host header is not the loopback address of this port are refused (DNS rebinding)."""
 import http.client
@@ -13,6 +14,7 @@ import os
 import shutil
 import socket
 import sys
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8867
@@ -90,6 +92,8 @@ ROUTE_SPEC = {"totals": {"n": None, "free": None, "claude": None, "cache": None,
 _WAY = {"alive": None, "breaker_s": None, "fallback_used": None, "ok": None, "fail": None, "skipped": None}
 ADAPTER_SPEC = {"ok": None, "off": None, "transport": None, "runner_alive": None, "mode": None, "primary": None, "fallback_used": None,
                 "ways": {"codex": _WAY, "spool": _WAY}, "budget_left": {"hour": None, "day": None}, "limits": {"per_hour": None, "per_day": None}}
+ASSET_DIR = os.path.join(PAGE_DIR, "assets")
+ASSET_TYPES = {".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".jpg": "image/jpeg"}
 
 
 class H(BaseHTTPRequestHandler):
@@ -103,7 +107,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if not any(k == "Cache-Control" for k, _ in extra):
+            self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         for k, v in extra:
             self.send_header(k, v)
@@ -134,6 +139,18 @@ class H(BaseHTTPRequestHandler):
                                     "<script>setTimeout(function(){location.reload()},4000)</script>").encode(), "text/html; charset=utf-8")
         body = body.replace(b"<!--GUI_PORT-->", str(GUI).encode())
         self._send(200, body, "text/html; charset=utf-8",[("Content-Security-Policy", "frame-ancestors 'none'")])
+
+    def _asset(self, path):
+        name = urllib.parse.unquote(path[len("/ui-assets/"):])
+        ctype = ASSET_TYPES.get(os.path.splitext(name)[1].lower())
+        if not name or name.startswith(".") or any(c in name for c in "/\\\0") or ".." in name or ctype is None:
+            return self._send(404, b"not found")
+        try:
+            with open(os.path.join(ASSET_DIR, name), "rb") as f:
+                body = f.read()
+        except OSError:
+            return self._send(404, b"not found")
+        self._send(200, body, ctype, [("Cache-Control", "public, max-age=3600")])
 
     def _forward(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -181,6 +198,8 @@ class H(BaseHTTPRequestHandler):
         if path == "/hostapi/chatgpt":
             d = _loopback_json(ADAPTER_PORT, "/health")
             return self._json(_pick(d, ADAPTER_SPEC) if d is not None else {"error": "adapter not reachable"}, 200 if d is not None else 502)
+        if path.startswith("/ui-assets/"):
+            return self._asset(path)
         if path.startswith(FORWARD_PREFIXES):
             return self._forward()
         self._send(404, b"not found")

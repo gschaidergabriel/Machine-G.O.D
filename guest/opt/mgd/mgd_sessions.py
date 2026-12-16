@@ -563,7 +563,8 @@ document.addEventListener("DOMContentLoaded",function(){
                 }
             }
         };
-        bar.insertBefore(ssb,sb);
+        var tb=document.getElementById("tbar"),mb=document.getElementById("mb");
+        if(tb&&mb) tb.insertBefore(ssb,mb); else bar.insertBefore(ssb,sb);
     }
     var ssc=document.getElementById("ssc");
     var ssn=document.getElementById("ssn");

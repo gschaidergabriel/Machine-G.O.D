@@ -17,6 +17,8 @@ KINDS = {  # kind -> policy: producing system, class/lane, base significance, tt
     "cdaemon.workspace": dict(system="cdaemon", cls="candidate", lane="percept", base=0.5, ttl=600, min_interval=30),   # consciousness daemon (functional): where attention sits now
     "cdaemon.reflection": dict(system="cdaemon", cls="candidate", lane="thought", base=0.6, ttl=900, min_interval=60),  # its idle reflection (one model call through the omnipool)
     "okulus.urteil": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),         # Okulus: seeing/hearing, already judged (same: summary here, dense line in the Auswertung)
+    "okulus.kopf": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),           # Okulus-Kopf (2026-12-16): the PIXY head in the living room, my embodied seeing/hearing ("ich/hier"): the verdict only
+    "okulus.aussen": dict(system="okulus", cls="candidate", lane="percept", base=0.6, ttl=900, min_interval=60),        # Okulus-Aussen A/B (key aussen-a / aussen-b): the fixed outdoor cameras watching the property ("Ueberwachung draussen"), per device seeing + hearing, the verdict only
     "kanal.zustand": dict(system="kanaele", cls="state", lane="state", base=0.4, ttl=600, min_interval=30),             # mail / WhatsApp / phone: state CLASSES only (connected, counters in buckets, age class, stranger flag), never content (mgd_kanaele, docs/umzug/kanaele.md)
     "kanal.ausfall": dict(system="kanaele", cls="event", lane="veto", base=0.85, ttl=900, min_interval=20),             # a channel connection is gone (or back): the only channel signal that may interrupt the main layer
     "okulus.inhalt": dict(system="okulus", cls="candidate", lane="percept", base=0.55, ttl=3600, min_interval=5),         # Okulus content track: the VERDICT on one message (who-class/what/urgency/suggestion), never its raw text; severity stays < .8 (mgd_inhalt, docs/umzug/inhalte.md)
@@ -26,6 +28,8 @@ KINDS = {  # kind -> policy: producing system, class/lane, base significance, tt
     "kamera.zustand": dict(system="kamera", cls="candidate", lane="percept", base=0.4, ttl=300, min_interval=30),         # camera state class (text/numbers only, never an image)
     "selbst.zustand": dict(system="selbst", cls="candidate", lane="percept", base=0.5, ttl=900, min_interval=60),         # self model (mgd_fasgwt_selfmodel): host/guest differences of the one entity
     "amygdala.prio": dict(system="amygdala", cls="candidate", lane="percept", base=0.6, ttl=300, min_interval=10),      # its warning level: competes for the prompt like any candidate (the condensed form of what it absorbed)
+    "grf.agenda": dict(system="grf", cls="candidate", lane="thought", base=0.5, ttl=1800, min_interval=0),      # GRF agenda organ: its own goal (expected free energy), posted without a user prompt; its own budget caps the rate
+    "grf.opinion": dict(system="grf", cls="candidate", lane="thought", base=0.5, ttl=3600, min_interval=0),     # GRF opinion organ: a formed or revised position (functional, no inner-life claim)
 }
 CONSUMERS = {  # who: claude is decided per turn (inject); the others pull from a bounded inbox
     "claude": dict(mode="inject", kinds=None, min_sig=0.35, interrupt_sev=0.8),

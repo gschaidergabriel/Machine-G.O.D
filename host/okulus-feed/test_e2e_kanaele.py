@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import okulus_feed as F
+import okulus_geraete as G
 import test_e2e_gui as E
 
 def _already_in(d, p):
@@ -56,13 +57,17 @@ def test_the_whole_channel_chain():
         put(os.path.join(st, "mail-monitor-buchung-fehlerlaeufe.txt"), "0")
         put(os.path.join(st, "mail-monitor-buchung.log"), "SECRET SUBJECT Max Mustermann max@example.org\n", now - 3000)
         F.BASE = g.url
-        ids = F.register(F.__dict__["_req"], conf)
+        F.register(F.__dict__["_req"], conf)
+        T = [time.time()]
         q = F.KanalQuelle(state=st, mgd=mg, conf=conf, run=lambda argv: (0, "active\n"), adb_status=lambda: {"adb": True, "geraete": [{"serial": "S1", "zustand": "device", "modell": "X"}], "schritt": "verbunden"})
-        feeder = F.Feeder([q], F.real_push(conf, lambda p, b, **k: F._req(p, b, **{kk: vv for kk, vv in k.items() if kk == "timeout"})))
-        assert feeder.beat()["denied"] == ["sehen"], "nothing arrives before Andreas approves the device"
-        g.post("/api/retina/device", {"id": ids["sehen"], "approved": True})                    # Andreas' gate (the test plays him)
+        feeder = F.Feeder([q], F.real_push(conf, lambda p, b, **k: F._req(p, b, **{kk: vv for kk, vv in k.items() if kk == "timeout"}), vm=False), clock=lambda: T[0], static=G.STATIC_FEED)
+        assert sorted(feeder.beat()["denied"]) == ["kanal-mail", "kanal-phone", "kanal-wa"], "nothing arrives before Andreas approves each channel device"
+        for d in g.get("/api/retina/devices")["devices"]:
+            if d["name"].startswith("Kanal "):
+                g.post("/api/retina/device", {"id": d["id"], "approved": True})                 # Andreas' gate (the test plays him)
         feeder.last.clear()
-        assert feeder.beat()["sehen"] == 3
+        T[0] += 40
+        assert feeder.beat()["zeilen"] == 3
         t = g.post("/api/kanaele/tick")
         assert sorted(t["kanaele"]) == ["mail", "phone", "wa"] and t["posted"] == [], t         # a quiet start posts nothing
         v = g.get("/api/kanaele")
@@ -73,7 +78,8 @@ def test_the_whole_channel_chain():
         assert g.post("/api/gwt/okulus/tick")["result"] == "gedacht"
         # the mail monitor stops running: the host feed says "getrennt", the guest alarms
         put(os.path.join(st, "mail-monitor-buchung-letzte-uid.txt"), "100", now - 4000)
-        assert feeder.beat()["sehen"] >= 1
+        T[0] += 40
+        assert feeder.beat()["zeilen"] >= 1
         t = g.post("/api/kanaele/tick")
         assert [(x["kind"], x["key"]) for x in t["posted"]] == [("kanal.ausfall", "mail")], t
         assert g.get("/api/kanaele")["ausfaelle"] == ["mail"]

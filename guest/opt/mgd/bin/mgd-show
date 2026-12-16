@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""mgd-show: Add media files to the Machine God media inbox and display them in the console."""
+import argparse
+import json
+import os
+import sys
+
+# Add parent directory to path for mgd_media import
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from mgd_media import add, list_media, INBOX_DIR
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Add media files to the MGD media inbox for console display",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  mgd-show screenshot.png
+  mgd-show --title "My Chart" chart.svg diagram.png
+  mgd-show --stdin --name graph.svg < graph.svg
+  mgd-show --list
+        """
+    )
+    parser.add_argument("files", nargs="*", help="File paths to add to media inbox")
+    parser.add_argument("--title", "-t", help="Title for the media entry (used for all files)")
+    parser.add_argument("--stdin", action="store_true", help="Read file content from stdin")
+    parser.add_argument("--name", help="Filename for stdin input (required with --stdin)")
+    parser.add_argument("--list", "-l", action="store_true", help="List media inbox entries")
+
+    args = parser.parse_args()
+
+    # Handle --list
+    if args.list:
+        entries = list_media()
+        if not entries:
+            print("No media entries")
+            return 0
+        for e in entries:
+            print(f"{e['id']}  {e['ts']:.0f}  {e['mime']}  {e['bytes']}  {e['name']}")
+        return 0
+
+    # Handle --stdin
+    if args.stdin:
+        if not args.name:
+            print("Error: --name required with --stdin", file=sys.stderr)
+            return 1
+        data = sys.stdin.buffer.read()
+        if not data:
+            print("Error: no data on stdin", file=sys.stderr)
+            return 1
+        try:
+            entry = add(data, name=args.name, title=args.title or args.name)
+        except (ValueError, OSError) as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        print(f"shown: {entry['id']} {entry['name']}")
+        return 0
+
+    # Handle file arguments
+    if not args.files:
+        parser.print_usage()
+        print("Error: at least one file required (or use --stdin/--list)", file=sys.stderr)
+        return 1
+
+    for file_path in args.files:
+        try:
+            entry = add(file_path, title=args.title)
+        except (ValueError, OSError, FileNotFoundError) as e:
+            print(f"Error adding {file_path}: {e}", file=sys.stderr)
+            return 1
+        print(f"shown: {entry['id']} {entry['name']}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

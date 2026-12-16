@@ -1,0 +1,15 @@
+# Herzschlag der Machine-God-Host-Ebene: haelt den Desk-Server am Leben und schreibt ~/mgd/beat.json.
+# Installation: cp rust/mgd-heart.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now mgd-heart
+[Unit]
+Description=Machine God heartbeat (Rust supervisor for the Desk server)
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/repos/github_all/entityos-mgd/rust/target/release/mgd-heart run --desk-bin %h/repos/github_all/entityos-mgd/rust/target/release/mgd-desk --page-dir %h/repos/github_all/entityos-mgd/desk
+Restart=always
+RestartSec=3
+Nice=10
+
+[Install]
+WantedBy=default.target
