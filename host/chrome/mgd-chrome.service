@@ -1,0 +1,23 @@
+[Unit]
+Description=Machine God Chrome (own Chrome, own profile ~/mgd/chrome-agent, DevTools 127.0.0.1:9333) - always open
+Documentation=file://%h/entityos-mgd/guest/opt/mgd/mgd_chrome.py
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# wait until the login session has handed its display to the user manager (a unit started too early would have no window system)
+ExecStartPre=/bin/sh -c 'i=0; while ! systemctl --user show-environment | grep -q "^WAYLAND_DISPLAY=\\|^DISPLAY="; do i=$$((i+1)); [ $$i -gt 90 ] && exit 1; sleep 1; done'
+# the flags live in ONE place: mgd_chrome.CHROME_FLAGS ("run" prepares the profile and execs google-chrome with them)
+ExecStart=/usr/bin/python3 %h/entityos-mgd/guest/opt/mgd/mgd_chrome.py run
+# unpacked extensions do not survive a restart: load ours; a failure here must not stop the browser (leading "-")
+ExecStartPost=-/usr/bin/python3 %h/entityos-mgd/guest/opt/mgd/mgd_chrome.py load-ext
+# crash/kill -> restart; the owner closing the window = exit 0 -> stays closed until the next login (or until Machine God needs it: mgd_chrome.ensure starts the unit)
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+[Install]
+WantedBy=graphical-session.target
