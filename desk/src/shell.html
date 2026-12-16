@@ -310,6 +310,25 @@ body.dragging .ct,body.dragging .cmpw,body.dragging .drawer{transition:none}
 .loopline.dim{border-left-color:var(--line);opacity:.82}
 .loopline .h{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted)}.loopline .h .kd{font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.06em;margin-right:auto}
 .loopline .tx{margin-top:6px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}.loopline .tx.clip{max-height:4.6em;overflow:hidden}
+/* Träume: Tag = Bernstein, Nacht = Indigo */
+.dream{--dc:#ffb547;--dg:rgba(255,181,71,.10);padding:11px 13px 10px;border:1px solid var(--line);border-left:3px solid var(--dc);border-radius:14px;margin-bottom:10px;background:linear-gradient(100deg,var(--dg),transparent 70%),var(--glass)}
+.dream.night{--dc:#8f7bff;--dg:rgba(92,72,255,.20);background:linear-gradient(100deg,var(--dg),rgba(20,16,60,.25) 75%),var(--glass)}
+.dream .h{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.dream .h .kd{font-weight:700;color:var(--dc);text-transform:uppercase;letter-spacing:.06em}
+.dream .h .ttl{font-weight:700;color:var(--ink);font-size:13.5px}
+.dream .topic{margin-top:4px;font-size:12px;color:var(--dc);opacity:.85}
+.dream .tx{margin-top:6px;font-size:14.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}.dream .tx.clip{max-height:4.7em;overflow:hidden}
+.dream.night .tx{font-style:italic}
+.dream .more{margin-top:6px}
+.drref{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.5}.drref li{margin:3px 0}
+.dract{display:flex;gap:8px;margin-top:8px}
+.drreply{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.drreply textarea{flex:1;resize:vertical;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--glass-2);color:var(--ink)}
+.drsub{margin-top:8px}.drsub .chip.day.on{background:linear-gradient(120deg,#ff9f1c,#ffcf5c);color:#2a1a00}.drsub .chip.night.on{background:linear-gradient(120deg,#3b2bd9,#8f7bff)}
+.drstat{display:flex;gap:10px;align-items:center;margin-top:8px}.drstat.asleep{color:#b9adff}
+.slbox .tin,.slcard .tin{font:inherit;font-size:15px;padding:5px 8px;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);color:var(--ink);color-scheme:dark;margin-left:8px}
+.sltimes{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.sltimes label{font-size:14px;color:var(--muted)}
+.slcard h2{margin:0 0 6px}.slcard .sltimes{margin:16px 0}.slbar{display:flex;gap:10px;justify-content:flex-end}
 .mini{padding:2px 9px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;cursor:pointer}
 .kv{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:5px 12px;font-size:14px}
 .kv .k{color:var(--muted);word-wrap:anywhere}.kv .v{font-family:var(--mono);word-wrap:anywhere}
@@ -539,6 +558,7 @@ body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
  <div class="cmp-hint" id="cmpHint" data-i18n="cmp_hint">Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel</div>
 </div>
 <div class="sheet-ov" id="sheetOv" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" data-i18n-aria="sheet_title"></div></div>
+<div class="sheet-ov" id="sleepOv" hidden><div class="sheet slcard" id="slcard" role="dialog" aria-modal="true" aria-labelledby="slh"></div></div>
 <div class="sheet-ov" id="nameOv" hidden><div class="sheet ncard" id="ncard" role="dialog" aria-modal="true"></div></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script>

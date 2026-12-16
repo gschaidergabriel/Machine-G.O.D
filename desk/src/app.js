@@ -21,6 +21,11 @@
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
       working: 'Arbeitet …', retry: 'Nochmal', idle: 'bereit', work: 'arbeitet', queued: 'wartet', send: 'Senden', stop: 'Stopp',
+      loop_dreams: 'Träume', dr_all: 'Alle', dr_day: 'Tagträume', dr_night: 'Nachtträume', dr_day1: 'Tagtraum', dr_night1: 'Nachttraum', dr_refl1: 'Reflexion',
+      dr_none: 'Noch keine Träume. Tagträume kommen etwa alle 25 Minuten, Nachtträume im Schlaf.', dr_asleep: 'Schläft, wacht um {0}', dr_awake: 'Wach, schläft um {0}', dr_sleepoff: 'Schlaf ist aus',
+      dr_now: 'Tagtraum jetzt', dr_cycle: 'Zyklus {0}', dr_respond: 'Eingehen', dr_open: 'Als Sitzung öffnen', dr_ph: 'Deine Antwort …', dr_unavail: 'Träume nicht erreichbar: ',
+      dr_lead: 'Ich gehe auf diesen Gedanken von dir ein:', dr_counts: '{0} Tag · ', set_sleep: 'Schlaf', set_bed: 'Schläft um', set_wake: 'Wacht um', set_dd: 'Tagträume', on: 'An', off: 'Aus', saved: 'Gespeichert',
+      sl_title: 'Wann gehst du schlafen?', sl_body: 'Wenn du schläfst, schläft Machine God auch und träumt: lange Nachtträume im Schlaf, kurze Tagträume tagsüber. Jederzeit änderbar unter Einstellungen.', sl_save: 'Speichern', sl_later: 'Später',
       tab_act: 'Aktivität', tab_org: 'Gehirn', tab_loop: 'Loop', loop_refl: 'Reflexionen', loop_log: 'Protokoll', loop_none: 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal.', loop_unavail: 'Loop nicht erreichbar: ', loop_copy: 'Kopieren', loop_copied: 'Kopiert', loop_more: 'Mehr', loop_less: 'Weniger', loop_beat: 'Takt', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
       deleted: 'Sitzung gelöscht', undo: 'Rückgängig', restored: 'Sitzung wiederhergestellt', copy: 'Kopieren', copied: 'Kopiert', copy_fail: 'Kopieren fehlgeschlagen', model_set: 'Modell: {0}', model_na: 'Modell nicht verfügbar', omni_down: 'Omni Brain ist aus: Antworten schlagen fehl',
       busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?',
@@ -43,6 +48,11 @@
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
       working: 'Working …', retry: 'Retry', idle: 'idle', work: 'working', queued: 'queued', send: 'Send', stop: 'Stop',
+      loop_dreams: 'Dreams', dr_all: 'All', dr_day: 'Day-dreams', dr_night: 'Night-dreams', dr_day1: 'Day-dream', dr_night1: 'Night-dream', dr_refl1: 'Reflection',
+      dr_none: 'No dreams yet. Day-dreams come about every 25 minutes, night-dreams during sleep.', dr_asleep: 'Asleep, wakes at {0}', dr_awake: 'Awake, sleeps at {0}', dr_sleepoff: 'Sleep is off',
+      dr_now: 'Day-dream now', dr_cycle: 'Cycle {0}', dr_respond: 'Respond', dr_open: 'Open as session', dr_ph: 'Your answer …', dr_unavail: 'Dreams unavailable: ',
+      dr_lead: 'I am responding to this thought of yours:', dr_counts: '{0} day · ', set_sleep: 'Sleep', set_bed: 'Sleeps at', set_wake: 'Wakes at', set_dd: 'Day-dreams', on: 'On', off: 'Off', saved: 'Saved',
+      sl_title: 'When do you go to sleep?', sl_body: 'When you sleep, Machine God sleeps too and dreams: long night-dreams while asleep, short day-dreams during the day. Changeable any time in Settings.', sl_save: 'Save', sl_later: 'Later',
       tab_act: 'Activity', tab_org: 'Brain', tab_loop: 'Loop', loop_refl: 'Reflections', loop_log: 'Log', loop_none: 'No reflections yet: the daemon reflects once every three minutes.', loop_unavail: 'Loop unavailable: ', loop_copy: 'Copy', loop_copied: 'Copied', loop_more: 'More', loop_less: 'Less', loop_beat: 'Beat', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
       deleted: 'Session deleted', undo: 'Undo', restored: 'Session restored', copy: 'Copy', copied: 'Copied', copy_fail: 'Copy failed', model_set: 'Model: {0}', model_na: 'model unavailable', omni_down: 'Omni Brain is down: answers will fail',
       busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?',
@@ -606,14 +616,15 @@
   function ago(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
   function renderLoop() {
     var p = $('#p-loop'); if (!drawerOpen() || !p.classList.contains('on')) return;
+    if (replyBusy(p)) return;                         // an answer is being typed: do not rebuild under the cursor
+    if (loopKind === 'dreams') return renderDreams(p);
     var q = '/api/cdaemon/stream?' + (loopKind === 'reflection' ? 'kind=reflection&' : '') + 'limit=60';
     Promise.all([api('/api/cdaemon'), api(q)]).then(function (r) {
       var st = r[0] || {}, d = r[1] || {}, items = d.items || [], sig = loopKind + ':' + (d.last || 0) + ':' + items.length + ':' + (st.error ? 'e' : 'o') + LANG;
       if (sig === loopSig) return; loopSig = sig; p.textContent = '';
       if (st.error && d.error) { p.appendChild(el('div', 'note', t('loop_unavail') + (d.error || st.error))); return; }
       var head = el('div', 'loophead'), chips = el('div', 'loopchips');
-      [['reflection', t('loop_refl')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; renderLoop(); }; chips.appendChild(b); });
-      head.appendChild(chips);
+      head.appendChild(loopChips());
       var stat = []; ['state', 'phase', 'paused', 'ticks', 'ignitions', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(k + ' ' + st[k]); });
       if (stat.length) head.appendChild(el('div', 'loopstat', stat.join(' · ')));
       p.appendChild(head);
@@ -624,7 +635,73 @@
         var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { try { navigator.clipboard.writeText(String(it.text || '')); cp.textContent = t('loop_copied'); } catch (e) { /* kein Zugriff */ } };
         var mo = el('button', 'fx mini', loopOpen[it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen[it.id] = !loopOpen[it.id]; loopSig = ''; renderLoop(); };
         h.appendChild(cp); if (String(it.text || '').length > 160) h.appendChild(mo);
-        line.appendChild(h); line.appendChild(tx); p.appendChild(line);
+        line.appendChild(h); line.appendChild(tx);
+        if (it.kind === 'reflection') dreamActions(line, 'refl:' + it.id, MGDreams.quote({ kind: 'refl', ts: it.ts, text: it.text }, LANG));
+        p.appendChild(line);
+      });
+    });
+  }
+  function loopChips() {
+    var chips = el('div', 'loopchips');
+    [['reflection', t('loop_refl')], ['dreams', t('loop_dreams')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; replyOpen = {}; renderLoop(); }; chips.appendChild(b); });
+    return chips;
+  }
+  /* ---------- Träume: Tag (Bernstein) / Nacht (Indigo); eingehen oder als neue Sitzung öffnen ---------- */
+  var dreamKind = 'all', replyOpen = {};
+  function replyBusy(p) { var a = p.querySelector('.drreply textarea'); return !!(a && (a.value || document.activeElement === a)); }
+  function dreamActions(box, key, quote) {
+    var row = el('div', 'dract');
+    var rb = el('button', 'fx mini', t('dr_respond')); rb.type = 'button'; rb.onclick = function () { replyOpen[key] = !replyOpen[key]; loopSig = ''; renderLoop(); };
+    var ob = el('button', 'fx mini', t('dr_open')); ob.type = 'button'; ob.onclick = function () { openQuoteSession(quote, false); };
+    row.appendChild(rb); row.appendChild(ob); box.appendChild(row);
+    if (!replyOpen[key]) return;
+    var f = el('div', 'drreply'), ta = document.createElement('textarea'), sb = el('button', 'btn pri fx', t('send'));
+    ta.rows = 2; ta.placeholder = t('dr_ph'); sb.type = 'button';
+    function go() { var a = ta.value.trim(); if (!a) { ta.focus(); return; } replyOpen[key] = false; openQuoteSession(quote + '\n\n' + t('dr_lead') + ' ' + a, true); }
+    sb.onclick = go; ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
+    f.appendChild(ta); f.appendChild(sb); box.appendChild(f); setTimeout(function () { ta.focus(); }, 0);
+  }
+  function openQuoteSession(text, send) {
+    var s = store.create(); curId = s.id; store.setActive(curId); stick = true;
+    openView('chat'); renderAll(true, true);
+    if (send) { sendText(text, s.id); return; }
+    var inp = $('#inp'); inp.value = text + '\n\n'; autosize(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+  function renderDreams(p) {
+    var q = '/api/dream/list?limit=60' + (dreamKind === 'all' ? '' : '&kind=' + dreamKind);
+    Promise.all([api('/api/dream'), api(q)]).then(function (r) {
+      var st = r[0] || {}, items = (r[1] || {}).items || [], err = st.error || (r[1] || {}).error;
+      var sig = 'd:' + dreamKind + ':' + items.map(function (x) { return x.id; }).join(',') + ':' + (st.asleep ? 1 : 0) + ':' + JSON.stringify(replyOpen) + LANG + (err ? 'e' : '');
+      if (sig === loopSig || replyBusy(p)) return; loopSig = sig; p.textContent = '';
+      var head = el('div', 'loophead'); head.appendChild(loopChips());
+      var sub = el('div', 'loopchips drsub');
+      [['all', t('dr_all')], ['day', t('dr_day')], ['night', t('dr_night')]].forEach(function (c) { var b = el('button', 'fx chip ' + c[0] + (c[0] === dreamKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { dreamKind = c[0]; loopSig = ''; renderLoop(); }; sub.appendChild(b); });
+      head.appendChild(sub);
+      if (!err) {
+        var line = el('div', 'loopstat drstat' + (st.asleep ? ' asleep' : ''), MGDreams.statusLine(st, t));
+        if (!st.asleep) { var nb = el('button', 'fx mini', t('dr_now')); nb.type = 'button'; nb.onclick = function () { nb.disabled = true; api('/api/dream/now', { post: true, body: { kind: 'day' } }).then(function (d) { if (d.error) toast(d.error); loopSig = ''; renderLoop(); }); }; line.appendChild(nb); }
+        head.appendChild(line);
+      }
+      p.appendChild(head);
+      if (err) { p.appendChild(el('div', 'note', t('dr_unavail') + err)); return; }
+      if (!items.length) { p.appendChild(el('div', 'note', t('dr_none'))); return; }
+      items.forEach(function (it) {
+        var night = it.kind === 'night', card = el('div', 'dream ' + (night ? 'night' : 'day')), h = el('div', 'h');
+        h.appendChild(el('span', 'kd', (night ? '\u263E ' : '\u2600 ') + t(night ? 'dr_night1' : 'dr_day1')));
+        if (it.title) h.appendChild(el('span', 'ttl', String(it.title)));
+        if (night && it.cycle) h.appendChild(el('span', null, t('dr_cycle', it.cycle)));
+        h.appendChild(el('span', null, ago(it.ts)));
+        var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { copyText(String(it.text || ''), cp); }; h.appendChild(cp);
+        card.appendChild(h);
+        if (it.topic && !night) card.appendChild(el('div', 'topic', String(it.topic)));
+        var tx = el('div', 'tx' + (loopOpen['d' + it.id] || !night ? '' : ' clip'), String(it.text || '')); card.appendChild(tx);
+        var refl = night && it.phases && Array.isArray(it.phases.reflections) ? it.phases.reflections : [];
+        if (night && (refl.length || String(it.text || '').length > 160)) {
+          var mo = el('button', 'fx mini more', loopOpen['d' + it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen['d' + it.id] = !loopOpen['d' + it.id]; loopSig = ''; renderLoop(); }; card.appendChild(mo);
+        }
+        if (refl.length && loopOpen['d' + it.id]) { var ul = el('ul', 'drref'); refl.forEach(function (x) { ul.appendChild(el('li', null, String(x))); }); card.appendChild(ul); }
+        dreamActions(card, 'dream:' + it.id, MGDreams.quote(it, LANG));
+        p.appendChild(card);
       });
     });
   }
@@ -647,6 +724,39 @@
     var bs = el('button', 'btn fx', t('nav_chromeset')); bs.type = 'button'; bs.onclick = function () { openView('chromeset'); }; row(t('set_browser'), bs);
     var cl = el('a', 'btn fx', t('open')); cl.href = consoleUrl() || '#'; cl.target = '_blank'; cl.rel = 'noopener'; row(t('set_classic'), cl);
     var rs = el('button', 'btn dng fx', t('clear')); rs.type = 'button'; rs.onclick = clearAll; row(t('set_clear'), rs);
+    var sl = el('div', 'slbox'); p.appendChild(sl);
+    api('/api/dream/settings').then(function (d) {
+      if (d.error) { sl.appendChild(el('div', 'note', t('dr_unavail') + d.error)); return; }
+      function save(patch) { api('/api/dream/settings', { post: true, body: MGDreams.payload(patch) }).then(function (r) { toast(r.error ? r.error : t('saved')); if (!r.error) { sl.textContent = ''; renderSettings(); } }); }
+      var tm = el('div', 'sltimes');
+      [['bedtime', 'set_bed'], ['wake', 'set_wake']].forEach(function (x) {
+        var lb = el('label', null, t(x[1])), inp = document.createElement('input'); inp.type = 'time'; inp.value = d[x[0]] || ''; inp.className = 'tin';
+        inp.onchange = function () { if (/^\d\d:\d\d$/.test(inp.value)) { var o = {}; o[x[0]] = inp.value; save(o); } };
+        lb.appendChild(inp); tm.appendChild(lb);
+      });
+      var r1 = el('div', 'setrow'); r1.appendChild(el('span', null, t('set_sleep'))); r1.appendChild(seg([['1', t('on')], ['0', t('off')]], d.sleep ? '1' : '0', function (v) { save({ sleep: v === '1' }); })); sl.appendChild(r1);
+      var r2 = el('div', 'setrow'); r2.appendChild(el('span', null, '')); r2.appendChild(tm); sl.appendChild(r2);
+      var r3 = el('div', 'setrow'); r3.appendChild(el('span', null, t('set_dd'))); r3.appendChild(seg([['1', t('on')], ['0', t('off')]], d.daydreams ? '1' : '0', function (v) { save({ daydreams: v === '1' }); })); sl.appendChild(r3);
+    });
+  }
+  /* ---------- erstes Einrichten: Schlafenszeit einmal fragen (danach unter Einstellungen) ---------- */
+  function askSleepOnce() {
+    if (sessionStorage.getItem('mgdesk.sleepLater')) return;
+    api('/api/dream/settings').then(function (d) {
+      if (!d || d.error || d.asked) return;
+      var ov = $('#sleepOv'), sh = $('#slcard'); sh.textContent = '';
+      var h2 = el('h2', null, t('sl_title')); h2.id = 'slh'; sh.appendChild(h2); sh.appendChild(el('p', 'note', t('sl_body')));
+      var tm = el('div', 'sltimes'), ins = {};
+      [['bedtime', 'set_bed'], ['wake', 'set_wake']].forEach(function (x) { var lb = el('label', null, t(x[1])), inp = document.createElement('input'); inp.type = 'time'; inp.className = 'tin'; inp.value = d[x[0]] || ''; ins[x[0]] = inp; lb.appendChild(inp); tm.appendChild(lb); });
+      sh.appendChild(tm);
+      var bar = el('div', 'slbar'), later = el('button', 'btn fx', t('sl_later')), ok = el('button', 'btn pri fx', t('sl_save'));
+      later.type = ok.type = 'button';
+      function close() { ov.classList.remove('show'); ov.hidden = true; }
+      later.onclick = function () { sessionStorage.setItem('mgdesk.sleepLater', '1'); close(); };
+      ok.onclick = function () { api('/api/dream/settings', { post: true, body: MGDreams.payload({ bedtime: ins.bedtime.value || d.bedtime, wake: ins.wake.value || d.wake, asked: true }) }).then(function (r) { if (r.error) { toast(r.error); return; } close(); toast(t('saved')); }); };
+      bar.appendChild(later); bar.appendChild(ok); sh.appendChild(bar);
+      ov.hidden = false; requestAnimationFrame(function () { ov.classList.add('show'); }); ins.bedtime.focus();
+    });
   }
   function clearAll() {
     if (!confirm(t('del_all_confirm'))) return;
@@ -1065,6 +1175,7 @@
     });
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startIntro); else startIntro();
+  setTimeout(askSleepOnce, 11000);   // after the intro (<= 10 s)
   if (window.requestIdleCallback) requestIdleCallback(probeAssets); else setTimeout(probeAssets, 1200);
   window.addEventListener('beforeunload', function () { /* runs live on the server; nothing to flush */ });
 })();

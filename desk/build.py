@@ -38,6 +38,8 @@ for mark, f in parts:
         js = re.sub(r"var LOGO = '.*?';", lambda _m: "var LOGO = '" + logo + "';", js, count=1)  # Avatare/Hero = Skelett
     if f == "app.js" and os.path.exists(src("vocab.js")):
         js = rd("vocab.js") + "\n" + js
+    if f == "app.js" and os.path.exists(src("dreams.js")):
+        js = rd("dreams.js") + "\n" + js
     if f == "app.js" and os.path.exists(src("omni.js")):
         js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
     if f == "intro.js" and js and os.path.exists(src("intro2.js")):
