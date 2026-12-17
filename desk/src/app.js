@@ -341,6 +341,29 @@
     if (!navigator.clipboard) { toast(t('copy_fail')); return; }
     navigator.clipboard.writeText(txt).then(function () { if (btn && btn.hasAttribute('data-copy')) { btn.textContent = t('copied'); setTimeout(function () { btn.textContent = t('copy'); }, 1400); } else toast(t('copied')); }, function () { toast(t('copy_fail')); });
   }
+  var fcCache = {};   // message key -> true (already asked) ; one /api/filecards request per message
+  function fcSize(n) { n = +n || 0; return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function fcKey(m) { var s = m.text || '', h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return curId + ':' + (m.ts || 0) + ':' + h; }
+  function fcCardEl(c) {
+    var d = el('div', 'fcard'), im = el('img', 'fc-th'); im.alt = ''; im.onerror = function () { im.style.display = 'none'; };
+    im.src = '/api/filecards/thumb?path=' + encodeURIComponent(c.path);
+    var nm = el('span', 'fc-n', c.name || String(c.path).split('/').pop()), sz = el('span', 'fc-s', (c.kind ? c.kind + ' · ' : '') + fcSize(c.size)), msg = el('span', 'fc-m');
+    var b = el('button', 'b sm', LANG !== 'en' ? 'Öffnen' : 'Open'); b.type = 'button';
+    b.onclick = function () { msg.textContent = '…'; fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: c.path }) }).then(function (r) { return r.text().then(function (tx) { var j; try { j = JSON.parse(tx); } catch (e) { j = null; } if (r.ok && j && j.url) { window.open(j.url, '_blank', 'noopener'); msg.textContent = ''; } else msg.textContent = (j && j.reason && /not reachable|refused/i.test(j.reason)) ? t('filebridge_down') : (j && j.reason) || t('filebridge_missing'); }); }).catch(function () { msg.textContent = t('filebridge_missing'); }); };
+    [im, nm, sz, b, msg].forEach(function (x) { d.appendChild(x); }); return d;
+  }
+  function fcAttach(w, m) {   // cards for files that really exist (the guest asks the host files bridge); silent on any error
+    if (m.role === 'user' || !m.text || m.text.length < 3) return;
+    var k = fcKey(m), hit = fcCache[k];
+    if (hit === 'pending') return;
+    if (hit) { var bx = el('div', 'fcards'); hit.forEach(function (c) { bx.appendChild(fcCardEl(c)); }); w.appendChild(bx); return; }   // re-render: cards from cache, no request
+    fcCache[k] = 'pending';
+    fetch('/api/filecards', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ text: m.text }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { var cs = ((j && j.cards) || []).filter(function (c) { return c && c.path; }).slice(0, 6); fcCache[k] = cs.length ? cs : [];
+        if (!cs.length) return; var box = el('div', 'fcards'); cs.forEach(function (c) { box.appendChild(fcCardEl(c)); }); w.appendChild(box); })
+      .catch(function () { delete fcCache[k]; });
+  }
   function bubble(m, streaming) {
     var w, d;
     if (m.role === 'user') { w = el('div', 'msg user'); d = el('div', 'b', m.text); w.appendChild(d); return w; }
@@ -351,6 +374,7 @@
     w.appendChild(av); w.appendChild(d);
     var acts = el('div', 'macts'), cb = el('button', 'ib sm fx'); cb.type = 'button'; cb.title = t('copy'); cb.setAttribute('aria-label', t('copy')); cb.appendChild(icon('copy', 16, true));
     cb.onclick = function () { copyText(m.text, null); }; acts.appendChild(cb); w.appendChild(acts);
+    if (!streaming) fcAttach(w, m);
     return w;
   }
   function skeleton() {
