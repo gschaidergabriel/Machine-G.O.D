@@ -44,6 +44,7 @@
 
   function mimeToIcon(mime) {
     if (mime.startsWith("image/")) return "🖼";
+    if (mime === "video/mp4") return "🎬";
     if (mime === "text/html") return "🌐";
     if (mime === "image/svg+xml") return "📐";
     if (mime === "application/pdf") return "📄";
@@ -77,6 +78,11 @@
       img.alt = entry.name;
       img.loading = "lazy";
       thumb.appendChild(img);
+    } else if (entry.mime === "video/mp4") {
+      var tv = el("video");
+      tv.src = MEDIA_API + "/" + entry.id + "#t=0.5";
+      tv.muted = true; tv.preload = "metadata";
+      thumb.appendChild(tv);
     } else {
       thumb.textContent = mimeToIcon(entry.mime);
       thumb.classList.add("mgd-media-icon");
@@ -192,6 +198,12 @@
       img.src = MEDIA_API + "/" + entry.id;
       img.alt = entry.name;
       content.appendChild(img);
+    } else if (entry.mime === "video/mp4") {
+      var vid = el("video");
+      vid.src = MEDIA_API + "/" + entry.id;
+      vid.controls = true; vid.autoplay = true; vid.loop = true;
+      vid.style.cssText = "max-width:100%;max-height:100%";
+      content.appendChild(vid);
     } else if (entry.mime === "application/pdf") {
       var iframe = el("iframe");
       iframe.src = MEDIA_API + "/" + entry.id;

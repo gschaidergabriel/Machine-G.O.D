@@ -99,7 +99,7 @@
   justify-content: center;
 }
 
-.mgd-media-thumb img {
+.mgd-media-thumb img, .mgd-media-thumb video {
   width: 100%;
   height: 100%;
   object-fit: cover;

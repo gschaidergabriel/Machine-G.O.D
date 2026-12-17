@@ -618,7 +618,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if urlparse(self.path).path in ("/cookies/transfer", "/cookies/setup") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
             return self._cookies("POST")
-        if urlparse(self.path).path in ("/image/generate", "/image/edit", "/research") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+        if urlparse(self.path).path in ("/image/generate", "/image/edit", "/research", "/image/resize", "/image/video") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
             return self._image_post(urlparse(self.path).path.strip("/").split("/")[-1])
         if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
             try:
