@@ -33,18 +33,20 @@
     return out;
   }
   /* pure: GRF parts -> [{id, line, bad}] one readable line per organ; bad = a value that left its sane range */
-  function organs(parts) {
-    var out = [];
+  var W = { de: { da: 'Dopamin', dil: 'Dehnung', conf: 'Selbstvertrauen', expl: 'erkundet', dist: 'Abstand zum Nutzer', err: 'Fehler', skill: 'Können', ref: 'abgelehnt' },
+            en: { da: 'Dopamine', dil: 'dilation', conf: 'self-confidence', expl: 'exploring', dist: 'distance to user', err: 'error', skill: 'skill', ref: 'refused' } };
+  function organs(parts, lang) {
+    var out = [], w = W[lang === 'en' ? 'en' : 'de'];
     Object.keys(parts || {}).forEach(function (k) {
       var p = parts[k] || {}, line = '', bad = false;
       if (k === 'self_model') line = 'F ' + r2(p.F) + ' · KL ' + r2(p.kl) + ' · n ' + (p.n || 0);
-      else if (k === 'valence') { line = 'Dopamin ' + r2(p.tonic_da) + ' · V ' + r2(p.V) + ' · δ ' + r2(p.delta); bad = Math.abs(num(p.V) || 0) > 1e3 || Math.abs(num(p.delta) || 0) > 1e3; }
+      else if (k === 'valence') { line = w.da + ' ' + r2(p.tonic_da) + ' · V ' + r2(p.V) + ' · δ ' + r2(p.delta); bad = Math.abs(num(p.V) || 0) > 1e3 || Math.abs(num(p.delta) || 0) > 1e3; }
       else if (k === 'narrative') line = String(p.text || p.regime || '');
-      else if (k === 'time') line = (p.gap_class || '?') + ' · Dehnung ' + r2(p.dilation);
-      else if (k === 'meta_grid') line = 'Selbstvertrauen ' + r2(p.confidence_self) + (p.explore ? ' · erkundet' : '');
-      else if (k === 'mirror') line = 'Abstand zum Nutzer (KL) ' + r2(p.kl);
-      else if (k === 'world') line = 'Fehler ' + r2(p.err) + ' · Können ' + r2(p.skill);
-      else if (k === 'agenda') line = String(p.action || '?') + (p.refused && p.refused.length ? ' · abgelehnt ' + p.refused.length : '');
+      else if (k === 'time') line = (p.gap_class || '?') + ' · ' + w.dil + ' ' + r2(p.dilation);
+      else if (k === 'meta_grid') line = w.conf + ' ' + r2(p.confidence_self) + (p.explore ? ' · ' + w.expl : '');
+      else if (k === 'mirror') line = w.dist + ' (KL) ' + r2(p.kl);
+      else if (k === 'world') line = w.err + ' ' + r2(p.err) + ' · ' + w.skill + ' ' + r2(p.skill);
+      else if (k === 'agenda') line = String(p.action || '?') + (p.refused && p.refused.length ? ' · ' + w.ref + ' ' + p.refused.length : '');
       else if (k === 'interest') line = (Array.isArray(p.topics) && p.topics[0] ? String(p.topics[0][0]) : '?') + (p.reason ? ' · ' + p.reason : '');
       else if (k === 'opinion') line = String(p.haltung || p.subject || '') + (p.sicherheit != null ? ' (' + r2(p.sicherheit) + ')' : '');
       else if (k === 'counterfactual') line = Array.isArray(p.sweep) && p.sweep[0] ? String(p.sweep[0]) : '';
@@ -76,7 +78,7 @@
     var p2 = get('/api/grf').then(function (grf) {
       bOrg.textContent = ''; var parts = grf.last && grf.last.parts, og = E('div', 'br-grid');
       if (!parts) og.appendChild(E('div', 'br-dim', grf.error ? S.off : S.none));
-      organs(parts).forEach(function (o) { var c = E('div', 'br-o' + (o.bad ? ' bad' : '')); c.appendChild(E('b', null, (NAMES[o.id] || [o.id, o.id])[L])); c.appendChild(E('span', null, o.line)); if (o.bad) c.appendChild(E('i', null, S.warn)); og.appendChild(c); });
+      organs(parts, lang).forEach(function (o) { var c = E('div', 'br-o' + (o.bad ? ' bad' : '')); c.appendChild(E('b', null, (NAMES[o.id] || [o.id, o.id])[L])); c.appendChild(E('span', null, o.line)); if (o.bad) c.appendChild(E('i', null, S.warn)); og.appendChild(c); });
       bOrg.appendChild(og);
       if (grf.last && grf.last.ts) bOrg.appendChild(E('div', 'br-dim', (S.ago ? S.ago + ' ' : '') + Math.max(0, Math.round(Date.now() / 1000 - grf.last.ts)) + ' s' + (S.ago ? '' : ' ago')));
     });

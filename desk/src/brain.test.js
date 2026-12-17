@@ -12,6 +12,8 @@ assert.ok(!o[1].bad && o[1].line === 'regime drifting');
 assert.strictEqual(o[2].line, 'x (0.63)');
 assert.ok(!B.organs({ valence: { V: 0.4, delta: -0.1 } })[0].bad, 'sane valence not flagged');
 assert.deepStrictEqual(B.organs(null), []);
+var en = B.organs({ valence: { tonic_da: 0.5 }, time: { gap_class: 'short', dilation: 0.51 }, meta_grid: { confidence_self: 0.58, explore: 1 }, mirror: { kl: 1.08 }, world: { err: 0.25, skill: -1.05 }, agenda: { action: 'a', refused: [1] } }, 'en');
+assert.deepStrictEqual(en.map(function (x) { return x.line; }), ['Dopamine 0.50 · V ? · δ ?', 'short · dilation 0.51', 'self-confidence 0.58 · exploring', 'distance to user (KL) 1.08', 'error 0.25 · skill -1.05', 'a · refused 1'], 'English organ lines have no German words');
 assert.deepStrictEqual(Object.keys(B.STR.de).sort(), Object.keys(B.STR.en).sort());
 assert.ok(!/innerHTML|eval\(|document\.write/.test(fs.readFileSync(path.join(__dirname, 'brain.js'), 'utf8')), 'textContent only');
 var app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');

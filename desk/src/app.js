@@ -33,7 +33,7 @@
       set_theme: 'Design', dusk: 'Dämmerung', dark: 'Dunkel', set_lang: 'Sprache', set_banner: 'Banner', banner_show: 'Anzeigen', set_classic: 'Klassische Konsole', open: 'Öffnen', set_clear: 'Lokale Sitzungen', clear: 'Alle löschen',
       pal_title: 'Befehlspalette', pal_ph: 'Suchen oder Befehl eingeben …', pal_empty: 'Nichts gefunden', pal_recent: 'Zuletzt', pal_foot: '↑↓ wählen · Enter ausführen · Esc schließen', g_sess: 'Sitzung', g_view: 'Ansicht', g_act: 'Aktion',
       a_new: 'Neuer Chat', a_theme: 'Design wechseln (Dunkel/Dämmerung)', a_drawer: 'Seitenfenster ein/aus', a_stop: 'Lauf stoppen', a_export: 'Sitzung exportieren (Markdown)', a_keys: 'Tastenkürzel anzeigen', a_lang: 'Sprache wechseln (Deutsch/English)', a_banner: 'Banner ein/aus', a_pin: 'Seitenleiste fixieren', a_delete: 'Aktuelle Sitzung löschen', a_focus: 'Zum Eingabefeld springen',
-      exported: 'Exportiert', k_palette: 'Befehlspalette', k_focus: 'Eingabefeld fokussieren', k_send: 'Senden', k_nl: 'Neue Zeile', k_new: 'Neue Sitzung', k_rail: 'Ansicht 1 bis 9 (Chat, Dateien, Bildstudio, Omnisearchy, EntityTube, Android-Werkbank, Geräte, Gehirn, Loop)', k_pin: 'Seitenleiste fixieren', k_drawer: 'Seitenfenster ein/aus', k_stop: 'Schließen / Lauf stoppen', k_keys: 'Diese Übersicht',
+      exported: 'Exportiert', k_palette: 'Befehlspalette', k_focus: 'Eingabefeld fokussieren', k_send: 'Senden', k_nl: 'Neue Zeile', k_new: 'Neue Sitzung', k_rail: 'Ansicht 1 bis 7 (Chat, Dateien, Bildstudio, Omnisearchy, EntityTube, Browser, Telegram)', k_pin: 'Seitenleiste fixieren', k_drawer: 'Seitenfenster ein/aus', k_stop: 'Schließen / Lauf stoppen', k_keys: 'Diese Übersicht',
       nm_title: 'Name und Identität', nm_origin: 'Herkunft', nm_meaning: 'Bedeutung', nm_self: 'So sieht er sich selbst', nm_id: 'Entitäts-ID', nm_copy_id: 'ID kopieren', nm_alias: 'Hört auf', nm_since: 'Gewählt seit', nm_badge: 'Name von Machine God', nm_lang: 'Sprache der Bedeutung',
       tab_enc: 'Begegnungen', enc_last: 'zuletzt gesehen', enc_msgs: 'Nachrichten', enc_back: 'Zurück', enc_events: 'Verlauf', enc_first: 'erstmals', enc_err: 'Profil nicht verfügbar: ', a_name: 'Name anzeigen', a_enc: 'Begegnungen'
     },
@@ -60,7 +60,7 @@
       set_theme: 'Theme', dusk: 'Dusk', dark: 'Dark', set_lang: 'Language', set_banner: 'Banner', banner_show: 'Show', set_classic: 'Classic console', open: 'Open', set_clear: 'Local sessions', clear: 'Delete all',
       pal_title: 'Command palette', pal_ph: 'Search or type a command …', pal_empty: 'Nothing found', pal_recent: 'Recent', pal_foot: '↑↓ select · Enter run · Esc close', g_sess: 'Session', g_view: 'View', g_act: 'Action',
       a_new: 'New chat', a_theme: 'Toggle theme (dark/dusk)', a_drawer: 'Toggle side panel', a_stop: 'Stop run', a_export: 'Export session (Markdown)', a_keys: 'Show keyboard shortcuts', a_lang: 'Switch language (Deutsch/English)', a_banner: 'Toggle banner', a_pin: 'Pin sidebar', a_delete: 'Delete current session', a_focus: 'Focus the composer',
-      exported: 'Exported', k_palette: 'Command palette', k_focus: 'Focus the composer', k_send: 'Send', k_nl: 'New line', k_new: 'New session', k_rail: 'View 1 to 9 (Chat, Files, Image Studio, Omnisearchy, EntityTube, Android Workbench, Devices, Brain, Loop)', k_pin: 'Pin sidebar', k_drawer: 'Toggle side panel', k_stop: 'Close / stop run', k_keys: 'This overview',
+      exported: 'Exported', k_palette: 'Command palette', k_focus: 'Focus the composer', k_send: 'Send', k_nl: 'New line', k_new: 'New session', k_rail: 'View 1 to 7 (Chat, Files, Image Studio, Omnisearchy, EntityTube, Browser, Telegram)', k_pin: 'Pin sidebar', k_drawer: 'Toggle side panel', k_stop: 'Close / stop run', k_keys: 'This overview',
       nm_title: 'Name and identity', nm_origin: 'Origin', nm_meaning: 'Meaning', nm_self: 'How he sees himself', nm_id: 'Entity id', nm_copy_id: 'Copy id', nm_alias: 'Answers to', nm_since: 'Chosen since', nm_badge: 'Name of Machine God', nm_lang: 'Language of the meaning',
       tab_enc: 'Encounters', enc_last: 'last seen', enc_msgs: 'messages', enc_back: 'Back', enc_events: 'Timeline', enc_first: 'first seen', enc_err: 'Profile unavailable: ', a_name: 'Show name', a_enc: 'Encounters'
     }
@@ -222,7 +222,7 @@
       var b = el('button', 'rn fx'); b.type = 'button'; b.setAttribute('data-view', v.id);
       var ric = el('span', 'ric mag'), ig = icon(v.icon, 24); ric.appendChild(ig); b.appendChild(ric); b.style.setProperty('--g1', ig.style.getPropertyValue('--g1')); b.style.setProperty('--g2', ig.style.getPropertyValue('--g2'));
       b.appendChild(el('span', 'rl', t(v.k))); if (i < 9) b.appendChild(el('kbd', null, 'Alt ' + (i + 1)));
-      b.title = t(v.k) + (i < 9 ? ' (Alt+' + (i + 1) + ')' : ''); b.setAttribute('aria-label', t(v.k));
+      b.title = t(v.k) + (i < 7 ? ' (Alt+' + (i + 1) + ')' : ''); b.setAttribute('aria-label', t(v.k));   // palette.js maps Alt+1..7 only
       b.onclick = function () { openView(v.id); };
       nav.appendChild(b);
     });
