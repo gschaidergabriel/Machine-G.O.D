@@ -1,6 +1,6 @@
 """Safety filter of the maintenance bridge: forbidden paths can never be selected, by any action, in any spelling.
 Runs on a fake home in a temp dir (no real file is touched).  python3 -m unittest sync/test_mgd_wartung.py"""
-import importlib, json, os, sys, tempfile, unittest
+import importlib, json, os, shutil, sys, tempfile, unittest
 from pathlib import Path
 
 TMP = tempfile.mkdtemp(prefix="wartung-test-")
@@ -30,6 +30,7 @@ FORBIDDEN = [
 class Filter(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(shutil.rmtree, TMP, True)
         for f in FORBIDDEN:
             if not f.endswith(("agentzero",)):
                 mk(f)
