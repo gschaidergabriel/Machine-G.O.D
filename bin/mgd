@@ -253,6 +253,7 @@ host_up() {
   MGD_IMMUNE_HOST_DIR="$MGD_HOME/immune" svc_up relay "${MGD_RELAY_PORT:-8880}" python3 "$ROOT/host/mgd_claudecode_relay.py" run   # Claude Code relay in front of the pool brain
   MGD_TUBE_PORT=8872 svc_up tube 8872 python3 "$ROOT/guest/opt/mgd/mgd_tube.py"                                    # EntityTube
   svc_up arxiv 8867 python3 "$ROOT/sync/mgd_arxiv_gate.py"                                                         # arXiv gate for research
+  files_up; setup_up                                                                                              # files bridge (8868) + Telegram/WhatsApp setup (8879) for the Desk, also without `mgd open`
   [ -x "$ROOT/rustui/bin/mgd-rustui" ] && svc_up rustui "${MGD_RUSTUI_PORT:-8876}" "$ROOT/rustui/bin/mgd-rustui" "${MGD_RUSTUI_PORT:-8876}" "$PORT" "$ROOT/rustui/dist"   # Rust UI (rustui/)
   return 0
 }
