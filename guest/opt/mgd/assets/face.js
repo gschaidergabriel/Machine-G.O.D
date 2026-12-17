@@ -54,8 +54,8 @@
     const shirtColor = opts.shirtColor || '#2b2b2b';   // Machine God dark gray
     const hairColor = opts.hairColor || '#ff3b0a';     // fire red
     const hairFlame = opts.hairFlame || '#ff7a1a';
-    const hatColor = opts.hatColor || '#2e8b2e';       // green hat
-    const hatBand = opts.hatBand || '#1b5e1b';
+    const eyeColor = opts.eyeColor || '#ff2a00';       // fire-red eyes (owner 2026-12-17)
+    const pupilColor = opts.pupilColor || '#5a0a00';
     const accentColor = opts.accentColor || '#8b0000';
     const accentColorBright = opts.accentColorBright || '#c1121f';
 
@@ -119,11 +119,11 @@
       const svg = createSVGElement('svg', {
         width: '100%',
         height: '100%',
-        viewBox: '-62 -72 124 152',
+        viewBox: '-62 -74 124 154',
         preserveAspectRatio: 'xMidYMid meet'
       });
 
-      // Male, Hulk-like figure: broad chest and shoulders, thick neck, heavy brow, square jaw, fire-red hair, green hat.
+      // Male, Hulk-like figure: broad chest and shoulders, thick neck, heavy brow, square jaw, fire-red hair, fire-red eyes.
       const fig = createSVGElement('g', { class: 'mgd-figure' });
       const add = (tag, a) => { fig.appendChild(createSVGElement(tag, a)); };
       const ink = { stroke: '#0d0d0d', 'stroke-width': '1.5', 'stroke-linejoin': 'round' };
@@ -135,19 +135,18 @@
       mk('M -34 -30 L -46 -18 L -39 -17 L -45 -2 L -37 -5 L -41 12 L -34 4 Z', hairColor, 'mgd-hair');
       mk('M 34 -30 L 46 -18 L 39 -17 L 45 -2 L 37 -5 L 41 12 L 34 4 Z', hairColor, 'mgd-hair');
       mk('M -30 -30 L -24 -22 L -16 -30 L -8 -22 L 0 -31 L 8 -22 L 16 -30 L 24 -22 L 30 -30 Z', hairFlame, 'mgd-hair');
-      mk('M -26 -32 L -22 -60 Q 0 -68 22 -60 L 26 -32 Z', hatColor, 'mgd-hat');
-      mk('M -25 -42 L 25 -42 L 25.5 -36 L -25.5 -36 Z', hatBand, 'mgd-hat-band');
-      add('ellipse', Object.assign({ cx: '0', cy: '-31', rx: '54', ry: '8', fill: hatColor, class: 'mgd-hat' }, ink));
+      mk('M -36 -22 L -38 -44 L -28 -36 L -26 -58 L -16 -42 L -8 -66 L 0 -46 L 8 -66 L 16 -42 L 26 -58 L 28 -36 L 38 -44 L 36 -22 Z', hairColor, 'mgd-hair');
+      mk('M -22 -24 L -20 -40 L -12 -32 L -6 -52 L 0 -34 L 6 -52 L 12 -32 L 20 -40 L 22 -24 Z', hairFlame, 'mgd-hair');
       svg.appendChild(fig);
 
       const leftEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(-16, -8)' });
       const leftEyeWhite = createSVGElement('ellipse', {
         cx: '0', cy: '0', rx: '7.5', ry: '4.2',
-        fill: '#1a1a1a', stroke: accentColor, 'stroke-width': '1.5'
+        fill: eyeColor, stroke: '#0d0d0d', 'stroke-width': '1.5'
       });
       const leftPupil = createSVGElement('circle', {
         cx: '0', cy: '0', r: '2.6',
-        fill: accentColorBright, class: 'mgd-pupil'
+        fill: pupilColor, class: 'mgd-pupil'
       });
       const leftLid = createSVGElement('path', {
         d: 'M -9 0 Q 0 -6 9 0',
@@ -159,11 +158,11 @@
       const rightEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(16, -8)' });
       const rightEyeWhite = createSVGElement('ellipse', {
         cx: '0', cy: '0', rx: '7.5', ry: '4.2',
-        fill: '#1a1a1a', stroke: accentColor, 'stroke-width': '1.5'
+        fill: eyeColor, stroke: '#0d0d0d', 'stroke-width': '1.5'
       });
       const rightPupil = createSVGElement('circle', {
         cx: '0', cy: '0', r: '2.6',
-        fill: accentColorBright, class: 'mgd-pupil'
+        fill: pupilColor, class: 'mgd-pupil'
       });
       const rightLid = createSVGElement('path', {
         d: 'M -9 0 Q 0 -6 9 0',
