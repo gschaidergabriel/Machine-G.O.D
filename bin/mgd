@@ -2,6 +2,9 @@
 # mgd: Machine God (EntityOS) desktop app launcher. build | sync | up | down | status | open | audit-local | selftest | install-desktop
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+# installed copies keep their paths in one env file (written by install.sh); explicit env vars still win
+MGD_ENV_FILE="${MGD_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/machine-god/env}"
+[ -f "$MGD_ENV_FILE" ] && { while IFS== read -r k v; do case "$k" in MGD_*) [ -n "${!k:-}" ] || export "$k=$v";; esac; done < "$MGD_ENV_FILE"; }
 MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
