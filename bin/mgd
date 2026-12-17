@@ -21,12 +21,24 @@ vm_pid() {  # prints the pid if our eos-vm QEMU runs
   [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' <"/proc/$p/cmdline" | grep -q -- "-name eos-vm" && echo "$p"
 }
 
+# the guest's own key for the pool brain: registered once as application "machine_god"; the user approves it once (pool brain, Connect tab)
+omni_key() {
+  local kf="$MGD_HOME/secret/omni.key"
+  [ -s "$kf" ] && return 0
+  mkdir -p "$MGD_HOME/secret"; chmod 700 "$MGD_HOME/secret"
+  ( umask 077; curl -sf -m 10 -H 'Content-Type: application/json' -d '{"name":"machine_god","scope":["chat"]}' "http://127.0.0.1:$OMNI/v1/register" \
+      | python3 -c 'import json,sys;k=json.load(sys.stdin).get("key","");sys.stdout.write(k)' >"$kf.new" ) && [ -s "$kf.new" ] && mv "$kf.new" "$kf" \
+    || { rm -f -- "${kf:?}.new"; echo "WARN pool brain registration failed: Machine God cannot think until $kf exists" >&2; return 0; }
+  echo "OMNI_KEY_REGISTERED: approve 'machine_god' once at http://127.0.0.1:$OMNI/#connect (Connect tab)"
+}
+
 cmd_build() {
+  omni_up; omni_key
   for s in "$ROOT/image/fetch_debs.sh" "$ROOT/sync/mgd-sync" "$ROOT/image/build_image.sh"; do
     echo "== $(basename "$s")"; "$s" 2>&1 | tail -3
   done
   echo "== mgd_brain.py disk"; python3 "$ROOT/sync/mgd_brain.py" disk 2>&1 | tail -3
-  cmd_install_desktop
+  [ "${MGD_NO_DESKTOP:-0}" = 1 ] || cmd_install_desktop
 }
 
 cmd_up() {
