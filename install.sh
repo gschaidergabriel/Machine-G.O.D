@@ -220,7 +220,7 @@ run_steps() {
   progress 40 "Unpacking"
   app_new="$PREFIX/app.new"
   rm -rf -- "${app_new:?}"; mkdir -p "$app_new"
-  tar -C "$src" --exclude=./.git --exclude=./vm --exclude=./core -cf - . | tar --no-same-owner -xf - -C "$app_new"
+  tar -C "$src" --exclude=./.git --exclude=./vm -cf - . | tar --no-same-owner -xf - -C "$app_new"
   install -D -m 755 "$src/vm/bin/mgd-desk" "$app_new/rust/target/release/mgd-desk"   # the Rust desk server, prebuilt from rust/ (cargo build --release rebuilds it)
   rm -rf -- "${PREFIX:?}/app"; mv "$app_new" "$PREFIX/app"
   mkdir -p "$PREFIX/assets"; cat "$src"/vm/parts/assets.tar.zst.* | tar --no-same-owner -I 'zstd -d --long=27' -xf - -C "$PREFIX/assets" --strip-components=1
