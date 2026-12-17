@@ -49,8 +49,8 @@
     opts = opts || {};
     const maxEyeOffset = opts.maxEyeOffset || 3;
     const faceColor = opts.faceColor || '#1a1a1a';
-    const skinColor = opts.skinColor || '#9a8470';     // neutral muted tan (not green; the owner's wish about green skin is open)
-    const skinShade = opts.skinShade || '#6e5d4c';
+    const skinColor = opts.skinColor || '#6fb83a';     // Hulk green (owner's answer 2026-12-17)
+    const skinShade = opts.skinShade || '#3f7d1f';
     const shirtColor = opts.shirtColor || '#2b2b2b';   // Machine God dark gray
     const hairColor = opts.hairColor || '#ff3b0a';     // fire red
     const hairFlame = opts.hairFlame || '#ff7a1a';
