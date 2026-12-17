@@ -24,7 +24,7 @@ https://github.com/user-attachments/assets/18c7210d-c6a0-431a-a4f0-e40ce2629285
 
 ## Install
 
-Linux x86_64 with KVM, about 6 GB disk, 4 GB free RAM, and one **free** API key (NVIDIA, Groq, OpenRouter, Gemini, ...).
+Linux x86_64 with KVM, 8 GB free disk, 4 GB free RAM, and one **free** API key (NVIDIA, Groq, OpenRouter, Gemini, ...).
 
 ```bash
 git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && ./install.sh

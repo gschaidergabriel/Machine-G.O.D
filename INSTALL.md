@@ -18,7 +18,7 @@ Every way below installs Machine G.O.D. **from this repository** (VM image, desk
 |---|---|
 | Linux on x86_64 (Ubuntu 22.04+, Debian 12+, Fedora, Arch ...) | the VM is QEMU/KVM |
 | KVM: `ls -l /dev/kvm` exists and your user may use it | without KVM the VM runs, but painfully slowly. Enable VT-x/AMD-V in the BIOS; add yourself with `sudo usermod -aG kvm $USER` and log in again |
-| 6 GB free disk, 4 GB free RAM | the VM uses 3 GB RAM; images are sparse |
+| 8 GB free disk, 4 GB free RAM | the VM uses 3 GB RAM; images are sparse |
 | At least one **free** model API key | Machine God thinks through the pool brain, which uses free model APIs |
 
 Free keys (any one is enough, more is better):
