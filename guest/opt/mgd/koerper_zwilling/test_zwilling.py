@@ -71,5 +71,20 @@ class PickChannelsAmd(unittest.TestCase):
         self.assertEqual((pkg, slow), ("Tctl", "Composite"))
 
 
+class HeadModel(unittest.TestCase):
+    def test_head_without_hardware_is_honest(self):
+        inv = copy.deepcopy(_INV) if "_INV" in globals() else None
+        from koerper_zwilling import sense
+        inv = sense.static_inventory()
+        inv["head"] = {"eyes": [], "ptz": {"status": "unbekannt", "reason": "x"}, "ip_camera_service": {"present": False},
+                       "avatar": {"present": False, "reason": "none"}}
+        c = twin.build(inv)["components"]
+        self.assertEqual(c["head"]["props"]["gaze_control"], "none")
+        self.assertEqual(c["head"]["props"]["eyes"], 0)
+        self.assertFalse(c["head.avatar"]["props"]["present"])
+        inv["head"]["avatar"] = {"present": True}
+        self.assertEqual(twin.build(inv)["components"]["head"]["props"]["gaze_control"], "avatar_only")
+
+
 if __name__ == "__main__":
     unittest.main()
