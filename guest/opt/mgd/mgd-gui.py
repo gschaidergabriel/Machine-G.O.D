@@ -122,7 +122,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_rl2", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_kanaele", "mgd_inhalt", "mgd_omni_wahl", "mgd_vorraum", "mgd_rueckgriff", "mgd_verlauf", "mgd_sprachvorstufe", "mgd_vorfilter", "mgd_chatgpt", "mgd_cdaemon", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea_info", "mgd_eea_hyper", "mgd_eea_spsa", "mgd_eea_grid", "mgd_eea", "mgd_amygdala", "mgd_acc"):
+        for name in ("mgd_gwt_hook", "mgd_rl2", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_kanaele", "mgd_inhalt", "mgd_omni_wahl", "mgd_vorraum", "mgd_rueckgriff", "mgd_verlauf", "mgd_sprachvorstufe", "mgd_vorfilter", "mgd_chatgpt", "mgd_cdaemon", "mgd_dream", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea_info", "mgd_eea_hyper", "mgd_eea_spsa", "mgd_eea_grid", "mgd_eea", "mgd_amygdala", "mgd_acc"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -614,6 +614,75 @@ def gwt_cdaemon_loop():
             pass
         time.sleep(5)
 
+
+
+_dream = None
+LAST_USER = {"t": 0.0}                                  # last owner message through /api/chat/send
+
+
+def _last_user_ts():
+    """newest owner activity: a desk chat send or any chat transcript write (terminal, Telegram, WhatsApp all end in a transcript)"""
+    import glob
+    m = max((os.path.getmtime(f) for f in glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))), default=0.0)
+    return max(LAST_USER["t"], m)
+
+
+def gwt_dream():
+    """sleep window + day-/night-dreams (mgd_dream, adapted from Project-Frankenstein's dream_daemon): own db gwt-immune/dreams.db, settings ~/.machine-god/dream/settings.json, model = the cdaemon's omnipool call"""
+    global _dream
+    if _dream is None:
+        import mgd_dream
+        cd = gwt_cdaemon()
+        d = os.path.join(HOME, ".machine-god", "dream")
+        os.makedirs(d, exist_ok=True)
+        _dream = mgd_dream.Dreams(os.path.join(HOME, ".local", "share", "gwt-immune", "dreams.db"), os.path.join(d, "settings.json"), cd.llm, cd=cd, last_user_ts=_last_user_ts)
+    return _dream
+
+
+def gwt_dream_loop():
+    time.sleep(150)                                     # after the cdaemon is up
+    while True:
+        try:
+            if os.path.exists(os.path.join(HOME, ".machine-god", "dream", "AUS")):
+                if _cd is not None:
+                    _cd.asleep = False                  # off switch: Machine God stays awake
+            else:
+                gwt_dream().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(30)
+
+
+def dream_get(path, q):
+    try:
+        dr = gwt_dream()
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return 503, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    if path == "/api/dream/settings":
+        return 200, dr.settings()
+    if path == "/api/dream/list":
+        kind = q.get("kind", [""])[0]
+        try:
+            limit = max(1, min(200, int(q.get("limit", ["50"])[0])))
+            before = int(q["before"][0]) if q.get("before") else None
+        except ValueError:
+            return 400, {"error": "limit/before must be integers"}
+        return 200, {"items": dr.list(kind=kind if kind in ("day", "night") else None, limit=limit, before=before)}
+    st = dr.status()
+    st["off"] = os.path.exists(os.path.join(HOME, ".machine-god", "dream", "AUS"))
+    return 200, st
+
+
+def dream_settings_post(body):
+    try:
+        return 200, gwt_dream().set_settings(body)
+    except ValueError as e:
+        return 400, {"error": str(e)[:200]}
+
+
+def dream_now_post(body):
+    r = gwt_dream().daydream(force=True)
+    return (200, r) if r else (409, {"error": "no day-dream now (asleep, model unavailable or a repeat)"})
 
 
 def gwt_okulus():
@@ -2321,6 +2390,7 @@ def chat():
 
 def chat_post(path, body):
     if path == "/api/chat/send":
+        LAST_USER["t"] = time.time()
         r = chat().send(body.get("text"), body.get("conv") or "main",
                         request_id=body.get("request_id"))
     else:
@@ -2372,7 +2442,7 @@ def filecards_thumb(path):
         return 404, b"", "image/png"
 
 
-JSON_POSTS = {"/api/amygdala/appraise": amygdala_appraise, "/api/filecards": filecards_post, "/api/filecards/open": filecards_open, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
+JSON_POSTS = {"/api/dream/settings": dream_settings_post, "/api/dream/now": dream_now_post, "/api/amygdala/appraise": amygdala_appraise, "/api/filecards": filecards_post, "/api/filecards/open": filecards_open, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2513,6 +2583,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, cdaemon_stream(parse_qs(u.query)))
             elif u.path == "/api/cdaemon":
                 self.reply(200, gwt_cdaemon().status())
+            elif u.path in ("/api/dream", "/api/dream/list", "/api/dream/settings"):
+                self.reply(*dream_get(u.path, parse_qs(u.query)))
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
             elif u.path == "/api/kamera/status":
@@ -2749,6 +2821,8 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_okulus_loop, daemon=True).start()
     if os.environ.get("MGD_CDAEMON", "1") != "0":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
+        if os.environ.get("MGD_DREAM", "1") != "0":
+            threading.Thread(target=gwt_dream_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
     if os.environ.get("MGD_KANAELE", "1") != "0":

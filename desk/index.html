@@ -310,6 +310,25 @@ body.dragging .ct,body.dragging .cmpw,body.dragging .drawer{transition:none}
 .loopline.dim{border-left-color:var(--line);opacity:.82}
 .loopline .h{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--muted)}.loopline .h .kd{font-weight:700;color:var(--link);text-transform:uppercase;letter-spacing:.06em;margin-right:auto}
 .loopline .tx{margin-top:6px;font-size:18px;line-height:1.5;white-space:pre-wrap;word-break:break-word}.loopline .tx.clip{max-height:4.6em;overflow:hidden}
+/* Träume: Tag = Bernstein, Nacht = Indigo */
+.dream{--dc:#ffb547;--dg:rgba(255,181,71,.10);padding:11px 13px 10px;border:1px solid var(--line);border-left:3px solid var(--dc);border-radius:14px;margin-bottom:10px;background:linear-gradient(100deg,var(--dg),transparent 70%),var(--glass)}
+.dream.night{--dc:#8f7bff;--dg:rgba(92,72,255,.20);background:linear-gradient(100deg,var(--dg),rgba(20,16,60,.25) 75%),var(--glass)}
+.dream .h{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--muted);flex-wrap:wrap}
+.dream .h .kd{font-weight:700;color:var(--dc);text-transform:uppercase;letter-spacing:.06em}
+.dream .h .ttl{font-weight:700;color:var(--ink);font-size:17px}
+.dream .topic{margin-top:4px;font-size:15px;color:var(--dc);opacity:.85}
+.dream .tx{margin-top:6px;font-size:18px;line-height:1.55;white-space:pre-wrap;word-break:break-word}.dream .tx.clip{max-height:4.7em;overflow:hidden}
+.dream.night .tx{font-style:italic}
+.dream .more{margin-top:6px}
+.drref{margin:8px 0 0;padding-left:18px;font-size:17px;color:var(--muted);line-height:1.5}.drref li{margin:3px 0}
+.dract{display:flex;gap:8px;margin-top:8px}
+.drreply{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.drreply textarea{flex:1;resize:vertical;font:inherit;font-size:17.5px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--glass-2);color:var(--ink)}
+.drsub{margin-top:8px}.drsub .chip.day.on{background:linear-gradient(120deg,#ff9f1c,#ffcf5c);color:#2a1a00}.drsub .chip.night.on{background:linear-gradient(120deg,#3b2bd9,#8f7bff)}
+.drstat{display:flex;gap:10px;align-items:center;margin-top:8px}.drstat.asleep{color:#b9adff}
+.slbox .tin,.slcard .tin{font:inherit;font-size:18.5px;padding:5px 8px;border-radius:9px;border:1px solid var(--line);background:var(--glass-2);color:var(--ink);color-scheme:dark;margin-left:8px}
+.sltimes{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.sltimes label{font-size:17.5px;color:var(--muted)}
+.slcard h2{margin:0 0 6px}.slcard .sltimes{margin:16px 0}.slbar{display:flex;gap:10px;justify-content:flex-end}
 .mini{padding:2px 9px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
 .kv{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:5px 12px;font-size:17.5px}
 .kv .k{color:var(--muted);word-wrap:anywhere}.kv .v{font-family:var(--mono);word-wrap:anywhere}
@@ -539,6 +558,7 @@ body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
  <div class="cmp-hint" id="cmpHint" data-i18n="cmp_hint">Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel</div>
 </div>
 <div class="sheet-ov" id="sheetOv" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" data-i18n-aria="sheet_title"></div></div>
+<div class="sheet-ov" id="sleepOv" hidden><div class="sheet slcard" id="slcard" role="dialog" aria-modal="true" aria-labelledby="slh"></div></div>
 <div class="sheet-ov" id="nameOv" hidden><div class="sheet ncard" id="ncard" role="dialog" aria-modal="true"></div></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script>
@@ -1510,8 +1530,8 @@ if (typeof module !== "undefined") module.exports = { createStore };
       chrome: 'Browser einrichten', hi_chrome: 'Ich richte mit dir meinen Browser ein: Desktop-Icon, Standardbrowser und Cookies aus deinen anderen Browsern. Frag, wenn etwas unklar ist.',
       s_ch1: 'Icon auf dem Desktop', d_ch1: 'Legt „Machine God Chrome“ auf den Desktop und ins Anwendungsmenü.', b_ch1: 'Icon anlegen',
       s_ch2: 'Standardbrowser', d_ch2: 'Links aus anderen Programmen öffnen dann in Machine Gods Chrome. Du kannst das jederzeit zurückstellen.', b_ch2: 'Zum Standardbrowser machen',
-      s_ch3: 'Cookies importieren', d_ch3: 'Alle Browser auf diesem Rechner, abwählen was du nicht willst. Die anderen Browser bleiben unverändert.', b_ch3: 'Cookies importieren', cks: 'Cookies', doms: 'Domains', loading: 'Lese Browser …', nobr: 'Keine Browser mit Cookies gefunden.',
-      sure: 'Sicher?', sure_def: 'Machine God Chrome wird Standardbrowser dieses Rechners. Fortfahren?', sure_imp: 'Cookies sind Zugangsdaten. Sie werden nur in Machine Gods Chrome kopiert. Jetzt importieren?', yes: 'Ja', no: 'Abbrechen', imported: 'Cookies importiert', skipped: 'nicht lesbar', finish: 'Fertig, zum Browser'
+      s_ch3: 'Cookies importieren', d_ch3: 'Vorausgewählt ist das Chrome-Profil, das du zuletzt benutzt hast. Pro Seite zählt nur ein Profil. Google meldet kopierte Sitzungen ab: dort einmal selbst anmelden. Die anderen Browser bleiben unverändert.', b_ch3: 'Cookies importieren', cks: 'Cookies', doms: 'Domains', loading: 'Lese Browser …', nobr: 'Keine Browser mit Cookies gefunden.',
+      sure: 'Sicher?', sure_def: 'Machine God Chrome wird Standardbrowser dieses Rechners. Fortfahren?', sure_imp: 'Cookies sind Zugangsdaten. Sie werden nur in Machine Gods Chrome kopiert. Jetzt importieren?', yes: 'Ja', no: 'Abbrechen', imported: 'Cookies importiert', skipped: 'nicht lesbar', sent: 'gesendet', finish: 'Fertig, zum Browser'
     },
     en: {
       tg: 'Telegram', wa: 'WhatsApp', down: 'Setup bridge not reachable. "mgd up" starts it.', ask: 'Ask Machine God …', send: 'Send', think: 'thinking …',
@@ -1526,8 +1546,8 @@ if (typeof module !== "undefined") module.exports = { createStore };
       chrome: 'Set up the browser', hi_chrome: 'I set up my browser with you: desktop icon, default browser and cookies from your other browsers. Ask if anything is unclear.',
       s_ch1: 'Desktop icon', d_ch1: 'Puts "Machine God Chrome" on the desktop and into the application menu.', b_ch1: 'Create icon',
       s_ch2: 'Default browser', d_ch2: "Links from other programs then open in Machine God's Chrome. You can switch back any time.", b_ch2: 'Make default browser',
-      s_ch3: 'Import cookies', d_ch3: 'All browsers on this machine, untick what you do not want. The other browsers stay unchanged.', b_ch3: 'Import cookies', cks: 'cookies', doms: 'domains', loading: 'Reading browsers …', nobr: 'No browsers with cookies found.',
-      sure: 'Sure?', sure_def: "Machine God Chrome becomes this machine's default browser. Continue?", sure_imp: "Cookies are credentials. They are only copied into Machine God's Chrome. Import now?", yes: 'Yes', no: 'Cancel', imported: 'cookies imported', skipped: 'unreadable', finish: 'Done, to the browser'
+      s_ch3: 'Import cookies', d_ch3: 'The Chrome profile you used last is preselected. Per site only one profile counts. Google signs copied sessions out: log in there once yourself. The other browsers stay unchanged.', b_ch3: 'Import cookies', cks: 'cookies', doms: 'domains', loading: 'Reading browsers …', nobr: 'No browsers with cookies found.',
+      sure: 'Sure?', sure_def: "Machine God Chrome becomes this machine's default browser. Continue?", sure_imp: "Cookies are credentials. They are only copied into Machine God's Chrome. Import now?", yes: 'Yes', no: 'Cancel', imported: 'cookies imported', skipped: 'unreadable', sent: 'sent', finish: 'Done, to the browser'
     }
   };
   var CSS = '.su{position:absolute;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 20% -10%,#241a3d,#15131f 60%);color:#e9e7f3;font:17.5px/1.5 system-ui,sans-serif}' +
@@ -1603,7 +1623,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     }
     function loadCk() {
       ck = { loading: true };
-      api('GET', '/browsers').then(function (r) { ck = r; r.browsers.forEach(function (b) { sel[b.id] = sel[b.id] || { on: b.cookies > 0, ex: {} }; }); render(); }).catch(function () { ck = null; up = false; render(); });
+      api('GET', '/browsers').then(function (r) { ck = r; r.browsers.forEach(function (b) { sel[b.id] = sel[b.id] || { on: preselect(b), ex: {} }; }); render(); }).catch(function () { ck = null; up = false; render(); });
     }
     function count() {
       var n = 0; if (ck && ck.browsers) ck.browsers.forEach(function (b) { var s = sel[b.id]; if (s && s.on) b.domains.forEach(function (d) { if (!s.ex[d.d]) n += d.n; }); });
@@ -1625,7 +1645,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
       });
       var n = count(), bar = el('div', 'su-a'); bar.style.margin = '10px 0 0';
       if (n > 0) confirmBtn(bar, 'imp', S.b_ch3 + ' (' + n + ')', S.sure_imp, doImport);
-      if (ckRes && !ckRes.error) bar.appendChild(el('span', null, ckRes.imported + ' ' + S.imported + (ckRes.skipped ? ', ' + ckRes.skipped + ' ' + S.skipped : '')));
+      if (ckRes && !ckRes.error) bar.appendChild(el('span', null, ckRes.imported + ' ' + S.imported + (ckRes.skipped ? ', ' + ckRes.skipped + ' ' + S.skipped : '') + (ckRes.sent > ckRes.imported ? ' (' + ckRes.sent + ' ' + S.sent + ')' : '')));
       if (ckRes && ckRes.error) bar.appendChild(el('span', 'su-err', ckRes.error));
       a.appendChild(bar);
     }
@@ -1671,7 +1691,9 @@ if (typeof module !== "undefined") module.exports = { createStore };
     setTimeout(poll, 50); timer = setInterval(function () { if (!busy && !(doc.activeElement && doc.activeElement.type === 'password' && doc.activeElement.value)) poll(); }, 2500);
     return { stop: function () { clearInterval(timer); } };
   }
-  root.MGSetup = { mount: mount, steps: steps, STR: STR };
+  // only the profile Chrome last used is ticked: two ticked profiles logged in to one site with different accounts break that login
+  function preselect(b) { return !!b.suggested && b.cookies > 0; }
+  root.MGSetup = { mount: mount, steps: steps, STR: STR, preselect: preselect };
   if (typeof module !== 'undefined') module.exports = root.MGSetup;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1902,6 +1924,37 @@ if (typeof module !== "undefined") module.exports = { createStore };
   if (typeof module !== 'undefined') module.exports = root.MGBrain;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Dreams helpers for the desk (vanilla ES5, no DOM): window.MGDreams = { quote, statusLine, payload }. Spec: docs/dreams/SPEC.md. */
+(function (root) {
+  'use strict';
+  var LBL = { de: { day: 'Tagtraum', night: 'Nachttraum', refl: 'Reflexion' }, en: { day: 'Day-dream', night: 'Night-dream', refl: 'Reflection' } };
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function stamp(ts) { var d = new Date((ts || 0) * 1000); return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '. ' + two(d.getHours()) + ':' + two(d.getMinutes()); }
+  /* the text a new session starts with: one header line, then the dream as a markdown quote */
+  function quote(it, lang) {
+    var l = LBL[lang] || LBL.de, head = '[' + (l[it.kind] || l.refl) + ' · ' + stamp(it.ts) + (it.title ? ' · „' + it.title + '“' : '') + ']';
+    var body = String(it.text || '').split('\n').map(function (x) { return '> ' + x; });
+    var refl = it.phases && Array.isArray(it.phases.reflections) ? it.phases.reflections : [];
+    refl.forEach(function (x) { body.push('> – ' + String(x)); });
+    return head + '\n' + body.join('\n');
+  }
+  function statusLine(st, t) {
+    var s = st.settings || {}, n = st.counts || {};
+    var a = s.sleep === false ? t('dr_sleepoff') : st.asleep ? t('dr_asleep', s.wake || '?') : t('dr_awake', s.bedtime || '?');
+    return a + ' · ☀ ' + (n.day || 0) + ' · ☾ ' + (n.night || 0);
+  }
+  /* settings patch + the browser's time zone, so the guest computes the owner's local bedtime */
+  function payload(patch, now) {
+    var o = {}, k;
+    for (k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) o[k] = patch[k];
+    try { var z = Intl.DateTimeFormat().resolvedOptions().timeZone; if (z) o.tz = z; } catch (e) { /* old engine: offset only */ }
+    o.tz_offset_min = -(now || new Date()).getTimezoneOffset();
+    return o;
+  }
+  var api = { quote: quote, statusLine: statusLine, payload: payload };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MGDreams = api;
+})(this);
+
 /* Wortliste der Oberflaeche (Gabriel 2026-12-15): Bewusstseinsstrom -> "Loop", Gedanke -> "Reflexion",
    selbstsimulierte Verhaltensschleifen -> "Probelauf" (dritter Begriff ist eine Annahme, hier aendern).
    Gilt nur fuer Oberflaechentexte der Stream-Ansicht, nie fuer Chat- oder Nutzertext. */
@@ -1981,11 +2034,16 @@ if (typeof module !== "undefined") module.exports = { createStore };
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Anhänge kommen bald', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
       working: 'Arbeitet …', retry: 'Nochmal', idle: 'bereit', work: 'arbeitet', queued: 'wartet', send: 'Senden', stop: 'Stopp',
+      loop_dreams: 'Träume', dr_all: 'Alle', dr_day: 'Tagträume', dr_night: 'Nachtträume', dr_day1: 'Tagtraum', dr_night1: 'Nachttraum', dr_refl1: 'Reflexion',
+      dr_none: 'Noch keine Träume. Tagträume kommen etwa alle 25 Minuten, Nachtträume im Schlaf.', dr_asleep: 'Schläft, wacht um {0}', dr_awake: 'Wach, schläft um {0}', dr_sleepoff: 'Schlaf ist aus',
+      dr_now: 'Tagtraum jetzt', dr_cycle: 'Zyklus {0}', dr_respond: 'Eingehen', dr_open: 'Als Sitzung öffnen', dr_ph: 'Deine Antwort …', dr_unavail: 'Träume nicht erreichbar: ',
+      dr_lead: 'Ich gehe auf diesen Gedanken von dir ein:', dr_counts: '{0} Tag · ', set_sleep: 'Schlaf', set_bed: 'Schläft um', set_wake: 'Wacht um', set_dd: 'Tagträume', on: 'An', off: 'Aus', saved: 'Gespeichert',
+      sl_title: 'Wann gehst du schlafen?', sl_body: 'Wenn du schläfst, schläft Machine God auch und träumt: lange Nachtträume im Schlaf, kurze Tagträume tagsüber. Jederzeit änderbar unter Einstellungen.', sl_save: 'Speichern', sl_later: 'Später',
       tab_act: 'Aktivität', tab_org: 'Gehirn', tab_loop: 'Loop', loop_refl: 'Reflexionen', loop_log: 'Protokoll', loop_none: 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal.', loop_unavail: 'Loop nicht erreichbar: ', loop_copy: 'Kopieren', loop_copied: 'Kopiert', loop_more: 'Mehr', loop_less: 'Weniger', loop_beat: 'Takt', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
       deleted: 'Sitzung gelöscht', undo: 'Rückgängig', restored: 'Sitzung wiederhergestellt', copy: 'Kopieren', copied: 'Kopiert', copy_fail: 'Kopieren fehlgeschlagen', model_set: 'Modell: {0}', model_na: 'Modell nicht verfügbar', omni_down: 'Omni Brain ist aus: Antworten schlagen fehl',
       busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?',
@@ -2003,11 +2061,16 @@ if (typeof module !== "undefined") module.exports = { createStore };
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attachments are coming soon', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
       working: 'Working …', retry: 'Retry', idle: 'idle', work: 'working', queued: 'queued', send: 'Send', stop: 'Stop',
+      loop_dreams: 'Dreams', dr_all: 'All', dr_day: 'Day-dreams', dr_night: 'Night-dreams', dr_day1: 'Day-dream', dr_night1: 'Night-dream', dr_refl1: 'Reflection',
+      dr_none: 'No dreams yet. Day-dreams come about every 25 minutes, night-dreams during sleep.', dr_asleep: 'Asleep, wakes at {0}', dr_awake: 'Awake, sleeps at {0}', dr_sleepoff: 'Sleep is off',
+      dr_now: 'Day-dream now', dr_cycle: 'Cycle {0}', dr_respond: 'Respond', dr_open: 'Open as session', dr_ph: 'Your answer …', dr_unavail: 'Dreams unavailable: ',
+      dr_lead: 'I am responding to this thought of yours:', dr_counts: '{0} day · ', set_sleep: 'Sleep', set_bed: 'Sleeps at', set_wake: 'Wakes at', set_dd: 'Day-dreams', on: 'On', off: 'Off', saved: 'Saved',
+      sl_title: 'When do you go to sleep?', sl_body: 'When you sleep, Machine God sleeps too and dreams: long night-dreams while asleep, short day-dreams during the day. Changeable any time in Settings.', sl_save: 'Save', sl_later: 'Later',
       tab_act: 'Activity', tab_org: 'Brain', tab_loop: 'Loop', loop_refl: 'Reflections', loop_log: 'Log', loop_none: 'No reflections yet: the daemon reflects once every three minutes.', loop_unavail: 'Loop unavailable: ', loop_copy: 'Copy', loop_copied: 'Copied', loop_more: 'More', loop_less: 'Less', loop_beat: 'Beat', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
       deleted: 'Session deleted', undo: 'Undo', restored: 'Session restored', copy: 'Copy', copied: 'Copied', copy_fail: 'Copy failed', model_set: 'Model: {0}', model_na: 'model unavailable', omni_down: 'Omni Brain is down: answers will fail',
       busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?',
@@ -2066,11 +2129,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
     theme: '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     drawer: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12h9.4l.8-12"/>', pen: '<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/>',
+    pool: '<circle cx="6" cy="6" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><circle class="f" cx="12" cy="12" r="3.4"/><path d="M7.7 7.7 9.6 9.6M16.3 7.7l-1.9 1.9M7.7 16.3l1.9-1.9M16.3 16.3l-1.9-1.9"/>',
     pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', attach: '<path d="M20 11l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10 16.5a1.7 1.7 0 0 1-2.4-2.4L15 6.7"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], pool: ['#5dffb0', '#3ddcff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -2157,10 +2221,11 @@ if (typeof module !== "undefined") module.exports = { createStore };
     { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'mod', kw: 'image studio bild photoshop ki bearbeiten', src: function () { return '/classic/#mod=studio'; } },
     { id: 'search', icon: 'search', k: 'nav_search', kind: 'mod', kw: 'omnisearchy suche search google web', native: true },
     { id: 'tube', icon: 'tube', k: 'nav_tube', kind: 'mod', kw: 'entitytube video tube youtube', src: function () { return location.protocol + '//' + location.hostname + ':8872/'; } },
-    { id: 'chrome', icon: 'chrome', k: 'nav_chrome', kind: 'mod', kw: 'browser chrome internet web seite cookies', src: function () { return '/classic/#mod=chrome'; } },
+    { id: 'chrome', icon: 'chrome', k: 'nav_chrome', kind: 'launch', kw: 'browser chrome internet web seite cookies' },   // own app window on the desktop, not inside the VM GUI
     { id: 'telegram', icon: 'telegram', k: 'nav_tg', kind: 'mod', kw: 'telegram bot bridge botfather einrichten setup', native: 'tg' },
     { id: 'whatsapp', icon: 'whatsapp', k: 'nav_wa', kind: 'mod', kw: 'whatsapp verknuepfen link qr einrichten setup', native: 'wa' },
     { id: 'android', icon: 'android', k: 'nav_android', kind: 'mod', kw: 'android werkbank workbench phone handy app entwickler', src: function () { return '/classic/#mod=android'; } },
+    { id: 'pool', icon: 'pool', k: 'nav_pool', kind: 'mod', kw: 'pool brain pool-gehirn omnipool omni brain api keys schluessel modelle models free', src: function () { return location.protocol + '//' + location.hostname + ':8799/'; } },
     { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'mod', kw: 'devices geräte handy kamera mikrofon retina freigeben', native: 'dev' },
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
@@ -2192,6 +2257,11 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (id === 'chrome' && !chromeAsked) {   // first start of the browser: set it up first (default browser? import cookies?), once
       chromeAsked = true;
       fetch(location.protocol + '//' + location.hostname + ':8879/setup/chrome/state', { headers: { 'X-MGD': '1' } }).then(function (r) { return r.json(); }).then(function (s) { if (s && s.first_run_done === false) openView('chromeset'); }).catch(function () { /* bridge off: just open the browser */ });
+    }
+    if (v.kind === 'launch') {   // Machine God's Chrome is its own app (blue frame, red pointer): start or raise it, the desk stays where it is
+      fetch(location.protocol + '//' + location.hostname + ':8879/setup/chrome/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function (r) { toast(t(r.ok ? 'chrome_opened' : 'chrome_fail')); }).catch(function () { toast(t('chrome_fail')); });
+      return;
     }
     view = id;
     if (v.kind === 'mod') { closeDrawerQuiet(); openMod(v); markRail(); return; }
@@ -2583,14 +2653,15 @@ if (typeof module !== "undefined") module.exports = { createStore };
   function ago(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
   function renderLoop() {
     var p = $('#p-loop'); if (!drawerOpen() || !p.classList.contains('on')) return;
+    if (replyBusy(p)) return;                         // an answer is being typed: do not rebuild under the cursor
+    if (loopKind === 'dreams') return renderDreams(p);
     var q = '/api/cdaemon/stream?' + (loopKind === 'reflection' ? 'kind=reflection&' : '') + 'limit=60';
     Promise.all([api('/api/cdaemon'), api(q)]).then(function (r) {
       var st = r[0] || {}, d = r[1] || {}, items = d.items || [], sig = loopKind + ':' + (d.last || 0) + ':' + items.length + ':' + (st.error ? 'e' : 'o') + LANG;
       if (sig === loopSig) return; loopSig = sig; p.textContent = '';
       if (st.error && d.error) { p.appendChild(el('div', 'note', t('loop_unavail') + (d.error || st.error))); return; }
       var head = el('div', 'loophead'), chips = el('div', 'loopchips');
-      [['reflection', t('loop_refl')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; renderLoop(); }; chips.appendChild(b); });
-      head.appendChild(chips);
+      head.appendChild(loopChips());
       var stat = [], LB = LANG === 'en' ? { frames: 'frames', focus: 'focus', mood: 'mood', pred_err: 'prediction error', llm_calls: 'LLM calls', stale: 'stalled' } : { frames: 'Takte', focus: 'Fokus', mood: 'Stimmung', pred_err: 'Vorhersagefehler', llm_calls: 'LLM-Aufrufe', stale: 'steht' };
       ['frames', 'focus', 'mood', 'pred_err', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(LB[k] + ' ' + st[k]); });
       if (st.loops) Object.keys(st.loops).forEach(function (k) { var a = Date.now() / 1000 - st.loops[k]; if (a > 900) stat.push(LB.stale + ': ' + k + ' ' + ago(st.loops[k])); });
@@ -2603,7 +2674,73 @@ if (typeof module !== "undefined") module.exports = { createStore };
         var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { try { navigator.clipboard.writeText(String(it.text || '')); cp.textContent = t('loop_copied'); } catch (e) { /* kein Zugriff */ } };
         var mo = el('button', 'fx mini', loopOpen[it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen[it.id] = !loopOpen[it.id]; loopSig = ''; renderLoop(); };
         h.appendChild(cp); if (String(it.text || '').length > 160) h.appendChild(mo);
-        line.appendChild(h); line.appendChild(tx); p.appendChild(line);
+        line.appendChild(h); line.appendChild(tx);
+        if (it.kind === 'reflection') dreamActions(line, 'refl:' + it.id, MGDreams.quote({ kind: 'refl', ts: it.ts, text: it.text }, LANG));
+        p.appendChild(line);
+      });
+    });
+  }
+  function loopChips() {
+    var chips = el('div', 'loopchips');
+    [['reflection', t('loop_refl')], ['dreams', t('loop_dreams')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; replyOpen = {}; renderLoop(); }; chips.appendChild(b); });
+    return chips;
+  }
+  /* ---------- Träume: Tag (Bernstein) / Nacht (Indigo); eingehen oder als neue Sitzung öffnen ---------- */
+  var dreamKind = 'all', replyOpen = {};
+  function replyBusy(p) { var a = p.querySelector('.drreply textarea'); return !!(a && (a.value || document.activeElement === a)); }
+  function dreamActions(box, key, quote) {
+    var row = el('div', 'dract');
+    var rb = el('button', 'fx mini', t('dr_respond')); rb.type = 'button'; rb.onclick = function () { replyOpen[key] = !replyOpen[key]; loopSig = ''; renderLoop(); };
+    var ob = el('button', 'fx mini', t('dr_open')); ob.type = 'button'; ob.onclick = function () { openQuoteSession(quote, false); };
+    row.appendChild(rb); row.appendChild(ob); box.appendChild(row);
+    if (!replyOpen[key]) return;
+    var f = el('div', 'drreply'), ta = document.createElement('textarea'), sb = el('button', 'btn pri fx', t('send'));
+    ta.rows = 2; ta.placeholder = t('dr_ph'); sb.type = 'button';
+    function go() { var a = ta.value.trim(); if (!a) { ta.focus(); return; } replyOpen[key] = false; openQuoteSession(quote + '\n\n' + t('dr_lead') + ' ' + a, true); }
+    sb.onclick = go; ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
+    f.appendChild(ta); f.appendChild(sb); box.appendChild(f); setTimeout(function () { ta.focus(); }, 0);
+  }
+  function openQuoteSession(text, send) {
+    var s = store.create(); curId = s.id; store.setActive(curId); stick = true;
+    openView('chat'); renderAll(true, true);
+    if (send) { sendText(text, s.id); return; }
+    var inp = $('#inp'); inp.value = text + '\n\n'; autosize(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+  function renderDreams(p) {
+    var q = '/api/dream/list?limit=60' + (dreamKind === 'all' ? '' : '&kind=' + dreamKind);
+    Promise.all([api('/api/dream'), api(q)]).then(function (r) {
+      var st = r[0] || {}, items = (r[1] || {}).items || [], err = st.error || (r[1] || {}).error;
+      var sig = 'd:' + dreamKind + ':' + items.map(function (x) { return x.id; }).join(',') + ':' + (st.asleep ? 1 : 0) + ':' + JSON.stringify(replyOpen) + LANG + (err ? 'e' : '');
+      if (sig === loopSig || replyBusy(p)) return; loopSig = sig; p.textContent = '';
+      var head = el('div', 'loophead'); head.appendChild(loopChips());
+      var sub = el('div', 'loopchips drsub');
+      [['all', t('dr_all')], ['day', t('dr_day')], ['night', t('dr_night')]].forEach(function (c) { var b = el('button', 'fx chip ' + c[0] + (c[0] === dreamKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { dreamKind = c[0]; loopSig = ''; renderLoop(); }; sub.appendChild(b); });
+      head.appendChild(sub);
+      if (!err) {
+        var line = el('div', 'loopstat drstat' + (st.asleep ? ' asleep' : ''), MGDreams.statusLine(st, t));
+        if (!st.asleep) { var nb = el('button', 'fx mini', t('dr_now')); nb.type = 'button'; nb.onclick = function () { nb.disabled = true; api('/api/dream/now', { post: true, body: { kind: 'day' } }).then(function (d) { if (d.error) toast(d.error); loopSig = ''; renderLoop(); }); }; line.appendChild(nb); }
+        head.appendChild(line);
+      }
+      p.appendChild(head);
+      if (err) { p.appendChild(el('div', 'note', t('dr_unavail') + err)); return; }
+      if (!items.length) { p.appendChild(el('div', 'note', t('dr_none'))); return; }
+      items.forEach(function (it) {
+        var night = it.kind === 'night', card = el('div', 'dream ' + (night ? 'night' : 'day')), h = el('div', 'h');
+        h.appendChild(el('span', 'kd', (night ? '\u263E ' : '\u2600 ') + t(night ? 'dr_night1' : 'dr_day1')));
+        if (it.title) h.appendChild(el('span', 'ttl', String(it.title)));
+        if (night && it.cycle) h.appendChild(el('span', null, t('dr_cycle', it.cycle)));
+        h.appendChild(el('span', null, ago(it.ts)));
+        var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { copyText(String(it.text || ''), cp); }; h.appendChild(cp);
+        card.appendChild(h);
+        if (it.topic && !night) card.appendChild(el('div', 'topic', String(it.topic)));
+        var tx = el('div', 'tx' + (loopOpen['d' + it.id] || !night ? '' : ' clip'), String(it.text || '')); card.appendChild(tx);
+        var refl = night && it.phases && Array.isArray(it.phases.reflections) ? it.phases.reflections : [];
+        if (night && (refl.length || String(it.text || '').length > 160)) {
+          var mo = el('button', 'fx mini more', loopOpen['d' + it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen['d' + it.id] = !loopOpen['d' + it.id]; loopSig = ''; renderLoop(); }; card.appendChild(mo);
+        }
+        if (refl.length && loopOpen['d' + it.id]) { var ul = el('ul', 'drref'); refl.forEach(function (x) { ul.appendChild(el('li', null, String(x))); }); card.appendChild(ul); }
+        dreamActions(card, 'dream:' + it.id, MGDreams.quote(it, LANG));
+        p.appendChild(card);
       });
     });
   }
@@ -2626,6 +2763,39 @@ if (typeof module !== "undefined") module.exports = { createStore };
     var bs = el('button', 'btn fx', t('nav_chromeset')); bs.type = 'button'; bs.onclick = function () { openView('chromeset'); }; row(t('set_browser'), bs);
     // Gabriel 2026-12-15: no way back to the old console/terminal (Settings link removed, Terminal rail entry removed)
     var rs = el('button', 'btn dng fx', t('clear')); rs.type = 'button'; rs.onclick = clearAll; row(t('set_clear'), rs);
+    var sl = el('div', 'slbox'); p.appendChild(sl);
+    api('/api/dream/settings').then(function (d) {
+      if (d.error) { sl.appendChild(el('div', 'note', t('dr_unavail') + d.error)); return; }
+      function save(patch) { api('/api/dream/settings', { post: true, body: MGDreams.payload(patch) }).then(function (r) { toast(r.error ? r.error : t('saved')); if (!r.error) { sl.textContent = ''; renderSettings(); } }); }
+      var tm = el('div', 'sltimes');
+      [['bedtime', 'set_bed'], ['wake', 'set_wake']].forEach(function (x) {
+        var lb = el('label', null, t(x[1])), inp = document.createElement('input'); inp.type = 'time'; inp.value = d[x[0]] || ''; inp.className = 'tin';
+        inp.onchange = function () { if (/^\d\d:\d\d$/.test(inp.value)) { var o = {}; o[x[0]] = inp.value; save(o); } };
+        lb.appendChild(inp); tm.appendChild(lb);
+      });
+      var r1 = el('div', 'setrow'); r1.appendChild(el('span', null, t('set_sleep'))); r1.appendChild(seg([['1', t('on')], ['0', t('off')]], d.sleep ? '1' : '0', function (v) { save({ sleep: v === '1' }); })); sl.appendChild(r1);
+      var r2 = el('div', 'setrow'); r2.appendChild(el('span', null, '')); r2.appendChild(tm); sl.appendChild(r2);
+      var r3 = el('div', 'setrow'); r3.appendChild(el('span', null, t('set_dd'))); r3.appendChild(seg([['1', t('on')], ['0', t('off')]], d.daydreams ? '1' : '0', function (v) { save({ daydreams: v === '1' }); })); sl.appendChild(r3);
+    });
+  }
+  /* ---------- erstes Einrichten: Schlafenszeit einmal fragen (danach unter Einstellungen) ---------- */
+  function askSleepOnce() {
+    if (sessionStorage.getItem('mgdesk.sleepLater')) return;
+    api('/api/dream/settings').then(function (d) {
+      if (!d || d.error || d.asked) return;
+      var ov = $('#sleepOv'), sh = $('#slcard'); sh.textContent = '';
+      var h2 = el('h2', null, t('sl_title')); h2.id = 'slh'; sh.appendChild(h2); sh.appendChild(el('p', 'note', t('sl_body')));
+      var tm = el('div', 'sltimes'), ins = {};
+      [['bedtime', 'set_bed'], ['wake', 'set_wake']].forEach(function (x) { var lb = el('label', null, t(x[1])), inp = document.createElement('input'); inp.type = 'time'; inp.className = 'tin'; inp.value = d[x[0]] || ''; ins[x[0]] = inp; lb.appendChild(inp); tm.appendChild(lb); });
+      sh.appendChild(tm);
+      var bar = el('div', 'slbar'), later = el('button', 'btn fx', t('sl_later')), ok = el('button', 'btn pri fx', t('sl_save'));
+      later.type = ok.type = 'button';
+      function close() { ov.classList.remove('show'); ov.hidden = true; }
+      later.onclick = function () { sessionStorage.setItem('mgdesk.sleepLater', '1'); close(); };
+      ok.onclick = function () { api('/api/dream/settings', { post: true, body: MGDreams.payload({ bedtime: ins.bedtime.value || d.bedtime, wake: ins.wake.value || d.wake, asked: true }) }).then(function (r) { if (r.error) { toast(r.error); return; } close(); toast(t('saved')); }); };
+      bar.appendChild(later); bar.appendChild(ok); sh.appendChild(bar);
+      ov.hidden = false; requestAnimationFrame(function () { ov.classList.add('show'); }); ins.bedtime.focus();
+    });
   }
   function clearAll() {
     if (!confirm(t('del_all_confirm'))) return;
@@ -3044,6 +3214,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     });
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startIntro); else startIntro();
+  setTimeout(askSleepOnce, 11000);   // after the intro (<= 10 s)
   if (window.requestIdleCallback) requestIdleCallback(probeAssets); else setTimeout(probeAssets, 1200);
   window.addEventListener('beforeunload', function () { /* runs live on the server; nothing to flush */ });
 })();
