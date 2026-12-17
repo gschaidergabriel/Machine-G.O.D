@@ -3,7 +3,7 @@
 It speaks the same tool surface as the browser extension Claude uses (tabs_context_mcp, tabs_create_mcp, navigate, read_page, get_page_text, find,
 computer{left_click,type,key,scroll,wait,hover}, form_input) so the agent's habits carry over. Own code, stdlib only; nothing of any extension is copied.
 The user logs in (Google, WhatsApp, ...) once in THIS window; the session stays in the profile. Host side only. DevTools port is 127.0.0.1 only."""
-import base64, json, os, re, socket, struct, subprocess, time, urllib.request
+import base64, json, os, socket, struct, subprocess, time, urllib.request
 import mgd_overlay   # red arrow pointer + edge glow, same directory
 
 HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
@@ -76,23 +76,11 @@ def http(path, method="GET", timeout=5):
     return json.loads(urllib.request.urlopen(urllib.request.Request(BASE + path, method=method), timeout=timeout).read().decode() or "null")
 
 
-# ONE flag list for every way Chrome is started (bridge fallback, systemd unit `mgd-chrome.service` via `mgd_chrome.py run`). No --enable-automation, no headless: the
-# page sees a normal Chrome (navigator.webdriver stays false). --enable-unsafe-extension-debugging is needed for Extensions.loadUnpacked.
-CHROME_FLAGS = ["--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1", "--remote-allow-origins=http://127.0.0.1",
-                "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble", "--disable-session-crashed-bubble",
-                "--disable-features=OutdatedUpgradeBubble", "--class=MGD-Chrome", "--window-size=1100,800"]
-UNIT = "mgd-chrome.service"
-UNIT_FILE = os.path.expanduser("~/.config/systemd/user/" + UNIT)
-
-
-def chrome_argv(extra=()):
-    return ["google-chrome"] + CHROME_FLAGS + list(extra)
-
-
-def alive(timeout=1.5):
+def ensure():
+    """Start Machine God's Chrome (visible) when it is not running."""
     try:
-        http("/json/version", timeout=timeout)
-        return True
+        http("/json/version", timeout=1.5)
+        return
     except OSError:
         pass
     os.makedirs(PROFILE, exist_ok=True)
@@ -106,7 +94,8 @@ def alive(timeout=1.5):
             http("/json/version", timeout=1.5)
             load_extension()      # a fresh process: unpacked extensions do not survive a restart, so load ours every time Chrome starts
             return
-        time.sleep(0.5)
+        except OSError:
+            pass
     raise RuntimeError("Machine God's Chrome did not start")
 
 
@@ -114,6 +103,7 @@ def alive(timeout=1.5):
 # (the same keys "Customize Chrome > colour" writes); system_theme 0 = not GTK, else the GTK theme hides the colour.
 THEME_ARGB = 0xFF1C63B7          # the icon's blue; only the fallback until the gradient theme (THEME_DIR) is loaded right after start
 THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 1}   # signed int32, vibrant, light
+HOME_URL = os.environ.get("MGD_HOME_URL", "http://127.0.0.1:8873/")    # Omnisearchy (mgd_omnihome.py): start page, home button, new tab (ext/newtab.html)
 
 
 def apply_theme():
@@ -146,21 +136,6 @@ def apply_theme():
 EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
 EXT = {"id": None, "error": None, "theme": None}
 THEME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme")   # blue gradient theme like the icon (frame/toolbar images)
-
-
-def ext_id(path=None):
-    """The id Chrome gives an unpacked extension is derived from its path (sha256 of the path, first 128 bits, hex digits mapped to a-p): known without asking Chrome."""
-    import hashlib
-    h = hashlib.sha256(os.path.realpath(path or EXT_DIR).encode()).hexdigest()[:32]
-    return "".join(chr(ord("a") + int(c, 16)) for c in h)
-
-
-def ext_loaded():
-    """true when our extension's service worker is up (its poll loop keeps it awake), so a second loadUnpacked (which reloads the extension) is not needed"""
-    try:
-        return any(t.get("url", "").startswith("chrome-extension://%s/" % ext_id()) for t in http("/json/list", timeout=2))
-    except OSError:
-        return False
 
 
 def load_extension():
@@ -212,23 +187,18 @@ def ev(w, expr):
 READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};R.els=[];const out=[];
 const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'};
 const inter='a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=checkbox],[contenteditable=true],[contenteditable=""],[tabindex]';
-const walk=(n,d)=>{for(const e of n.children){const cs=getComputedStyle(e);if(cs.display==='none')continue;if(cs.display==='contents'){walk(e,d);continue}const ok=vis(e);let t=false;
- if(ok){t=e.matches(inter);
+const walk=(n,d)=>{for(const e of n.children){if(!vis(e))continue;const t=e.matches(inter);
  if(t||/^(H[1-6]|LI|P|LABEL|TD|TH|SPAN|DIV)$/.test(e.tagName)&&e.children.length===0&&(e.innerText||'').trim()){R.els.push(e);
   const name=((e.getAttribute('aria-label')||e.innerText||e.value||e.placeholder||e.title||'')+'').replace(/\s+/g,' ').trim().slice(0,100);
-  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+(R.els.length-1):'')+'] '+name)}}
- walk(e,d+1);if(e.shadowRoot)walk(e.shadowRoot,d+1)}};walk(document.body,0);return out.join('\n')})()"""
-BOX_JS = """((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]})(%d)"""
+  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+(R.els.length-1):'')+'] '+name)}
+ walk(e,d+1)}};walk(document.body,0);return out.join('\n')})()"""
+BOX_JS = """((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})(%d)"""
 KEYS = {"enter": ("Enter", 13), "tab": ("Tab", 9), "escape": ("Escape", 27), "esc": ("Escape", 27), "backspace": ("Backspace", 8), "delete": ("Delete", 46),
         "arrowdown": ("ArrowDown", 40), "arrowup": ("ArrowUp", 38), "arrowleft": ("ArrowLeft", 37), "arrowright": ("ArrowRight", 39), "space": (" ", 32)}
 
 
 LAST_POS = {}
 
-# ---- human pointer and keyboard (DevTools Input.* only: the desktop mouse/keyboard is never touched, no focus is taken) ----
-RNG = random.Random()            # tests replace this with a seeded generator, so every path is reproducible
-SLEEP = {"f": time.sleep}             # tests replace this with a recorder
-ABORT = threading.Event()        # set by the bridge's stop button: every pause raises Stopped, so a long typing/scroll/move ends at once
 
 def glide(w, x, y, click=False):
     """Machine God's own pointer: events go straight into the page over DevTools (the desktop mouse is never touched, no focus is taken). The pointer travels in a few
@@ -240,36 +210,20 @@ def glide(w, x, y, click=False):
     LAST_POS["p"] = (x, y)
 
 
-def CLICK_MODS(text):
-    """'ctrl+shift' -> CDP modifier bitmask (alt 1, ctrl 2, meta/cmd 4, shift 8)"""
-    parts = [p.strip().lower() for p in str(text or "").replace(",", "+").split("+") if p.strip()]
-    return (1 if "alt" in parts else 0) | (2 if ("ctrl" in parts or "control" in parts) else 0) | (4 if ("cmd" in parts or "meta" in parts or "win" in parts or "windows" in parts) else 0) | (8 if "shift" in parts else 0)
-
-
-def mouse(w, x, y, kind="click", n=1, button="left", mods=0):
+def mouse(w, x, y, kind="click", n=1):
     glide(w, x, y, click=kind != "hover")
     if kind == "hover":
         return
     for t in ("mousePressed", "mouseReleased"):
-        w.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": button, "clickCount": n, "modifiers": mods})
-
-
-def drag(w, x0, y0, x1, y1, mods=0):
-    """press at the start, move in steps, release at the end (the pointer glides like for a person)"""
-    glide(w, x0, y0)
-    w.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x0, "y": y0, "button": "left", "clickCount": 1, "modifiers": mods})
-    for i in range(1, 5):
-        w.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x0 + (x1 - x0) * i / 4, "y": y0 + (y1 - y0) * i / 4, "button": "left", "buttons": 1, "modifiers": mods})
-    LAST_POS["p"] = (x1, y1)
-    w.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x1, "y": y1, "button": "left", "clickCount": 1, "modifiers": mods})
+        w.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": "left", "clickCount": n})
 
 
 def xy(w, a):
     if a.get("ref"):
-        b = ev(w, BOX_JS % int(str(a["ref"]).replace("ref_", "")))
-        if not b:
+        p = ev(w, BOX_JS % int(str(a["ref"]).replace("ref_", "")))
+        if not p:
             raise KeyError("ref %s not on the page (read_page again)" % a["ref"])
-        return pick_point(b[0], b[1], b[2] if len(b) > 2 else 0, b[3] if len(b) > 3 else 0)
+        return p
     return a["coordinate"]
 
 
@@ -281,94 +235,17 @@ def key(w, text):
         name, code = KEYS.get(k, (k, ord(k.upper()) if len(k) == 1 else 0))
         for t in ("keyDown", "keyUp"):
             w.call("Input.dispatchKeyEvent", {"type": t, "key": name, "windowsVirtualKeyCode": code, "modifiers": mod, "text": "\r" if name == "Enter" and t == "keyDown" else ""})
-            if t == "keyDown":
-                pause(RNG.uniform(0.03, 0.09))
-
-
-SHIFTED = set('~!@#$%^&*()_+{}|:"<>?')
-VK_PUNCT = {" ": (32, "Space"), ",": (188, "Comma"), ".": (190, "Period"), "-": (189, "Minus"), "/": (191, "Slash"), ";": (186, "Semicolon"), "'": (222, "Quote"), "=": (187, "Equal")}
-
-
-def key_char(w, ch):
-    """one printable ASCII character as a real key press (keyDown carrying the text -> keydown, keypress, input; keyUp). Returns the hold time used."""
-    d = {"key": ch, "text": ch, "unmodifiedText": ch, "modifiers": 8 if (ch.isupper() or ch in SHIFTED) else 0}
-    if ch.isalpha():
-        d["windowsVirtualKeyCode"], d["code"] = ord(ch.upper()), "Key" + ch.upper()
-    elif ch.isdigit():
-        d["windowsVirtualKeyCode"], d["code"] = ord(ch), "Digit" + ch
-    elif ch in VK_PUNCT:
-        d["windowsVirtualKeyCode"], d["code"] = VK_PUNCT[ch]
-    w.call("Input.dispatchKeyEvent", dict(d, type="keyDown"))
-    hold = RNG.uniform(0.02, 0.06)
-    pause(hold)
-    w.call("Input.dispatchKeyEvent", {k: v for k, v in d.items() if k not in ("text", "unmodifiedText")} | {"type": "keyUp"})
-    return hold
-
-
-def type_interval(ch, n):
-    """pause after one typed character: 35-170 ms, longer after a space or punctuation, now and then a thinking pause; long texts type faster"""
-    if n > 300:
-        return RNG.uniform(0.008, 0.025) + (RNG.uniform(0.04, 0.12) if ch in ".!?\n" else 0)
-    t = 0.035 + RNG.betavariate(2, 3.2) * 0.135
-    if ch == " ":
-        t += RNG.uniform(0.03, 0.12)
-    elif ch in ".,;:!?\n":
-        t += RNG.uniform(0.1, 0.3)
-    if RNG.random() < 0.03:
-        t += RNG.uniform(0.25, 0.6)
-    return t
-
-
-def type_text(w, text, fast=False):
-    """Type like a person: every ASCII character is a key press with its own pause; newline, tab, non-ASCII and emoji go in per character with Input.insertText (a newline
-    stays a line break, never a send). fast=True (bulk) or a very long text (> 1200 characters) inserts in one go / in chunks."""
-    text = str(text or "")
-    if not text:
-        return
-    if fast:
-        w.call("Input.insertText", {"text": text})
-        return
-    if len(text) > 1200:
-        for i in range(0, len(text), 40):
-            w.call("Input.insertText", {"text": text[i:i + 40]})
-            pause(RNG.uniform(0.05, 0.15))
-        return
-    n = len(text)
-    for ch in text:
-        if 32 <= ord(ch) < 127:
-            hold = key_char(w, ch)
-        else:
-            w.call("Input.insertText", {"text": ch})
-            hold = 0.0
-        pause(max(0.0, type_interval(ch, n) - hold))
-
-
-def wheel(w, x, y, dx, dy):
-    """scroll in several small wheel ticks (about 100 px each) with short pauses, like a wheel turned by a hand"""
-    glide(w, x, y)
-    left = abs(dx) + abs(dy)
-    while left > 0:
-        tick = min(left, RNG.randint(80, 120))
-        f = tick / float(abs(dx) + abs(dy))
-        w.call("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": dx * f, "deltaY": dy * f})
-        left -= tick
-        pause(RNG.uniform(0.04, 0.14))
 
 
 def computer(w, a):
     act = a.get("action", "")
-    if act in ("left_click", "right_click", "double_click", "triple_click", "hover"):
+    if act in ("left_click", "double_click", "triple_click", "hover"):
         x, y = xy(w, a)
-        mouse(w, x, y, "hover" if act == "hover" else "click", {"double_click": 2, "triple_click": 3}.get(act, 1), "right" if act == "right_click" else "left", CLICK_MODS(a.get("modifiers")))
-    elif act == "left_click_drag":
-        sx, sy = a["start_coordinate"]
-        x, y = xy(w, a)
-        drag(w, sx, sy, x, y, CLICK_MODS(a.get("modifiers")))
+        mouse(w, x, y, "hover" if act == "hover" else "click", {"double_click": 2, "triple_click": 3}.get(act, 1))
     elif act == "type":
-        type_text(w, a.get("text", ""), fast=bool(a.get("fast")))
+        w.call("Input.insertText", {"text": a.get("text", "")})
     elif act == "key":
-        for _ in range(max(1, min(int(a.get("repeat", 1) or 1), 100))):
-            key(w, a.get("text", ""))
+        key(w, a.get("text", ""))
     elif act in ("scroll", "scroll_to"):
         if act == "scroll_to":
             xy(w, a)
@@ -376,47 +253,12 @@ def computer(w, a):
             x, y = a.get("coordinate", [400, 300])
             d = {"down": (0, 1), "up": (0, -1), "right": (1, 0), "left": (-1, 0)}[a.get("scroll_direction", "down")]
             k = 100 * int(a.get("scroll_amount", 3))
-            wheel(w, x, y, d[0] * k, d[1] * k)
+            w.call("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": d[0] * k, "deltaY": d[1] * k})
     elif act == "wait":
-        pause(min(float(a.get("duration", 1)), 10))
+        time.sleep(min(float(a.get("duration", 1)), 10))
     else:
         raise ValueError("action %r not supported (no screenshots by design)" % act)
     return "%s done" % act
-
-
-CONSOLE_HOOK_JS = """(()=>{if(window.__mgd_console)return;const b=window.__mgd_console=[];for(const k of ['log','info','warn','error','debug']){const o=console[k].bind(console);console[k]=(...a)=>{try{b.push({type:k==='warn'?'warning':k,text:a.map(x=>typeof x==='string'?x:(()=>{try{return JSON.stringify(x)}catch(e){return String(x)}})()).join(' ').slice(0,2000)});if(b.length>500)b.shift()}catch(e){}o(...a)}}addEventListener('error',e=>b.push({type:'error',text:String(e.message||e).slice(0,2000)}));addEventListener('unhandledrejection',e=>b.push({type:'error',text:('Unhandled rejection: '+(e.reason&&e.reason.message||e.reason)).slice(0,2000)}))})()"""
-NETWORK_JS = """performance.getEntriesByType('resource').slice(-500).map(e=>({name:e.name,initiatorType:e.initiatorType,duration:e.duration,responseStatus:e.responseStatus||0}))"""
-
-
-def js_tool(w, code):
-    """run page JavaScript (consent 'write' needed, checked by mgd_browser); the value comes back as text, a thrown error as its description"""
-    r = w.call("Runtime.evaluate", {"expression": code, "returnByValue": True, "awaitPromise": True})
-    if "exceptionDetails" in r:
-        d = r["exceptionDetails"]
-        return "Error: " + str((d.get("exception") or {}).get("description") or d.get("text") or "js error")[:2000]
-    v = (r.get("result") or {}).get("value")
-    return (v if isinstance(v, str) else json.dumps(v, default=str, ensure_ascii=False))[:20000]
-
-
-def filter_console(entries, pattern="", only_errors=False, limit=100):
-    """newest `limit` messages (oldest first), optionally only errors and/or matching a regular expression"""
-    rx = re.compile(pattern, re.I) if pattern else None
-    out = [e for e in entries if (not only_errors or e.get("type") == "error") and (rx is None or rx.search(str(e.get("text", ""))))]
-    out = out[-max(1, int(limit)):]
-    return "\n".join("[%s] %s" % (e.get("type", "log"), str(e.get("text", ""))) for e in out) or "no messages"
-
-
-def format_network(entries, url_pattern="", limit=100):
-    """one line per request: status, kind, duration, URL; newest `limit`, URL substring filter"""
-    out = [e for e in entries if not url_pattern or url_pattern in str(e.get("name", ""))]
-    out = out[-max(1, int(limit)):]
-    return "\n".join("%s %s %.0fms %s" % (e.get("responseStatus") or "-", e.get("initiatorType", "?"), float(e.get("duration") or 0), e.get("name", "")) for e in out) or "no requests"
-
-
-def resize(w, width, height):
-    win = w.call("Browser.getWindowForTarget")
-    w.call("Browser.setWindowBounds", {"windowId": win["windowId"], "bounds": {"width": int(width), "height": int(height), "windowState": "normal"}})
-    return "resized to %dx%d" % (int(width), int(height))
 
 
 def run(tool, a):
@@ -455,17 +297,6 @@ def run(tool, a):
             return "set" if ok else "ref not found"
         if tool == "computer":
             return computer(w, a)
-        if tool == "javascript_tool":
-            return js_tool(w, str(a.get("text", "")))
-        if tool == "read_console_messages":
-            ev(w, CONSOLE_HOOK_JS)   # the page keeps no console history: from the first call on a small buffer records it
-            return filter_console(ev(w, "window.__mgd_console||[]") or [], a.get("pattern", ""), bool(a.get("onlyErrors")), a.get("limit", 100))
-        if tool == "read_network_requests":
-            return format_network(ev(w, NETWORK_JS) or [], a.get("urlPattern", ""), a.get("limit", 100))
-        if tool == "resize_window":
-            if a.get("preset") in ("mobile", "tablet", "desktop"):
-                return resize(w, *{"mobile": (375, 812), "tablet": (768, 1024), "desktop": (1280, 900)}[a["preset"]])
-            return resize(w, a["width"], a["height"])
         raise ValueError("tool %r not supported by Machine God's Chrome" % tool)
     finally:
         w.s.close()
@@ -477,40 +308,3 @@ def call(tool, a):
         return {"result": {"content": [{"type": "text", "text": run(tool, dict(a))}]}}
     except Exception as e:
         return {"error": "%s: %s" % (type(e).__name__, str(e)[:300])}
-
-
-def main(argv):
-    """CLI (used by the systemd unit): run = Chrome in the foreground (the unit's main process) | load-ext = wait for DevTools, load the extension | install-unit | prepare | status"""
-    cmd = argv[0] if argv else "status"
-    if cmd == "run":
-        if alive():
-            print("Machine God's Chrome already runs (DevTools answers): not starting a second one on the same profile")
-            return 0
-        os.makedirs(PROFILE, exist_ok=True)
-        prepare_profile()
-        os.execvp("google-chrome", chrome_argv())
-    if cmd == "load-ext":
-        for _ in range(80):
-            if alive():
-                print(json.dumps(load_extension()))
-                return 0
-            time.sleep(0.5)
-        print("DevTools did not answer")
-        return 1
-    if cmd == "install-unit":
-        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "host", "chrome", UNIT)
-        os.makedirs(os.path.dirname(UNIT_FILE), exist_ok=True)
-        shutil.copyfile(src, UNIT_FILE)
-        for c in (["daemon-reload"], ["enable", UNIT]):
-            r = subprocess.run(["systemctl", "--user"] + c, capture_output=True, text=True)
-            print(" ".join(c), "->", r.returncode, r.stderr.strip()[:200])
-        return 0
-    if cmd == "prepare":
-        print("prepared" if not alive() and prepare_profile() else "skipped (Chrome runs or no profile yet)")
-        return 0
-    print(json.dumps({"alive": alive(), "unit": os.path.exists(UNIT_FILE), "extension": dict(EXT)}))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
