@@ -81,7 +81,7 @@ cmd_up() {
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
   local accel=tcg cpu=max
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
-  qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp 2 -m 3072 \
+  qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp "${MGD_VM_SMP:-4}" -m "${MGD_VM_MEM:-5120}" \
     -nodefaults -no-user-config -display none -monitor none -no-reboot -qmp "unix:$RUN/qmp.sock,server=on,wait=off" \
     -kernel "$MGD_ASSETS/eos/vmlinuz" -initrd "$MGD_ASSETS/eos/initrd.img" \
     -append "console=ttyS0 root=/dev/vda rw rootfstype=ext4 panic=-1 loglevel=4 net.ifnames=0 ipv6.disable=1 systemd.show_status=0" \
