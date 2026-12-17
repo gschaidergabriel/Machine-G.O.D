@@ -19,6 +19,8 @@ def test_page_icon_js_and_search(monkeypatch):
     try:
         page = urllib.request.urlopen(b + "/").read().decode()
         assert "MGOmni.mount" in page and "/icon.svg" in page and 'theme:"light"' in page
+        assert 'href="http://127.0.0.1:8799/"' in page and 'href="http://entitytube.localhost:8872/"' in page   # Omni Brain + EntityTube tiles
+        assert "top:62vh" in page and "body:has(.gs-res) #bm{display:none}" in page                           # lower half, hidden on results
         assert b"<svg" in urllib.request.urlopen(b + "/icon.svg").read()
         assert b"MGOmni" in urllib.request.urlopen(b + "/omni.js").read()
         r = json.loads(urllib.request.urlopen(b + "/api/search?q=hallo%20welt").read())
