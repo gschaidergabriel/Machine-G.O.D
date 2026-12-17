@@ -93,7 +93,7 @@ cmd_up() {
     -device virtserialport,chardev=js,name=jspace \
     -netdev "$(netdev_arg)" \
     -device virtio-net-pci,netdev=net0 \
-    -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
+    -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" 9>&- || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
   desk_enabled && desk_up || true     # the desk page server dies with `mgd down`; bring it back with the VM (the app window points at it)
   bridges_up
 }
