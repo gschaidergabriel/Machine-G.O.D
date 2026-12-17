@@ -1085,6 +1085,7 @@
   $('#bTheme').onclick = toggleTheme;
   $('#emblem').onclick = function () { banner_.toggle(); };
   var att = window.MGAttach ? window.MGAttach.mount({ inp: $('#inp'), btn: $('#bAttach'), cmpw: $('#cmpw'), before: $('#pill'), toast: toast, onChange: autosize }) : null;  // Strg+V / Drag&Drop / Knopf -> /api/upload
+  if (window.MGShot) window.MGShot.mount({ att: att, toast: toast, inp: $('#inp') });  // Strg+Z tippen = Bildschirm, halten = Bereich frei waehlen
   $('#bSend').onclick = onSend;
   $('#q').oninput = renderList;
   $('#ttl').onclick = function () {
