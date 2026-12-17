@@ -1,0 +1,12 @@
+[Unit]
+Description=MGD static network (restricted user-net)
+After=sysinit.target
+Before=mgd-gui.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/bin/ip link set lo up; /usr/bin/ip link set eth0 up; /usr/bin/ip addr add 10.0.2.15/24 dev eth0 || true; /usr/bin/ip route add default via 10.0.2.2 || true'
+
+[Install]
+WantedBy=multi-user.target

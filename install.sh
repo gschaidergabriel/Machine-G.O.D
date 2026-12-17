@@ -2,7 +2,7 @@
 # Machine G.O.D. installer and setup wizard.
 #   curl -fsSL https://raw.githubusercontent.com/gschaidergabriel/Machine-G.O.D/main/install.sh | bash
 # Options: --unattended  --prefix DIR  --version TAG  --no-desktop  --no-engines  --no-start  --uninstall  --help
-# Offline: MG_LOCAL_DIR=/path/with/release/files bash install.sh
+# Or from a clone (works offline, everything is in the repo): git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && ./install.sh
 # It installs into your user account (no root), except the system packages, for which it asks for your password once.
 set -euo pipefail
 
@@ -101,7 +101,7 @@ progress() {   # percent text  (fed to the whiptail/zenity gauge when one runs)
 # ---------- uninstall ----------
 if [ "$ACTION" = uninstall ]; then
   ui_yesno "Uninstall" "Remove Machine God from $PREFIX (VM, its memory disk and the app)?\nYour API keys in $KEYS_FILE are kept." || exit 0
-  if [ -x "$PREFIX/app/bin/mgd" ]; then MGD_ENV_FILE="$CONF_DIR/env" "$PREFIX/app/bin/mgd" down >/dev/null 2>&1 || true; fi
+  if [ -x "$PREFIX/app/bin/mgd" ]; then MGD_DOWN_ALL=1 MGD_ENV_FILE="$CONF_DIR/env" "$PREFIX/app/bin/mgd" down >/dev/null 2>&1 || true; fi
   rm -rf -- "${PREFIX:?}"
   rm -f -- "${CONF_DIR:?}/env" "${BIN_DIR:?}/mgd" "${HOME:?}/.local/share/applications/machine-god.desktop" "${HOME:?}/Desktop/machine-god.desktop"
   rmdir "$CONF_DIR" 2>/dev/null || true
@@ -140,7 +140,7 @@ install_engines() {
 # ---------- 1. checks ----------
 [ "$(uname -s)" = Linux ] || die "Machine God runs on Linux (x86_64). On Windows use WSL2 with KVM, on macOS a Linux VM; see INSTALL.md."
 [ "$(uname -m)" = x86_64 ] || die "Only x86_64 is supported for now (found $(uname -m))."
-ui_msg "Welcome" "This installs Machine G.O.D.: a sealed VM with a mind inside.\n\n- about 900 MB download (600 MB + 270 MB file engines), 8 GB free disk needed\n- runs as your user in $PREFIX\n- the VM gets no internet; model calls go through the pool brain on 127.0.0.1:8799\n\nTakes 5 to 15 minutes."
+ui_msg "Welcome" "This installs Machine G.O.D.: a sealed VM with a mind inside.\n\n- everything is in the repository (about 300 MB; cloned now if you piped this script), plus 270 MB file engines from their upstream sites, 8 GB free disk needed\n- runs as your user in $PREFIX\n- the VM gets no internet; model calls go through the pool brain on 127.0.0.1:8799\n\nTakes 5 to 15 minutes."
 KVM_NOTE=""
 if [ ! -e /dev/kvm ]; then KVM_NOTE="No /dev/kvm: enable virtualization (VT-x/AMD-V) in the BIOS. Without it the VM runs, but very slowly."
 elif [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then KVM_NOTE="/dev/kvm exists but you may not use it. Fix: sudo usermod -aG kvm \$USER, then log out and in again."
@@ -190,32 +190,40 @@ if [ "$have_key" = 0 ] && [ "$UNATTENDED" = 0 ]; then
 fi
 [ "$have_key" = 1 ] || say "No model key yet: Machine God starts, but cannot think until you add a free key (app: Logins / Tokens, or $KEYS_FILE)."
 
+# ---------- the repository is the product: run from a clone, or clone it when piped from curl ----------
+repo_dir() {
+  local here d ref="${MG_REF:-main}"
+  [ "$VERSION" = latest ] || ref="$VERSION"
+  here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)" || here=""
+  for d in "$here" "$PWD"; do
+    if [ -n "$d" ] && [ -x "$d/bin/mgd" ] && [ -f "$d/vm/SHA256SUMS" ]; then echo "$d"; return 0; fi
+  done
+  d="$PREFIX/repo"
+  if command -v git >/dev/null; then
+    if [ -d "$d/.git" ]; then git -C "$d" fetch -q --depth 1 origin "$ref" >&2 && git -C "$d" reset -q --hard FETCH_HEAD >&2 || return 1
+    else rm -rf -- "${d:?}"; git clone -q --depth 1 --branch "$ref" "https://github.com/$REPO.git" "$d" >&2 || return 1; fi
+  else
+    rm -rf -- "${d:?}"; mkdir -p "$d"
+    curl -fL --retry 3 "https://codeload.github.com/$REPO/tar.gz/$ref" | tar --no-same-owner -xz -C "$d" --strip-components=1 || return 1
+  fi
+  echo "$d"
+}
+
 # ---------- 4..6. download, verify, unpack, configure, build ----------
 run_steps() {
-  local api="https://api.github.com/repos/$REPO/releases" rel tmp f u x e name integ nm app_new
-  if [ -n "${MG_LOCAL_DIR:-}" ]; then   # offline: install from release files you downloaded yourself
-    rel="$(cd "$MG_LOCAL_DIR" && python3 -c 'import json,os,re;fs=sorted(os.listdir("."));t=[re.sub(r"^machine-god-assets-|\.tar\.zst$","",f) for f in fs if f.startswith("machine-god-assets-")];print(json.dumps({"tag_name":"v"+(t[0] if t else "local"),"assets":[{"name":f,"browser_download_url":"file://"+os.path.abspath(f)} for f in fs]}))')"
-  elif [ "$VERSION" = latest ]; then rel="$(curl -fsSL "$api/latest")" || die "Cannot reach GitHub releases."
-  else rel="$(curl -fsSL "$api/tags/$VERSION")" || die "Release $VERSION not found."; fi
-  TAG="$(printf '%s' "$rel" | python3 -c 'import json,sys;print(json.load(sys.stdin)["tag_name"])')"
-  url_of() { printf '%s' "$rel" | python3 -c 'import json,sys,re;a=[x["browser_download_url"] for x in json.load(sys.stdin)["assets"] if re.search(sys.argv[1],x["name"])];print(a[0] if a else "")' "$1"; }
+  local src tmp e name integ nm app_new
+  src="$(repo_dir)" || die "Cannot get the Machine G.O.D. repository (git clone of https://github.com/$REPO failed)."
+  TAG="$(cat "$src/VERSION" 2>/dev/null || echo main)-$(git -C "$src" rev-parse --short HEAD 2>/dev/null || echo local)"
   tmp="$PREFIX/download"; mkdir -p "$tmp"
-  progress 5 "Downloading Machine God $TAG"
-  u="$(url_of '^SHA256SUMS$')"; [ -n "$u" ] || die "Release $TAG has no SHA256SUMS"
-  curl -fsSL --retry 3 -o "$tmp/SHA256SUMS" "$u" || die "Download failed: $u"
-  for f in '^machine-god-app-.*\.tar\.gz$' '^machine-god-assets-.*\.tar\.zst$'; do
-    u="$(url_of "$f")"; [ -n "$u" ] || die "Release $TAG lacks an asset matching $f"
-    x="$(basename "$u")"
-    if [ -s "$tmp/$x" ] && (cd "$tmp" && grep " $x\$" SHA256SUMS | sha256sum -c --quiet) >/dev/null 2>&1; then continue; fi
-    curl -fL --retry 3 --progress-bar -o "$tmp/$x" "$u" || die "Download failed: $u"
-    (cd "$tmp" && grep " $x\$" SHA256SUMS | sha256sum -c --quiet) || die "Checksum mismatch for $x: the download is corrupt or was tampered with."
-  done
+  progress 20 "Checking the VM image shipped in the repo ($TAG)"
+  (cd "$src/vm" && sha256sum -c --quiet SHA256SUMS) || die "The VM files in $src/vm do not match vm/SHA256SUMS: incomplete or altered clone, clone the repository again."
   progress 40 "Unpacking"
   app_new="$PREFIX/app.new"
   rm -rf -- "${app_new:?}"; mkdir -p "$app_new"
-  tar --no-same-owner -xzf "$tmp"/machine-god-app-*.tar.gz -C "$app_new" --strip-components=1
+  tar -C "$src" --exclude=./.git --exclude=./vm --exclude=./core -cf - . | tar --no-same-owner -xf - -C "$app_new"
+  install -D -m 755 "$src/vm/bin/mgd-desk" "$app_new/rust/target/release/mgd-desk"   # the Rust desk server, prebuilt from rust/ (cargo build --release rebuilds it)
   rm -rf -- "${PREFIX:?}/app"; mv "$app_new" "$PREFIX/app"
-  mkdir -p "$PREFIX/assets"; tar --no-same-owner -I 'zstd -d --long=27' -xf "$tmp"/machine-god-assets-*.tar.zst -C "$PREFIX/assets" --strip-components=1
+  mkdir -p "$PREFIX/assets"; cat "$src"/vm/parts/assets.tar.zst.* | tar --no-same-owner -I 'zstd -d --long=27' -xf - -C "$PREFIX/assets" --strip-components=1
   progress 55 "Fetching the Claude Agent SDK $SDK_VERSION from npm"
   nm="$PREFIX/assets/machine-god/0.1.3/node_modules/@anthropic-ai"
   for e in "${SDK_PKGS[@]}"; do

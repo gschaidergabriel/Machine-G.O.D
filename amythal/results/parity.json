@@ -1,0 +1,1 @@
+{"corpus": 6946, "native": "loaded /home/andreas/entityos-mgd/guest/opt/mgd/lib/libamythal.so", "digest": "85dc6e36668bb6c2", "scan_compared": 13892, "amy_vs_oracle_compared": 13892, "gate_calls_compared": 24000, "gate_cases": 40, "acc_ticks_compared": 4000, "mismatches": 0, "first_mismatches": []}

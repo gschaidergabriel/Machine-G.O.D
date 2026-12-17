@@ -1,0 +1,18 @@
+[package]
+name = "proto-egui"
+version = "0.0.1"
+edition = "2021"
+
+[dependencies]
+eframe = { version = "0.32", default-features = false, features = ["glow", "default_fonts"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Performance", "Document", "Element", "HtmlCanvasElement", "console", "Location"] }
+js-sys = "0.3"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -1,0 +1,32 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test a_endgain_gleich_original_referenzwerten ... ok
+test e_rueckkanal_hebt_genannten_senkt_ungenannten ... ok
+test relay_schwelle_ist_original ... ok
+test b_erholung_nach_drei_tau_unter_halb ... ok
+test c_kein_fixpunkt_keine_zwei_haufen ... ok
+test d_burst_anteil_im_korridor ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test body_channel_matches_original_math ... ok
+test calm_input_has_no_conflict ... ok
+test at_most_two_epq_events_per_tick ... ok
+test dominant_channel_and_total ... ok
+test vigilance_conflict_fires_epq_with_cooldown ... ok
+test gratton_raises_then_relaxes_threshold ... ok
+test history_is_bounded_and_trend_available ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test epq_event_mapping ... ok
+test weaken_reduces_marker ... ok
+test multi_word_phrase_from_the_original_lexicon_matches ... ok
+test old_marker_decays_but_keeps_floor ... ok
+test neutral_text_stays_quiet ... ok
+test hostile_text_is_hostile_and_urgent ... ok
+test intensifier_does_not_lower_score ... ok
+test negation_flips_hostile_to_warmth ... ok
+test action_thresholds_follow_urgency ... ok
+test german_insult_is_hostile ... ok
+test recent_returns_only_alerts_inside_the_time_window ... ok
+test somatic_marker_is_learned_and_extinguished ... ok
+test warmth_is_detected ... ok
+test robust_against_odd_input ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

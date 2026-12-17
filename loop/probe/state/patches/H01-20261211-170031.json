@@ -1,0 +1,44 @@
+{
+ "id": "H01",
+ "ts": "2026-12-11T17:00:31",
+ "bio_prinzip": "Habituation (Rankin 2009): staerkere Adaptation erlaubt niedrigere Relay-Schwelle",
+ "ziel_organ": "okulus_thalamus",
+ "änderung": "Kanal sicht_neu: relay_z 3.0->2.5, h_max 0.9->0.95, tau_attack 120->60",
+ "adapter": "thalamus",
+ "overlay": {
+  "cfg": {
+   "relay_z": 2.5,
+   "h_max": 0.95,
+   "tau_attack": 60
+  }
+ },
+ "mess": {
+  "main_name": "event_recall",
+  "before": 0.833333,
+  "after": 0.979167,
+  "rel": 0.175001,
+  "holdout_before": 0.94,
+  "holdout_after": 1.0,
+  "holdout_rel": 0.06383,
+  "guards": {
+   "ambient_relay_rate": {
+    "before": 0.002827,
+    "after": 0.005655,
+    "regression": 0.002828,
+    "tol": 0.01
+   },
+   "burst_recall": {
+    "before": 1.0,
+    "after": 1.0,
+    "regression": 0.0,
+    "tol": 0.0
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://doi.org/10.1016/j.nlm.2008.09.012",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H01"
+}

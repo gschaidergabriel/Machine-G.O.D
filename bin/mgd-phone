@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# mgd-phone: Smartphone bridge helper for Machine God (Android via adb, runs on the HOST: the VM has no USB)
+# usage: mgd-phone [PORT=8864] [GUI_PORT=8861]
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+PORT="${1:-8864}"
+GUI_PORT="${2:-8861}"
+exec python3 "$ROOT/guest/opt/mgd/mgd_phone.py" "$PORT" "$GUI_PORT"

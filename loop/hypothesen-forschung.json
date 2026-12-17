@@ -1,0 +1,447 @@
+{
+ "version": 1,
+ "hypothesen": [
+  {
+   "id": "H20",
+   "bio_prinzip": "CLS (McClelland 1995; Arani 2022 CLS-ER): schneller Speicher + langsam gemittelter semantischer Speicher",
+   "ziel_organ": "gwt",
+   "änderung": "Boosts doppelt: schnelle Boosts wie bisher plus langsamer EMA-Speicher (ema_slow 0.99); Wahl = max(schnell, 0.5*langsam). Neuer Code nur in mgd_loop_bench-Overlay-Schicht",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "ema_slow": 0.99,
+    "ema_mix": 0.5
+   },
+   "quelle_url": "https://arxiv.org/abs/2201.12604",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "gwt main (Top-1-Treffer nach Drift, Turn 200-400) und Guard Fehlalarm; 5 Seeds",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code im Adapter"
+  },
+  {
+   "id": "H21",
+   "bio_prinzip": "Replay-Konsolidierung im Schlaf: Replay nur nach Lernblock, nicht nach jedem Zug (Not Just After One)",
+   "ziel_organ": "gwt",
+   "änderung": "replay_k 6 nur alle 100 Zuege (Schlafphase) statt jeden Zug; Vergleich mit H08-Variante (jeder Zug)",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "replay_k": 6,
+    "replay_every": 100
+   },
+   "quelle_url": "https://arxiv.org/abs/2606.08447",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "gwt main: Recall seltener/alter Themen nach 3 Lernbloecken; Guard: Latenz je Zug",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code (replay_every)"
+  },
+  {
+   "id": "H22",
+   "bio_prinzip": "Sleep Replay Consolidation (SRC) als Kalibrierung",
+   "ziel_organ": "eea_replay",
+   "änderung": "replay_n 12 statt 6 Episoden im Konsolidierungs-Gate, danach Kalibrierung der Konfidenz (Brier-Score auf Holdout-Seeds)",
+   "bench": "eea_replay",
+   "adapter": "eea_replay",
+   "overlay": {
+    "replay_n": 12
+   },
+   "quelle_url": "https://arxiv.org/abs/2603.07867",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "Brier-Score/valid der EEA-Annahme-Entscheidung; Guard: base_valid darf nicht fallen",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": ""
+  },
+  {
+   "id": "H23",
+   "bio_prinzip": "SHY (Tononi & Cirelli 2014): globales Herunterskalieren im Schlaf, sanfter als H07",
+   "ziel_organ": "gwt",
+   "änderung": "shy_every 50, shy_factor 0.95, shy_floor 0.02 (vorhandene Overlay-Schluessel)",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "shy_every": 50,
+    "shy_factor": 0.95,
+    "shy_floor": 0.02
+   },
+   "quelle_url": "https://doi.org/10.1016/j.neuron.2013.12.025",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "gwt main plus Guard Anzahl Boosts > 0 (Speicherbreite)",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": ""
+  },
+  {
+   "id": "H24",
+   "bio_prinzip": "Metaplastizitaet (Abraham & Bear 1996; Neuromimetic metaplasticity 2024): Plastizitaet je Wort sinkt mit Nutzungsgeschichte",
+   "ziel_organ": "gwt",
+   "änderung": "Lernrate je Wort alpha_eff = alpha / (1 + meta_beta * Aktivierungszaehler_gleitend); meta_beta 0.5",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "meta_beta": 0.5
+   },
+   "quelle_url": "https://arxiv.org/abs/2407.07133",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "gwt main: Vergessen etablierter Themen nach Drift (Turn 200); Guard: Anpassungszeit an neues Thema",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code"
+  },
+  {
+   "id": "H25",
+   "bio_prinzip": "Neuromodulation (Doya 2002; Backpropamine 2020): Dopamin-/Ueberraschungssignal moduliert Lernrate, mit Abklingen",
+   "ziel_organ": "gwt",
+   "änderung": "surprise_gain 2.0 mit Abklingen 0.9 je Zug statt konstant (Variante des vorhandenen surprise_gain)",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "surprise_gain": 2.0,
+    "surprise_decay": 0.9
+   },
+   "quelle_url": "https://arxiv.org/abs/2002.10585",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "gwt main und Guard Instabilitaet (Varianz der Boosts)",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code (surprise_decay)"
+  },
+  {
+   "id": "H26",
+   "bio_prinzip": "Allostase/HRRL (Sterling 2012; Linking Homeostasis to RL 2025): Belohnung = Abnahme der Abweichung vom Sollwert, vorausschauende Regulierung",
+   "ziel_organ": "epq",
+   "änderung": "EPQ-Sollwert gleitet vorausschauend (allo_rate 0.1, allo_tau 0.02, allo_max 0.3); Belohnung = Verringerung des Abstands zum Sollwert",
+   "bench": "epq_allo",
+   "adapter": "epq_allo",
+   "overlay": {
+    "allo_rate": 0.1,
+    "allo_tau": 0.02,
+    "allo_max": 0.3
+   },
+   "quelle_url": "https://arxiv.org/abs/2507.04998",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "epq_allo main: Zeit im Sollbereich; Guard: Reaktionsgeschwindigkeit auf echten Reiz",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": ""
+  },
+  {
+   "id": "H27",
+   "bio_prinzip": "Predictive Coding mit Praezisionsgewicht (Bastos 2012)",
+   "ziel_organ": "eea",
+   "änderung": "pc_rate 0.3 und pc_floor 0.1: Residuum nur wenn Praezision (1/Varianz) ueber Boden",
+   "bench": "eea_pc",
+   "adapter": "eea_pc",
+   "overlay": {
+    "pc_rate": 0.3,
+    "pc_floor": 0.1
+   },
+   "quelle_url": "https://doi.org/10.1016/j.neuron.2012.10.038",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "eea_pc main (F1 mit periodischem Ablenker) und Guard Recall echter Ereignisse",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": ""
+  },
+  {
+   "id": "H28",
+   "bio_prinzip": "Divisive Normalisierung (Heeger 1992; Carandini & Heeger 2011)",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "Kanal-Novelty x_i / (sigma + Mittel der Aktivitaet aller Kanaele, gleitend); sigma 0.1",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "mode": "divnorm",
+    "sigma": 0.1
+   },
+   "quelle_url": "https://doi.org/10.1038/nrn3136",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "thalamus main: Ereignis-Recall bei gleicher Ambient-Relay-Rate; Guard: Relay-Rate bei Bursts auf einem Kanal",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code"
+  },
+  {
+   "id": "H29",
+   "bio_prinzip": "CUSUM (Page 1954) statt Einzelschwelle auf dem Residuum",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "Relay nur wenn kumulative Summe S=max(0,S+z-k) die Schwelle h ueberschreitet; k 0.5, h 4.0, Reset nach Relay",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "mode": "cusum",
+    "k": 0.5,
+    "h": 4.0
+   },
+   "quelle_url": "https://doi.org/10.1093/biomet/41.1-2.100",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "thalamus main: Recall echter Ereignisse bei fester Ambient-Rate; Guard: Erkennungsverzug in Schritten",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code. Achtung Blind-Spot-Befund: 2610.05853"
+  },
+  {
+   "id": "H30",
+   "bio_prinzip": "Wanduhr- vs Stichprobenzeit (Bistable by Construction 2026): Zerfall der Zustandsmonitore mit dem echten dt",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "Habituations-/Befinden-Abklingen mit dt aus Zeitstempel statt pro Aufruf; Test mit gejittertem dt in {1,30,60,600} s",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "mode": "dt_aware"
+   },
+   "quelle_url": "https://arxiv.org/abs/2606.19386",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "Alarmrate und Recall ueber alle dt-Stufen (kein Dauer-Alarm bei dt<=1 s, nicht stumm bei dt>=60 s); gleiche Pruefung fuer Befinden-Engine",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code; Fehlerklasse dt=0 koennte in MGD real vorkommen"
+  },
+  {
+   "id": "H31",
+   "bio_prinzip": "Adaptive Schwelle aus beobachteter Alarmquote (ATH 2023) = Allostase der Schwelle",
+   "ziel_organ": "okulus_thalamus",
+   "änderung": "relay_z so nachregeln, dass beobachtete Relay-Quote im Fenster (240 Schritte) dem Zielwert 1 % folgt",
+   "bench": "thalamus",
+   "adapter": "thalamus",
+   "overlay": {
+    "mode": "ath",
+    "target_rate": 0.01,
+    "window": 240
+   },
+   "quelle_url": "https://arxiv.org/abs/2308.10504",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "thalamus main: Abweichung der Relay-Quote vom Ziel plus Recall; Guard: Schwellen-Schwingen (Varianz relay_z)",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code"
+  },
+  {
+   "id": "H32",
+   "bio_prinzip": "Ignition (GNW; Dehaene 2011; Ignition Index 2026): Alles-oder-nichts-Broadcast mit Sigmoid statt linearem Wettbewerb",
+   "ziel_organ": "gwt",
+   "änderung": "Broadcast nur wenn Aktivierung ueber Sigmoid(beta 8, theta 0.5) ignitiert; sonst kein Broadcast",
+   "bench": "gwt",
+   "adapter": "gwt",
+   "overlay": {
+    "ignite_beta": 8,
+    "ignite_theta": 0.5
+   },
+   "quelle_url": "https://arxiv.org/abs/2608.05160",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "gwt main plus Ignition-Steilheit beta-hat der Antwortkurve (mehr Signal -> Sprung) und Guard Fehl-Broadcasts",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "benoetigt Code"
+  },
+  {
+   "id": "H33",
+   "bio_prinzip": "Kausaler Workspace-Test (Transplantation einer Nachricht, 2611.26018): bringt der Broadcast Rechenarbeit oder wird er nur weitergereicht?",
+   "ziel_organ": "gwt",
+   "änderung": "Messung, keine Aenderung: Nachricht aus anderer Eingabe in FAS-GWT und mgd_gwt einsetzen, Anteil Antworten, die dem Transplantat folgen; Vergleich 4 Bedingungen",
+   "bench": "gwt_live",
+   "adapter": "gwt_live",
+   "overlay": {
+    "mode": "transplant_probe"
+   },
+   "quelle_url": "https://arxiv.org/abs/2611.26018",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "Anteil recombine/relay/ignore je GWT; Ziel: FAS-GWT >= mgd_gwt",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "Messprotokoll fuer Paket D, kein Parameter"
+  },
+  {
+   "id": "H34",
+   "bio_prinzip": "Software-Alterung/Rejuvenation (Aging-Studien 2025/26): Speicherdrift im Dauerlauf erkennen und gezielt neu starten",
+   "ziel_organ": "ui_rust",
+   "änderung": "Soak 6 h: RSS/FD-Zaehler je Minute, lineare Steigung mit Autokorrelations-Korrektur; Wachhund WatchdogSec=30 mit sd_notify aus Hauptschleife, Neustart bei Steigung > 1 MB/h",
+   "bench": "ui_soak (neu zu bauen)",
+   "adapter": "ui_soak (neu zu bauen)",
+   "overlay": {},
+   "quelle_url": "https://arxiv.org/abs/2606.11916",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "RSS-Steigung (MB/h), Anzahl Panics, Neustarts, p99 Frame-/Antwortzeit",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "Bench ui_soak existiert noch nicht"
+  },
+  {
+   "id": "H35",
+   "bio_prinzip": "Frame-Disziplin (immediate-mode egui): nur bei Ereignis neu zeichnen statt Dauer-Repaint",
+   "ziel_organ": "ui_rust",
+   "änderung": "egui: request_repaint_after(Aufgabe) statt Dauer-Repaint, WASM-Build mit opt-level z/LTO; vergleichen mit Leptos-Variante (feingranulare Signale)",
+   "bench": "ui_soak (neu zu bauen)",
+   "adapter": "ui_soak (neu zu bauen)",
+   "overlay": {},
+   "quelle_url": "https://github.com/emilk/egui",
+   "quelle_geprueft": true,
+   "status": "kandidat",
+   "messgroesse": "CPU-Zeit je Minute im Leerlauf, Frame-Zeit p99 bei Stream mit 200 Zeilen/s, Wasm-Groesse",
+   "schwelle": {
+    "main_rel": 0.03
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "herkunft": "forschung-72h",
+   "notiz": "Bench ui_soak existiert noch nicht; Wasm laut 1901.09056 im Mittel 45-55 % langsamer als nativ, daher Native-Variante mitmessen"
+  }
+ ]
+}

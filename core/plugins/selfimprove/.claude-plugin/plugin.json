@@ -1,0 +1,5 @@
+{
+  "name": "selfimprove",
+  "version": "0.1.0",
+  "description": "Self-improvement, stage 1 (shadow): after a task that edited files, queue it; proposals run on a copy and are judged, never applied to originals. Inert unless MG_SELFIMPROVE=shadow."
+}

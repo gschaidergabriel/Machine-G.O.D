@@ -1,0 +1,9 @@
+# Hosts the Machine God VM may reach through the egress proxy (sync/mgd_egress.py), exact names, port 443 only. Edit = effective at once.
+# Derived from the Omni brain: provider list omnipool/vendor/providers_free.json (check/list URLs) + web search; only providers that have a key in the VM.
+# To add a provider: add its key to the VM (tools/brainvm-install.py --keys-only) AND its API host here.
+api.groq.com                  # groq (chat + models)
+integrate.api.nvidia.com      # nvidia NIM
+api.mistral.ai                # mistral
+openrouter.ai                 # openrouter (chat + models + auth/key)
+api.z.ai                      # z.ai GLM (key slot GLM5_FLASH_KEY)
+api.tavily.com                # web search used by mgd-web

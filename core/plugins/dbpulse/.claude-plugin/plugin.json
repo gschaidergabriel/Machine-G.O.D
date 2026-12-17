@@ -1,0 +1,7 @@
+{
+  "name": "dbpulse",
+  "version": "0.1.0",
+  "description": "Database Pulse: continuous inner time for the Machine God unified.db. At session start it injects a tiny reentry digest (no LLM, read-only, about 55 tokens) from the mg-pulse binary. Authority NONE.",
+  "author": { "name": "Gabriel Schaider" },
+  "license": "MIT"
+}

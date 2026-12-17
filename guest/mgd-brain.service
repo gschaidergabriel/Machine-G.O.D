@@ -1,0 +1,14 @@
+[Unit]
+Description=MGD brain disk (unified.db + RL2 state) on /home/mg/.brain, RL2 index
+After=mgd-data.service
+Requires=mgd-data.service
+Before=mgd-gui.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mkdir -p /home/mg/.brain; grep -q " /home/mg/.brain " /proc/mounts || mount -t ext4 /dev/vdc /home/mg/.brain; chown 1000:1000 /home/mg/.brain'
+ExecStart=-/usr/sbin/runuser -u mg -- env HOME=/home/mg python3 /home/mg/.claude/star/modules/rl2/rl2_index.py sync
+
+[Install]
+WantedBy=multi-user.target

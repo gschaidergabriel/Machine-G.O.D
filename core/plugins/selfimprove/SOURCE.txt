@@ -1,0 +1,1 @@
+source: ~/machine-god-build/mg-selfimprove commit 43fc5ab; copy of mg_selfimprove/*.py without tests. Update by re-copying.

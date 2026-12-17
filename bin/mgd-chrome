@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Machine God Chrome launcher: starts the agent Chrome when needed and opens the given URL(s) in a tab. No argument = just the window.
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+exec python3 -I - "$ROOT" "$@" <<'PY'
+import sys
+root, urls = sys.argv[1], sys.argv[2:]
+sys.path.insert(0, root + "/guest/opt/mgd")
+import mgd_chrome
+mgd_chrome.ensure()
+if not urls:      # already running: bring its tab to the front (window focus is up to the compositor)
+    try:
+        pages = [x for x in mgd_chrome.http("/json/list") if x.get("type") == "page"]
+        if pages:
+            mgd_chrome.http("/json/activate/" + pages[0]["id"])
+    except (OSError, ValueError):
+        pass
+for u in urls:
+    if u.startswith(("http://", "https://")):
+        mgd_chrome.new_tab(u)
+PY

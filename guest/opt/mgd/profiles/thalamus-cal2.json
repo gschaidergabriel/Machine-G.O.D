@@ -1,0 +1,5 @@
+{"name": "cal2",
+ "doc": "docs/72h/AMYGDALA-THALAMUS.md section 10; metrics amythal/METRIKEN-thal2.md; activation: copy to ~/.machine-god/thalamus/profile.json (re-read within 10 s), remove = back to the first gate",
+ "transition_kinds": ["immune.unit_down", "kanal.ausfall", "omni.backend", "kanal.zustand", "connector.changed"],
+ "heartbeat_s": {},
+ "veto_min_sev": {}}

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Call the host mail service with a tool name and optional JSON arguments."""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+
+if not 2 <= len(sys.argv) <= 3:
+    sys.exit("Usage: mgd-mail-call TOOL [JSON_ARGS]")
+try:
+    args = json.loads(sys.argv[2]) if len(sys.argv) == 3 else {}
+except ValueError:
+    sys.exit("Mail arguments must be valid JSON")
+
+base = os.environ.get("MGD_MAIL_URL", "http://10.0.2.100:8866")
+body = json.dumps({"tool": sys.argv[1], "args": args}).encode()
+request = urllib.request.Request(
+    base.rstrip("/") + "/call", body, {"X-MGD": "1", "Content-Type": "application/json"}
+)
+try:
+    with urllib.request.urlopen(request, timeout=120) as response:
+        print(response.read().decode())
+except urllib.error.HTTPError as error:
+    print(error.read().decode())
+    sys.exit(2)
+except OSError:
+    print(json.dumps({"error": "Mail bridge unreachable (is Machine God open on the host?)"}))
+    sys.exit(3)

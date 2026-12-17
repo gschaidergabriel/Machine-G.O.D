@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1050" viewBox="0 0 1280 1050" role="img" aria-labelledby="title desc">
+<title id="title">THE ORGANS / SELECTED COORDINATOR EDGES</title><desc id="desc">Amygdala, Accumbens and conflict events feed E-PQ. Body observations feed ACC. Hippocampus offers memories. Candidate offers and vigilance modulation are distinct output paths.</desc>
+<rect x="1" y="1" width="1278" height="1048" rx="14" fill="#090a0c" stroke="#36373e"/>
+<text x="40" y="57" fill="#eeeae3" font-family="Courier, monospace" font-size="28" font-weight="700">THE ORGANS / SELECTED COORDINATOR EDGES</text>
+<text x="40" y="99" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">Functional Rust state / src/organs/mod.rs / no independent background loop</text>
+<path d="M40 128H1240" stroke="#36373e"/>
+<rect x="40" y="180" width="360" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="215" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Amygdala</text>
+<text x="58" y="246" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">phrase + marker appraisal</text>
+<text x="58" y="271" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">urgency / event / offer</text>
+<rect x="460" y="180" width="360" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="478" y="215" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Accumbens</text>
+<text x="478" y="246" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">reward-prediction error</text>
+<text x="478" y="271" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">tonic state / motivation</text>
+<rect x="880" y="180" width="360" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="898" y="215" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Körpersensoren</text>
+<text x="898" y="246" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">TCP / file probes</text>
+<text x="898" y="271" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">recent failure counts</text>
+<rect x="40" y="450" width="360" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="485" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Hippocampus</text>
+<text x="58" y="516" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">similarity + usefulness</text>
+<text x="58" y="541" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">memory offers / outcomes</text>
+<rect x="460" y="450" width="360" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="478" y="485" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">E-PQ</text>
+<text x="478" y="516" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">bounded event updates</text>
+<text x="478" y="541" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">vigilance + state vectors</text>
+<rect x="880" y="450" width="360" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="898" y="485" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">ACC</text>
+<text x="898" y="516" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">state vs observation</text>
+<text x="898" y="541" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">conflicts / E-PQ events</text>
+<path d="M220 302L220 365L550 365L550 442" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M550 442L546.0 433.0L554.0 433.0Z" fill="#ed4053"/>
+<path d="M640 302L640 442" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M640 442L636.0 433.0L644.0 433.0Z" fill="#ed4053"/>
+<text x="290" y="351" fill="#b3afaa" font-family="Courier, monospace" font-size="16" font-weight="400">appraisal event</text>
+<path d="M1060 302L1060 442" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M1060 442L1056.0 433.0L1064.0 433.0Z" fill="#ed4053"/>
+<text x="1080" y="377" fill="#b3afaa" font-family="Courier, monospace" font-size="16" font-weight="400">probes</text>
+<path d="M872 508L828 508" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M828 508L837.0 504.0L837.0 512.0Z" fill="#ed4053"/>
+<text x="836" y="429" fill="#b3afaa" font-family="Courier, monospace" font-size="16" font-weight="400">conflict</text>
+<path d="M220 574L220 760" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M220 760L216.0 751.0L224.0 751.0Z" fill="#ed4053"/>
+<path d="M1060 574L1060 650L735 650L735 760" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M735 760L731.0 751.0L739.0 751.0Z" fill="#ed4053"/>
+<path d="M640 574L640 704L1060 704L1060 760" fill="none" stroke="#eab970" stroke-width="2"/>
+<path d="M1060 760L1056.0 751.0L1064.0 751.0Z" fill="#eab970"/>
+<text x="654" y="690" fill="#eab970" font-family="Courier, monospace" font-size="16" font-weight="400">vigilance</text>
+<rect x="40" y="772" width="780" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="807" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Candidate offers</text>
+<text x="58" y="838" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Amygdala / ACC / Accumbens / Hippocampus</text>
+<text x="58" y="863" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">one admission route → competition</text>
+<rect x="880" y="772" width="360" height="116" rx="7" fill="#111216" stroke="#eab970"/>
+<text x="898" y="807" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Gain modulation</text>
+<text x="898" y="838" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">E-PQ vigilance</text>
+<text x="898" y="863" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">→ thalamus gain</text>
+<text x="40" y="939" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">ACC also reads recent appraisal history and E-PQ state.</text>
+<text x="40" y="977" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Offer routes are summarized below the organs; the full mapping is in the reference.</text>
+<text x="40" y="1016" fill="#ed4053" font-family="Courier, monospace" font-size="18" font-weight="400">State names are computational labels, not measurements of subjective experience.</text>
+</svg>

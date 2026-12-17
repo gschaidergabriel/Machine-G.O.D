@@ -1,0 +1,14 @@
+[Unit]
+Description=MGD DB bridge (unified.db over HTTP for the host)
+After=mgd-brain.service
+Requires=mgd-brain.service
+
+[Service]
+User=mg
+Environment=MGD_DBD_DB=/home/mg/.brain/agentzero/unified.db MGD_DBD_TOKEN_FILE=/home/mg/.secret/db.token MGD_DBD_PORT=8871
+Restart=on-failure
+RestartSec=3
+ExecStart=/usr/bin/python3 /opt/mgd/mgd_dbd.py
+
+[Install]
+WantedBy=multi-user.target

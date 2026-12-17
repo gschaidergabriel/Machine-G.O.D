@@ -1,0 +1,7 @@
+{
+  "name": "ponytail",
+  "version": "1.0.0",
+  "description": "ponytail: lazy senior dev mode (smallest change that fully solves the task) plus review, audit and debt-ledger skills. Skills only: no hooks, no scripts, no network.",
+  "author": { "name": "DietrichGebert" },
+  "license": "MIT"
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=MGD in-VM Omni brain self-test (result lines go to the serial console and the brain disk)
+After=mgd-omni.service
+Wants=mgd-omni.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=SSL_CERT_FILE=/opt/mgd/ca-bundle.crt
+ExecStart=/usr/bin/python3 /opt/mgd/mgd_omni_selftest.py
+
+[Install]
+WantedBy=multi-user.target

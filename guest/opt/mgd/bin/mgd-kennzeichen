@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""mgd-kennzeichen: read license plates in an image file, locally and offline (Machine God tool).
+
+usage: mgd-kennzeichen IMAGE [IMAGE...]
+
+Privacy: plates are personal data and Machine God's language model may run in the cloud. So stdout (what the model sees)
+carries only the masked plate (W•••••A), confidence, country guess and AT-format flag. The full text goes straight to the
+user as a card in the Console media drawer ("Kennzeichen (nur lokal)"); those cards are deleted after 24 h on the next run.
+Owner switch: the file ~/.machine-god/kennzeichen_klartext lets the model see the full text too.
+"""
+import json
+import os
+import sys
+import tarfile
+import tempfile
+import time
+
+OPT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RUNTIME_TAR = os.path.join(OPT, "anpr-runtime.tar.gz")
+CACHE = os.path.expanduser("~/.cache/mgd-anpr")
+SHOWN = os.path.join(CACHE, "shown.json")
+KLARTEXT = os.path.expanduser("~/.machine-god/kennzeichen_klartext")
+RETENTION_S = 24 * 3600
+
+
+def runtime():
+    """Make numpy + onnxruntime + models importable: $MGD_ANPR_SITE, /opt/mgd/anpr, or the tarball unpacked once into ~/.cache."""
+    site = os.environ.get("MGD_ANPR_SITE")
+    if not site and os.path.isdir(os.path.join(OPT, "anpr", "site")):
+        site = os.path.join(OPT, "anpr", "site")
+    if not site and os.path.isfile(RUNTIME_TAR):
+        st = os.stat(RUNTIME_TAR)
+        dest = os.path.join(CACHE, "rt-%d-%d" % (st.st_size, int(st.st_mtime)))
+        if not os.path.isdir(dest):
+            os.makedirs(CACHE, mode=0o700, exist_ok=True)
+            tmp = tempfile.mkdtemp(dir=CACHE, prefix=".unpack-")
+            with tarfile.open(RUNTIME_TAR) as t:
+                t.extractall(tmp, filter="data")
+            os.rename(tmp, dest)
+        site = os.path.join(dest, "site")
+        os.environ.setdefault("MGD_ANPR_MODELS", os.path.join(dest, "models"))
+    if site:
+        sys.path.insert(0, site)
+    sys.path.insert(0, OPT)
+
+
+def _load_shown():
+    try:
+        with open(SHOWN, encoding="utf-8") as fh:
+            return {k: float(v) for k, v in json.load(fh).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _save_shown(d):
+    os.makedirs(CACHE, mode=0o700, exist_ok=True)
+    fd = os.open(SHOWN + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(d, fh)
+    os.replace(SHOWN + ".tmp", SHOWN)
+
+
+def expire(media, now):
+    """Retention: delete our media cards older than 24 h. Returns how many were deleted."""
+    shown, n = _load_shown(), 0
+    for mid, ts in list(shown.items()):
+        if now - ts > RETENTION_S:
+            media.delete_media(mid)
+            del shown[mid]
+            n += 1
+    _save_shown(shown)
+    return n
+
+
+def show_full(media, lines, now):
+    entry = media.add(("\n".join(lines) + "\n").encode("utf-8"), name="kennzeichen.txt", title="Kennzeichen (nur lokal)")
+    shown = _load_shown()
+    shown[entry["id"]] = now
+    _save_shown(shown)
+    return entry["id"]
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv else 1
+    runtime()
+    import mgd_anpr  # noqa: PLC0415
+    try:
+        media = __import__("mgd_media")
+    except ImportError:
+        media = None
+    klartext, now = os.path.exists(KLARTEXT), time.time()
+    if media:
+        expire(media, now)
+    try:
+        anpr = mgd_anpr.Anpr()
+    except (RuntimeError, ImportError) as e:
+        print("ANPR not available: %s" % e)
+        return 3
+    rc, full = 0, []
+    for p in argv:
+        name = os.path.basename(p)
+        try:
+            res = mgd_anpr.read_image(p, anpr)
+        except ValueError as e:
+            print("%s: error: %s" % (name, e))
+            rc = 2
+            continue
+        if not res:
+            print("%s: no plate found" % name)
+        for r in res:
+            print("%s: %s" % (name, mgd_anpr.format_line(r, masked=not klartext)))
+            full.append("%s: %s" % (name, mgd_anpr.format_line(r)))
+    if full and not klartext:
+        if media:
+            print("Full plate text shown to the user in the Media drawer (card %s, deleted after 24 h)." % show_full(media, full, now))
+        else:
+            print("Full text not shown: media drawer not available.")
+        print("The full plate text is shown to the user only (privacy); do not guess the hidden characters.")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

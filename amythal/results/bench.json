@@ -1,0 +1,76 @@
+{
+ "native": "loaded /home/andreas/entityos-mgd/guest/opt/mgd/lib/libamythal.so",
+ "n": 3000,
+ "appraise_text_short_msg": {
+  "python": {
+   "p50_us": 49.69,
+   "p99_us": 113.22,
+   "mean_us": 51.2
+  },
+  "native": {
+   "p50_us": 23.88,
+   "p99_us": 50.88,
+   "mean_us": 24.86
+  }
+ },
+ "stage1_only_short_msg": {
+  "python": {
+   "p50_us": 23.28,
+   "p99_us": 52.52,
+   "mean_us": 23.84
+  },
+  "native": {
+   "p50_us": 9.15,
+   "p99_us": 15.65,
+   "mean_us": 9.34
+  }
+ },
+ "appraise_text_long_msg": {
+  "python": {
+   "p50_us": 1088.47,
+   "p99_us": 2140.62,
+   "mean_us": 1117.77
+  },
+  "native": {
+   "p50_us": 320.41,
+   "p99_us": 429.87,
+   "mean_us": 321.86
+  }
+ },
+ "stage1_only_long_msg": {
+  "python": {
+   "p50_us": 610.53,
+   "p99_us": 888.16,
+   "mean_us": 611.3
+  },
+  "native": {
+   "p50_us": 97.58,
+   "p99_us": 140.9,
+   "mean_us": 98.77
+  }
+ },
+ "gate_1_signal": {
+  "python": {
+   "p50_us": 1.56,
+   "p99_us": 2.04,
+   "mean_us": 1.6
+  },
+  "native": {
+   "p50_us": 3.0,
+   "p99_us": 3.86,
+   "mean_us": 3.06
+  }
+ },
+ "gate_6_signal": {
+  "python": {
+   "p50_us": 6.86,
+   "p99_us": 11.79,
+   "mean_us": 7.05
+  },
+  "native": {
+   "p50_us": 5.21,
+   "p99_us": 6.89,
+   "mean_us": 5.31
+  }
+ }
+}

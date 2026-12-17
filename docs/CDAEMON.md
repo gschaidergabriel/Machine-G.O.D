@@ -1,0 +1,11 @@
+# Consciousness daemon (`mgd_cdaemon.py`), functional design only
+
+Ported from the FranKenstein consciousness daemon spec (Project-Frankenstein, the GRF implementation bridge and the daemon-into-Machine-God document), designed by the 20-expert research run in the private lab `enter-the-void`. **No claim that anything here experiences anything.** `status().policy` says so.
+
+Loops (period s): sensor 5, attention 10 (7 channels: body, mood, memory, identity, environment, attention, perception; normalised entropy), workspace 30 (post `cdaemon.workspace`), idle reflection 30 (the ONE model call: omnipool only, budgeted 60000 tokens/h, secrets scrubbed, repeat suppressed by a bag-of-words cosine gate, post `cdaemon.reflection`), mood 120 (m' = 0.97 m + 0.03 baseline; E-PQ update P' = P + sum(E_i w_i L), L decays 0.995/day to 0.02), experience 120 (64-dim vector, novelty = 1 - max cosine), prediction 120, goals 60 (x0.85, drop < 0.1), consolidation 21600 (x0.9, keep 64).
+Every tick that fires a loop commits an immutable Frame (parent, state_version, state_hash = sha256(parent_hash + payload), budget, policy_version) in its own db `~/.local/share/gwt-immune/cdaemon.db` (WAL), validated first (schema, token budget); `verify_chain()` detects tampering.
+Switches: `MGD_CDAEMON=0` (no thread), `~/.machine-god/cdaemon/AUS`. Endpoints: `GET /api/cdaemon`, `POST /api/cdaemon/tick` (runs every loop once). Tests: `test_mgd_cdaemon.py` (15), `tests/t_cdaemon.sh`.
+Not ported (honest): hardware sensors beyond load/memory/omnibrain reachability, the PPO subconscious, AURA, the dream phases, GoalEngine conflict resolution, the 19-module split into separate processes (one in-process class here).
+
+## Spec-driven additions (enter-the-void run, 2026-12-01)
+The 3 h expert run (DAEMON_SPEC.clay, hypotheses citing room ids 215/222/225) disputed that the daemon only selects heuristically. Added as pure, tested functions: `cvar` (rho_alpha), `select_policy` (pi* = argmin rho_alpha s.t. rho_alpha <= tau, abstains when nothing is admissible) and `nl_residual` (R_NL). Limit: they are available and unit-tested, but no loop calls them yet (no decision point in the daemon has loss samples per option).

@@ -1,0 +1,11 @@
+[Unit]
+Description=MGD pulse (active mode, unified.db)
+After=mgd-brain.service
+
+[Service]
+User=mg
+Restart=on-failure
+ExecStart=/opt/mgd/bin/mg-pulse --db /home/mg/.brain/agentzero/unified.db --mode active run
+
+[Install]
+WantedBy=multi-user.target
