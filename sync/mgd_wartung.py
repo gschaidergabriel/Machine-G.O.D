@@ -217,7 +217,8 @@ def smart():
                 ok = json.loads(out).get("smart_status", {}).get("passed")
             except ValueError:
                 pass
-        res.append({"dev": d, "model": model, "passed": ok, "note": "" if ok is not None else "needs sudo (Gabriel): sudo smartctl -a /dev/" + d})
+        need = "sudo smartctl -a /dev/" + d if shutil.which("smartctl") else "sudo apt install smartmontools && sudo smartctl -a /dev/" + d
+        res.append({"dev": d, "model": model, "passed": ok, "note": "" if ok is not None else "unknown without sudo (Gabriel): " + need})
     return res
 
 
@@ -584,7 +585,7 @@ def health():
         {"name": "units", "ok": not failed_units(), "text": ", ".join(failed_units()) or "none failed"},
     ]
     sm = smart()
-    checks.append({"name": "smart", "ok": all(s["passed"] is not False for s in sm),
+    checks.append({"name": "smart", "ok": bool(sm) and all(s["passed"] is True for s in sm),
                    "text": "; ".join("%s %s: %s" % (s["dev"], s["model"], "passed" if s["passed"] else s["note"]) for s in sm) or "no NVMe found"})
     return {"checks": checks, "at": time.time()}
 
