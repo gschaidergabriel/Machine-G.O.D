@@ -30,14 +30,24 @@ from urllib.parse import parse_qs, urlparse
 MGD_HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 CONSENT = os.path.join(MGD_HOME, "browser_consent.json")
 AUDIT = os.path.join(MGD_HOME, "eos", "run", "browser-audit.jsonl")
-READ_TOOLS = {"read_page", "get_page_text", "find", "read_console_messages"}
-WRITE_TOOLS = {"form_input"}
+READ_TOOLS = {"read_page", "get_page_text", "find", "read_console_messages", "read_network_requests"}
+WRITE_TOOLS = {"form_input", "resize_window"}   # javascript_tool stays OFF the list on purpose (owner policy, test_write_host_types_but_no_screenshot_or_js): mgd_chrome.js_tool exists, the bridge refuses it
 READ_ACTIONS = {"scroll", "scroll_to", "wait", "hover"}
-WRITE_ACTIONS = {"left_click", "double_click", "triple_click", "type", "key"}
+WRITE_ACTIONS = {"left_click", "right_click", "left_click_drag", "double_click", "triple_click", "type", "key"}
 tabs = {}   # tabId -> host, filled only by this bridge's own navigate / tabs_create calls
 
 
+GUEST_MARK = os.environ.get("MGD_GUEST_MARK", "/opt/mgd/mgd-gui.py")
+
+
+def in_guest():
+    """true inside the VM: consent for host-browser access is Andreas' decision on the HOST (~/mgd/browser_consent.json). A file written in the guest (by the guest agent itself) never counts (bug 12.12.: MGD wrote its own consent files)."""
+    return os.path.exists(GUEST_MARK) and not os.environ.get("MGD_CONSENT_HOST")
+
+
 def consent():
+    if in_guest():
+        return {}
     try:
         return json.load(open(CONSENT)).get("hosts", {})
     except (OSError, ValueError):
@@ -146,22 +156,6 @@ def normalize(tool, args):
     return args
 
 
-def remember_wa_sent(text):
-    """The WhatsApp watcher reads this list: text Machine God sent himself must never come back from the self chat as a new command."""
-    path = os.path.join(MGD_HOME, "wachat", "bridge_sent.json")
-    try:
-        with open(path) as f:
-            sent = json.load(f)
-    except (OSError, ValueError):
-        sent = []
-    sent = (sent if isinstance(sent, list) else [])[-49:] + [mgd_wasend.clip(text)]
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w") as f:
-        json.dump(sent, f, ensure_ascii=False)
-    os.chmod(path + ".tmp", 0o600)
-    os.replace(path + ".tmp", path)
-
-
 def check(tool, args):
     """(host, None) when allowed, else (None, reason)."""
     hosts = consent()
@@ -178,8 +172,6 @@ def check(tool, args):
         if tool == "tabs_create_mcp" and not args.get("url"):
             return "", None
         h = host_of(args.get("url", ""))
-        if h == "web.whatsapp.com":    # every navigate reloaded WhatsApp Web (looked like a new login, 'Use here' takeover): only the wa_* tools touch it
-            return None, "WhatsApp Web is never navigated or opened by hand: use wa_send_chat / wa_send_self"
         return (h, None) if h in hosts else (None, "host %r has no consent (mgd_browser.py allow HOST read|write)" % h)
     if tool == "tabs_context_mcp":
         return "", None
@@ -341,8 +333,26 @@ def popup_chat(aid, token, text, forward=None):
         return 502, {"error": "chat failed: " + str(e)[:120]}
 
 
+def handle_batch(actions):
+    """Chrome-style browser_batch: [{name, input}] run one after the other, stop at the first error; EACH item goes through handle_call, so consent and audit apply per item.
+    Nesting is refused. -> (200, {"results": [[code, result], ...]})"""
+    results = []
+    for it in (actions if isinstance(actions, list) else [])[:50]:
+        name = (it or {}).get("name", "") if isinstance(it, dict) else ""
+        if name == "browser_batch":
+            results.append([400, {"error": "browser_batch cannot be nested"}])
+            break
+        code, r = handle_call({"tool": name, "args": (it.get("input") or {}) if isinstance(it, dict) else {}})
+        results.append([code, r])
+        if code != 200 or (isinstance(r, dict) and "error" in r):
+            break
+    return 200, {"results": results}
+
+
 def handle_call(body):
     tool, args = body.get("tool", ""), dict(body.get("args") or {})
+    if tool == "browser_batch":
+        return handle_batch(args.get("actions"))
     if tool == "notify_user":
         return notify_user(args.get("message", ""))
     if tool == "ask_user":
@@ -368,8 +378,6 @@ def handle_call(body):
             result = {"ok": False, "error": "empty"}
         elif tool == "wa_send_chat":
             result = mgd_wasend.send_chat_whatsapp(chat, text)
-            if result.get("ok"):
-                remember_wa_sent(text)
         else:
             result = mgd_wasend.send_whatsapp(text)
         audit(tool=tool, host=host, args=short, ok=result["ok"])
@@ -495,50 +503,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def _image_post(self, kind):
-        """AI image studio / research (mgd_imagehost): guest asks, the host CLIs run; audited; one job at a time."""
-        import mgd_imagehost
-        try:
-            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 30 * 1024 * 1024)) or b"{}")
-        except ValueError:
-            return self._send(400, {"error": "bad json"})
-        self._send(*mgd_imagehost.start(kind, body if isinstance(body, dict) else {}, audit))
-
-    def _image_get(self, u):
-        import mgd_imagehost
-        if u.path == "/image/status":
-            return self._send(200, mgd_imagehost.status())
-        self._send(*mgd_imagehost.job(parse_qs(u.query).get("id", [""])[0]))
-
-    def _cookies(self, method):
-        """Owner moves his own Chrome logins into MGD's Chrome (mgd_cookies). The copy itself needs a YES on a native desktop dialog."""
-        import mgd_cookies
-        import mgd_chrome
-        u = urlparse(self.path)
-        if method == "GET" and u.path == "/cookies/profiles":
-            return self._send(200, {"profiles": mgd_cookies.profiles(), "presets": mgd_cookies.PRESETS})
-        if method == "GET" and u.path == "/cookies/sites":
-            try:
-                return self._send(200, {"sites": mgd_cookies.sites(parse_qs(u.query).get("profile", [""])[0])})
-            except (ValueError, OSError, __import__("sqlite3").Error) as e:
-                return self._send(400, {"error": str(e)[:160]})
-        if method == "POST" and u.path == "/cookies/transfer":
-            try:
-                b = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 100000)) or b"{}")
-            except ValueError:
-                return self._send(400, {"error": "bad json"})
-            return self._send(*mgd_cookies.transfer(str(b.get("profile", "")), b.get("domains") or [], audit=audit, start=mgd_chrome.ensure))
-        if method == "POST" and u.path == "/cookies/setup":
-            r = mgd_cookies.setup()
-            audit(tool="cookies_setup", chatgpt=r.get("chatgpt"), chrome=r.get("chrome"))
-            return self._send(200, r)
-        self._send(404, {"error": "not found"})
-
     def do_GET(self):
-        if urlparse(self.path).path in ("/cookies/profiles", "/cookies/sites") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
-            return self._cookies("GET")
-        if urlparse(self.path).path in ("/image/job", "/image/status") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
-            return self._image_get(urlparse(self.path))
         path0 = urlparse(self.path).path
         if path0 in ("/view/tabs", "/view/stream") and self.gui():
             return self.view_get(path0, parse_qs(urlparse(self.path).query))
@@ -636,10 +601,6 @@ class H(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
 
     def do_POST(self):
-        if urlparse(self.path).path in ("/cookies/transfer", "/cookies/setup") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
-            return self._cookies("POST")
-        if urlparse(self.path).path in ("/image/generate", "/image/edit", "/research") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
-            return self._image_post(urlparse(self.path).path.strip("/").split("/")[-1])
         if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
             try:
                 r = mgd_chromeview.do_input(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}"))
@@ -694,6 +655,9 @@ def main(argv):
     if cmd == "serve":
         PORT[0] = int(argv[1]) if len(argv) > 1 else 8865
         ThreadingHTTPServer(("127.0.0.1", PORT[0]), H).serve_forever()
+    elif cmd in ("allow", "deny") and in_guest():
+        print("refused: consent is given by Andreas on the host only")
+        return 3
     elif cmd == "allow" and len(argv) == 3 and argv[2] in ("read", "write"):
         save_consent(dict(consent(), **{argv[1].lower(): argv[2]}))
         print("allowed", argv[1], argv[2])
@@ -705,4 +669,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]) or 0)

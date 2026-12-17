@@ -118,10 +118,7 @@ def interp_missing(cmd):
 
 
 def filter_settings():
-    try:   # a fresh public install has no host Claude settings: the guest then starts with none
-        s = json.load(open(os.path.join(SRC, ".claude/settings.json")))
-    except FileNotFoundError:
-        s = {}
+    s = json.load(open(os.path.join(SRC, ".claude/settings.json")))
     s = json.loads(json.dumps(s).replace(HOST_HOME, GUEST_HOME))
     for k in DROP_SETTINGS:
         s.pop(k, None)

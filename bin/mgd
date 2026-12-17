@@ -2,9 +2,6 @@
 # mgd: Machine God (EntityOS) desktop app launcher. build | sync | up | down | status | open | audit-local | selftest | install-desktop
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-# installed copies keep their paths in one env file (written by install.sh); explicit env vars still win
-MGD_ENV_FILE="${MGD_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/machine-god/env}"
-[ -f "$MGD_ENV_FILE" ] && { while IFS== read -r k v; do case "$k" in MGD_*) [ -n "${!k:-}" ] || export "$k=$v";; esac; done < "$MGD_ENV_FILE"; }
 MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
@@ -21,38 +18,22 @@ vm_pid() {  # prints the pid if our eos-vm QEMU runs
   [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' <"/proc/$p/cmdline" | grep -q -- "-name eos-vm" && echo "$p"
 }
 
-# the guest's own key for the pool brain: registered once as application "machine_god"; the user approves it once (pool brain, Connect tab)
-omni_key() {
-  local kf="$MGD_HOME/secret/omni.key"
-  [ -s "$kf" ] && return 0
-  mkdir -p "$MGD_HOME/secret"; chmod 700 "$MGD_HOME/secret"
-  ( umask 077; curl -sf -m 10 -H 'Content-Type: application/json' -d '{"name":"machine_god","scope":["chat"]}' "http://127.0.0.1:$OMNI/v1/register" \
-      | python3 -c 'import json,sys;k=json.load(sys.stdin).get("key","");sys.stdout.write(k)' >"$kf.new" ) && [ -s "$kf.new" ] && mv "$kf.new" "$kf" \
-    || { rm -f -- "${kf:?}.new"; echo "WARN pool brain registration failed: Machine God cannot think until $kf exists" >&2; return 0; }
-  echo "OMNI_KEY_REGISTERED: approve 'machine_god' once at http://127.0.0.1:$OMNI/#connect (Connect tab)"
-}
-
 cmd_build() {
-  omni_up; omni_key
   for s in "$ROOT/image/fetch_debs.sh" "$ROOT/sync/mgd-sync" "$ROOT/image/build_image.sh"; do
     echo "== $(basename "$s")"; "$s" 2>&1 | tail -3
   done
   echo "== mgd_brain.py disk"; python3 "$ROOT/sync/mgd_brain.py" disk 2>&1 | tail -3
-  [ "${MGD_NO_DESKTOP:-0}" = 1 ] || cmd_install_desktop
+  cmd_install_desktop
 }
 
 cmd_up() {
   omni_up
-  bridges_up   # mgd down stops them all; a VM restart (down + up) must bring them back, also when the VM is already running
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
-  desk_enabled && { desk_up || echo "desk UI did not start (log: $RUN/desk.log)" >&2; }
   vm_pid >/dev/null && return 0
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
-  local accel=tcg cpu=max i
-  # at boot /dev/kvm gets the user's ACL only at login (seen: VM 15:17, ACL 15:19): wait for it instead of falling back to slow TCG for the whole uptime
-  for i in $(seq 1 "${MGD_KVM_WAIT:-180}"); do { [ ! -e /dev/kvm ] || [ "${MGD_KVM:-auto}" = tcg ] || { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; } && break; sleep 1; done
+  local accel=tcg cpu=max
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
   qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp 2 -m 3072 \
     -nodefaults -no-user-config -display none -monitor none -no-reboot \
@@ -311,13 +292,11 @@ note() { command -v notify-send >/dev/null && notify-send -a "Machine God" -i ma
 
 gui_open() { pgrep -af -- "--class=MGD" | grep -qE -- "chrome.*--app=http://127.0.0.1:($PORT|$DESKPORT)( |$)"; }
 
-bridges_up() { mb_up; phone_up; browser_up; mail_up; files_up; android_up; setup_up; wachat_up; }
-
 cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
   # one instance only: a second click while the first is booting or open starts nothing
   flock -n 9 || { note "Machine God is already starting" "The window opens by itself, no second one is started."; return 0; }
-  gui_open && { wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
+  gui_open && { files_up; android_up; setup_up; wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
   trap 'rc=$?; [ "$rc" -ne 0 ] && note "Machine God could not start" "Run: mgd open (log: $RUN/console.log)"; exit "$rc"' EXIT
   vm_pid >/dev/null || note "Machine God is starting" "The VM boots in up to 2 minutes, the window opens by itself."
   cmd_up

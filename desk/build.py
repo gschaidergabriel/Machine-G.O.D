@@ -38,10 +38,10 @@ for mark, f in parts:
         js = re.sub(r"var LOGO = '.*?';", lambda _m: "var LOGO = '" + logo + "';", js, count=1)  # Avatare/Hero = Skelett
     if f == "app.js" and os.path.exists(src("vocab.js")):
         js = rd("vocab.js") + "\n" + js
+    if f == "app.js" and os.path.exists(src("dreams.js")):
+        js = rd("dreams.js") + "\n" + js
     if f == "app.js" and os.path.exists(src("omni.js")):
-        js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
-    if f == "app.js" and os.path.exists(src("attach.js")):
-        js = rd("attach.js") + "\n" + js  # Chat-Anhaenge: Strg+V, Drag&Drop, Knopf
+        js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + (rd("devices.js") + "\n" if os.path.exists(src("devices.js")) else "") + (rd("brain.js") + "\n" if os.path.exists(src("brain.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
     if f == "intro.js" and js and os.path.exists(src("intro2.js")):
         js += "\n" + (rd("introsound.js") if os.path.exists(src("introsound.js")) else "") + "\n" + rd("intro2.js")  # v2 wraps the old intro and keeps it as fallback
     js = js.replace("</script", "<\\/script")

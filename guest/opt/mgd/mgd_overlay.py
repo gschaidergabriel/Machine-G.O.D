@@ -1,4 +1,4 @@
-"""Machine God overlay: red mouse-arrow pointer (tip = the click point, radiant glow) with edge glow, ripple on click, idle fade. Stdlib only."""
+"""Machine God overlay: arrow pointer with edge glow, ripple on click, idle fade. Stdlib only."""
 
 import os
 
@@ -52,17 +52,16 @@ def overlay_js(x, y, click=False):
         position: fixed;
         left: {x}px;
         top: {y}px;
-        margin: -2px 0 0 -2px;
+        transform: translate(-50%, -50%);
         transition: left {PATH_MS}ms ease, top {PATH_MS}ms ease;
         pointer-events:none;
         width: 28px;
         height: 28px;
-        filter: drop-shadow(0 0 4px var(--glow)) drop-shadow(0 0 12px var(--glow));
       }}
       .ripple {{
         position: absolute;
-        left: 2px;
-        top: 2px;
+        left: 50%;
+        top: 50%;
         transform: translate(-50%, -50%) scale(0);
         width: 40px;
         height: 40px;
@@ -83,7 +82,7 @@ def overlay_js(x, y, click=False):
     pointer.className = 'pointer';
     pointer.innerHTML = `
       <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path d="M2 2 L2 22 L7.5 16.8 L11.4 25.2 L15 23.6 L11.2 15.4 L18.6 15.4 Z" fill="{GLOW_COLOR}" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M14 2 L24 18 L14 14 L4 18 Z" fill="{GLOW_COLOR}" stroke="white" stroke-width="1.5"/>
       </svg>
     `;
     shadow.appendChild(pointer);

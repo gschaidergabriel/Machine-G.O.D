@@ -210,26 +210,12 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, CH.make_default())
         if p == "/setup/chrome/launcher":
             return self._send(200, {"files": mgd_chrome_setup.install_launcher()})
-        if p == "/setup/chrome/open":
-            return self._send(*open_mg_chrome(b.get("url")))
         if p == "/setup/chrome/done":
             return self._send(200, CH.save(first_run_done=True, **{k: bool(b[k]) for k in ("asked_default", "asked_import") if k in b}))
         m = re.fullmatch(r"/setup/(tg|wa|chrome)/chat", p)
         if m:
             return self._send(200, chat(m.group(1), b.get("text")))
         self._send(404, {"error": "not found"})
-
-
-def open_mg_chrome(url=None, runner=subprocess.Popen):
-    """Machine God's own Chrome as its own app window on the desktop (bin/mgd-chrome), not a view inside the VM GUI. Only http(s) URLs."""
-    u = (url or "").strip()
-    if u and not re.fullmatch(r"https?://\S+", u):
-        return 400, {"error": "only http(s) urls"}
-    try:
-        runner([str(HERE.parent / "bin" / "mgd-chrome")] + ([u] if u else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    except OSError as e:
-        return 500, {"error": "cannot start: %s" % e}
-    return 200, {"ok": True}
 
 
 def serve(port=PORT):

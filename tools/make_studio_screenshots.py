@@ -50,13 +50,13 @@ N = [0]
 SCENE = [""]
 PAGE = b"""<!doctype html><meta charset=utf-8><title>studio harness</title>
 <body style='margin:0;background:#0a0a0a;color:#ddd;font:14px system-ui'>
-<link rel=stylesheet href=/assets/studio.css><link rel=stylesheet href=/assets/logins.css>
+<link rel=stylesheet href=/assets/studio.css>
 <div id=p-mg style='position:relative;height:100vh'>
 <div id=tbar style='padding:10px 14px;background:#141414;border-bottom:1px solid #2a2a2a'><b style='color:#ff2d37'>MACHINE GOD</b>
  <button id=tmedia style='margin-left:16px'>Media 1</button></div>
 <div id=mgt style='padding:18px;font:13px monospace;color:#999'>console session (harness)<br>$ mgd-image generate "a quiet hill at dusk"</div></div>
 <script>var S={mg:{ws:{readyState:1,sent:[],send:function(t){this.sent.push(t)}}}}</script>
-<script src=/assets/studio.js></script><script src=/assets/logins.js></script>
+<script src=/assets/studio.js></script>
 <script>
 var sc=new URLSearchParams(location.search).get("s"),Q=function(s){return document.querySelector(s)};
 function by(t){return [].find.call(document.querySelectorAll("button"),function(b){return (b.textContent+" "+b.title).toLowerCase().indexOf(t)>=0})}
@@ -65,10 +65,7 @@ function stroke(pts){var w=Q(".mgs-stage-wrap"),ev=function(t,p){w.dispatchEvent
 function paintHouse(){var r=Q(".mgs-stage").getBoundingClientRect(),k=r.width/960,x=r.left,y=r.top,P=[];
  for(var i=0;i<14;i++){var yy=y+(300+i*14)*k;P.push([x+395*k,yy]);P.push([x+545*k,yy])}stroke(P)}
 function type(t){var i=Q(".mgs-chat-input");i.value=t;i.dispatchEvent(new Event("input",{bubbles:true}))}
-if(sc>=6){setTimeout(function(){window.mgdLogins.open()},500);
- setTimeout(function(){by("tick chatgpt").click()},1800);
- if(sc==7)setTimeout(function(){by("move 2").click()},2400)}
-else if(sc){setTimeout(function(){window.mgdStudio.open("m1")},200);
+if(sc){setTimeout(function(){window.mgdStudio.open("m1")},200);
  setTimeout(function(){
   if(sc>=2){by("brush")&&by("brush").click();paintHouse();type("Remove the marked house and put a pine tree there")}
   if(sc==3||sc==5){by("apply").click()}
@@ -97,12 +94,6 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.startswith("/assets/"):
             f = os.path.join(ASSETS, os.path.basename(p))
             return self.out(200, open(f, "rb").read(), "text/css" if p.endswith("css") else "text/javascript")
-        if p == "/api/logins/profiles":
-            return self.out(200, {"profiles": [{"dir": "Profile 1", "name": "Example User", "has_cookies": True}],
-                                  "presets": {"ChatGPT / OpenAI": ["chatgpt.com", "openai.com"], "Grok / X": ["grok.com", "x.com", "x.ai"]}})
-        if p == "/api/logins/sites":
-            return self.out(200, {"sites": [{"domain": d, "count": n} for d, n in (
-                ("google.com", 31), ("chatgpt.com", 14), ("github.com", 12), ("openai.com", 9), ("x.com", 8), ("youtube.com", 7), ("wikipedia.org", 4))]})
         if p.startswith("/api/media/"):
             return self.out(200, MEDIA[p.rsplit("/", 1)[1]], "image/png")
         if p.startswith("/api/image/job/"):
@@ -116,11 +107,6 @@ class H(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        if self.path == "/api/logins/transfer":
-            return self.out(200, {"ok": True, "domains": 2, "cookies": 23, "backup": None})
-        if self.path == "/api/logins/setup":
-            return self.out(200, {"chrome": True, "extension": "mock-extension-id", "chatgpt": "logged_in", "codex_bridge_switch": {"chatgpt": {"on": True}},
-                                  "codex": {"codex_cli": True, "chatgpt_task": True, "pcbridge-gate": "active", "pcbridge-remote": "active"}})
         N[0] += 1
         jid = "j%06d" % N[0]
         # scene 3 stays "running" (locked chat + timer); scene 5 finishes on the 3rd poll (virtual time is faster than real)
@@ -146,8 +132,6 @@ def main():
     shot(2, "studio-2-mask.png", budget=5000)
     shot(3, "studio-3-timer-locked.png", budget=9000)
     shot(5, "studio-4-result-compare.png", budget=12000)
-    shot(6, "logins-1-pick.png", budget=5000)
-    shot(7, "logins-2-selfsetup.png", budget=8000)
     srv.shutdown()
 
 
