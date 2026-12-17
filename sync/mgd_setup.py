@@ -177,6 +177,10 @@ class H(BaseHTTPRequestHandler):
         if p == "/setup/wa/qr.png":
             f = HOME / "walink/qr.png"
             return self._send(200, f.read_bytes(), "image/png") if WA.state()["qr"] and f.exists() else self._send(404, {"error": "no qr"})
+        if p == "/setup/shot":  # Desk Ctrl+Z: one screen frame as PNG
+            import mgd_shot
+            code, body = mgd_shot.shot()
+            return self._send(code, body, "image/png" if code == 200 else "application/json")
         if p == "/setup/chrome/state":
             return self._send(200, CH.status())
         if p == "/setup/chrome/browsers":
