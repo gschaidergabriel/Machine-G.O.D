@@ -86,7 +86,7 @@ def ensure():
     os.makedirs(PROFILE, exist_ok=True)
     apply_theme()
     subprocess.Popen(["google-chrome", "--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1",
-                      "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
+                      "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", HOME_URL],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(200):
         time.sleep(0.1)          # Chrome answers after ~1 s; a fine poll gets the launcher back sooner
@@ -103,6 +103,7 @@ def ensure():
 # (the same keys "Customize Chrome > colour" writes); system_theme 0 = not GTK, else the GTK theme hides the colour.
 THEME_ARGB = 0xFF1C63B7          # the icon's blue; only the fallback until the gradient theme (THEME_DIR) is loaded right after start
 THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 1}   # signed int32, vibrant, light
+HOME_URL = os.environ.get("MGD_HOME_URL", "http://127.0.0.1:8873/")    # Omnisearchy (mgd_omnihome.py): start page, home button, new tab (ext/newtab.html)
 
 
 def apply_theme():
@@ -115,8 +116,10 @@ def apply_theme():
             d = {}
         b = d.setdefault("browser", {}).setdefault("theme", {})
         e = d.setdefault("extensions", {}).setdefault("theme", {})
-        if all(b.get(k) == v for k, v in THEME.items()) and e.get("system_theme") == 0 and not e.get("id"):
+        if all(b.get(k) == v for k, v in THEME.items()) and e.get("system_theme") == 0 and not e.get("id") and d.get("homepage") == HOME_URL:
             return
+        d["homepage"], d["homepage_is_newtabpage"] = HOME_URL, False
+        d["browser"]["show_home_button"] = True
         b.update(THEME)
         b.pop("saved_local_theme", None)
         e["system_theme"] = 0
