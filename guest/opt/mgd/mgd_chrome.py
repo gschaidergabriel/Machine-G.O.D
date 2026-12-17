@@ -88,8 +88,8 @@ def ensure():
     subprocess.Popen(["google-chrome", "--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1",
                       "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(40):
-        time.sleep(0.5)
+    for _ in range(200):
+        time.sleep(0.1)          # Chrome answers after ~1 s; a fine poll gets the launcher back sooner
         try:
             http("/json/version", timeout=1.5)
             load_extension()      # a fresh process: unpacked extensions do not survive a restart, so load ours every time Chrome starts
@@ -101,8 +101,8 @@ def ensure():
 
 # Blue frame so Machine God's Chrome is told apart from the owner's own Chrome at a glance. Chrome reads these profile prefs at start
 # (the same keys "Customize Chrome > colour" writes); system_theme 0 = not GTK, else the GTK theme hides the colour.
-THEME_ARGB = 0xFF2F7BFF          # electric blue
-THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 2}   # signed int32, vibrant, dark
+THEME_ARGB = 0xFF1C63B7          # the icon's blue; only the fallback until the gradient theme (THEME_DIR) is loaded right after start
+THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 1}   # signed int32, vibrant, light
 
 
 def apply_theme():
@@ -131,7 +131,8 @@ def apply_theme():
 
 
 EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
-EXT = {"id": None, "error": None}
+EXT = {"id": None, "error": None, "theme": None}
+THEME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme")   # blue gradient theme like the icon (frame/toolbar images)
 
 
 def load_extension():
@@ -141,6 +142,12 @@ def load_extension():
         w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=10)
         try:
             EXT["id"], EXT["error"] = w.call("Extensions.loadUnpacked", {"path": EXT_DIR}).get("id"), None
+        except RuntimeError as e:
+            EXT["id"], EXT["error"] = None, "RuntimeError: %s" % e
+        try:          # the theme is an unpacked extension too, so it is gone after every restart and comes back here
+            EXT["theme"] = w.call("Extensions.loadUnpacked", {"path": THEME_DIR}).get("id")
+        except RuntimeError:
+            EXT["theme"] = None
         finally:
             w.s.close()
     except (OSError, RuntimeError, KeyError, EOFError) as e:
