@@ -46,6 +46,7 @@ cmd_up() {
   bridges_up   # mgd down stops them all; a VM restart (down + up) must bring them back, also when the VM is already running
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
+  desk_enabled && { desk_up || echo "desk UI did not start (log: $RUN/desk.log)" >&2; }
   vm_pid >/dev/null && return 0
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
