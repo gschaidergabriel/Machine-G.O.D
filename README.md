@@ -68,3 +68,8 @@ The VM can only ask. The host bridge decides, runs one job at a time and writes 
 - `machine-god-assets-*.tar.zst`: the EntityOS guest base image (Debian 13, kernel, initrd), the Machine God harness 0.1.3 (Apache-2.0) and the DB-Pulse binary.
 - The Claude Agent SDK is **not** redistributed here: the installer fetches `@anthropic-ai/claude-agent-sdk` from the npm registry and checks its pinned sha512.
 - Every release file is listed with its sha256 in `SHA256SUMS`; the installer refuses anything that does not match.
+
+## License
+
+Machine G.O.D. is licensed under the [Apache License 2.0](LICENSE).
+The Claude Agent SDK, which the installer downloads from npm at install time, is not part of this repository and stays under Anthropic's own terms.
