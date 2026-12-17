@@ -1,6 +1,7 @@
+https://github.com/user-attachments/assets/bc61dfde-d896-494f-9fa0-edd4c97b55b8
+
 <div align="center">
 
-<!-- MG_VIDEO_PLAYER -->
 <a href="https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest"><img src="docs/media/banner.webp" width="100%" alt="Machine G.O.D. trailer"></a>
 
 # MACHINE G.O.D.
