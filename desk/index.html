@@ -2365,12 +2365,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
     navigator.clipboard.writeText(txt).then(function () { if (btn && btn.hasAttribute('data-copy')) { btn.textContent = t('copied'); setTimeout(function () { btn.textContent = t('copy'); }, 1400); } else toast(t('copied')); }, function () { toast(t('copy_fail')); });
   }
   var fcCache = {};   // message key -> true (already asked) ; one /api/filecards request per message
-  function fcSize(n) { n = +n || 0; return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function fcSize(n) { n = +n || 0; return n <= 0 ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
   function fcKey(m) { var s = m.text || '', h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return curId + ':' + (m.ts || 0) + ':' + h; }
   function fcCardEl(c) {
     var d = el('div', 'fcard'), im = el('img', 'fc-th'); im.alt = ''; im.onerror = function () { im.style.display = 'none'; };
     im.src = '/api/filecards/thumb?path=' + encodeURIComponent(c.path);
-    var nm = el('span', 'fc-n', c.name || String(c.path).split('/').pop()), sz = el('span', 'fc-s', (c.kind ? c.kind + ' · ' : '') + fcSize(c.size)), msg = el('span', 'fc-m');
+    var nm = el('span', 'fc-n', c.name || String(c.path).split('/').pop()), sz = el('span', 'fc-s', [c.kind, fcSize(c.size != null ? c.size : c.bytes)].filter(Boolean).join(' · ')), msg = el('span', 'fc-m');
     var b = el('button', 'b sm', LANG !== 'en' ? 'Öffnen' : 'Open'); b.type = 'button';
     b.onclick = function () { msg.textContent = '…'; fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: c.path }) }).then(function (r) { return r.text().then(function (tx) { var j; try { j = JSON.parse(tx); } catch (e) { j = null; } if (r.ok && j && j.url) { window.open(j.url, '_blank', 'noopener'); msg.textContent = ''; } else msg.textContent = (j && j.reason && /not reachable|refused/i.test(j.reason)) ? t('filebridge_down') : (j && j.reason) || t('filebridge_missing'); }); }).catch(function () { msg.textContent = t('filebridge_missing'); }); };
     [im, nm, sz, b, msg].forEach(function (x) { d.appendChild(x); }); return d;
