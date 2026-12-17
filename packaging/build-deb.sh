@@ -26,7 +26,7 @@ Package: machine-god-setup
 Version: $V
 Architecture: all
 Maintainer: Machine G.O.D. <252012607+gschaidergabriel@users.noreply.github.com>
-Depends: qemu-system-x86, qemu-utils, e2fsprogs, dpkg, python3, python3-pil, curl, ca-certificates, zstd, xz-utils, openssl, util-linux, zenity
+Depends: qemu-system-x86, qemu-utils, e2fsprogs, fakeroot, dpkg, python3, python3-pil, curl, ca-certificates, zstd, xz-utils, openssl, util-linux, zenity
 Recommends: whiptail
 Section: utils
 Priority: optional

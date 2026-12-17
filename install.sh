@@ -123,7 +123,7 @@ LOG="$PREFIX/install.log"; : >"$LOG"
 
 # ---------- 2. system packages ----------
 export PATH="$PATH:/sbin:/usr/sbin"
-need_cmds="qemu-system-x86_64:qemu-system-x86 qemu-img:qemu-utils debugfs:e2fsprogs mke2fs:e2fsprogs e2fsck:e2fsprogs resize2fs:e2fsprogs dpkg-deb:dpkg python3:python3 curl:curl zstd:zstd xz:xz-utils openssl:openssl flock:util-linux setsid:util-linux"
+need_cmds="qemu-system-x86_64:qemu-system-x86 qemu-img:qemu-utils debugfs:e2fsprogs fakeroot:fakeroot mke2fs:e2fsprogs e2fsck:e2fsprogs resize2fs:e2fsprogs dpkg-deb:dpkg python3:python3 curl:curl zstd:zstd xz:xz-utils openssl:openssl flock:util-linux setsid:util-linux"
 missing_pkgs=""
 for pair in $need_cmds; do
   c="${pair%%:*}"; p="${pair##*:}"
@@ -135,8 +135,8 @@ if [ -n "$missing_pkgs" ]; then
     ui_yesno "System packages" "Missing:$missing_pkgs\n\nInstall them now with apt? You will be asked for your password." || die "Please install:$missing_pkgs"
     if [ "$UI" = zenity ] && command -v pkexec >/dev/null; then pkexec sh -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y $missing_pkgs $OPT_PKGS" >>"$LOG" 2>&1
     else sudo sh -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y $missing_pkgs $OPT_PKGS"; fi || die "Package install failed (see $LOG)."
-  elif command -v dnf >/dev/null; then die "Please run: sudo dnf install qemu-system-x86 qemu-img e2fsprogs dpkg python3 curl zstd xz openssl util-linux"
-  elif command -v pacman >/dev/null; then die "Please run: sudo pacman -S qemu-base e2fsprogs dpkg python curl zstd xz openssl util-linux"
+  elif command -v dnf >/dev/null; then die "Please run: sudo dnf install qemu-system-x86 qemu-img e2fsprogs fakeroot dpkg python3 curl zstd xz openssl util-linux"
+  elif command -v pacman >/dev/null; then die "Please run: sudo pacman -S qemu-base e2fsprogs fakeroot dpkg python curl zstd xz openssl util-linux"
   else die "Please install:$missing_pkgs"; fi
 fi
 

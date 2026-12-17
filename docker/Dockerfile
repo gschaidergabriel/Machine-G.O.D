@@ -3,7 +3,7 @@
 FROM debian:trixie-slim
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      qemu-system-x86 qemu-utils e2fsprogs dpkg python3 python3-pil curl ca-certificates \
+      qemu-system-x86 qemu-utils e2fsprogs fakeroot dpkg python3 python3-pil curl ca-certificates \
       zstd xz-utils openssl util-linux procps \
  && rm -rf /var/lib/apt/lists/*
 COPY install.sh /usr/local/bin/machine-god-install
