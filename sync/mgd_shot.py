@@ -2,7 +2,7 @@
 Source: the Retina feed socket (portal + PipeWire stream held in RAM). No portal dialog, no temp file.
 The feed's privacy states win: while it is paused or a sensitive window is on screen there is no frame.
 """
-import os, socket, struct, zlib
+import os, socket, struct, subprocess, sys, zlib
 from pathlib import Path
 
 SOCK = os.environ.get("RETINA_FEED_SOCK") or str(Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())) / "retina-feed.sock")
@@ -43,12 +43,34 @@ def png(w, h, bgra):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 3)) + chunk(b"IEND", b"")
 
 
+GRAB = os.environ.get("MGD_SHOT_GRAB") or str(Path(__file__).resolve().parent / "mgd_grab.py")
+GRAB_WHY = {3: "screen sharing was declined in the system dialog", 4: "screenshots are switched off here (SHOT_OFF)"}
+
+
+def grab(cmd=None, timeout=90):
+    """No feed socket: one-shot portal grab of this machine's own screen (mgd_grab.py; the first run needs the owner's click on the system dialog)."""
+    try:
+        r = subprocess.run(cmd or [sys.executable, "-s", GRAB], capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, "grab failed (%s)" % e.__class__.__name__
+    if r.returncode:
+        return None, GRAB_WHY.get(r.returncode, "grab failed (rc %d)" % r.returncode)
+    head, _, px = r.stdout.partition(b"\n")
+    try:
+        w, h = map(int, head.split())
+    except ValueError:
+        return None, "grab gave no size"
+    return ((w, h, px), None) if len(px) == w * h * 4 else (None, "grab gave a short frame")
+
+
 def shot(path=SOCK):
     """-> (http code, png bytes | {"error": ...})"""
     try:
         f, why = frame(path)
     except OSError as e:
-        return 503, {"error": "Retina feed not reachable (%s)" % e.__class__.__name__}
+        if not os.path.exists(GRAB):
+            return 503, {"error": "Retina feed not reachable (%s)" % e.__class__.__name__}
+        f, why = grab()
     if not f:
         return 503, {"error": why}
     return 200, png(*f)
