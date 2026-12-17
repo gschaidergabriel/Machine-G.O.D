@@ -1,0 +1,13 @@
+# Bruecke VM -> Host fuer den Dokument-Assistenten (NICHT installiert; Installation = offener Schritt, siehe docs/DOKUMENT.md)
+# Installieren: cp host/dokument/mgd-dokument.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now mgd-dokument.service
+[Unit]
+Description=Machine God Dokument-Bruecke (127.0.0.1:8876)
+
+[Service]
+ExecStart=%h/entityos-mgd/bin/mgd-dokument serve 8876
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=default.target

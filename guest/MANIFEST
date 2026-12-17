@@ -298,3 +298,4 @@ opt/mgd/mgd_okulus_stufen.py	/opt/mgd/mgd_okulus_stufen.py	0755
 opt/mgd/okulus_gruppen.json	/opt/mgd/okulus_gruppen.json	0644
 opt/mgd/test_mgd_okulus_rotation.py	/opt/mgd/test_mgd_okulus_rotation.py	0755
 opt/mgd/test_mgd_okulus_stufen.py	/opt/mgd/test_mgd_okulus_stufen.py	0755
+opt/mgd/bin/mgd-dokument-call	/opt/mgd/bin/mgd-dokument-call	0755

@@ -64,6 +64,7 @@ LEASE_GRACE = 120
 FILE_LIMIT = 20 * 1024 * 1024            # Telegram's bot download limit; larger files are refused with a short answer
 CONTEXT_MINUTES = 30                     # a very short message without reply gets the last bot message of this window
 SHORT_CHARS, SHORT_WORDS = 30, 3
+FEEDBACK_CHARS, FEEDBACK_WORDS = 90, 10   # a plain answer to a camera alarm may be a short sentence
 QUOTE_CHARS = 1200
 MEDIA = (("photo", "foto"), ("voice", "sprache"), ("audio", "audio"), ("video_note", "video"), ("video", "video"),
          ("animation", "video"), ("document", "dokument"))
@@ -74,6 +75,13 @@ STT_MODEL = "small"                      # faster-whisper model in the host's HF
 KAMERAD_FEEDBACK = Path("~/.local/share/kamerad/andreas_rueckmeldungen.jsonl")
 KAMERAD_DB = Path("~/vision/kamerad/protokoll.db")
 AN_ANDREAS_IDS = Path("~/.local/state/an-andreas/tg-ids.jsonl")    # an-andreas logs id+text of every message it sends with this bot
+KAMERAD_HARMLOS = Path("~/vision/kamerad/harmlos.py")               # camera learner: "Nachbar/harmlos" feedback -> time-limited suppression rule
+
+
+def harmlos_lernen():
+    """run the camera learner on the new feedback lines -> its German acknowledgement lines ([] when nothing new or it fails)"""
+    done = subprocess.run(["/usr/bin/python3", "-I", str(KAMERAD_HARMLOS.expanduser()), "lerne"], capture_output=True, text=True, timeout=20)
+    return [line for line in done.stdout.splitlines() if line.strip()] if done.returncode == 0 else []
 
 # image -> text stage (photos and image documents): local OCR, then a FREE vision model; the text goes into the prompt
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff")
@@ -418,7 +426,8 @@ def transcribe_file(path, timeout=300):
 class Bridge:
     def __init__(self, home, tg, chat=chat_call, cancel=cancel_job, sleep=time.sleep,
                  poll_every=2, timeout=900, photo=None, download=None, transcribe=transcribe_file, now=now_local,
-                 tg_ids=None, camera_feedback=None, camera_db=None, ocr=None, describe=None):
+                 tg_ids=None, camera_feedback=None, camera_db=None, ocr=None, describe=None, harmlos=None):
+        self.harmlos = harmlos     # callable -> list of German acknowledgement lines (camera learner); None = off (tests)
         self.home = Path(home)
         self.dir = self.home / "telegram"
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -485,8 +494,9 @@ class Bridge:
         return {"art": "reply", "text": text, "von_bot": (quoted.get("from") or {}).get("is_bot") is not False,
                 "ts": datetime.fromtimestamp(date).astimezone().isoformat(timespec="seconds") if isinstance(date, (int, float)) else None}
 
-    def recent_context(self):
-        """newest bot message of the last CONTEXT_MINUTES (own answers in verlauf.jsonl, messages of other services via an-andreas) -> context or None"""
+    def recent_context(self, only=None):
+        """newest bot message of the last CONTEXT_MINUTES (own answers in verlauf.jsonl, messages of other services via an-andreas) -> context or None;
+        only: optional predicate on the text (e.g. camera_alarm) so MG's own later answers do not hide an alarm"""
         now, best = self.now(), None
         sources = [(e.get("ts"), e.get("text")) for e in tail_jsonl(self.dir / "verlauf.jsonl")
                    if e.get("richtung") == "aus" and e.get("art") != "hinweis"]
@@ -497,7 +507,7 @@ class Bridge:
                 moment = datetime.fromisoformat(stamp).astimezone()
             except (TypeError, ValueError):
                 continue
-            if text and 0 <= (now - moment).total_seconds() <= CONTEXT_MINUTES * 60 and (best is None or moment >= best[0]):
+            if text and (only is None or only(str(text))) and 0 <= (now - moment).total_seconds() <= CONTEXT_MINUTES * 60 and (best is None or moment >= best[0]):
                 best = (moment, str(text))
         if best is None:
             return None
@@ -506,6 +516,10 @@ class Bridge:
     @staticmethod
     def is_short(text):
         return not text.startswith("/") and len(text) <= SHORT_CHARS and len(text.split()) <= SHORT_WORDS
+
+    @staticmethod
+    def is_feedback(text):
+        return not text.startswith("/") and len(text) <= FEEDBACK_CHARS and len(text.split()) <= FEEDBACK_WORDS
 
     def compose(self, text, context, camera=None):
         if not context:
@@ -533,8 +547,10 @@ class Bridge:
 
     def camera_note(self, context, andreas_text, update_id):
         """reply to a camera alarm -> one line in andreas_rueckmeldungen.jsonl for the camera learning; returns the alarm info or None"""
-        if not self.camera_file or not context or context.get("art") != "reply":
+        if not self.camera_file or not context or context.get("art") not in ("reply", "letzte_meldung"):
             return None
+        if context["art"] == "letzte_meldung" and not self.is_feedback(andreas_text):
+            return None      # a plain short answer right after an alarm ("das ist ein Nachbar") counts; long chat does not
         alarm = camera_alarm(context["text"])
         if alarm is None:
             return None
@@ -556,7 +572,17 @@ class Bridge:
             log("camera feedback write failed:", type(error).__name__)
             return None
         alarm["ort"] = entry["ort"]
+        for line in self._learn():
+            self.send(self.owner, line, kind="hinweis")
         return alarm
+
+    def _learn(self):
+        """let the camera learner read the new feedback line; its acknowledgement lines go to the owner (never raises)"""
+        try:
+            return (self.harmlos() if self.harmlos else []) or []
+        except Exception as error:   # noqa: BLE001 - feedback was saved; learning must never break the chat
+            log("camera learner failed:", type(error).__name__)
+            return []
 
     def _fetch(self, timeout):
         params = {"timeout": timeout}
@@ -608,6 +634,8 @@ class Bridge:
             self.send(chat_id, "Diese Art von Nachricht (Sticker, Standort, Kontakt ...) kann ich noch nicht verarbeiten. "
                                "Bitte als Text, Foto, Sprachnachricht oder Datei schicken.", kind="hinweis")
             return
+        if context is None and self.is_feedback(text):        # "das ist ein Nachbar": a short sentence right after a camera alarm answers that alarm
+            context = self.recent_context(only=camera_alarm)
         if context is None and self.is_short(text):
             context = self.recent_context()
         self.record("ein", "text", text, update_id, context, moment=moment)
@@ -811,7 +839,7 @@ def main():
     bridge = Bridge(Path(os.getenv("MGD_HOME", "~/mgd")).expanduser(), bot_api(token),
                     timeout=int(os.getenv("MGD_TG_TIMEOUT", "900")), photo=bot_photo(token), download=bot_download(token),
                     tg_ids=AN_ANDREAS_IDS, camera_feedback=KAMERAD_FEEDBACK, camera_db=KAMERAD_DB,
-                    ocr=ocr_image, describe=describe_image)
+                    ocr=ocr_image, describe=describe_image, harmlos=harmlos_lernen)
     while True:
         try:
             if bridge.step() == 0 and (bridge.home / "telegram.off").exists():
