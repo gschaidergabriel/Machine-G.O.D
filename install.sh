@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Machine G.O.D. installer and setup wizard.
 #   curl -fsSL https://raw.githubusercontent.com/gschaidergabriel/Machine-G.O.D/main/install.sh | bash
-# Options: --unattended  --prefix DIR  --version TAG  --no-desktop  --no-start  --uninstall  --help
+# Options: --unattended  --prefix DIR  --version TAG  --no-desktop  --no-engines  --no-start  --uninstall  --help
 # Offline: MG_LOCAL_DIR=/path/with/release/files bash install.sh
 # It installs into your user account (no root), except the system packages, for which it asks for your password once.
 set -euo pipefail
@@ -12,7 +12,7 @@ PREFIX="${MG_PREFIX:-${XDG_DATA_HOME:-$HOME/.local/share}/machine-god}"
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/machine-god"
 KEYS_FILE="${KEYS_FILE:-$HOME/.last-resort/keys.env}"
 BIN_DIR="$HOME/.local/bin"
-UNATTENDED=0; DESKTOP=1; START=1; ACTION=install
+UNATTENDED=0; ENGINES=1; DESKTOP=1; START=1; ACTION=install
 SDK_VERSION="0.3.323"   # Claude Agent SDK used by the harness inside the VM, fetched from npm (not redistributed here)
 SDK_PKGS=(
   "claude-agent-sdk|sha512-GXIczMzzceNWB+bIImK59hWOQoBWZtSw+AESPc/qbAWmmHM8Wrqb5KvTwWZ07CmjyC/KcPC47nOLxxyHlWqKPA=="
@@ -34,6 +34,7 @@ while [ $# -gt 0 ]; do
     --prefix) PREFIX="$2"; shift ;;
     --version) VERSION="$2"; shift ;;
     --no-desktop) DESKTOP=0 ;;
+    --no-engines) ENGINES=0 ;;
     --no-start) START=0 ;;
     --uninstall) ACTION=uninstall ;;
     -h|--help) sed -n 2,5p "$0" 2>/dev/null || true; exit 0 ;;
@@ -107,10 +108,39 @@ if [ "$ACTION" = uninstall ]; then
   say "Machine God removed (keys kept in $KEYS_FILE)"; exit 0
 fi
 
+
+# ---------- file engines (LibreOffice, pandoc, ImageMagick) for the files bridge: pinned upstream builds, rootless ----------
+ENGINES_DEF=(
+  "pandoc|https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-linux-amd64.tar.gz|c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8"
+  "magick|https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-38/ImageMagick-7.1.2-38-portable-Q16-linux-x64.tar.xz|078e637e979648c10bcfc59efe3d45fec8ee3322bfd83cb688a7d988b68eb7a1"
+  "lo|https://download.documentfoundation.org/libreoffice/stable/26.8.3/deb/x86_64/LibreOffice_26.8.3_Linux_x86-64_deb.tar.gz|e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf"
+)
+install_engines() {
+  local eng="$PREFIX/home/engines" e name url sum t d
+  mkdir -p "$eng/dl"
+  for e in "${ENGINES_DEF[@]}"; do
+    IFS='|' read -r name url sum <<<"$e"
+    [ "$(cat "$eng/$name/.mg-sha256" 2>/dev/null)" = "$sum" ] && continue
+    t="$eng/dl/$name.dl"
+    curl -fL --retry 3 --progress-bar -o "$t" "$url" || { say "Engine $name: download failed ($url), file conversion for it stays off"; continue; }
+    [ "$(sha256sum "$t" | cut -d' ' -f1)" = "$sum" ] || { say "Engine $name: checksum mismatch, not installed"; rm -f "$t"; continue; }
+    rm -rf -- "${eng:?}/$name"; mkdir -p "$eng/$name"
+    case "$name" in
+      pandoc) tar --no-same-owner -xzf "$t" -C "$eng/$name" --strip-components=1 ;;
+      magick) tar --no-same-owner -xJf "$t" -C "$eng/$name" --strip-components=1 ;;
+      lo) d="$eng/lo/debs"; mkdir -p "$d" "$eng/lo/root"; tar --no-same-owner -xzf "$t" -C "$d"
+          for f in "$d"/*/DEBS/*.deb; do dpkg-deb -x "$f" "$eng/lo/root"; done ;;
+    esac && echo "$sum" >"$eng/$name/.mg-sha256"
+    rm -f "$t"
+  done
+  rm -rf -- "${eng:?}/lo/debs"; rmdir "$eng/dl" 2>/dev/null || true
+  grep -q '^MGD_ENGINES=' "$CONF_DIR/env" || echo "MGD_ENGINES=$eng" >>"$CONF_DIR/env"
+}
+
 # ---------- 1. checks ----------
 [ "$(uname -s)" = Linux ] || die "Machine God runs on Linux (x86_64). On Windows use WSL2 with KVM, on macOS a Linux VM; see INSTALL.md."
 [ "$(uname -m)" = x86_64 ] || die "Only x86_64 is supported for now (found $(uname -m))."
-ui_msg "Welcome" "This installs Machine G.O.D.: a sealed VM with a mind inside.\n\n- about 600 MB download, 6 GB free disk needed\n- runs as your user in $PREFIX\n- the VM gets no internet; model calls go through the pool brain on 127.0.0.1:8799\n\nTakes 5 to 15 minutes."
+ui_msg "Welcome" "This installs Machine G.O.D.: a sealed VM with a mind inside.\n\n- about 900 MB download (600 MB + 270 MB file engines), 8 GB free disk needed\n- runs as your user in $PREFIX\n- the VM gets no internet; model calls go through the pool brain on 127.0.0.1:8799\n\nTakes 5 to 15 minutes."
 KVM_NOTE=""
 if [ ! -e /dev/kvm ]; then KVM_NOTE="No /dev/kvm: enable virtualization (VT-x/AMD-V) in the BIOS. Without it the VM runs, but very slowly."
 elif [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then KVM_NOTE="/dev/kvm exists but you may not use it. Fix: sudo usermod -aG kvm \$USER, then log out and in again."
@@ -118,7 +148,7 @@ fi
 if [ -n "$KVM_NOTE" ]; then say "$KVM_NOTE"; ui_yesno "KVM" "$KVM_NOTE\n\nContinue anyway?" || exit 1; fi
 mkdir -p "$PREFIX"
 FREE_KB=$(df -Pk "$PREFIX" | awk 'NR==2{print $4}')
-[ "${FREE_KB:-0}" -gt $((6*1024*1024)) ] || die "Not enough disk space in $PREFIX: need 6 GB, have $((FREE_KB/1024/1024)) GB."
+[ "${FREE_KB:-0}" -gt $((8*1024*1024)) ] || die "Not enough disk space in $PREFIX: need 8 GB, have $((FREE_KB/1024/1024)) GB."
 LOG="$PREFIX/install.log"; : >"$LOG"
 
 # ---------- 2. system packages ----------
@@ -204,6 +234,7 @@ run_steps() {
   printf 'MGD_HOME=%s\nMGD_ASSETS=%s\nMGD_SRC_HOME=%s\nMGD_UI=desk\n' "$PREFIX/home" "$PREFIX/assets" "$PREFIX/seed" >"$CONF_DIR/env"
   ln -sf "$PREFIX/app/bin/mgd" "$BIN_DIR/mgd"
   touch "$PREFIX/home/desk.on"
+  if [ "$ENGINES" = 1 ]; then progress 58 "Fetching file engines (LibreOffice, pandoc, ImageMagick)"; install_engines >>"$LOG" 2>&1 || say "Engines not fully installed, see $LOG"; fi
 
   # an update rebuilds data.img (the guest home); brain.img (memory) is kept by the build. Keep the previous home disk next to it.
   if [ -f "$PREFIX/home/data.img" ]; then cp --sparse=always "$PREFIX/home/data.img" "$PREFIX/home/data.img.before-update"; fi
