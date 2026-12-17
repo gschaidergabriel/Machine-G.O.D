@@ -64,5 +64,12 @@ class T(unittest.TestCase):
         os.unlink(f.name)
 
 
+
+class PickChannelsAmd(unittest.TestCase):
+    def test_k10temp_tctl_is_package(self):
+        pkg, slow = sim.pick_channels([{"temps": {"Tctl": 70.0, "Composite": 40.0, "zone/acpitz": 20.0}}])
+        self.assertEqual((pkg, slow), ("Tctl", "Composite"))
+
+
 if __name__ == "__main__":
     unittest.main()
