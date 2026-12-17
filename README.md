@@ -1,6 +1,37 @@
-# entityos-mgd
+<div align="center">
 
-Machine God Desktop (MGD): the EntityOS VM with the Machine God harness inside, configured like the Claude Code of this laptop. All language-model calls go to API-OMNI-BRAIN (omnipool) on the host; there are no local models. Full design: [SPEC.md](SPEC.md).
+# MACHINE G.O.D.
+
+**A sealed VM with a mind inside, and a short list of doors to the outside.**
+
+EntityOS guest on QEMU/KVM, the Machine God harness, a global-workspace cognition layer and persistent memory.
+All model calls go through one host port. No keys, no DNS and no internet inside.
+
+</div>
+
+> This page is the architecture in four pictures. Everything shown comes from the code in this repo (ports from `bin/mgd`, units from `guest/MANIFEST`, flows from `sync/` and `guest/opt/mgd/`). Source of the graphics: [tools/make_arch_svgs.py](tools/make_arch_svgs.py).
+
+## 1 · The system
+
+![System: host, QEMU wall, VM](docs/img/arch-1-system.svg)
+
+The VM runs with QEMU user-net `restrict=on`. The only way out is five forwarded ports to services on the host, each of which audits what passes: the omnipool (8799), the browser bridge (8865), mail (8866), the arXiv gate (8867) and the files bridge (8868). You open the GUI at `http://127.0.0.1:8861`.
+
+## 2 · Inside the VM
+
+![Four layers inside the VM](docs/img/arch-2-inside-the-vm.svg)
+
+Interface on top, the harness that talks to the model, a cognition layer (global workspace, router, immune and bio layers, self-model) and persistent memory below. The GUI is the only door for you.
+
+## 3 · Who may do what
+
+![Trust boundaries and the human gate](docs/img/arch-3-trust-and-gates.svg)
+
+The VM can only ask. The host bridge decides, runs one job at a time and writes an audit line. Moving your browser logins needs a human Yes in a native desktop dialog on the host; without it nothing is copied. Cookie values are never read, only copied encrypted by SQL.
+
+## 4 · The repository
+
+![Repository layout and branches](docs/img/arch-4-repository.svg)
 
 ## Layout
 
@@ -36,6 +67,25 @@ Brush a mask, say what to change in a side chat, and Machine God has ChatGPT edi
 ![result compared with the original](docs/img/studio-4-result-compare.png)
 
 *(Screenshots: real UI against a mock API with drawn sample images; no real ChatGPT image has been generated yet.)*
+
+## Logins: your accounts inside Machine God
+
+The **Logins** button copies the login cookies of the sites you tick from one of your own Chrome profiles into Machine God's Chrome, so those accounts (ChatGPT first) are signed in there. Machine God then sets itself up: it starts its Chrome with the Machine God browser extension, checks by page text whether ChatGPT is logged in, and reports the Codex bridge (`codex`, `chatgpt-task`, `pcbridge-gate`, `pcbridge-remote`), switching the Codex bridge on when the CLI is present.
+
+![pick profile and sites](docs/img/logins-1-pick.png)
+
+![self-setup report](docs/img/logins-2-selfsetup.png)
+
+How it stays safe (enforced on the host in `mgd_cookies.py`, not in the GUI):
+
+- Cookie values are never read, returned or logged: encrypted rows are copied inside SQLite. Audit lines hold profile, domain names and counts.
+- Only ticked domains are copied; passwords and history never are.
+- A native desktop dialog must be answered Yes by a human. No display, no answer or No means HTTP 403 and nothing is copied, so nothing in the VM can start a transfer.
+- Machine God's Chrome is stopped for the copy; the old Cookies file is saved as `Cookies.bak-<time>` and the transfer merges. One transfer at a time; if the copy fails the old cookies are kept.
+
+Not verified: copying real Chrome-encrypted (v11) cookies assumes both profiles share the same OS keyring key; the ChatGPT login check reads page text only. Details: [docs/IMAGE-STUDIO.md](docs/IMAGE-STUDIO.md#logins-move-your-browser-accounts-into-machine-god).
+
+*(Screenshots: the real panel against a mock API with an example profile; no real cookies are shown.)*
 
 ## GRF self-model
 
