@@ -99,8 +99,10 @@ def alive(timeout=1.5):
 
 # Blue frame so Machine God's Chrome is told apart from the owner's own Chrome at a glance (keys of "Customize Chrome > colour");
 # system_theme 0 = not GTK, else the GTK theme hides the colour.
-THEME_ARGB = 0xFF2F7BFF          # electric blue
-THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 2}   # signed int32, vibrant, dark
+THEME_ARGB = 0xFF1C63B7          # the icon's blue; only the fallback until the gradient theme (THEME_DIR) is loaded right after start
+THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 1}   # signed int32, vibrant, light
+HOME_URL = os.environ.get("MGD_HOME_URL", "http://127.0.0.1:8873/")    # Omnisearchy (mgd_omnihome.py): home button + new tab (ext/newtab.html)
+THEME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme")   # blue gradient theme like the icon
 
 
 def prepare_profile(profile=None):
@@ -114,6 +116,8 @@ def prepare_profile(profile=None):
     pr = d.setdefault("profile", {})
     pr["exit_type"], pr["exited_cleanly"] = "Normal", True
     d.setdefault("browser", {}).setdefault("theme", {}).update(THEME)
+    d["homepage"], d["homepage_is_newtabpage"] = HOME_URL, False
+    d["browser"]["show_home_button"] = True
     d["browser"]["theme"].pop("saved_local_theme", None)
     e = d.setdefault("extensions", {}).setdefault("theme", {})
     e["system_theme"] = 0
@@ -185,6 +189,10 @@ def load_extension():
         w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=10)
         try:
             EXT["id"], EXT["error"] = w.call("Extensions.loadUnpacked", {"path": EXT_DIR}).get("id"), None
+            try:      # the theme is an unpacked extension too: gone after every restart, comes back here
+                EXT["theme"] = w.call("Extensions.loadUnpacked", {"path": THEME_DIR}).get("id")
+            except RuntimeError:
+                EXT["theme"] = None
         finally:
             w.s.close()
     except (OSError, RuntimeError, KeyError, EOFError) as e:

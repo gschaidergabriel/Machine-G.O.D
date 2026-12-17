@@ -19,6 +19,8 @@ if not urls and was_running:
             win = w.call("Browser.getWindowForTarget", {"targetId": pages[0]["id"]})
             w.call("Browser.setWindowBounds", {"windowId": win["windowId"], "bounds": {"windowState": "normal"}})
             w.call("Target.activateTarget", {"targetId": pages[0]["id"]})
+        else:      # Chrome lives on without a window (extension background page): open a new window
+            mgd_chrome.new_tab(mgd_chrome.HOME_URL)
         w.s.close()
     except Exception:
         pass

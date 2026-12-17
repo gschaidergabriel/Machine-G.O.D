@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Machine God Blue",
+  "version": "1.0",
+  "description": "Blue gradient theme of Machine God's own Chrome",
+  "theme": {
+    "images": {"theme_frame": "images/frame.png", "theme_frame_inactive": "images/frame_inactive.png", "theme_toolbar": "images/toolbar.png"},
+    "colors": {
+      "frame": [28, 99, 183], "frame_inactive": [79, 127, 184],
+      "toolbar": [214, 232, 252], "toolbar_text": [10, 47, 102], "toolbar_button_icon": [13, 72, 157],
+      "tab_text": [10, 47, 102], "tab_background_text": [255, 255, 255], "tab_background_text_inactive": [230, 240, 252],
+      "bookmark_text": [10, 47, 102], "ntp_background": [222, 235, 250], "ntp_text": [10, 47, 102], "ntp_link": [13, 72, 157],
+      "omnibox_background": [255, 255, 255], "omnibox_text": [10, 47, 102]
+    },
+    "properties": {"ntp_background_alignment": "bottom"}
+  }
+}
