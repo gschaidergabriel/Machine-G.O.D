@@ -1,4 +1,4 @@
-/* MGD AI image studio: viewer with brush/mask editing + side chat, and console file drops. Vanilla JS, no external deps, no eval.
+/* MGD multimedia studio (images at any size, video from frames): viewer with brush/mask editing + side chat, and console file drops. Vanilla JS, no external deps, no eval.
    Every generation/edit is a real ChatGPT message of the owner: nothing here ever retries or sends by itself. */
 (function () {
   "use strict";
@@ -59,21 +59,31 @@
   }
 
   // ---------- build UI ----------
+  var SIZES = [["native", "Native (what ChatGPT makes)"], ["hd", "HD 1280x720"], ["fullhd", "Full HD 1920x1080"], ["2k", "2K 2560x1440"], ["4k", "4K 3840x2160"],
+    ["square", "Square 1080x1080"], ["portrait", "Portrait / story 1080x1920"], ["banner", "Banner 1500x500"], ["custom", "Custom size..."]];
+  function sizeBody() {
+    var v = ui.sizeSel.value, fit = ui.fitSel.value;
+    if (v === "native") return null;
+    return v === "custom" ? { w: +ui.sizeW.value, h: +ui.sizeH.value, fit: fit } : { preset: v, fit: fit };
+  }
+  function sizeText() { var z = sizeBody(); return !z ? "native size" : z.preset ? ui.sizeSel.selectedOptions[0].textContent : z.w + "x" + z.h; }
   function build() {
     var root = el("div", "mgs-overlay mgs-hidden");
     root.id = "mgs-root";
     root.setAttribute("role", "dialog");
-    root.setAttribute("aria-label", "AI image studio");
+    root.setAttribute("aria-label", "Multimedia studio");
     ui.root = root;
 
     var top = el("div", "mgs-topbar");
-    top.appendChild(el("span", "mgs-topbar-title", "IMAGE STUDIO"));
+    top.appendChild(el("span", "mgs-topbar-title", "MULTIMEDIA STUDIO"));
     ui.strip = el("div", "mgs-versions-strip");
     top.appendChild(ui.strip);
     ui.compareBtn = btn("mgs-topbar-btn mgs-compare-toggle", "Compare", "Before / after", toggleCompare);
     ui.dlBtn = btn("mgs-topbar-btn", "Download", "Download the current version", download);
     ui.openBtn = btn("mgs-topbar-btn", "Open file", "Open an image from disk", function () { ui.file.click(); });
-    top.appendChild(ui.compareBtn); top.appendChild(ui.dlBtn); top.appendChild(ui.openBtn);
+    ui.exportBtn = btn("mgs-topbar-btn", "Export size", "Resample this version to the chosen size (no ChatGPT message)", exportSize);
+    ui.videoBtn = btn("mgs-topbar-btn", "Video", "Make a video from the versions", toggleVideoPanel);
+    top.appendChild(ui.compareBtn); top.appendChild(ui.dlBtn); top.appendChild(ui.exportBtn); top.appendChild(ui.videoBtn); top.appendChild(ui.openBtn);
     top.appendChild(btn("mgs-topbar-btn", "Close", "Close (Esc)", close));
     root.appendChild(top);
 
@@ -139,6 +149,18 @@
     ["Remove what I marked", "Replace marked area with ", "Make it brighter", "Change background"].forEach(function (t) {
       qp.appendChild(btn("mgs-quick-prompt", t.trim(), "Fills the box; nothing is sent", function () { ui.input.value = t; ui.input.focus(); }));
     });
+    var sz = el("div", "mgs-size-row");
+    sz.appendChild(el("span", "mgs-size-caption", "Output size"));
+    ui.sizeSel = el("select", "mgs-select"); ui.sizeSel.setAttribute("aria-label", "Output size");
+    SIZES.forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; ui.sizeSel.appendChild(op); });
+    ui.sizeW = el("input", "mgs-num"); ui.sizeH = el("input", "mgs-num");
+    [ui.sizeW, ui.sizeH].forEach(function (i) { i.type = "number"; i.min = 16; i.max = 8192; i.value = 1920; i.style.display = "none"; });
+    ui.sizeH.value = 1080;
+    ui.fitSel = el("select", "mgs-select"); ui.fitSel.setAttribute("aria-label", "How the picture fills the size");
+    [["cover", "fill (crop edges)"], ["contain", "fit (black bars)"]].forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; ui.fitSel.appendChild(op); });
+    ui.sizeSel.addEventListener("change", function () { var c = ui.sizeSel.value === "custom"; ui.sizeW.style.display = ui.sizeH.style.display = c ? "" : "none"; });
+    [ui.sizeSel, ui.sizeW, ui.sizeH, ui.fitSel].forEach(function (e) { e.addEventListener("keydown", function (ev) { ev.stopPropagation(); }); sz.appendChild(e); });
+    bottom.appendChild(sz);
     var iw = el("div", "mgs-chat-input-wrap");
     ui.input = el("textarea", "mgs-chat-input");
     ui.input.rows = 3;
@@ -398,7 +420,7 @@
 
   // ---------- jobs ----------
   function lock(on) {
-    [ui.input, ui.apply, ui.openBtn, ui.undoBtn, ui.redoBtn, ui.clearBtn].forEach(function (e) { e.disabled = on; });
+    [ui.input, ui.apply, ui.openBtn, ui.undoBtn, ui.redoBtn, ui.clearBtn, ui.exportBtn, ui.videoBtn, ui.sizeSel, ui.sizeW, ui.sizeH, ui.fitSel].forEach(function (e) { e.disabled = on; });
     Object.keys(ui.toolBtns).forEach(function (k) { ui.toolBtns[k].disabled = on && k !== "hand"; });
     ui.strip.style.pointerEvents = on ? "none" : "";
     ui.prog.classList.toggle("mgs-visible", on);
@@ -408,7 +430,7 @@
     ui.apply.textContent = st.iw ? "Apply" : "Create";
     if (!st.job) {
       ui.undoBtn.disabled = !st.undo.length; ui.redoBtn.disabled = !st.redo.length;
-      ui.dlBtn.disabled = st.idx < 0; ui.clearBtn.disabled = !st.iw;
+      ui.dlBtn.disabled = st.idx < 0; ui.clearBtn.disabled = !st.iw; ui.exportBtn.disabled = !st.iw;
     }
   }
   function apply() {
@@ -422,8 +444,12 @@
       var regs = maskEmpty() ? [] : maskRegions(text);
       body = { parent: st.versions[st.idx].id, instruction: text, general: regs.length ? "" : text, regions: regs, project: st.project };
     }
-    say("user", text + (kind === "edit" ? (body.regions.length ? "  [" + body.regions.length + " marked area(s)]" : "  [whole image]") : ""));
+    body.size = sizeBody();
     ui.input.value = "";
+    startJob(kind, path, body, text, text + (kind === "edit" ? (body.regions.length ? "  [" + body.regions.length + " marked area(s)]" : "  [whole image]") : "") + (body.size ? "  [" + sizeText() + "]" : ""));
+  }
+  function startJob(kind, path, body, text, shown) {
+    say("user", shown);
     st.job = { kind: kind, t0: Date.now(), eta: 0, id: null, label: text };
     lock(true); tick();
     jfetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
@@ -460,10 +486,67 @@
         var secs = (Date.now() - j.t0) / 1000;
         if (r.j.status === "done" && r.j.media) {
           clearTimeout(j.timer); st.job = null; lock(false); ui.pill.classList.remove("mgs-visible");
-          addVersion(r.j.media, j.label).then(function () { say("assistant", "Done in " + mmss(secs) + ". New version v" + (st.versions.length - 1) + "."); });
+          if (r.j.mime === "video/mp4") { showVideo(r.j.media); say("assistant", "Video ready (" + (r.j.size || "") + ") in " + mmss(secs) + ". It is also in the Media drawer."); return; }
+          addVersion(r.j.media, j.label).then(function () {
+            say("assistant", "Done in " + mmss(secs) + ". New version v" + (st.versions.length - 1) + (r.j.size ? ", " + r.j.size : "") + "." +
+              (r.j.upscaled ? " It is larger than ChatGPT's native size, so it was upscaled: sharper edges, no new detail." : ""));
+          });
         } else failJob(r.j.error || "The job failed (HTTP " + r.status + ")", j.label);
       }).catch(function (e) { failJob("Lost contact with the console: " + e.message + ". The job may still be running; check the Media drawer before asking again.", j.label); });
     }, POLL_MS);
+  }
+
+  // ---------- export size, video ----------
+  function exportSize() {
+    if (st.job || !st.iw) return;
+    var z = sizeBody();
+    if (!z) { toast("Pick an output size first"); return; }
+    startJob("resize", API + "/resize", { parent: st.versions[st.idx].id, size: z, project: st.project }, "resized " + sizeText(), "Export v" + st.idx + " at " + sizeText());
+  }
+  function toggleVideoPanel() {
+    if (!ui.vp) {
+      var vp = el("div", "mgs-video-panel mgs-hidden");
+      ui.vpList = el("div", "mgs-video-frames");
+      var row = el("div", "mgs-size-row");
+      ui.vSecs = el("input", "mgs-num"); ui.vSecs.type = "number"; ui.vSecs.min = 0.5; ui.vSecs.max = 20; ui.vSecs.step = 0.5; ui.vSecs.value = 3;
+      ui.vFps = el("select", "mgs-select"); [24, 30, 60].forEach(function (n) { var o = el("option", "", n + " fps"); o.value = n; ui.vFps.appendChild(o); }); ui.vFps.value = 30;
+      ui.vMotion = el("select", "mgs-select"); [["zoom", "slow zoom (Ken Burns)"], ["none", "still"]].forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; ui.vMotion.appendChild(op); });
+      [ui.vSecs, ui.vFps, ui.vMotion].forEach(function (e) { e.addEventListener("keydown", function (ev) { ev.stopPropagation(); }); });
+      row.appendChild(el("span", "mgs-size-caption", "seconds per frame")); row.appendChild(ui.vSecs); row.appendChild(ui.vFps); row.appendChild(ui.vMotion);
+      var go = btn("mgs-chat-apply", "Make video", "Builds an MP4 on the host with ffmpeg at the chosen output size (Full HD if native). No ChatGPT message.", makeVideo);
+      vp.appendChild(el("div", "mgs-chat-header", "Video from frames (tick, in order)")); vp.appendChild(ui.vpList); vp.appendChild(row);
+      vp.appendChild(el("div", "mgs-size-caption", "Size comes from Output size on the right. There is no AI video generator here: frames are your versions, motion and fades are added by ffmpeg."));
+      var br = el("div", "mgs-size-row"); br.appendChild(go); br.appendChild(btn("mgs-topbar-btn", "Close", "", function () { vp.classList.add("mgs-hidden"); })); vp.appendChild(br);
+      ui.vp = vp; ui.wrap.appendChild(vp);
+    }
+    ui.vpList.textContent = "";
+    st.versions.forEach(function (v, i) {
+      var lab = el("label", "mgs-video-frame"), cb = el("input"); cb.type = "checkbox"; cb.checked = true; cb.dataset.id = v.id;
+      var im = el("img"); im.src = "/api/media/" + v.id;
+      lab.appendChild(cb); lab.appendChild(im); lab.appendChild(el("span", "", i === 0 ? "original" : "v" + i)); ui.vpList.appendChild(lab);
+    });
+    ui.vp.classList.toggle("mgs-hidden");
+  }
+  function makeVideo() {
+    if (st.job) return;
+    var ids = [].map.call(ui.vpList.querySelectorAll("input:checked"), function (c) { return c.dataset.id; });
+    if (!ids.length) { toast("Tick at least one frame"); return; }
+    if (ids.length * (+ui.vSecs.value || 3) > 60) { toast("At most 60 seconds in total"); return; }
+    ui.vp.classList.add("mgs-hidden");
+    startJob("video", API + "/video", { frames: ids, size: sizeBody(), secs: +ui.vSecs.value || 3, fps: +ui.vFps.value, motion: ui.vMotion.value, title: "video " + ids.length + " frames" },
+      "video", "Make video: " + ids.length + " frame(s), " + (+ui.vSecs.value || 3) + " s each, " + (sizeBody() ? sizeText() : "Full HD"));
+  }
+  function showVideo(id) {
+    if (!ui.vid) {
+      ui.vid = el("div", "mgs-video-overlay mgs-hidden");
+      ui.vidEl = el("video"); ui.vidEl.controls = true; ui.vidEl.loop = true;
+      ui.vidDl = el("a", "mgs-topbar-btn", "Download MP4");
+      ui.vid.appendChild(ui.vidEl); ui.vid.appendChild(ui.vidDl);
+      ui.vid.appendChild(btn("mgs-topbar-btn", "Close video", "", function () { ui.vidEl.pause(); ui.vid.classList.add("mgs-hidden"); }));
+      ui.wrap.appendChild(ui.vid);
+    }
+    ui.vidEl.src = "/api/media/" + id; ui.vidDl.href = "/api/media/" + id; ui.vidDl.download = "studio-video.mp4";
+    ui.vid.classList.remove("mgs-hidden"); ui.vidEl.play().catch(function () {});
   }
 
   // ---------- open / close ----------

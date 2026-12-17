@@ -45,6 +45,19 @@ def scene(house):
 
 
 MEDIA = {"m1": scene(True), "edited": scene(False)}
+
+
+def sample_video():
+    """A real H.264 clip made by the real host module (mgd_mediahost) from the two sample scenes."""
+    import tempfile
+    sys.path.insert(0, os.path.join(HERE, "..", "guest", "opt", "mgd"))
+    import mgd_mediahost
+    with tempfile.TemporaryDirectory() as td:
+        for n in ("m1", "edited"):
+            open(os.path.join(td, n + ".png"), "wb").write(MEDIA[n])
+        dst = os.path.join(td, "v.mp4")
+        err = mgd_mediahost.make_video([os.path.join(td, "m1.png"), os.path.join(td, "edited.png")], dst, 1280, 720, secs=2, fps=24)
+        return b"" if err else open(dst, "rb").read()
 JOBS = {}
 N = [0]
 SCENE = [""]
@@ -65,7 +78,12 @@ function stroke(pts){var w=Q(".mgs-stage-wrap"),ev=function(t,p){w.dispatchEvent
 function paintHouse(){var r=Q(".mgs-stage").getBoundingClientRect(),k=r.width/960,x=r.left,y=r.top,P=[];
  for(var i=0;i<14;i++){var yy=y+(300+i*14)*k;P.push([x+395*k,yy]);P.push([x+545*k,yy])}stroke(P)}
 function type(t){var i=Q(".mgs-chat-input");i.value=t;i.dispatchEvent(new Event("input",{bubbles:true}))}
-if(sc>=6){setTimeout(function(){window.mgdLogins.open()},500);
+if(sc>=8){setTimeout(function(){window.mgdStudio.open("m1")},200);
+ setTimeout(function(){var z=Q(".mgs-select");z.value=sc==9?"4k":"fullhd";z.dispatchEvent(new Event("change"));
+  if(sc==8){by("export size").click()} else {by("video").click()}
+  if(sc==10){setTimeout(function(){by("make video").click()},500)}
+ },900)}
+else if(sc>=6){setTimeout(function(){window.mgdLogins.open()},500);
  setTimeout(function(){by("tick chatgpt").click()},1800);
  if(sc==7)setTimeout(function(){by("move 2").click()},2400)}
 else if(sc){setTimeout(function(){window.mgdStudio.open("m1")},200);
@@ -104,18 +122,22 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.out(200, {"sites": [{"domain": d, "count": n} for d, n in (
                 ("google.com", 31), ("chatgpt.com", 14), ("github.com", 12), ("openai.com", 9), ("x.com", 8), ("youtube.com", 7), ("wikipedia.org", 4))]})
         if p.startswith("/api/media/"):
-            return self.out(200, MEDIA[p.rsplit("/", 1)[1]], "image/png")
+            k = p.rsplit("/", 1)[1]
+            return self.out(200, MEDIA[k], "video/mp4" if k == "vid" else "image/png")
         if p.startswith("/api/image/job/"):
             j = JOBS.get(p.rsplit("/", 1)[1])
             if j:
                 j["polls"] += 1
             if not j or j["polls"] <= j["need"]:
                 return self.out(200, {"status": "running"})
-            return self.out(200, {"status": "done", "media": "edited"})
+            if j.get("video"):
+                return self.out(200, {"status": "done", "media": "vid", "mime": "video/mp4", "size": "1920x1080"})
+            return self.out(200, {"status": "done", "media": "edited", "mime": "image/png", "size": j.get("size"), "upscaled": bool(j.get("size"))})
         self.out(404, {})
 
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        kind = self.path.rsplit("/", 1)[1]
         if self.path == "/api/logins/transfer":
             return self.out(200, {"ok": True, "domains": 2, "cookies": 23, "backup": None})
         if self.path == "/api/logins/setup":
@@ -124,8 +146,8 @@ class H(http.server.BaseHTTPRequestHandler):
         N[0] += 1
         jid = "j%06d" % N[0]
         # scene 3 stays "running" (locked chat + timer); scene 5 finishes on the 3rd poll (virtual time is faster than real)
-        JOBS[jid] = {"polls": 0, "need": 10 ** 9 if SCENE[0] == "3" else 2}
-        self.out(200, {"job": jid, "eta": 70, "kind": "edit"})
+        JOBS[jid] = {"polls": 0, "need": 10 ** 9 if SCENE[0] == "3" else 2, "video": kind == "video", "size": "1920x1080" if kind == "resize" else None}
+        self.out(200, {"job": jid, "eta": {"video": 45, "resize": 6}.get(kind, 70), "kind": kind})
 
 
 def shot(s, name, w=1440, h=900, budget=8000):
@@ -140,6 +162,7 @@ def shot(s, name, w=1440, h=900, budget=8000):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    MEDIA["vid"] = sample_video()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     shot(1, "studio-1-open.png", budget=4000)
@@ -148,6 +171,8 @@ def main():
     shot(5, "studio-4-result-compare.png", budget=12000)
     shot(6, "logins-1-pick.png", budget=5000)
     shot(7, "logins-2-selfsetup.png", budget=8000)
+    shot(8, "studio-5-export-size.png", budget=12000)
+    shot(9, "studio-6-video-panel.png", budget=5000)
     srv.shutdown()
 
 

@@ -25,7 +25,7 @@ GUI: `http://127.0.0.1:8861` (host forward to guest port 8851).
 - Voice, UI, phone bridge: `docs/VOICE-*.md`, `docs/UI-*.md`, [docs/PHONE_BRIDGE_SPEC.md](docs/PHONE_BRIDGE_SPEC.md)
 - **GRF self-model (2026-12-14): [docs/GRF_SELF_MODEL.md](docs/GRF_SELF_MODEL.md)**
 
-## AI image studio
+## Multimedia studio (images at any resolution, video from frames)
 
 Brush a mask, say what to change in a side chat, and Machine God has ChatGPT edit or create the image in the background (one job at a time, with a live timer and a locked chat while it runs). Drop any file on the console chat and say what to do with it. Full explanation, how it works and what is not verified: [docs/IMAGE-STUDIO.md](docs/IMAGE-STUDIO.md).
 
@@ -34,6 +34,12 @@ Brush a mask, say what to change in a side chat, and Machine God has ChatGPT edi
 ![timer while ChatGPT works](docs/img/studio-3-timer-locked.png)
 
 ![result compared with the original](docs/img/studio-4-result-compare.png)
+
+It is also a multimedia studio now: pick any output size (HD to 4K, square, story, banner or custom; fill or fit) for new images, edits and *Export size*, and turn your versions into an MP4 (slow zoom, crossfades, up to 4K, 60 s) with ffmpeg on the host. There is no AI video generator in the stack; video is built from frames, and the Media drawer plays it.
+
+![export at Full HD](docs/img/studio-5-export-size.png)
+
+![video from frames](docs/img/studio-6-video-panel.png)
 
 *(Screenshots: real UI against a mock API with drawn sample images; no real ChatGPT image has been generated yet.)*
 

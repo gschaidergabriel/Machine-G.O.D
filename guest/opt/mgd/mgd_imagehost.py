@@ -12,6 +12,7 @@ Rules (every call is a real message in the user's ChatGPT account):
 import base64
 import hashlib
 import json
+import mgd_mediahost
 import os
 import re
 import shutil
@@ -48,7 +49,7 @@ def _task_cmd():
 
 
 def status():
-    return {"studio": bool(_bild_cmd()), "research": bool(_task_cmd()), "busy": _ACTIVE[0]}
+    return {"studio": bool(_bild_cmd()), "research": bool(_task_cmd()), "media": bool(mgd_mediahost.ffmpeg()), "busy": _ACTIVE[0]}
 
 
 def _sha8(s):
@@ -193,19 +194,41 @@ def do_research(question, task):
     return (text or None), (None if text else "ChatGPT returned no text.")
 
 
+def do_local(kind, mplan, image):
+    """resize / video: ffmpeg on the host, no ChatGPT message. -> (path, error)"""
+    td = tempfile.mkdtemp(prefix="mgd-media-")
+    if kind == "video":
+        return mgd_mediahost.build_video(mplan, td)
+    src = os.path.join(td, "in.img")
+    with open(src, "wb") as f:
+        f.write(image)
+    path, err, up = mgd_mediahost.finish_image(src, mplan, td)
+    _LOCAL_META["up"] = up
+    return path, err
+
+
+_LOCAL_META = {}
+
+
 def start(kind, body, audit=None, runner=None):
     """Validate and start one background job. Returns (http_code, dict)."""
-    if kind not in ("generate", "edit", "research"):
+    if kind not in ("generate", "edit", "research", "resize", "video"):
         return 404, {"error": "unknown kind"}
     prompt = str(body.get("prompt") or body.get("q") or body.get("instruction") or "").strip()
     if kind == "edit":
         prompt = str(body.get("instruction") or body.get("general") or "").strip()
+    local = kind in ("resize", "video")      # ffmpeg only: no ChatGPT message
+    if local:
+        prompt = kind
+    mplan, perr = mgd_mediahost.plan(kind, body)
+    if perr:
+        return 400, {"error": perr}
     if not prompt:
         return 400, {"error": "empty prompt"}
     if len(prompt) > 4000:
         return 400, {"error": "prompt too long (4000 chars max)"}
     image = None
-    if kind == "edit":
+    if kind in ("edit", "resize"):
         try:
             image = base64.b64decode(body.get("image_b64") or "", validate=True)
         except (ValueError, TypeError):
@@ -214,8 +237,12 @@ def start(kind, body, audit=None, runner=None):
             return 400, {"error": "image missing or over 20 MB"}
         if not (image.startswith(b"\x89PNG") or image.startswith(b"\xff\xd8\xff")):
             return 400, {"error": "image must be PNG or JPEG"}
+    if kind == "resize" and not mplan:
+        return 400, {"error": "resize needs a size"}
     tool = _task_cmd() if kind == "research" else _bild_cmd()
-    if tool is None and runner is None:
+    if local and not mgd_mediahost.ffmpeg():
+        return 503, {"error": "ffmpeg is not installed on this host.", "code": "not_installed"}
+    if tool is None and runner is None and not local:
         msg = explain_exit(127, kind, "", "") if kind != "research" else "chatgpt-task is not installed on this host."
         _audit(audit, kind="image-" + kind, outcome="not-installed", sha8=_sha8(prompt))
         return 503, {"error": msg, "code": "not_installed"}
@@ -234,6 +261,8 @@ def start(kind, body, audit=None, runner=None):
         try:
             if runner:
                 res, err = runner(kind, body, image)
+            elif local:
+                res, err = do_local(kind, mplan, image)
             elif kind == "generate":
                 res, err = do_generate(prompt, tool)
             elif kind == "edit":
@@ -246,8 +275,11 @@ def start(kind, body, audit=None, runner=None):
                 job.update(status="error", error=err)
             elif kind == "research":
                 job.update(status="done", text=res)
+            elif mplan and not local:
+                sized, serr, up = mgd_mediahost.finish_image(res, mplan, tempfile.mkdtemp(prefix="mgd-size-"))
+                job.update(status="error", error=serr) if serr else job.update(status="done", path=sized, size="%dx%d" % (mplan["w"], mplan["h"]), upscaled=up)
             else:
-                job.update(status="done", path=res)
+                job.update(status="done", path=res, size=("%dx%d" % (mplan["w"], mplan["h"]) if mplan else None))
             _audit(audit, kind="image-" + kind, outcome=job["status"], job=jid, secs=job["secs"], err=(err or "")[:160])
         except Exception as e:   # a crashed worker must still free the slot
             _JOBS[jid].update(status="error", error="internal error: %s" % str(e)[:160])
@@ -274,11 +306,14 @@ def job(jid):
         else:
             p = j.get("path")
             try:
+                cap = mgd_mediahost.MAX_OUT if j["kind"] == "video" else MAX_IMAGE
                 with open(p, "rb") as f:
-                    data = f.read(MAX_IMAGE + 1)
-                if len(data) > MAX_IMAGE:
-                    raise OSError("over 20 MB")
+                    data = f.read(cap + 1)
+                if len(data) > cap:
+                    raise OSError("over %d MB" % (cap // 1048576))
                 out["image_b64"] = base64.b64encode(data).decode()
+                out["size"], out["upscaled"] = j.get("size"), bool(j.get("upscaled") or (j["kind"] == "resize" and _LOCAL_META.get("up")))
+                out["mime"] = "video/mp4" if j["kind"] == "video" else "image/png"
                 out["name"] = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(p))[:80]
             except OSError as e:
                 out["status"], out["error"] = "error", "result file unreadable: %s" % e
