@@ -98,7 +98,11 @@ DM = [  # (kind, subject, dict)
 
 
 def schema_only(out):
-    src = sqlite3.connect("file:%s?mode=ro" % HOST_DB, uri=True)
+    if os.path.exists(HOST_DB):
+        src = sqlite3.connect("file:%s?mode=ro" % HOST_DB, uri=True)
+    else:  # fresh install without a host unified.db: use the shipped schema (private tables already dropped)
+        src = sqlite3.connect(":memory:")
+        src.executescript(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "brain_schema.sql")).read())
     rows = src.execute("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid").fetchall()
     dropped = {n for t, n, _, _ in rows if t == "table" and PRIVATE.match(n)}
     virtual = [n for t, n, _, s in rows if t == "table" and s.upper().startswith("CREATE VIRTUAL")]
