@@ -151,7 +151,7 @@ Moving your browser logins to its browser needs a native *Yes* dialog on your de
 An agent that can run code can also break things. So:
 
 - **No internet inside.** The VM has no network of its own.
-- **Five small doors.** Models, browser, mail, research papers, files: each goes through one host service that checks and logs.
+- **Seven small doors.** Models, browser, mail, research papers, files, self-repair, the Android agent: each one is a single host service that checks and logs.
 - **No keys inside.** Your keys stay on the host. The agent never sees them.
 - **You decide.** Anything sensitive waits for a human click. It needs your okay just to delete a file. It does not have the launch codes. It checked.
 
