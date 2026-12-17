@@ -426,7 +426,10 @@ def transcribe_file(path, timeout=300):
 class Bridge:
     def __init__(self, home, tg, chat=chat_call, cancel=cancel_job, sleep=time.sleep,
                  poll_every=2, timeout=900, photo=None, download=None, transcribe=transcribe_file, now=now_local,
-                 tg_ids=None, camera_feedback=None, camera_db=None, ocr=None, describe=None, harmlos=None):
+                 tg_ids=None, camera_feedback=None, camera_db=None, ocr=None, describe=None, harmlos=None,
+                 notice_after=45, notice_every=120):
+        self.notice_after, self.notice_every = notice_after, notice_every   # progress message to the owner during a long answer (s)
+        self.queued_told = set()
         self.harmlos = harmlos     # callable -> list of German acknowledgement lines (camera learner); None = off (tests)
         self.home = Path(home)
         self.dir = self.home / "telegram"
@@ -594,7 +597,15 @@ class Bridge:
             self._write("state.json", self.state)
         return updates
 
+    def beat(self):
+        """liveness file for the watchdog timer: touched every loop pass and while an answer is awaited"""
+        try:
+            (self.dir / "heartbeat").write_text(str(int(time.time())))
+        except OSError:
+            pass
+
     def step(self):
+        self.beat()
         if (self.home / "telegram.off").exists():
             return 0
         updates, self.pending = self.pending, []
@@ -787,6 +798,7 @@ class Bridge:
         self.typing(chat_id)
         log(f"message {update_id}: {len(text)} chars" + (f", context {context['art']}" if context else ""))
         started = typed = time.monotonic()
+        told = started + self.notice_after - self.notice_every      # first progress note after notice_after s, then every notice_every s
         # mgd_chat accepts only 32 hex chars; digits are hex, so tag "7e1e" + padded update id stays idempotent
         job = self.chat(CONV, PROMPT + self._lease() + self.compose(text, context, camera), request_id=f"7e1e{update_id:028d}")
         if not job.get("job"):
@@ -812,6 +824,12 @@ class Bridge:
                 if time.monotonic() - typed >= 5:
                     self.typing(chat_id)
                     typed = time.monotonic()
+                    self.beat()
+                if time.monotonic() - told >= self.notice_every:
+                    told = time.monotonic()
+                    mins = (told - started) / 60
+                    self.send(chat_id, f"Machine God arbeitet noch an deiner Nachricht (seit {mins:.0f} min), die Antwort kommt, sobald sie fertig ist. "
+                                       "/cancel bricht ab.", kind="hinweis")
                 self.sleep(self.poll_every)
         finally:
             self.job = None
@@ -827,6 +845,9 @@ class Bridge:
                 found = True
             else:
                 self.pending.append(update)
+                if (message.get("chat") or {}).get("id") == self.owner and update["update_id"] not in self.queued_told:
+                    self.queued_told.add(update["update_id"])
+                    self.send(self.owner, "Angekommen. Machine God beantwortet noch die vorherige Nachricht, diese kommt direkt danach dran.", kind="hinweis")
         return found
 
 
