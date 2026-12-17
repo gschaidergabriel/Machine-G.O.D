@@ -1,7 +1,1 @@
-__pycache__/
-*.img
-*.raw
-*.qcow2
-secret/
-stage/
-guest/generated/
+*.bak

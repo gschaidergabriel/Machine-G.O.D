@@ -1,3 +1,0 @@
-#!/bin/sh
-# mgd-zwilling: digital twin of the machine this runs on (see /opt/mgd/koerper_zwilling/LIMITS.md). usage: mgd-zwilling sync|state|loop [secs]|gate-*
-exec python3 /opt/mgd/koerper_zwilling/zwilling.py "$@"

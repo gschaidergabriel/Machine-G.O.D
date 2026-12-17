@@ -1,9 +1,0 @@
-[Unit]
-Description=Machine God GRF self-model live step every 5 minutes
-
-[Timer]
-OnBootSec=90
-OnUnitActiveSec=300
-
-[Install]
-WantedBy=timers.target

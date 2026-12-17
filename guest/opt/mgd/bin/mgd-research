@@ -1,3 +1,0 @@
-#!/bin/sh
-# mgd-research "question": ChatGPT web research via the host bridge (spends the user's ChatGPT quota: one question, no loops)
-exec python3 "$(dirname "$0")/mgd-image" research "$@"
