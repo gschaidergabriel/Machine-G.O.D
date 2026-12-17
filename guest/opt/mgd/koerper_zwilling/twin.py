@@ -64,7 +64,9 @@ def build(inv):
     h = inv.get("head")
     if h:
         add("head", "head", "machine", ptz=h["ptz"], ip_camera_service=h["ip_camera_service"], eyes=len(h["eyes"]),
-            gaze_control=("ptz" if (h["ptz"].get("status") == "ja") else ("avatar_only" if h["avatar"].get("present") else "none")))
+            gaze_control=("ptz" if (h["ptz"].get("status") == "ja") else ("external_intent_service" if h.get("steering", {}).get("present")
+                          else ("avatar_only" if h["avatar"].get("present") else "none"))),
+            steering=h.get("steering", {}).get("service", "none"))
         for e in h["eyes"]:
             add("head.eye." + e["node"], "camera", "head", name=e["name"])
         add("head.avatar", "avatar", "head", **h["avatar"])

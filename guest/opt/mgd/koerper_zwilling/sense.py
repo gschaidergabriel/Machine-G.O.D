@@ -343,7 +343,10 @@ def head():
             eyes.append({"node": n, "name": nm})
     kam = os.path.isfile("/opt/mgd/mgd_kamera.py")
     face = os.path.isfile("/opt/mgd/assets/face.js") and os.path.isfile("/opt/mgd/assets/face.css")
-    return {"eyes": eyes,
+    unit = os.path.expanduser("~/.config/systemd/user/pixy-kopf.service")   # existing host head service, found by file only
+    steer = {"present": True, "service": "pixy-kopf", "interface": "intents in words (absicht.py), no angles; the service owns pan/tilt and its own lock"} \
+        if os.path.isfile(unit) else {"present": False}
+    return {"eyes": eyes, "steering": steer,
             "ptz": {"status": "unbekannt", "reason": "pan/tilt controls are visible only by opening the device (V4L2 query), which needs the owner's consent; this inventory never opens a camera"},
             "ip_camera_service": {"present": kam, "ptz_via": "ONVIF ContinuousMove, flag-file gated, off by default"} if kam else {"present": False},
             "avatar": {"present": True, "gaze": "lookAt(x,y), eased", "expression": "mouth visemes (8) + blink"} if face
