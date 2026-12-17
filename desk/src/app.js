@@ -23,12 +23,12 @@
       working: 'Arbeitet …', retry: 'Nochmal', idle: 'bereit', work: 'arbeitet', queued: 'wartet', send: 'Senden', stop: 'Stopp',
       loop_dreams: 'Träume', dr_all: 'Alle', dr_day: 'Tagträume', dr_night: 'Nachtträume', dr_day1: 'Tagtraum', dr_night1: 'Nachttraum', dr_refl1: 'Reflexion',
       dr_none: 'Noch keine Träume. Tagträume kommen etwa alle 25 Minuten, Nachtträume im Schlaf.', dr_asleep: 'Schläft, wacht um {0}', dr_awake: 'Wach, schläft um {0}', dr_sleepoff: 'Schlaf ist aus',
-      dr_now: 'Tagtraum jetzt', dr_cycle: 'Zyklus {0}', dr_respond: 'Eingehen', dr_open: 'Als Sitzung öffnen', dr_ph: 'Deine Antwort …', dr_unavail: 'Träume nicht erreichbar: ',
+      dr_now: 'Tagtraum jetzt', dr_cycle: 'Zyklus {0}', dr_respond: 'Eingehen', dr_open: 'Als Sitzung öffnen', dr_ph: 'Deine Antwort …', dr_unavail: 'Träume nicht erreichbar: ', dr_not_installed: 'Träume sind in dieser VM-Version noch nicht installiert.',
       dr_lead: 'Ich gehe auf diesen Gedanken von dir ein:', dr_counts: '{0} Tag · ', set_sleep: 'Schlaf', set_bed: 'Schläft um', set_wake: 'Wacht um', set_dd: 'Tagträume', on: 'An', off: 'Aus', saved: 'Gespeichert',
       sl_title: 'Wann gehst du schlafen?', sl_body: 'Wenn du schläfst, schläft Machine God auch und träumt: lange Nachtträume im Schlaf, kurze Tagträume tagsüber. Jederzeit änderbar unter Einstellungen.', sl_save: 'Speichern', sl_later: 'Später',
       tab_act: 'Aktivität', tab_org: 'Gehirn', tab_loop: 'Loop', loop_refl: 'Reflexionen', loop_log: 'Protokoll', loop_none: 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal.', loop_unavail: 'Loop nicht erreichbar: ', loop_copy: 'Kopieren', loop_copied: 'Kopiert', loop_more: 'Mehr', loop_less: 'Weniger', loop_beat: 'Takt', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
       deleted: 'Sitzung gelöscht', undo: 'Rückgängig', restored: 'Sitzung wiederhergestellt', copy: 'Kopieren', copied: 'Kopiert', copy_fail: 'Kopieren fehlgeschlagen', model_set: 'Modell: {0}', model_na: 'Modell nicht verfügbar', omni_down: 'Omni Brain ist aus: Antworten schlagen fehl',
-      busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?',
+      busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?', filebridge_missing: 'Dateibrücke in der VM nicht verfügbar (Endpunkt fehlt). Bitte Machine God aktualisieren.',
       del_all_confirm: 'Alle in diesem Browser gespeicherten Sitzungen löschen? (Machine God behält sein eigenes Gedächtnis.)', all_deleted: 'Alle lokalen Sitzungen gelöscht',
       set_theme: 'Design', dusk: 'Dämmerung', dark: 'Dunkel', set_lang: 'Sprache', set_banner: 'Banner', banner_show: 'Anzeigen', set_classic: 'Klassische Konsole', open: 'Öffnen', set_clear: 'Lokale Sitzungen', clear: 'Alle löschen',
       pal_title: 'Befehlspalette', pal_ph: 'Suchen oder Befehl eingeben …', pal_empty: 'Nichts gefunden', pal_recent: 'Zuletzt', pal_foot: '↑↓ wählen · Enter ausführen · Esc schließen', g_sess: 'Sitzung', g_view: 'Ansicht', g_act: 'Aktion',
@@ -50,12 +50,12 @@
       working: 'Working …', retry: 'Retry', idle: 'idle', work: 'working', queued: 'queued', send: 'Send', stop: 'Stop',
       loop_dreams: 'Dreams', dr_all: 'All', dr_day: 'Day-dreams', dr_night: 'Night-dreams', dr_day1: 'Day-dream', dr_night1: 'Night-dream', dr_refl1: 'Reflection',
       dr_none: 'No dreams yet. Day-dreams come about every 25 minutes, night-dreams during sleep.', dr_asleep: 'Asleep, wakes at {0}', dr_awake: 'Awake, sleeps at {0}', dr_sleepoff: 'Sleep is off',
-      dr_now: 'Day-dream now', dr_cycle: 'Cycle {0}', dr_respond: 'Respond', dr_open: 'Open as session', dr_ph: 'Your answer …', dr_unavail: 'Dreams unavailable: ',
+      dr_now: 'Day-dream now', dr_cycle: 'Cycle {0}', dr_respond: 'Respond', dr_open: 'Open as session', dr_ph: 'Your answer …', dr_unavail: 'Dreams unavailable: ', dr_not_installed: 'Dreams are not installed in this VM version yet.',
       dr_lead: 'I am responding to this thought of yours:', dr_counts: '{0} day · ', set_sleep: 'Sleep', set_bed: 'Sleeps at', set_wake: 'Wakes at', set_dd: 'Day-dreams', on: 'On', off: 'Off', saved: 'Saved',
       sl_title: 'When do you go to sleep?', sl_body: 'When you sleep, Machine God sleeps too and dreams: long night-dreams while asleep, short day-dreams during the day. Changeable any time in Settings.', sl_save: 'Save', sl_later: 'Later',
       tab_act: 'Activity', tab_org: 'Brain', tab_loop: 'Loop', loop_refl: 'Reflections', loop_log: 'Log', loop_none: 'No reflections yet: the daemon reflects once every three minutes.', loop_unavail: 'Loop unavailable: ', loop_copy: 'Copy', loop_copied: 'Copied', loop_more: 'More', loop_less: 'Less', loop_beat: 'Beat', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
       deleted: 'Session deleted', undo: 'Undo', restored: 'Session restored', copy: 'Copy', copied: 'Copied', copy_fail: 'Copy failed', model_set: 'Model: {0}', model_na: 'model unavailable', omni_down: 'Omni Brain is down: answers will fail',
-      busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?',
+      busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?', filebridge_missing: 'File bridge in VM not available (endpoint missing). Please update Machine God.',
       del_all_confirm: 'Delete all sessions stored in this browser? (Machine God keeps its own memory.)', all_deleted: 'All local sessions deleted',
       set_theme: 'Theme', dusk: 'Dusk', dark: 'Dark', set_lang: 'Language', set_banner: 'Banner', banner_show: 'Show', set_classic: 'Classic console', open: 'Open', set_clear: 'Local sessions', clear: 'Delete all',
       pal_title: 'Command palette', pal_ph: 'Search or type a command …', pal_empty: 'Nothing found', pal_recent: 'Recent', pal_foot: '↑↓ select · Enter run · Esc close', g_sess: 'Session', g_view: 'View', g_act: 'Action',
@@ -423,7 +423,13 @@
   }
   setInterval(function () { tickElapsed(); renderListTimes(); }, 1000);
   var lastListT = 0;
-  function renderListTimes() { if (Date.now() - lastListT > 30000) { lastListT = Date.now(); renderList(); } }
+  function renderListTimes() {
+    if (Date.now() - lastListT > 30000 && !document.hidden && !document.querySelector('.ttl-in')) {
+      lastListT = Date.now();
+      renderList();
+    }
+  }
+  window.addEventListener('focus', function () { if (!document.hidden) renderList(); });
 
   /* ---------- header / composer state ---------- */
   function pollFails() { var m = 0; Object.keys(runs).forEach(function (k) { m = Math.max(m, runs[k].fails || 0); }); return m; }
@@ -600,7 +606,8 @@
     if (!tools.length) { p.appendChild(el('div', 'note', t('no_tools'))); return; }
     tools.forEach(function (m) {
       var tp = toolParts(m.text), a = el('div', 'act'), h = el('div', 'h');
-      h.appendChild(el('span', 'n', tp.name)); h.appendChild(el('span', null, new Date(m.ts).toLocaleTimeString()));
+      var loc = LANG === 'de' ? 'de-AT' : undefined;
+      h.appendChild(el('span', 'n', tp.name)); h.appendChild(el('span', null, new Date(m.ts).toLocaleTimeString(loc)));
       a.appendChild(h); a.appendChild(el('div', 'd', tp.sum)); p.appendChild(a);
     });
   }
@@ -624,7 +631,28 @@
     var de = LANG !== 'en', w = el('div', 'wk-native'), b = el('div', 'dv'), i = el('div', 'dv-in'), row = el('div', 'dv-row'), inp = el('input'), go = el('button', 'b pri', de ? 'Öffnen' : 'Open'), msg = el('div', 'dv-msg');
     i.appendChild(el('h2', null, de ? 'Dateien' : 'Files')); i.appendChild(el('p', 'dv-sub', de ? 'Sag Machine God im Chat, welche Datei er anlegen oder umwandeln soll; fertige Dateien erscheinen dort als Karte. Hier öffnest du eine Datei direkt über ihren Pfad.' : 'Ask Machine God in the chat to create or convert a file; finished files appear there as a card. Here you open a file directly by its path.'));
     inp.placeholder = '~/Schreibtisch/datei.pdf'; go.type = 'button';
-    go.onclick = function () { var v = inp.value.trim(); if (!v) return; msg.textContent = '…'; fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: v }) }).then(function (r) { return r.json(); }).then(function (d) { if (d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; } else { msg.className = 'dv-msg err'; msg.textContent = d.reason || d.error || '?'; } }, function (e) { msg.className = 'dv-msg err'; msg.textContent = e.message; }); };
+    go.onclick = function () {
+      var v = inp.value.trim(); if (!v) return; msg.textContent = '…';
+      fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: v }) })
+        .then(function (r) {
+          if (!r.ok) throw { status: r.status };
+          return r.json();
+        })
+        .then(function (d) {
+          if (d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; }
+          else { msg.className = 'dv-msg err'; msg.textContent = d.reason || d.error || '?'; }
+        })
+        .catch(function (e) {
+          msg.className = 'dv-msg err';
+          if (e && e.status === 404) {
+            msg.textContent = t('filebridge_missing');
+          } else if (e instanceof SyntaxError || (e && e.status && e.status !== 200)) {
+            msg.textContent = t('filebridge_missing');
+          } else {
+            msg.textContent = e && e.message ? e.message : t('filebridge_missing');
+          }
+        });
+    };
     inp.onkeydown = function (e) { if (e.key === 'Enter') go.onclick(); };
     row.appendChild(inp); row.appendChild(go); i.appendChild(row); i.appendChild(msg); b.appendChild(i); w.appendChild(b);
     if (window.MGDevices) window.MGDevices.css(document);
@@ -632,7 +660,7 @@
   }
   /* ---------- Loop: Reflexionen + Protokoll des Daemons (/api/cdaemon, /api/cdaemon/stream) ---------- */
   var loopKind = 'reflection', loopSig = '', loopOpen = {};
-  function ago(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
+  function agoS(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
   function renderLoop() {
     var p = $('#p-loop'); if (!drawerOpen() || !p.classList.contains('on')) return;
     if (replyBusy(p)) return;                         // an answer is being typed: do not rebuild under the cursor
@@ -646,13 +674,13 @@
       head.appendChild(loopChips());
       var stat = [], LB = LANG === 'en' ? { frames: 'frames', focus: 'focus', mood: 'mood', pred_err: 'prediction error', llm_calls: 'LLM calls', stale: 'stalled' } : { frames: 'Takte', focus: 'Fokus', mood: 'Stimmung', pred_err: 'Vorhersagefehler', llm_calls: 'LLM-Aufrufe', stale: 'steht' };
       ['frames', 'focus', 'mood', 'pred_err', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(LB[k] + ' ' + st[k]); });
-      if (st.loops) Object.keys(st.loops).forEach(function (k) { var a = Date.now() / 1000 - st.loops[k]; if (a > 900) stat.push(LB.stale + ': ' + k + ' ' + ago(st.loops[k])); });
+      if (st.loops) Object.keys(st.loops).forEach(function (k) { var a = Date.now() / 1000 - st.loops[k]; if (a > 900) stat.push(LB.stale + ': ' + k + ' ' + agoS(st.loops[k])); });
       if (stat.length) head.appendChild(el('div', 'loopstat', stat.join(' · ')));
       p.appendChild(head);
       if (!items.length) { p.appendChild(el('div', 'note', t('loop_none'))); return; }
       items.slice().reverse().forEach(function (it) {
         var line = el('div', 'loopline' + (it.kind === 'reflection' ? '' : ' dim')), h = el('div', 'h'), tx = el('div', 'tx' + (loopOpen[it.id] ? '' : ' clip'), String(it.text || ''));
-        h.appendChild(el('span', 'kd', String(it.kind || ''))); h.appendChild(el('span', null, ago(it.ts)));
+        h.appendChild(el('span', 'kd', String(it.kind || ''))); h.appendChild(el('span', null, agoS(it.ts)));
         var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { try { navigator.clipboard.writeText(String(it.text || '')); cp.textContent = t('loop_copied'); } catch (e) { /* kein Zugriff */ } };
         var mo = el('button', 'fx mini', loopOpen[it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen[it.id] = !loopOpen[it.id]; loopSig = ''; renderLoop(); };
         h.appendChild(cp); if (String(it.text || '').length > 160) h.appendChild(mo);
@@ -704,14 +732,18 @@
         head.appendChild(line);
       }
       p.appendChild(head);
-      if (err) { p.appendChild(el('div', 'note', t('dr_unavail') + err)); return; }
+      if (err) { if (err && err.toLowerCase().includes('not found')) {
+        p.appendChild(el('div', 'note', t('dr_not_installed')));
+      } else {
+        p.appendChild(el('div', 'note', t('dr_unavail') + (err || '')));
+      } return; }
       if (!items.length) { p.appendChild(el('div', 'note', t('dr_none'))); return; }
       items.forEach(function (it) {
         var night = it.kind === 'night', card = el('div', 'dream ' + (night ? 'night' : 'day')), h = el('div', 'h');
         h.appendChild(el('span', 'kd', (night ? '\u263E ' : '\u2600 ') + t(night ? 'dr_night1' : 'dr_day1')));
         if (it.title) h.appendChild(el('span', 'ttl', String(it.title)));
         if (night && it.cycle) h.appendChild(el('span', null, t('dr_cycle', it.cycle)));
-        h.appendChild(el('span', null, ago(it.ts)));
+        h.appendChild(el('span', null, agoS(it.ts)));
         var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { copyText(String(it.text || ''), cp); }; h.appendChild(cp);
         card.appendChild(h);
         if (it.topic && !night) card.appendChild(el('div', 'topic', String(it.topic)));
