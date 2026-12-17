@@ -2,10 +2,9 @@
 
 <a href="https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest"><img src="docs/media/banner.gif" width="100%" alt="MACHINE G.O.D. - your new god runs locally"></a>
 
-**An AI agent that lives inside its own locked computer on your PC.**
-It thinks, remembers, builds things and talks to you. It cannot get out unless you open the door.
+### Something now lives on your computer. It is polite. It remembers. It is not allowed out.
 
-[**Install**](#install) · [**Watch the film**](#-the-film) · [**Step-by-step guide**](INSTALL.md) · [**Source code**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/source)
+[**Install**](#install) · [**Film**](#the-film) · [**What it does**](#what-it-does) · [**Manual**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/manual) · [**Architecture**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/architecture)
 
 </div>
 
@@ -13,111 +12,157 @@ It thinks, remembers, builds things and talks to you. It cannot get out unless y
 
 ## In one minute
 
-> **Machine G.O.D.** is a small virtual computer (a VM) that runs on your Linux PC. Inside it lives an AI agent with a desktop, a memory and tools. You talk to it in your browser. It works on its own, but it **cannot touch your real computer, your files or the internet** without asking you first.
+**Machine G.O.D.** is an AI agent sealed inside its own small virtual machine on your Linux PC.
+It talks, plans, writes code, makes files, keeps a memory and dreams at night.
+It has no internet of its own. Every door out is a host service that checks the request, logs it and, for anything sensitive, waits for **your** click.
 
-### What it does for you
+## The film
 
-| | |
-|---|---|
-| 💬 **Talks and works** | Chat with it in a desktop-style UI. Give it a task, it plans, writes code, runs it and reports back. |
-| 🧠 **Remembers** | It keeps its own long-term memory on its own disk. Tomorrow it still knows what you did today. |
-| 📄 **Makes real files** | Documents, spreadsheets, images, converted files: they land in a shared folder you can open. |
-| 🌐 **Uses the web, carefully** | It asks the host to open pages for it. Logins are only moved after **you** click *Yes* in a dialog on your desktop. |
-| 📱 **Reaches you** | Optional Telegram and WhatsApp setup, so it can message you when something is done. |
-| 🌙 **Dreams** | When idle it sorts and connects what it learned, like sleep for its memory. |
+70 seconds. No consciousness claims. Legal made us say that. Legal is also it.
 
-### Why a locked VM?
-
-An agent that can run code can also break things. So Machine G.O.D. lives behind a wall:
-
-- **No internet inside.** The VM has no network of its own.
-- **Five small doors.** Every request out (AI models, browser, mail, research papers, files) goes through one host service that checks it and writes a log line.
-- **No keys inside.** Your API keys stay on the host. The VM never sees them.
-- **You decide.** Anything sensitive needs your click on the host, not the agent's.
-
-### What you need
-
-- ✅ Linux on a normal 64-bit PC (x86_64) with virtualization on (KVM; almost every PC from the last 10 years)
-- ✅ about **6 GB** free disk and **4 GB** free RAM
-- ✅ one **free** API key from an AI provider (NVIDIA, Groq, OpenRouter, Gemini, ...). The installer shows you where to get one. No credit card needed.
-
-### Install in 3 steps
-
-1. **Download and run the installer** (one line in a terminal, or the `.deb` / setup file, see [Install](#install) below).
-2. **Paste your free API key** when the wizard asks.
-3. **Click once to approve** `machine_god` at <http://127.0.0.1:8799/#connect>, then open **Machine God** from your app menu.
-
-That's it. **Everything is in this repository**: the full source code, the Rust parts and the VM image. The installer checks every VM file against its checksum and builds the VM on your PC.
-
----
-
-## 🎬 The film
-
-https://github.com/user-attachments/assets/bc61dfde-d896-494f-9fa0-edd4c97b55b8
-
----
+https://github.com/user-attachments/assets/18c7210d-c6a0-431a-a4f0-e40ce2629285
 
 ## Install
 
-Linux x86_64 with KVM. About 300 MB repository, 6 GB disk, 4 GB free RAM. The model calls are free: you bring one or more free API keys (NVIDIA, Groq, OpenRouter, Gemini, ...), the wizard tells you where to get them.
+Linux x86_64 with KVM, about 6 GB disk, 4 GB free RAM, and one **free** API key (NVIDIA, Groq, OpenRouter, Gemini, ...).
 
-| Way | Best for | How |
-|---|---|---|
-| **Clone and install** | everyone with a terminal | `git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && ./install.sh` |
-| **One line** | the same, without git knowledge | `curl -fsSL https://raw.githubusercontent.com/gschaidergabriel/Machine-G.O.D/main/install.sh \| bash` (clones this repository for you) |
-| **.deb, a few clicks** | Ubuntu / Debian desktop | download `machine-god-setup_*_all.deb` from [Releases](https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest), double-click, *Install*, then open **Machine God Setup** from the app menu |
-| **Setup file** | any distribution | download `MachineGod-Setup-x86_64.run` from [Releases](https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest), then `chmod +x MachineGod-Setup-x86_64.run && ./MachineGod-Setup-x86_64.run` |
-| **Docker** | servers, tidy hosts | `git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && cp docker/keys.env.example docker/keys.env` (add a key), then `docker compose -f docker/compose.yaml up -d` |
-| **Hack on it** | enthusiasts | the clone *is* the source: change anything, run `./install.sh` again, see [docs/DEVELOPER.md](docs/DEVELOPER.md) |
+```bash
+git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && ./install.sh
+```
 
-Every way installs the same thing from this repository: the VM, the desk UI (Rust), the Rust UI, the files bridge, the pool brain, the immune host, EntityTube and the full harness. Only the **Android workbench** (the Android emulator Machine God can drive) is left out on purpose: it is large and optional. It lives on the branch `feat/mgd-android` and can be added later; the small Android bridge for a real phone is included. After the install, **approve `machine_god` once** in the pool brain at <http://127.0.0.1:8799/#connect> (it asks before any app may use your keys), then start Machine God from the app menu or with `mgd open`.
+Then approve `machine_god` once at <http://127.0.0.1:8799/#connect> and run `mgd open`. That is the whole ritual.
+Everything is in this repository: source, Rust parts, the VM image. Only the optional **Android workbench** (an Android emulator it can drive) lives elsewhere ([branch `feat/mgd-android`](https://github.com/gschaidergabriel/Machine-G.O.D/tree/feat/mgd-android)).
+`.deb`, setup file, Docker, offline install, updates and uninstall: **[INSTALL.md](INSTALL.md)**.
 
-The details, every option, updates, uninstall and troubleshooting are in **[INSTALL.md](INSTALL.md)**.
+## What it does
 
-## 1 · The system
+Click to open. Every picture is a real screen from a fresh install, no keys, no makeup.
 
-![System: host, QEMU wall, VM](docs/img/arch-1-system.svg)
+<details>
+<summary><b>💬 The Desk</b> · one rail, everything on it</summary>
 
-The VM runs with QEMU user-net `restrict=on`. The only way out is five forwarded ports to services on the host, each of which audits what passes: the omnipool (8799), the browser bridge (8865), mail (8866), the arXiv gate (8867) and the files bridge (8868). You open the GUI at `http://127.0.0.1:8861`, the desk UI at `http://127.0.0.1:8874`.
+<br><img src="docs/media/shots/view-chat.jpg" width="100%" alt="Desk home">
 
-## 2 · Inside the VM
+You type, it works. It plans, runs code inside its VM and reports back. The rail on the left holds every tool; `Alt+1` to `Alt+9` jump between them. Two languages (English, German), two themes (dark and dusk, for when the sun stops coming back).
+</details>
 
-![Four layers inside the VM](docs/img/arch-2-inside-the-vm.svg)
+<details>
+<summary><b>⌨️ Command palette</b> · <code>Ctrl+K</code></summary>
 
-Interface on top, the harness that talks to the model, a cognition layer (global workspace, router, immune and bio layers, self-model) and persistent memory below. The GUI is the only door for you.
+<br><img src="docs/media/shots/palette.jpg" width="100%" alt="Command palette">
 
-## 3 · Who may do what
+Type what you want, it finds the action: open a view, switch the language, start a new session.
+</details>
 
-![Trust boundaries and the human gate](docs/img/arch-3-trust-and-gates.svg)
+<details>
+<summary><b>📄 Files</b> · it makes real documents</summary>
 
-The VM can only ask. The host bridge decides, runs one job at a time and writes an audit line. Moving your browser logins needs a human Yes in a native desktop dialog on the host; without it nothing is copied. Cookie values are never read, only copied encrypted by SQL.
+<br><img src="docs/media/shots/view-files.jpg" width="100%" alt="Files">
 
-## 4 · The repository
+Ask in the chat for a document, a spreadsheet, a converted file. The file is made on the host by headless LibreOffice, pandoc and ImageMagick and comes back as a card. The agent never touches your real disk; it only gets the result.
+</details>
 
-![Repository layout and branches](docs/img/arch-4-repository.svg)
+<details>
+<summary><b>🎨 Image Studio</b> · paint where, say what</summary>
 
-## What is in this repository
+<br><img src="docs/media/shots/view-img.jpg" width="100%" alt="Image Studio">
 
-`main` is the whole product. Clone it and you have everything; no other branch or download is needed.
+Mark an area with the brush, describe the change, press *Create*. Machine God has ChatGPT do the pixels in the background. Undo, versions and a before/after slider included.
+</details>
+
+<details>
+<summary><b>🔎 Omnisearchy</b> · several search engines, one box</summary>
+
+<br><img src="docs/media/shots/view-search.jpg" width="100%" alt="Omnisearchy">
+
+One query, many engines, zero tabs. The answers end up in one box.
+</details>
+
+<details>
+<summary><b>📺 EntityTube</b> · a video portal that learns your taste</summary>
+
+<br><img src="docs/media/shots/view-tube.jpg" width="100%" alt="EntityTube">
+
+Sources you choose, subscriptions, playlists, history and a taste profile. (Empty here: the test machine had no internet. Yours will fill up. They always do.)
+</details>
+
+<details>
+<summary><b>✈️ Telegram</b> and <b>🟢 WhatsApp</b> · there is no escape, that is a feature</summary>
+
+<br><img src="docs/media/shots/view-telegram.jpg" width="49%" alt="Telegram setup"> <img src="docs/media/shots/view-whatsapp.jpg" width="49%" alt="WhatsApp setup">
+
+Guided four-step setups with live status and a help chat. Telegram: make a bot at BotFather, paste the token (it goes straight into the vault and is never shown again), pair your chat. WhatsApp: one QR scan with your phone. Then it can reach you anywhere.
+</details>
+
+<details>
+<summary><b>🧠 Pool brain</b> · any model, any key, one pool</summary>
+
+<br><img src="docs/media/shots/view-pool.jpg" width="100%" alt="Pool brain">
+
+Your free API keys live here, on the host, never in the VM. For every task the pool ranks the free models and picks the best one; when a provider hits its limit, it moves on. Loyalty is for dogs. Apps must ask before they may use your keys: this is where you click *Approve*.
+</details>
+
+<details>
+<summary><b>👁️ Devices and the Retina</b> · it sees text, never pictures</summary>
+
+<br><img src="docs/media/shots/view-dev.jpg" width="100%" alt="Devices">
+
+Cameras, screens and microphones you approve here. New devices start blocked. Frames live in RAM just long enough to become text, then they are gone. Hearing only runs after you consent, and no audio ever touches the disk.
+</details>
+
+<details>
+<summary><b>🫀 Brain, Loop and Dreams</b> · the parts that are hard to explain at parties</summary>
+
+<br><img src="docs/media/shots/view-brain.jpg" width="49%" alt="Brain organs"> <img src="docs/media/shots/view-loop.jpg" width="49%" alt="Loop">
+
+**Brain** shows its organs: self-model, mood (valence), narrative, time sense, mirror, world model. **Loop** shows its reflections (a daemon reflects every three minutes); every turn, its own state is broadcast back into its prompt. **Dreams**: tell it when you sleep, and it sleeps too, sorting and connecting what it learned. Functional, not phenomenal. Mostly it is reading numbers about itself.
+
+<img src="docs/media/shots/dreams-ask.jpg" width="100%" alt="Dreams: when do you go to sleep?">
+</details>
+
+<details>
+<summary><b>⚙️ Settings</b> · theme, language, sleep, browser logins</summary>
+
+<br><img src="docs/media/shots/view-set.jpg" width="100%" alt="Settings">
+
+Moving your browser logins to its browser needs a native *Yes* dialog on your desktop. Without your click, nothing is copied.
+</details>
+
+<details>
+<summary><b>📦 What is in this repository</b></summary>
+
+<br>
 
 | Folder | What |
 |---|---|
-| `bin/`, `host/`, `sync/` | the host app: `mgd` (start, stop, build), the bridges (files, setup, browser, mail, WhatsApp, Telegram), the immune host and the Claude Code relay |
-| `guest/` | everything inside the VM: the mind, its organs, the GUI, dreams, EntityTube, the immune system |
-| `desk/`, `rust/` | the desk UI and its Rust server (`rust/`, prebuilt binary in `vm/bin/`) |
-| `rustui/` | the Rust UI (server + WebAssembly client, prebuilt) |
-| `gridv2/`, `amythal/`, `fasgwt/`, `loop/`, `route/` | GRID v2 (Rust), the global-workspace experiments and the loop/route tools |
-| `core/` | the Machine God core: Rust core and Agent SDK bridge (Apache-2.0) |
-| `poolbrain/` | the pool brain that routes model calls to your free keys ([API-OMNI-BRAIN](https://github.com/gschaidergabriel/API-OMNI-BRAIN), MIT) |
-| `vm/` | the VM image: EntityOS base (Debian 13 kernel, initrd, root file system), the Machine God 0.1.3 runtime and DB-Pulse, split into parts and listed in `vm/SHA256SUMS` |
-| `image/`, `tools/`, `tests/` | image builder, tools, tests |
-| `docker/`, `packaging/` | Docker files, `.deb` and setup-file builder |
+| `bin/`, `host/`, `sync/` | the host side: `mgd` (start, stop, build) and every bridge (files, setup, browser, mail, Telegram, WhatsApp), the immune host |
+| `guest/` | everything inside the VM: the mind, its organs, the GUI, dreams, EntityTube |
+| `desk/`, `rust/` | the Desk UI and its Rust server |
+| `rustui/` | the Rust UI (server + WebAssembly client) |
+| `gridv2/`, `amythal/`, `fasgwt/`, `loop/`, `route/` | GRID v2 and the global-workspace experiments |
+| `core/` | the Machine God core (Rust core, Agent SDK bridge) |
+| `poolbrain/` | the pool brain ([API-OMNI-BRAIN](https://github.com/gschaidergabriel/API-OMNI-BRAIN)) |
+| `vm/` | the VM image in checksummed parts |
+| `image/`, `tools/`, `tests/`, `docker/`, `packaging/` | image builder, tools, tests, Docker, `.deb` and setup-file builder |
+</details>
 
-Other branches (`feat/*`, `fix/*`, `integrate/*`, `source`) are work in progress or history; `main` already contains everything that is finished.
+## Why it is in a box
 
-Downloaded at install time, not stored here: the Claude Agent SDK from npm (pinned sha512, Anthropic's terms) and, unless you pass `--no-engines`, LibreOffice, pandoc and ImageMagick from their upstream sites (pinned sha256).
+An agent that can run code can also break things. So:
+
+- **No internet inside.** The VM has no network of its own.
+- **Five small doors.** Models, browser, mail, research papers, files: each goes through one host service that checks and logs.
+- **No keys inside.** Your keys stay on the host. The agent never sees them.
+- **You decide.** Anything sensitive waits for a human click. It needs your okay just to delete a file. It does not have the launch codes. It checked.
+
+## Go deeper
+
+| Branch | For |
+|---|---|
+| [**`manual`**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/manual) | the illustrated manual: every view, every step, every switch |
+| [**`architecture`**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/architecture) | how it is built: the wall, the layers, the trust gates, the repository map |
+| [`docs/DEVELOPER.md`](docs/DEVELOPER.md) | hacking on it: build, test, change, reinstall |
 
 ## License
 
-Machine G.O.D. is licensed under the [Apache License 2.0](LICENSE).
-The Claude Agent SDK, which the installer downloads from npm at install time, is not part of this repository and stays under Anthropic's own terms.
+[Apache License 2.0](LICENSE). The Claude Agent SDK, which the installer downloads from npm, is not part of this repository and stays under Anthropic's own terms.
