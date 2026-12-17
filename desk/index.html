@@ -2379,7 +2379,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (m.role === 'user' || !m.text || m.text.length < 3) return;
     var k = fcKey(m), hit = fcCache[k];
     if (hit === 'pending') return;
-    if (hit) { var bx = el('div', 'fcards'); hit.forEach(function (c) { bx.appendChild(fcCardEl(c)); }); w.appendChild(bx); return; }   // re-render: cards from cache, no request
+    if (hit) { if (hit.length) { var bx = el('div', 'fcards'); hit.forEach(function (c) { bx.appendChild(fcCardEl(c)); }); w.appendChild(bx); } return; }   // re-render: cards from cache, no request
     fcCache[k] = 'pending';
     fetch('/api/filecards', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ text: m.text }) })
       .then(function (r) { return r.ok ? r.json() : null; })
