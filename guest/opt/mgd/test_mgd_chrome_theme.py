@@ -49,3 +49,13 @@ def test_gradient_theme_like_the_icon_is_shipped_and_loaded_on_every_start(monke
     monkeypatch.setattr(mgd_chrome, "http", lambda *a, **k: {"webSocketDebuggerUrl": "ws://x"})
     r = mgd_chrome.load_extension()
     assert mgd_chrome.THEME_DIR in paths and mgd_chrome.EXT_DIR in paths and r["theme"] == "x"
+
+
+def test_start_page_home_button_and_new_tab_are_omnisearchy(tmp_path, monkeypatch):
+    monkeypatch.setattr(mgd_chrome, "PROFILE", str(tmp_path))
+    mgd_chrome.apply_theme()
+    d = json.load(open(tmp_path / "Default" / "Preferences"))
+    assert d["homepage"] == mgd_chrome.HOME_URL == "http://127.0.0.1:8873/" and d["homepage_is_newtabpage"] is False and d["browser"]["show_home_button"]
+    ext = os.path.join(os.path.dirname(mgd_chrome.__file__), "ext")
+    assert json.load(open(os.path.join(ext, "manifest.json")))["chrome_url_overrides"]["newtab"] == "newtab.html"
+    assert mgd_chrome.HOME_URL in open(os.path.join(ext, "newtab.js")).read()
