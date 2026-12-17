@@ -76,33 +76,44 @@ def http(path, method="GET", timeout=5):
     return json.loads(urllib.request.urlopen(urllib.request.Request(BASE + path, method=method), timeout=timeout).read().decode() or "null")
 
 
-def ensure():
-    """Start Machine God's Chrome (visible) when it is not running."""
+# ONE flag list for every way Chrome is started (bridge fallback, systemd unit `mgd-chrome.service` via `mgd_chrome.py run`). No --enable-automation, no headless: the
+# page sees a normal Chrome (navigator.webdriver stays false). --enable-unsafe-extension-debugging is needed for Extensions.loadUnpacked.
+CHROME_FLAGS = ["--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1", "--remote-allow-origins=http://127.0.0.1",
+                "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble", "--disable-session-crashed-bubble",
+                "--disable-features=OutdatedUpgradeBubble", "--class=MGD-Chrome", "--window-size=1100,800"]
+UNIT = "mgd-chrome.service"
+UNIT_FILE = os.path.expanduser("~/.config/systemd/user/" + UNIT)
+
+
+def chrome_argv(extra=()):
+    return ["google-chrome"] + CHROME_FLAGS + list(extra)
+
+
+def alive(timeout=1.5):
     try:
-        http("/json/version", timeout=1.5)
-        return
+        http("/json/version", timeout=timeout)
+        return True
     except OSError:
         pass
     os.makedirs(PROFILE, exist_ok=True)
     apply_theme()
     subprocess.Popen(["google-chrome", "--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1",
-                      "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", "about:blank"],
+                      "--remote-allow-origins=http://127.0.0.1", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--class=MGD-Chrome", "--window-size=1100,800", HOME_URL],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(40):
-        time.sleep(0.5)
+    for _ in range(200):
+        time.sleep(0.1)          # Chrome answers after ~1 s; a fine poll gets the launcher back sooner
         try:
             http("/json/version", timeout=1.5)
             load_extension()      # a fresh process: unpacked extensions do not survive a restart, so load ours every time Chrome starts
             return
-        except OSError:
-            pass
+        time.sleep(0.5)
     raise RuntimeError("Machine God's Chrome did not start")
 
 
 # Blue frame so Machine God's Chrome is told apart from the owner's own Chrome at a glance. Chrome reads these profile prefs at start
 # (the same keys "Customize Chrome > colour" writes); system_theme 0 = not GTK, else the GTK theme hides the colour.
-THEME_ARGB = 0xFF2F7BFF          # electric blue
-THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 2}   # signed int32, vibrant, dark
+THEME_ARGB = 0xFF1C63B7          # the icon's blue; only the fallback until the gradient theme (THEME_DIR) is loaded right after start
+THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 1}   # signed int32, vibrant, light
 
 
 def apply_theme():
@@ -115,8 +126,10 @@ def apply_theme():
             d = {}
         b = d.setdefault("browser", {}).setdefault("theme", {})
         e = d.setdefault("extensions", {}).setdefault("theme", {})
-        if all(b.get(k) == v for k, v in THEME.items()) and e.get("system_theme") == 0 and not e.get("id"):
+        if all(b.get(k) == v for k, v in THEME.items()) and e.get("system_theme") == 0 and not e.get("id") and d.get("homepage") == HOME_URL:
             return
+        d["homepage"], d["homepage_is_newtabpage"] = HOME_URL, False
+        d["browser"]["show_home_button"] = True
         b.update(THEME)
         b.pop("saved_local_theme", None)
         e["system_theme"] = 0
@@ -131,7 +144,23 @@ def apply_theme():
 
 
 EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
-EXT = {"id": None, "error": None}
+EXT = {"id": None, "error": None, "theme": None}
+THEME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme")   # blue gradient theme like the icon (frame/toolbar images)
+
+
+def ext_id(path=None):
+    """The id Chrome gives an unpacked extension is derived from its path (sha256 of the path, first 128 bits, hex digits mapped to a-p): known without asking Chrome."""
+    import hashlib
+    h = hashlib.sha256(os.path.realpath(path or EXT_DIR).encode()).hexdigest()[:32]
+    return "".join(chr(ord("a") + int(c, 16)) for c in h)
+
+
+def ext_loaded():
+    """true when our extension's service worker is up (its poll loop keeps it awake), so a second loadUnpacked (which reloads the extension) is not needed"""
+    try:
+        return any(t.get("url", "").startswith("chrome-extension://%s/" % ext_id()) for t in http("/json/list", timeout=2))
+    except OSError:
+        return False
 
 
 def load_extension():
@@ -141,6 +170,12 @@ def load_extension():
         w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=10)
         try:
             EXT["id"], EXT["error"] = w.call("Extensions.loadUnpacked", {"path": EXT_DIR}).get("id"), None
+        except RuntimeError as e:
+            EXT["id"], EXT["error"] = None, "RuntimeError: %s" % e
+        try:          # the theme is an unpacked extension too, so it is gone after every restart and comes back here
+            EXT["theme"] = w.call("Extensions.loadUnpacked", {"path": THEME_DIR}).get("id")
+        except RuntimeError:
+            EXT["theme"] = None
         finally:
             w.s.close()
     except (OSError, RuntimeError, KeyError, EOFError) as e:
@@ -177,18 +212,23 @@ def ev(w, expr):
 READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};R.els=[];const out=[];
 const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'};
 const inter='a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=checkbox],[contenteditable=true],[contenteditable=""],[tabindex]';
-const walk=(n,d)=>{for(const e of n.children){if(!vis(e))continue;const t=e.matches(inter);
+const walk=(n,d)=>{for(const e of n.children){const cs=getComputedStyle(e);if(cs.display==='none')continue;if(cs.display==='contents'){walk(e,d);continue}const ok=vis(e);let t=false;
+ if(ok){t=e.matches(inter);
  if(t||/^(H[1-6]|LI|P|LABEL|TD|TH|SPAN|DIV)$/.test(e.tagName)&&e.children.length===0&&(e.innerText||'').trim()){R.els.push(e);
   const name=((e.getAttribute('aria-label')||e.innerText||e.value||e.placeholder||e.title||'')+'').replace(/\s+/g,' ').trim().slice(0,100);
-  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+(R.els.length-1):'')+'] '+name)}
- walk(e,d+1)}};walk(document.body,0);return out.join('\n')})()"""
-BOX_JS = """((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})(%d)"""
+  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+(R.els.length-1):'')+'] '+name)}}
+ walk(e,d+1);if(e.shadowRoot)walk(e.shadowRoot,d+1)}};walk(document.body,0);return out.join('\n')})()"""
+BOX_JS = """((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]})(%d)"""
 KEYS = {"enter": ("Enter", 13), "tab": ("Tab", 9), "escape": ("Escape", 27), "esc": ("Escape", 27), "backspace": ("Backspace", 8), "delete": ("Delete", 46),
         "arrowdown": ("ArrowDown", 40), "arrowup": ("ArrowUp", 38), "arrowleft": ("ArrowLeft", 37), "arrowright": ("ArrowRight", 39), "space": (" ", 32)}
 
 
 LAST_POS = {}
 
+# ---- human pointer and keyboard (DevTools Input.* only: the desktop mouse/keyboard is never touched, no focus is taken) ----
+RNG = random.Random()            # tests replace this with a seeded generator, so every path is reproducible
+SLEEP = {"f": time.sleep}             # tests replace this with a recorder
+ABORT = threading.Event()        # set by the bridge's stop button: every pause raises Stopped, so a long typing/scroll/move ends at once
 
 def glide(w, x, y, click=False):
     """Machine God's own pointer: events go straight into the page over DevTools (the desktop mouse is never touched, no focus is taken). The pointer travels in a few
@@ -226,10 +266,10 @@ def drag(w, x0, y0, x1, y1, mods=0):
 
 def xy(w, a):
     if a.get("ref"):
-        p = ev(w, BOX_JS % int(str(a["ref"]).replace("ref_", "")))
-        if not p:
+        b = ev(w, BOX_JS % int(str(a["ref"]).replace("ref_", "")))
+        if not b:
             raise KeyError("ref %s not on the page (read_page again)" % a["ref"])
-        return p
+        return pick_point(b[0], b[1], b[2] if len(b) > 2 else 0, b[3] if len(b) > 3 else 0)
     return a["coordinate"]
 
 
@@ -241,6 +281,78 @@ def key(w, text):
         name, code = KEYS.get(k, (k, ord(k.upper()) if len(k) == 1 else 0))
         for t in ("keyDown", "keyUp"):
             w.call("Input.dispatchKeyEvent", {"type": t, "key": name, "windowsVirtualKeyCode": code, "modifiers": mod, "text": "\r" if name == "Enter" and t == "keyDown" else ""})
+            if t == "keyDown":
+                pause(RNG.uniform(0.03, 0.09))
+
+
+SHIFTED = set('~!@#$%^&*()_+{}|:"<>?')
+VK_PUNCT = {" ": (32, "Space"), ",": (188, "Comma"), ".": (190, "Period"), "-": (189, "Minus"), "/": (191, "Slash"), ";": (186, "Semicolon"), "'": (222, "Quote"), "=": (187, "Equal")}
+
+
+def key_char(w, ch):
+    """one printable ASCII character as a real key press (keyDown carrying the text -> keydown, keypress, input; keyUp). Returns the hold time used."""
+    d = {"key": ch, "text": ch, "unmodifiedText": ch, "modifiers": 8 if (ch.isupper() or ch in SHIFTED) else 0}
+    if ch.isalpha():
+        d["windowsVirtualKeyCode"], d["code"] = ord(ch.upper()), "Key" + ch.upper()
+    elif ch.isdigit():
+        d["windowsVirtualKeyCode"], d["code"] = ord(ch), "Digit" + ch
+    elif ch in VK_PUNCT:
+        d["windowsVirtualKeyCode"], d["code"] = VK_PUNCT[ch]
+    w.call("Input.dispatchKeyEvent", dict(d, type="keyDown"))
+    hold = RNG.uniform(0.02, 0.06)
+    pause(hold)
+    w.call("Input.dispatchKeyEvent", {k: v for k, v in d.items() if k not in ("text", "unmodifiedText")} | {"type": "keyUp"})
+    return hold
+
+
+def type_interval(ch, n):
+    """pause after one typed character: 35-170 ms, longer after a space or punctuation, now and then a thinking pause; long texts type faster"""
+    if n > 300:
+        return RNG.uniform(0.008, 0.025) + (RNG.uniform(0.04, 0.12) if ch in ".!?\n" else 0)
+    t = 0.035 + RNG.betavariate(2, 3.2) * 0.135
+    if ch == " ":
+        t += RNG.uniform(0.03, 0.12)
+    elif ch in ".,;:!?\n":
+        t += RNG.uniform(0.1, 0.3)
+    if RNG.random() < 0.03:
+        t += RNG.uniform(0.25, 0.6)
+    return t
+
+
+def type_text(w, text, fast=False):
+    """Type like a person: every ASCII character is a key press with its own pause; newline, tab, non-ASCII and emoji go in per character with Input.insertText (a newline
+    stays a line break, never a send). fast=True (bulk) or a very long text (> 1200 characters) inserts in one go / in chunks."""
+    text = str(text or "")
+    if not text:
+        return
+    if fast:
+        w.call("Input.insertText", {"text": text})
+        return
+    if len(text) > 1200:
+        for i in range(0, len(text), 40):
+            w.call("Input.insertText", {"text": text[i:i + 40]})
+            pause(RNG.uniform(0.05, 0.15))
+        return
+    n = len(text)
+    for ch in text:
+        if 32 <= ord(ch) < 127:
+            hold = key_char(w, ch)
+        else:
+            w.call("Input.insertText", {"text": ch})
+            hold = 0.0
+        pause(max(0.0, type_interval(ch, n) - hold))
+
+
+def wheel(w, x, y, dx, dy):
+    """scroll in several small wheel ticks (about 100 px each) with short pauses, like a wheel turned by a hand"""
+    glide(w, x, y)
+    left = abs(dx) + abs(dy)
+    while left > 0:
+        tick = min(left, RNG.randint(80, 120))
+        f = tick / float(abs(dx) + abs(dy))
+        w.call("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": dx * f, "deltaY": dy * f})
+        left -= tick
+        pause(RNG.uniform(0.04, 0.14))
 
 
 def computer(w, a):
@@ -253,7 +365,7 @@ def computer(w, a):
         x, y = xy(w, a)
         drag(w, sx, sy, x, y, CLICK_MODS(a.get("modifiers")))
     elif act == "type":
-        w.call("Input.insertText", {"text": a.get("text", "")})
+        type_text(w, a.get("text", ""), fast=bool(a.get("fast")))
     elif act == "key":
         for _ in range(max(1, min(int(a.get("repeat", 1) or 1), 100))):
             key(w, a.get("text", ""))
@@ -264,9 +376,9 @@ def computer(w, a):
             x, y = a.get("coordinate", [400, 300])
             d = {"down": (0, 1), "up": (0, -1), "right": (1, 0), "left": (-1, 0)}[a.get("scroll_direction", "down")]
             k = 100 * int(a.get("scroll_amount", 3))
-            w.call("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": d[0] * k, "deltaY": d[1] * k})
+            wheel(w, x, y, d[0] * k, d[1] * k)
     elif act == "wait":
-        time.sleep(min(float(a.get("duration", 1)), 10))
+        pause(min(float(a.get("duration", 1)), 10))
     else:
         raise ValueError("action %r not supported (no screenshots by design)" % act)
     return "%s done" % act
@@ -365,3 +477,40 @@ def call(tool, a):
         return {"result": {"content": [{"type": "text", "text": run(tool, dict(a))}]}}
     except Exception as e:
         return {"error": "%s: %s" % (type(e).__name__, str(e)[:300])}
+
+
+def main(argv):
+    """CLI (used by the systemd unit): run = Chrome in the foreground (the unit's main process) | load-ext = wait for DevTools, load the extension | install-unit | prepare | status"""
+    cmd = argv[0] if argv else "status"
+    if cmd == "run":
+        if alive():
+            print("Machine God's Chrome already runs (DevTools answers): not starting a second one on the same profile")
+            return 0
+        os.makedirs(PROFILE, exist_ok=True)
+        prepare_profile()
+        os.execvp("google-chrome", chrome_argv())
+    if cmd == "load-ext":
+        for _ in range(80):
+            if alive():
+                print(json.dumps(load_extension()))
+                return 0
+            time.sleep(0.5)
+        print("DevTools did not answer")
+        return 1
+    if cmd == "install-unit":
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "host", "chrome", UNIT)
+        os.makedirs(os.path.dirname(UNIT_FILE), exist_ok=True)
+        shutil.copyfile(src, UNIT_FILE)
+        for c in (["daemon-reload"], ["enable", UNIT]):
+            r = subprocess.run(["systemctl", "--user"] + c, capture_output=True, text=True)
+            print(" ".join(c), "->", r.returncode, r.stderr.strip()[:200])
+        return 0
+    if cmd == "prepare":
+        print("prepared" if not alive() and prepare_profile() else "skipped (Chrome runs or no profile yet)")
+        return 0
+    print(json.dumps({"alive": alive(), "unit": os.path.exists(UNIT_FILE), "extension": dict(EXT)}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

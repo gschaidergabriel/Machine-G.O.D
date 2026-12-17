@@ -12,14 +12,15 @@ CELLS = ["G%d" % i for i in range(1, 11)]
 NC = 10
 G7 = "G7"
 DEFAULT = dict(alpha_base=0.10, alpha_burst=0.60, burst_k=3.0, alpha_sigma=0.02, z_floor=0.03, offset_weight=1.0, zabs=5.0, goal_bias=0.15, lam=0.7, gain=1.0,
-               fatigue_alpha=0.5, recency_rate=0.1, cold_k=2.0, cold_n=30.0, z_eps=0.01, mat=0.08, hold_k=3.0, hold_n=1, acc_k=2, ret_win=0, ret_tol=0.25)
+               fatigue_alpha=0.5, recency_rate=0.1, cold_k=2.0, cold_n=30.0, z_eps=0.01, mat=0.08, hold_k=3.0, hold_n=1, acc_k=2, ret_win=0, ret_tol=0.25, ret_time_s=0.0)
 # GRIDV2b: 'v2xd' = v2x + Pulsende-Erkennung (ret_win=4): kehrt ein Signal innerhalb von ret_win Schritten nach einer Rebaseline auf die alte Basis zurueck, wird sofort neu gesetzt
 # (kein Halten, keine 2-Schritt-Evidenz -> kein Doppelalarm beim Puls-Ende). Default bleibt 'v2x' (unveraendert).
-VARIANTS = {"v2x": {}, "v2xd": {"ret_win": 4}}
+# GRIDV2c: 'v2xd_t' = v2xd mit zeitbasiertem Rueckkehrfenster (ret_time_s Sekunden, step(signals, t=Zeit)); nur Python, nur Option (kein Standard, keine Rust-Parity).
+VARIANTS = {"v2x": {}, "v2xd": {"ret_win": 4}, "v2xd_t": {"ret_win": 4, "ret_time_s": 720.0}}
 RUST_MODE = {"v2x": 1, "v2xd": 2}
 FORMAT = "GRID10-v2x"
 STATE_LEN = 84          # Layout der Rust-Bibliothek ohne Pulsende-Zustand; neue Bibliothek: gv2_state_len() == 104 (pb, age bei 84..103)
-_ARR = ("base", "sigma", "cells", "rec", "zsum", "cnt", "sgn", "blk", "pb", "age")
+_ARR = ("base", "sigma", "cells", "rec", "zsum", "cnt", "sgn", "blk", "pb", "age")  # (+ "tpb" nur als Option ret_time_s)
 
 
 def _clamp(v, lo, hi):
@@ -65,7 +66,7 @@ def rust_lib():
 
 def _fresh():
     return dict(init=False, steps=0, nobs=0, last=-1, base=[0.0] * NC, sigma=[0.0] * NC, cells=[0.0] * NC, rec=[0.0] * NC,
-                zsum=[0.0] * NC, cnt=[0] * NC, sgn=[0] * NC, blk=[0] * NC, pb=[0.0] * NC, age=[10 ** 6] * NC)
+                zsum=[0.0] * NC, cnt=[0] * NC, sgn=[0] * NC, blk=[0] * NC, pb=[0.0] * NC, age=[10 ** 6] * NC, tpb=[-1e18] * NC)
 
 
 class GridV2X:
@@ -83,7 +84,7 @@ class GridV2X:
         self.thresh = 0.0
         self._scores = [0.0] * NC
         want = backend in ("auto", "rust")
-        if want and not cfg and rust_lib() is not None and (variant == "v2x" or rust_lib()._slen >= 104):  # the Rust build only knows the named variants
+        if want and not cfg and rust_lib() is not None and variant in RUST_MODE and (variant == "v2x" or rust_lib()._slen >= 104):  # the Rust build only knows the named variants
             self._h = rust_lib().gv2_new(RUST_MODE[variant])
         elif backend == "rust":
             raise RuntimeError("rust backend not available (library missing or custom config)")
@@ -112,7 +113,7 @@ class GridV2X:
         return {"format": FORMAT, "init": s["init"], "steps": s["steps"], "nobs": s["nobs"], "last": s["last"],
                 "base": dict(zip(CELLS, s["base"])), "sigma": dict(zip(CELLS, s["sigma"])), "cells": dict(zip(CELLS, s["cells"])),
                 "recency": dict(zip(CELLS, s["rec"])), "zsum": dict(zip(CELLS, s["zsum"])), "cnt": dict(zip(CELLS, s["cnt"])),
-                "sgn": dict(zip(CELLS, s["sgn"])), "blk": dict(zip(CELLS, s["blk"])), "pb": dict(zip(CELLS, s["pb"])), "age": dict(zip(CELLS, s["age"]))}
+                "sgn": dict(zip(CELLS, s["sgn"])), "blk": dict(zip(CELLS, s["blk"])), "pb": dict(zip(CELLS, s["pb"])), "age": dict(zip(CELLS, s["age"]))} | ({"tpb": dict(zip(CELLS, s["tpb"]))} if self.c["ret_time_s"] else {})
 
     @classmethod
     def from_json(cls, d, **cfg):
@@ -125,6 +126,8 @@ class GridV2X:
         for key, jk in (("base", "base"), ("sigma", "sigma"), ("cells", "cells"), ("rec", "recency"), ("zsum", "zsum"), ("cnt", "cnt"), ("sgn", "sgn"), ("blk", "blk"), ("pb", "pb"), ("age", "age")):
             src = d.get(jk) or {}
             s[key] = [(type(s[key][0])(src.get(c, s[key][0]))) for c in CELLS]
+        if d.get("tpb"):
+            s["tpb"] = [float(d["tpb"].get(c, -1e18)) for c in CELLS]
         e.s = s
         if e._h:
             e._push()
@@ -157,7 +160,8 @@ class GridV2X:
             s["age"] = [int(a[94 + i]) for i in range(NC)]
 
     # ---- step ----
-    def step(self, signals):
+    def step(self, signals, t=None):
+        # t: optionale Beobachtungszeit in Sekunden (nur fuer die Option ret_time_s; Standard ignoriert t)
         out = {"winner": "", "max_score": 0.0, "thresh": 0.0, "score": {}, "abstain": True, "observed": signals is not None}
         if signals is not None and (not isinstance(signals, dict) or set(signals) - set(CELLS)):
             raise ValueError("expected a G1..G10 mapping or None")
@@ -167,7 +171,7 @@ class GridV2X:
             self.max_score, self.thresh = ms, th
             out.update(winner=CELLS[w] if w >= 0 else "", abstain=w < 0, max_score=ms, thresh=th)
             return out
-        w = self._step_py(x)
+        w = self._step_py(x, t)
         out.update(winner=CELLS[w] if w >= 0 else "", abstain=w < 0, max_score=self.max_score, thresh=self.thresh)
         if x is not None and self.s["init"]:
             out["score"] = dict(zip(CELLS, self._scores))
@@ -183,7 +187,7 @@ class GridV2X:
             w = lib.gv2_step(self._h, a, o)
         return w, o[0], o[1]
 
-    def _step_py(self, x):
+    def _step_py(self, x, t=None):
         c, s = self.c, self.s
         s["steps"] += 1
         self._scores = [0.0] * NC
@@ -206,6 +210,8 @@ class GridV2X:
         drive = [0.0] * NC
         sc = [0.0] * NC
         rw = c["ret_win"]
+        rt = c["ret_time_s"]
+        rwa = rw or rt
         for i in range(NC):
             d = x[i] - base[i]
             ad = d if d >= 0 else -d
@@ -226,7 +232,8 @@ class GridV2X:
                     if sa > sc_i:
                         sc_i = sa
                 hn = c["hold_n"]
-                if rw and d < 0 and s["age"][i] <= rw and abs(x[i] - s["pb"][i]) <= c["ret_tol"] * abs(base[i] - s["pb"][i]):
+                inwin = (t - s["tpb"][i]) <= rt if (rt and t is not None) else s["age"][i] <= rw
+                if rwa and d < 0 and inwin and abs(x[i] - s["pb"][i]) <= c["ret_tol"] * abs(base[i] - s["pb"][i]):
                     hn = 0  # GRIDV2b Pulsende: Rueckkehr auf die Basis vor einer frischen Rebaseline
                 hold = cnt[i] <= hn
                 if cnt[i] > hn:
@@ -250,10 +257,11 @@ class GridV2X:
                 a = 0.0
             elif reb:
                 a = 1.0
-            if rw:
+            if rwa:
                 if reb:
                     s["pb"][i] = base[i]
                     s["age"][i] = 0
+                    s["tpb"][i] = t if t is not None else -1e18
                 else:
                     s["age"][i] += 1
             base[i] += a * d

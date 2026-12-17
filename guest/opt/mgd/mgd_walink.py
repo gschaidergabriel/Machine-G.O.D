@@ -15,15 +15,16 @@ import mgd_chrome
 import mgd_wasend
 
 ORIGIN = "https://web.whatsapp.com"
+QR_MARKERS = ("Scan to log in", "Zum Anmelden scannen")
 
 
 def classify(text):
     text = text or ""
-    if "Scan to log in" in text:
+    if any(marker in text for marker in QR_MARKERS):
         return "qr"
-    if "messages are downloading" in text:
+    if any(marker in text for marker in ("messages are downloading", "Nachrichten werden heruntergeladen")):
         return "loading"
-    if any(marker in text for marker in ("Ask Meta AI", "Updates in Status", "Search or start a new chat")):
+    if any(marker in text for marker in ("Ask Meta AI", "Updates in Status", "Search or start a new chat", "__MGD_CHATLIST__")):
         return "ready"
     return "unknown"
 
@@ -83,7 +84,7 @@ def main():
     worker = None
 
     def page_text():
-        return mgd_chrome.ev(page, "document.body.innerText")
+        return mgd_chrome.ev(page, "document.body.innerText + (document.querySelector('#pane-side') ? '\\n__MGD_CHATLIST__' : '')")
 
     def qr_png():
         # Use a separate socket so both threads can receive their own CDP replies.
@@ -91,7 +92,7 @@ def main():
         try:
             clip = mgd_chrome.ev(capture, """(()=>{
                 if(location.origin!=="https://web.whatsapp.com" ||
-                   !document.body?.innerText.includes("Scan to log in")) return null;
+                   !["Scan to log in","Zum Anmelden scannen"].some(m=>document.body?.innerText.includes(m))) return null;
                 const box=document.querySelector("canvas")?.getBoundingClientRect();
                 if(!box?.width || !box.height) return null;
                 const left=box.left+scrollX, top=box.top+scrollY;

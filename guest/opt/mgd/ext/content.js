@@ -1,4 +1,4 @@
-// Machine God extension, chat dock. A closed shadow root at the bottom right of every page: a small "MG" button that opens a chat with Machine God.
+// Machine God extension, chat dock. A closed shadow root at the bottom right of every page: a small "MG" button (right edge, vertically centered, draggable, so it never sits on a page's send button) that opens a chat with Machine God.
 // The dock is NOT part of document.body's text or tree (closed shadow root, aria-hidden host), so his own page reads (read_page / get_page_text) never see it.
 // All network goes through background.js. Enter sends, Shift+Enter is a new line, Esc closes.
 (() => {
@@ -6,7 +6,7 @@
   const host = document.createElement("div");
   host.id = "mgd-dock-host";
   host.setAttribute("aria-hidden", "true");
-  host.style.cssText = "all:initial;position:fixed;right:14px;bottom:14px;z-index:2147483647;";
+  host.style.cssText = "all:initial;position:fixed;right:14px;top:50%;z-index:2147483647;";
   const root = host.attachShadow({mode: "closed"});
   root.innerHTML = `<style>
     :host{all:initial}*{box-sizing:border-box;font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
@@ -84,19 +84,17 @@
     }
   }
 
-  async function loop() {
-    clearTimeout(timer);
-    if (!job) return;
-    const r = await ask({t: "poll", job, after});
-    if (r.error) { add("e", r.error); job = null; busy(false); return; }
-    for (const e of r.events) {
-      if (e.kind === "text") { add("a", e.text); shown = true; }
-      else if (e.kind === "tool") add("t", e.text);
-      else if (e.kind === "result" && (e.error || !shown)) add(e.error ? "e" : "a", e.text);
-    }
-    after = r.next;
-    if (r.done) { job = null; busy(false); } else timer = setTimeout(loop, r.events.length ? 300 : 800);
-  }
+  const [ov, or_] = mk("mgd-work-host", "position:fixed;inset:0;z-index:2147483645;pointer-events:none;display:none;");
+  or_.innerHTML = `<style>:host{all:initial}*{box-sizing:border-box;${FONT}}
+    #g{position:fixed;inset:0;pointer-events:none;border:3px solid #3b82f6;box-shadow:inset 0 0 22px 6px rgba(59,130,246,.65),inset 0 0 70px 10px rgba(59,130,246,.25);animation:p 1.8s ease-in-out infinite}
+    #g.s{border-color:#f59e0b;box-shadow:inset 0 0 22px 6px rgba(245,158,11,.55);animation:none}
+    @keyframes p{0%,100%{opacity:.55}50%{opacity:1}}
+    #b{position:fixed;top:0;left:50%;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:12px;padding:4px 6px 4px 14px;background:#0b1f55;color:#dbeafe;border:1px solid #3b82f6;border-top:0;border-radius:0 0 8px 8px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+    #b button{background:#1d4ed8;color:#fff;border:0;border-radius:4px;padding:3px 12px;cursor:pointer}#b button:hover{background:#2563eb}
+  </style><div id="g"></div><div id="b"><span id="t">Machine God arbeitet …</span><button id="x" type="button">Stopp</button></div>`;
+  const g = or_.getElementById("g"), t = or_.getElementById("t"), x = or_.getElementById("x");
+  let stopped = false;
+  x.onclick = () => { try { chrome.runtime.sendMessage({t: stopped ? "resume" : "stop"}); } catch (e) {} };
 
   async function send() {
     if (job) { await ask({t: "cancel", job}); return; }
@@ -123,7 +121,19 @@
   }
   const close = () => { $("b").classList.remove("on"); $("w").classList.remove("on"); };
 
-  $("b").onclick = open;
+  $("b").onclick = () => { if (!moved) open(); };
+  // drag the button anywhere (it must never cover a page's send button); the spot is remembered per site
+  let moved = false;
+  const KEY = "mgd-dock-pos";
+  const place = (x, y) => { host.style.left = Math.max(0, Math.min(innerWidth - 40, x)) + "px"; host.style.top = Math.max(0, Math.min(innerHeight - 40, y)) + "px"; host.style.right = "auto"; };
+  try { const p = JSON.parse(localStorage.getItem(KEY) || "null"); if (p) place(p.x, p.y); } catch (e) {}
+  $("b").addEventListener("pointerdown", (e) => {
+    const r = host.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, x0 = e.clientX, y0 = e.clientY;
+    moved = false;
+    const mv = (ev) => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) moved = true; if (moved) place(ev.clientX - dx, ev.clientY - dy); };
+    const up = () => { removeEventListener("pointermove", mv, true); removeEventListener("pointerup", up, true); if (moved) { try { const r2 = host.getBoundingClientRect(); localStorage.setItem(KEY, JSON.stringify({x: r2.left, y: r2.top})); } catch (e) {} setTimeout(() => { moved = false; }, 0); } };
+    addEventListener("pointermove", mv, true); addEventListener("pointerup", up, true);
+  });
   $("x").onclick = close;
   btn.onclick = send;
   // keys typed in the dock stay in the dock: the page's own shortcuts must not fire

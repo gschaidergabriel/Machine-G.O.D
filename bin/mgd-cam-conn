@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""mgd-cam-conn: host-side camera relay for the Machine God VM (unit KAMERAS, Umzug 2026-12-09). stdlib only.
+Two uses:
+  mgd-cam-conn <targets.json> <slot> <port>     one process per guest connection (QEMU guestfwd cmd:), pumps stdin/stdout to ONE listed camera.
+  mgd-cam-conn --build-targets <kameras.json> <out.json>   writes the allow-list from the host camera list (names, IPs, ports only, never credentials).
+The guest sees each camera at a virtual IP 10.0.2.(100+slot) with the real RTSP/ONVIF ports. The relay connects only to private 192.168.x.x addresses that are in
+targets.json (loopback only with MGD_CAM_ALLOW_LOOPBACK=1 for tests) and only to the ports listed for that slot. It parses the CLIENT side and drops everything that could
+push sound/light or change a camera: RTSP only OPTIONS/DESCRIBE/SETUP/PLAY/PAUSE/TEARDOWN/GET_PARAMETER (no ANNOUNCE/RECORD, no backchannel, no client RTP);
+ONVIF only read operations, Stop, and ContinuousMove with a timeout <= 5 s and only while the flag file PTZ_AN exists and the host stop file PTZ_AUS does not.
+Log: $MGD_HOME/cam/relay.log, decisions and counts only, never payload or headers."""
+import json, os, re, select, socket, sys, time
+
+MAX_HEADER, MAX_BODY = 16384, 65536
+RTSP_OK = {"OPTIONS", "DESCRIBE", "SETUP", "PLAY", "PAUSE", "TEARDOWN", "GET_PARAMETER"}
+ONVIF_READ = {"GetSystemDateAndTime", "GetDeviceInformation", "GetCapabilities", "GetServices", "GetServiceCapabilities", "GetProfiles", "GetProfile", "GetStreamUri",
+              "GetSnapshotUri", "GetVideoSources", "GetVideoSourceConfigurations", "GetVideoEncoderConfigurations", "GetVideoEncoderConfiguration", "GetNodes", "GetNode",
+              "GetConfigurations", "GetConfiguration", "GetConfigurationOptions", "GetStatus", "GetPresets", "GetEventProperties", "CreatePullPointSubscription",
+              "PullMessages", "Renew", "Unsubscribe", "GetImagingSettings", "GetMoveOptions", "GetOptions", "GetScopes", "GetNetworkInterfaces"}
+SLOT_BASE = 100
+_OP = re.compile(rb"<(?:[\w.-]+:)?Body[^>]*>\s*<(?:[\w.-]+:)?([A-Za-z0-9_]+)")
+_TIMEOUT = re.compile(rb"<(?:[\w.-]+:)?Timeout[^>]*>\s*PT(\d+(?:\.\d+)?)S\s*<")
+
+
+def target_ok(ip, allow_loopback):
+    """True only for a plain dotted IPv4 in 192.168.0.0/16 (or 127.0.0.1 when allow_loopback). Never names, never ports, never the VM's own 10.0.2.x."""
+    if not isinstance(ip, str) or not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip):
+        return False
+    p = [int(x) for x in ip.split(".")]
+    if any(x > 255 for x in p):
+        return False
+    if p[0] == 192 and p[1] == 168 and 0 < p[3] < 255:
+        return True
+    return allow_loopback and ip == "127.0.0.1"
+
+
+def ptz_gate(flag, stop_file):
+    return lambda: os.path.exists(flag) and not os.path.exists(stop_file)
+
+
+def build_targets(src, out):
+    """kameras.json (host) -> targets.json (guest-visible allow-list). Only name/ref/ip/ports/typ; ports default RTSP 554, ONVIF 80 (Imou) or the entry's own."""
+    doc = json.load(open(src, encoding="utf-8"))
+    slots, n = {}, 0
+    try:                                             # place names (Garten, Tor, Zufahrt ...) from the host list; names only
+        orte = json.load(open(os.environ.get("MGD_CAM_ORTE", os.path.expanduser("~/vision/kamerad/orte.json"))))
+    except (OSError, ValueError):
+        orte = {}
+    for k in doc.get("kameras", []):
+        ip = str(k.get("ip", ""))
+        if not target_ok(ip, False) or n >= 9:
+            continue
+        n += 1
+        slots[str(n)] = {"ref": str(k.get("ref", "kamera-%d" % n)), "name": str(k.get("name", "")), "ort": str((orte.get(k.get("name", "")) or {}).get("ort") or k.get("ort") or k.get("name", ""))[:40], "typ": str(k.get("typ", "")), "ip": ip, "vip": "10.0.2.%d" % (SLOT_BASE + n),
+                         "ports": {"rtsp": int(k.get("port_rtsp", 554)), "onvif": int(k.get("port_onvif", 80))}}
+    home = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
+    doc_out = {"schema": "MGD_CAM_TARGETS/v1", "slots": slots, "ptz_flag": os.path.join(home, "cam", "PTZ_AN"), "ptz_stop": os.path.expanduser("~/vision/kamerad/PTZ_AUS")}
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    tmp = out + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(doc_out, fh, ensure_ascii=False, indent=1)
+    os.chmod(tmp, 0o640)
+    os.replace(tmp, out)
+    return n
+
+
+class Filter:
+    """Incremental client-side filter. feed(bytes) -> (forward, reply_to_client, close)."""
+
+    def __init__(self, role, ptz_ok=lambda: False):
+        self.role, self.ptz_ok, self.buf, self.body_left, self.pass_left = role, ptz_ok, b"", 0, 0
+        self.denied, self.passed = 0, 0
+
+    def feed(self, data):
+        self.buf += data
+        fwd, rep = b"", b""
+        while True:
+            if self.pass_left:                       # body of a request that was already allowed
+                n = min(self.pass_left, len(self.buf))
+                fwd, self.buf, self.pass_left = fwd + self.buf[:n], self.buf[n:], self.pass_left - n
+                if self.pass_left:
+                    return fwd, rep, False
+            if self.body_left:                       # body of a denied request: swallow
+                n = min(self.body_left, len(self.buf))
+                self.buf, self.body_left = self.buf[n:], self.body_left - n
+                if self.body_left:
+                    return fwd, rep, False
+            if not self.buf:
+                return fwd, rep, False
+            if self.role == "rtsp" and self.buf[:1] == b"$":
+                if len(self.buf) < 4:
+                    return fwd, rep, False
+                ch, ln = self.buf[1], int.from_bytes(self.buf[2:4], "big")
+                if ch % 2 == 0:                      # client-sent RTP = pushing media to the camera
+                    self.denied += 1
+                    return fwd, rep, True
+                if len(self.buf) < 4 + ln:
+                    return fwd, rep, False
+                fwd, self.buf = fwd + self.buf[:4 + ln], self.buf[4 + ln:]
+                continue
+            end = self.buf.find(b"\r\n\r\n")
+            if end < 0:
+                return fwd, rep, len(self.buf) > MAX_HEADER
+            if end > MAX_HEADER:
+                return fwd, rep, True
+            head, rest = self.buf[:end + 4], self.buf[end + 4:]
+            ok, reply, close, blen = self._judge(head, rest)
+            if close:
+                return fwd, rep + reply, True
+            if ok is None:                           # ONVIF: the whole body is needed to read the operation
+                return fwd, rep, False
+            if self.role == "onvif":                 # head and body are consumed together
+                body, self.buf = rest[:blen], rest[blen:]
+                if ok:
+                    self.passed += 1
+                    fwd += head + body
+                else:
+                    self.denied += 1
+                    rep += reply
+                continue
+            self.buf = rest                          # RTSP: body (rare) streams through or is swallowed
+            if ok:
+                self.passed += 1
+                fwd, self.pass_left = fwd + head, blen
+            else:
+                self.denied += 1
+                rep, self.body_left = rep + reply, blen
+
+    def _judge(self, head, rest):
+        return (self._rtsp if self.role == "rtsp" else self._onvif)(head, rest)
+
+    @staticmethod
+    def _hdr(head, name):
+        m = re.search(rb"(?im)^" + name + rb":[ \t]*(.*?)\r?$", head)
+        return m.group(1).strip() if m else b""
+
+    def _rtsp(self, head, rest):
+        line = head.split(b"\r\n", 1)[0].split()
+        cseq = (self._hdr(head, b"CSeq") or b"0")[:10]
+        deny = lambda: (False, b"RTSP/1.0 455 Method Not Valid In This State\r\nCSeq: " + cseq + b"\r\n\r\n", False, 0)
+        if len(line) < 3 or not line[2].startswith(b"RTSP/"):
+            return False, b"", True, 0
+        blen = self._hdr(head, b"Content-Length")
+        blen = int(blen) if blen.isdigit() else 0
+        if blen > MAX_BODY:
+            return False, b"", True, 0
+        if line[0].decode("ascii", "replace") not in RTSP_OK:
+            return deny()
+        if b"backchannel" in self._hdr(head, b"Require").lower() or b"backchannel" in self._hdr(head, b"Accept").lower():
+            return deny()
+        if b"record" in self._hdr(head, b"Transport").lower():
+            return deny()
+        return True, b"", False, blen
+
+    def _onvif(self, head, rest):
+        line = head.split(b"\r\n", 1)[0].split()
+        no = lambda: (False, b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n", False, 0)
+        if len(line) < 3 or not line[2].startswith(b"HTTP/"):
+            return False, b"", True, 0
+        if b"chunked" in self._hdr(head, b"Transfer-Encoding").lower():
+            return False, b"", True, 0
+        blen = self._hdr(head, b"Content-Length")
+        blen = int(blen) if blen.isdigit() else 0
+        if blen > MAX_BODY:
+            return False, b"", True, 0
+        if line[0] != b"POST" or not line[1].startswith(b"/onvif/") or b".." in line[1] or b"%" in line[1]:
+            return False, no()[1], False, blen
+        if len(rest) < blen:
+            return None, b"", False, blen            # caller waits for more bytes, then asks again
+        body = rest[:blen]
+        m = _OP.search(body)
+        op = m.group(1).decode() if m else ""
+        if op in ONVIF_READ or op == "Stop":
+            return True, b"", False, blen
+        if op == "ContinuousMove" and self.ptz_ok():
+            t = _TIMEOUT.search(body)
+            if t and 0 < float(t.group(1)) <= 5:
+                return True, b"", False, blen
+        return False, no()[1], False, blen
+
+
+def log(msg):
+    try:
+        d = os.path.join(os.environ.get("MGD_HOME", os.path.expanduser("~/mgd")), "cam")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "relay.log"), "a") as fh:
+            fh.write(time.strftime("%Y-%m-%dT%H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
+def main(argv):
+    if len(argv) == 4 and argv[1] == "--build-targets":
+        print("targets: %d" % build_targets(argv[2], argv[3]))
+        return 0
+    if len(argv) != 4:
+        print("usage: mgd-cam-conn <targets.json> <slot> <port> | --build-targets <kameras.json> <out.json>", file=sys.stderr)
+        return 2
+    try:
+        t = json.load(open(argv[1], encoding="utf-8"))
+        slot, port = t["slots"][argv[2]], int(argv[3])
+    except (OSError, ValueError, KeyError):
+        log("refused: unknown slot %s" % argv[2][:8])
+        return 3
+    role = "rtsp" if port == slot["ports"].get("rtsp") else "onvif" if port == slot["ports"].get("onvif") else None
+    allow_lo = os.environ.get("MGD_CAM_ALLOW_LOOPBACK") == "1"
+    if role is None or not target_ok(slot.get("ip"), allow_lo):
+        log("refused: %s port %d role=%s" % (slot.get("ref", "?"), port, role))
+        return 3
+    flt = Filter(role, ptz_gate(t.get("ptz_flag", "/nonexistent/PTZ_AN"), t.get("ptz_stop", "/nonexistent/PTZ_AUS")))
+    log("open: %s %s" % (slot["ref"], role))
+    s = None                                         # connect lazily: a denied request never reaches the camera
+    fin, fout, up, down = sys.stdin.fileno(), sys.stdout.fileno(), 0, 0
+    try:
+        while True:
+            r, _, _ = select.select([fin] + ([s] if s else []), [], [])
+            if fin in r:
+                d = os.read(fin, 65536)
+                if not d:
+                    break
+                fwd, rep, close = flt.feed(d)
+                if rep:
+                    os.write(fout, rep)
+                if fwd:
+                    if s is None:
+                        try:
+                            s = socket.create_connection((slot["ip"], port), timeout=8)
+                            s.settimeout(None)
+                        except OSError as e:
+                            log("unreachable: %s port %d (%s)" % (slot["ref"], port, type(e).__name__))
+                            return 4
+                    s.sendall(fwd)
+                    up += len(fwd)
+                if close:
+                    break
+            if s is not None and s in r:
+                d = s.recv(65536)
+                if not d:
+                    break
+                os.write(fout, d)
+                down += len(d)
+    except OSError:
+        pass
+    log("close: %s %s up=%d down=%d passed=%d denied=%d" % (slot["ref"], role, up, down, flt.passed, flt.denied))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,22 @@
+# VORSCHLAG, nicht installiert und nicht aktiviert (willhaben-seite 2026-12-15).
+# Haelt die Willhaben-Bruecke fuer die Desk-Seite "Willhaben" (Port 8880, nur 127.0.0.1) am Leben, auch nach einem Absturz.
+# Einspielen nur auf Andreas' Wunsch:
+#   mkdir -p ~/.config/systemd/user && cp ~/entityos-mgd/sync/mgd-willhaben.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now mgd-willhaben.service
+# `mgd up` bleibt kompatibel: wh_up prueft zuerst den Port und startet keine zweite Bruecke.
+# Hinweis: `mgd down` beendet die Bruecke ueber willhaben.pid; die Unit startet sie nach 2 s wieder (gewollt, sie ist harmlos: sendet nichts selbst).
+[Unit]
+Description=Machine God Willhaben page bridge (127.0.0.1:8880, only calls the existing Willhaben commands)
+After=default.target
+
+[Service]
+Type=simple
+Environment=MGD_GUI_PORT=8861 MGD_DESK_PORT=8867
+ExecStart=/usr/bin/python3 -I %h/entityos-mgd/sync/mgd_willhaben.py serve 8880
+Restart=always
+RestartSec=2
+Nice=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

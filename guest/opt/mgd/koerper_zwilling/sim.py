@@ -51,6 +51,7 @@ def pick_channels(rows):
     for r in rows:
         keys |= set(r["temps"])
     pkg = next((k for k in sorted(keys) if "package" in k.lower()), None) or next((k for k in sorted(keys) if "x86_pkg" in k.lower()), None)
+    pkg = pkg or next((k for k in sorted(keys) if k.lower().split("/")[-1] in ("tctl", "tdie")), None)   # AMD k10temp labels (public kernel driver names)
     slow = next((k for k in sorted(keys) if "composite" in k.lower()), None)
     if slow is None:
         slow = next((k for k in sorted(keys) if k.startswith("zone/") and "pkg" not in k.lower()), None)

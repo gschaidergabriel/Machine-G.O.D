@@ -41,9 +41,16 @@ for mark, f in parts:
     if f == "app.js" and os.path.exists(src("dreams.js")):
         js = rd("dreams.js") + "\n" + js
     if f == "app.js" and os.path.exists(src("omni.js")):
-        js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + (rd("devices.js") + "\n" if os.path.exists(src("devices.js")) else "") + (rd("brain.js") + "\n" if os.path.exists(src("brain.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
+        js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + (rd("geraete.js") + "\n" if os.path.exists(src("geraete.js")) else "") + (rd("devices.js") + "\n" if os.path.exists(src("devices.js")) else "") + (rd("brain.js") + "\n" if os.path.exists(src("brain.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
     if f == "app.js" and os.path.exists(src("attach.js")):
         js = rd("attach.js") + "\n" + js  # Chat-Anhaenge: Strg+V, Drag&Drop, Knopf
+    if f == "app.js" and os.path.exists(src("wartung.js")):
+        js = rd("wartung.js") + "\n" + js  # Wartung: Aufraeumen/Pflege (Host-Bruecke 8883)
+    if f == "app.js" and os.path.exists(src("avatar.js")) and os.path.exists(src("face.js")):
+        import json
+        js = rd("face.js") + "\n" + rd("avatar.js").replace("'/*@@FACECSS@@*/'", json.dumps(rd("face.css"))) + "\n" + js  # Avatar of the live speech mode (appears/vanishes with the button)
+    if f == "app.js" and os.path.exists(src("sprache.js")):
+        js = rd("sprache.js") + "\n" + js  # Live-Sprachmodus: Knopf neben dem Status
     if f == "app.js" and os.path.exists(src("shot.js")):
         js = rd("shot.js") + "\n" + js  # Strg+Z Screenshot (tippen/halten)
     if f == "intro.js" and js and os.path.exists(src("intro2.js")):

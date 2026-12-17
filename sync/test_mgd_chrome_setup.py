@@ -102,5 +102,13 @@ class T(unittest.TestCase):
         self.assertEqual(b, {"p1": False, "p2": False, "p3": True})
 
 
+    def test_launcher_uses_the_blue_eye_icon_from_the_repo(self):
+        root, home = C.HERE.parent, self.d / "home"
+        txt = Path(C.install_launcher(root=root, home=home)[0]).read_text()
+        icon = Path([l[5:] for l in txt.splitlines() if l.startswith("Icon=")][0])
+        self.assertEqual(icon.name, "mgd-chrome.png")                 # own icon, not the Machine God picture
+        self.assertEqual(icon.read_bytes(), (root / "image/icon/mgd-chrome-256.png").read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()

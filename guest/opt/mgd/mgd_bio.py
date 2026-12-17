@@ -20,20 +20,6 @@ def mode(name):
     return "on" if master == "on" else "shadow"
 
 
-def grf_tonic():
-    """tonic dopamine from the GRF valence state file, or None (switch not on, file absent or unreadable)."""
-    if os.environ.get("MGD_GRF_VALENCE", "").strip().lower() != "on":
-        return None
-    try:
-        import json
-        p = os.path.join(os.environ.get("MGD_GRF_STATE") or os.path.expanduser("~/.local/share/mgd-grf"), "grf_state.json")
-        with open(p) as f:
-            v = json.load(f)["payload"]["val"]["tonic"]
-        return min(1.0, max(0.0, float(v)))
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
 class Bio:
     def __init__(self):
         self.ign, self.hab, self.nm, self.sp = I.Ignition(), H.Habituation(), N.Neuromod(), HO.SleepPressure()
@@ -74,10 +60,6 @@ class Bio:
 
     def after_learn(self, predicted, outcome, n_activity):
         r = self.nm.observe(min(1.0, max(0.0, predicted)), min(1.0, max(0.0, outcome)))
-        t = grf_tonic()
-        if t is not None:  # GRF valence replaces the outcome-EMA tonic (docs/GRF_SELF_MODEL.md); only with MGD_GRF_VALENCE=on
-            self.nm.set_tonic(t)
-            r["da_tonic_grf"] = t
         self.sp.add_activity(n_activity)
         return r
 

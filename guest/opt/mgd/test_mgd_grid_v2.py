@@ -186,6 +186,55 @@ def test_v2x_state_without_pulse_fields_is_accepted():
     assert f.step({"G6": 1.0, "G10": 0.004})["winner"] == "G6"
 
 
+def _pulse_stream(seed, n, jit):
+    rng = random.Random(seed)
+    xs, ts, t = [], [], 0.0
+    on = {}
+    for k in range(n):
+        if k % 40 == 20:
+            on = {"G6": rng.randint(2, 8) + k}
+        t += 180.0 * (1 + rng.uniform(-jit, jit))
+        v = {"G10": 0.004 + rng.gauss(0, 0.001)}
+        if on.get("G6", -1) > k:
+            v["G6"] = 1.0
+        xs.append({c: min(1.0, max(0.0, y)) for c, y in v.items()})
+        ts.append(t)
+    return xs, ts
+
+
+def test_ret_time_s_option_python_parity_and_default_untouched():
+    """GRIDV2c: zeitbasiertes Rueckkehrfenster. (a) ohne t == v2xd (Schritte), (b) Standard-v2x/v2xd bitgenau unbeeinflusst von t, (c) Python-Modul == gridv2/engines.py v2xd_t."""
+    xs, ts = _pulse_stream(5, 600, 0.5)
+    a, b = G.GridV2X(variant="v2xd", backend="python"), G.GridV2X(variant="v2xd_t", backend="python")
+    c = G.GridV2X(variant="v2xd", backend="python")
+    for x, t in zip(xs, ts):
+        oa, ob, oc = a.step(x), b.step(x), c.step(x, t)
+        assert oa == ob and oa == oc  # b ohne t -> Schrittfenster; c: v2xd ignoriert t
+    jb = b.to_json()
+    assert "tpb" in jb and "tpb" not in a.to_json()
+    jb.pop("tpb")
+    assert a.to_json() == jb
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "gridv2"))
+    try:
+        import engines
+    except Exception:
+        return "engines.py parity skipped"
+    for jit in (0.0, 0.5):
+        xs, ts = _pulse_stream(9, 800, jit)
+        m, e = G.GridV2X(variant="v2xd_t", backend="python"), engines.make("v2xd_t")
+        diff = 0
+        for x, t in zip(xs, ts):
+            o = m.step(x, t)
+            w = e.step([x.get(cc, 0.0) for cc in CELLS], t)
+            assert (CELLS.index(o["winner"]) if o["winner"] else -1) == w
+            diff += w >= 0
+        assert diff > 0
+    st = m.to_json()
+    assert "tpb" in st
+    f = G.GridV2X.from_json(json.loads(json.dumps(st)), variant="v2xd_t")
+    assert f.s["tpb"] == m.s["tpb"]
+
+
 def main():
     res, rc = {}, 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):

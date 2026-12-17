@@ -31,6 +31,7 @@ def speakable(text):
     s = text or ""
     s = re.sub(r"https?://\S+|www\.\S+", "", s)
     s = re.sub(r"```.*?```", " ", s, flags=re.S)
+    s = re.sub(r"\*urp\*", " Ürp. ", s, flags=re.I)
     s = re.sub(r"[*_#`~>|]+", "", s)
     s = re.sub(r"^\s*(?:[-•]|\d+[.)])\s+", "", s, flags=re.M)
     s = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", s)

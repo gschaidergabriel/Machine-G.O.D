@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # CHECK roles_live: in the VM the free-API roles view lists head/vorstufe/okulus with a current model, a probe makes a real call, a respawn changes the head's model after a real proof call
+# 72h rules: with MGD_TEST_KEEP_VM=1 (run against the live VM, no mgd down/up) this check is skipped: respawns the live head role (changes the owner's running model). It then reports SKIP_LIVE and the run is PENDING_VM, not PASS.
+[ "${MGD_TEST_KEEP_VM:-}" = 1 ] && { echo "SKIP_LIVE: respawns the live head role (changes the owner's running model)"; exit 0; }
 . "$(dirname "$0")/lib.sh"; need_up
 R() { curl -sf -m 60 -H 'X-MGD: 1' "$@"; }
 R "$GUI/api/omni/roles" | python3 -c '

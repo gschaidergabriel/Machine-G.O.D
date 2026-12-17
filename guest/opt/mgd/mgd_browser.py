@@ -285,7 +285,7 @@ POPUP_SPEAK = os.path.join(MGD_HOME, "popup_speak")          # setting: speak th
 def _voice_up():
     import socket
     try:
-        with socket.create_connection(("127.0.0.1", 8872), timeout=1):
+        with socket.create_connection(("127.0.0.1", 8886), timeout=1):
             return True
     except OSError:
         return False
@@ -409,12 +409,19 @@ def handle_call(body):
         audit(tool="see_screen", host="", args=short)
         return 200, _handle_see_screen()
     pace_wait(tool, host)
-    r = ext_call(tool, args)
+    AGENT["busy"] += 1
+    try:
+        r = ext_call(tool, args)
+    finally:
+        AGENT["busy"] -= 1
+        AGENT["last"] = AGENT["now"]()
     audit(tool=tool, host=host, args=short, ok="error" not in r)
     if tool in ("navigate", "tabs_create_mcp") and host and "error" not in r:
         ids = {str(args.get("tabId", ""))} | set(re.findall(r"[Tt]ab\s?(?:[Ii][Dd])?\D{0,6}(\d{3,})", json.dumps(r)))
         for tid in ids - {""}:
             tabs[tid] = host
+            agent_touch(tool, {"tabId": tid})
+    agent_touch(tool, args)
     return 200, r
 
 
@@ -471,19 +478,60 @@ def _run_tesseract(png_bytes):
 
 
 GUI_PORT = int(os.environ.get("MGD_GUI_PORT", "8861"))
+DESK_PORT = int(os.environ.get("MGD_DESK_PORT", "8867"))   # the Desk page (mgd-desk.service) embeds the same Chrome view
 
 
 class H(BaseHTTPRequestHandler):
     def gui(self):
         """The GUI page (the only web origin allowed to see/drive the Chrome view)."""
-        return self.headers.get("Origin") in ("http://127.0.0.1:%d" % GUI_PORT, "http://localhost:%d" % GUI_PORT)
+        return self.headers.get("Origin") in tuple("http://%s:%d" % (h, port) for port in (GUI_PORT, DESK_PORT) for h in ("127.0.0.1", "localhost"))
 
     def cors(self):
         self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
         self.send_header("Vary", "Origin")
 
+    def ext_ok(self):
+        """the Machine God extension (chrome-extension://<its id>): a web page cannot forge this origin"""
+        o = self.headers.get("Origin", "")
+        eid = mgd_chrome.ext_id()
+        return o == "chrome-extension://" + eid
+
+    def agent_ok(self):
+        """/agent/*: custom header X-MGD (a web page cannot send it without a preflight that is refused) and no foreign origin"""
+        o = self.headers.get("Origin")
+        return self.headers.get("X-MGD") == "1" and (not o or self.gui() or self.ext_ok())
+
+    def agent(self, method, path):
+        if not self.agent_ok():
+            return self._send(403, {"error": "forbidden"})
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}") if method == "POST" else {}
+        except ValueError:
+            return self._send(400, {"error": "bad json"})
+        if method == "GET" and path == "/agent/state":
+            code, r = 200, agent_state()
+        elif method == "POST" and path == "/agent/stop":
+            code, r = 200, agent_stop()
+        elif method == "POST" and path == "/agent/resume":
+            code, r = 200, agent_resume()
+        elif method == "GET" and path in ("/agent/setup/state", "/agent/setup/browsers"):
+            code, r = setup_proxy("/setup/chrome/" + path.rsplit("/", 1)[1])
+        elif method == "POST" and path == "/agent/setup/import":
+            code, r = setup_proxy("/setup/chrome/import", {"nonce": body.get("nonce"), "selection": body.get("selection")})
+        else:
+            code, r = 404, {"error": "not found"}
+        b = json.dumps(r).encode()
+        self.send_response(code)
+        if self.headers.get("Origin"):
+            self.cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
     def do_OPTIONS(self):
-        if not self.gui():
+        if not (self.gui() or (urlparse(self.path).path.startswith("/agent/") and self.ext_ok())):
             return self._send(403, {"error": "forbidden"})
         self.send_response(204)
         self.cors()
@@ -525,6 +573,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path0 = urlparse(self.path).path
+        if path0.startswith("/agent/"):
+            return self.agent("GET", path0)
         if path0 in ("/view/tabs", "/view/stream") and self.gui():
             return self.view_get(path0, parse_qs(urlparse(self.path).query))
         if path0 == "/voice/state" and self.gui():
@@ -597,7 +647,7 @@ class H(BaseHTTPRequestHandler):
         elif path in ("/voice/block", "/voice/popup-speak"):
             code, r = voice_set(path.rsplit("/", 1)[1], bool((body or {}).get("on")))
         else:   # /voice/live
-            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (200, {"url": "http://127.0.0.1:8872"}) if _voice_up() else (501, {"error": "live voice backend not ready"})
+            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (200, {"url": "http://127.0.0.1:8886"}) if _voice_up() else (501, {"error": "live voice backend not ready"})
         b = json.dumps(r).encode()
         self.send_response(code)
         self.cors()
@@ -627,7 +677,15 @@ class H(BaseHTTPRequestHandler):
             return self._image_post(urlparse(self.path).path.strip("/").split("/")[-1])
         if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
             try:
-                r = mgd_chromeview.do_input(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}"))
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
+                if body.get("type") == "open":   # a link clicked in the Desk: open it in Machine God's Chrome (the tab the Browser view shows), never in the Desk's own Chrome
+                    url = str(body.get("url", ""))
+                    if not re.match(r"https?://", url):
+                        raise ValueError("only http/https links")
+                    t = mgd_chromeview.tabs()
+                    r = mgd_chromeview.do_input({"type": "nav", "url": url, "id": t[0]["id"]}) if t else {"tab": mgd_chrome.new_tab(url)}
+                else:
+                    r = mgd_chromeview.do_input(body)
             except Exception as e:
                 r = {"error": str(e)[:200]}
             b = json.dumps(r).encode()

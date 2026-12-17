@@ -238,6 +238,56 @@ def test_loop3_mechanism_semantics():
     assert B.run("thal3", {"mode": "ath", "target_rate": 0.001, "window": 60}, [0])["guards"]["relay_z_std"]["value"] >= 0.0
 
 
+LOOP3_BENCH_SHA = "7fb6080b02a2"          # sha256 prefix of the 13 old adapters (base + a fixed overlay, two seed blocks) recorded before LOOP4 (52 runs)
+
+
+def test_loop4_old_adapters_bit_identical():
+    import hashlib, mgd_loop_bench as B
+    ov = {"gwt": {"scale_target": 0.6}, "thalamus": {"cfg": {"relay_z": 2.5}}, "eea": {"mode": "replay_fit"}, "epq": {"allo_rate": 0.3, "allo_tau": 0.01}, "gwt3": {"meta_beta": 0.5}, "thal3": {"mode": "ath"},
+          "thal_multi": {"mode": "divnorm", "sigma": 0.1}, "thal_dt": {"mode": "dt_aware"}, "gwt_live": {"scale_target": 1.0}, "eea_replay": {"replay_n": 6}, "eea_pc": {"pc_rate": 0.5},
+          "epq_allo": {"allo_rate": 0.2, "allo_tau": 0.01, "allo_max": 0.5}, "thal_habit": {"hab_a": 0.35, "hab_tau": 1800}}
+    old = ["thalamus", "gwt", "eea", "epq", "gwt_live", "eea_replay", "eea_pc", "epq_allo", "thal_habit", "gwt3", "thal3", "thal_multi", "thal_dt"]
+    out = {}
+    for ad in old:
+        for tag, o in (("base", {}), ("ov", ov.get(ad, {}))):
+            for sd in ([0, 1, 2, 3, 4], [1000, 1001]):
+                out["%s|%s|%s" % (ad, tag, sd[0])] = json.dumps(B.run(ad, o, sd), sort_keys=True)
+    assert hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:12] == LOOP3_BENCH_SHA
+
+
+def test_loop4_register_bounds_and_baselines():
+    import mgd_loop as L, mgd_loop_bench as B
+    reg = json.load(open(L.SHIPPED))["hypothesen"]
+    l4 = [h for h in reg if h.get("herkunft") == "forschung-72h/loop4"]
+    assert [h["id"] for h in l4] == ["H36", "H37", "H38", "H39", "H40", "H41"] and len(reg) == len({h["id"] for h in reg}) == 38
+    for h in l4:
+        assert L.validate_overlay(h["adapter"], h["overlay"])[0] and h["status"] == "offen" and h["schwelle"]["main_rel"] == 0.03 and h["quelle_geprueft"] and h["quelle_url"].startswith("https://")
+    for ad, organ in (("eea_prio", "eea"), ("eea_cls", "eea"), ("assoc_bcm", "gwt"), ("gwt_ne", "gwt"), ("gwt_rpe", "gwt"), ("thal_dishab", "thalamus")):
+        assert ad in OL.ORGAN_ADAPTERS[organ]
+        for k, sp in L.SPEC[ad].items():
+            assert OL.BOUNDS[organ][k] == (sp[1], sp[2]), (ad, k)         # SPEC range == organ-layer bound
+    # the new gwt runner without overlay reproduces the old adapter exactly
+    assert B.run("gwt_ne", {}, range(5))["main"] == B.run("gwt", {}, range(5))["main"] and B.run("gwt_rpe", {}, range(5))["main"]["value"] == 0.967222
+
+
+def test_loop4_adapters_deterministic_and_semantics():
+    import mgd_loop_bench as B
+    ovs = {"eea_prio": {"prio_alpha": 0.6, "prio_mix": 0.2}, "eea_cls": {"cls_rate": 0.02, "cls_mix": 0.5}, "assoc_bcm": {"bcm_eta": 0.05, "bcm_rate": 0.05}, "gwt_ne": {"ne_gain": 1.5, "ne_explore": 0.1},
+           "gwt_rpe": {"rpe_lr": 0.3, "rpe_v": 0.1}, "thal_dishab": {"dishab_restore": 0.5}}
+    for ad, ov in ovs.items():
+        assert B.run(ad, ov, [0, 1]) == B.run(ad, ov, [0, 1]) and B.run(ad, {}, [0, 1]) == B.run(ad, {}, [0, 1]), ad
+        assert set(B.run(ad, ov, [0])["guards"])
+    # mix 1.0 / alpha tiny change nothing structurally; restore 0 == no overlay; ne_explore 0 never explores
+    assert B.run("thal_dishab", {"dishab_restore": 0.0}, [0, 1]) == B.run("thal_dishab", {}, [0, 1])
+    assert B.run("gwt_ne", {"ne_gain": 1.0}, [0])["guards"]["exploration_rate"]["value"] == 0.0
+    assert B.run("gwt_ne", {"ne_gain": 1.0, "ne_explore": 0.5}, [0])["guards"]["exploration_rate"]["value"] > 0.0
+    # CLS: with no slow store the readout is the fast store; a slow store with mix 0 reads the same
+    assert B.run("eea_cls", {"cls_rate": 0.02, "cls_mix": 0.0}, [0, 1])["main"] == B.run("eea_cls", {}, [0, 1])["main"]
+    assert OL.get("eea", "cls_rate", None) is None and OL.get("gwt", "bcm_eta", None) is None
+    with OL.override({"eea_prio": {"prio_alpha": 0.6}, "gwt_ne": {"ne_gain": 99.0}}):
+        assert OL.get("eea", "prio_alpha", None) == 0.6 and OL.get("gwt", "ne_gain", None) is None       # out of range is ignored, never clipped
+
+
 if __name__ == "__main__":
     res = {}
     for n, f in sorted(globals().items()):

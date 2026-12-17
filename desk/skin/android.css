@@ -1,30 +1,97 @@
-/* MGD Android Workstation page + device popups */
+/* MGD Android Workbench: responsive grid (wide / mid / narrow x phone portrait / landscape); the phone is scaled into its own cell by
+   android.js, so it never covers text. Chat is a docked panel, on narrow screens a drawer behind the floating bubble. */
 #ab{margin-left:6px}
-#p-android{overflow:auto;padding:12px}
-.and-wrap{display:flex;gap:14px;height:100%;min-height:0}
-.and-left{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;width:300px}
-.and-phone{position:relative;width:288px;aspect-ratio:9/20;background:#05060a;border:2px solid var(--mgd-border,#3a3f55);border-radius:22px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.5)}
-.and-phone img{width:100%;height:100%;object-fit:contain;display:block;cursor:crosshair;user-select:none;-webkit-user-drag:none}
-.and-phone .and-off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:#9aa0b8;font-size:16px}
-.and-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.and-row button,.and-card button,.and-pop button{cursor:pointer}
-.and-right{flex:1;display:flex;flex-direction:column;min-width:0;gap:8px}
-.and-card{border:1px solid var(--mgd-border,#3a3f55);border-radius:10px;padding:12px;background:rgba(20,22,34,.75)}
-.and-card h3{margin:0 0 6px;font-size:19px}
-.and-card p{margin:4px 0;font-size:16px;line-height:1.45}
-.and-big{font-size:17.5px;padding:10px 16px;font-weight:600}
-.and-chat{flex:1;min-height:200px;display:flex;flex-direction:column;border:1px solid var(--mgd-border,#3a3f55);border-radius:10px;background:rgba(10,12,20,.8)}
-.and-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+#p-android{box-sizing:border-box;padding:12px;display:none;flex-direction:column;gap:10px;height:100%;min-height:0;overflow:auto;position:relative}
+#p-android.on{display:flex}
+html.mgmod-android #p-android{height:100vh;padding:12px 16px}  /* android.js corrects this for the Desk zoom */
+body #p-android.pane.page>.and-top,body #p-android.pane.page>.and-grid{max-width:none;margin-left:0;margin-right:0}   /* the classic shell caps .page children at 960px */
+.and-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:0 0 auto}
+.and-title{font-size:19px;margin-right:4px}
+.and-grow{flex:1}
+.and-top select,.and-top button,.and-row select,.and-row button{font:inherit;font-size:15px;padding:6px 10px;border-radius:9px;border:1px solid var(--mgd-border,#3a3f55);background:#13141b;color:inherit;cursor:pointer}
+.and-setup-btn{background:linear-gradient(120deg,#7a4dff,#ff2e88)!important;border-color:transparent!important;color:#fff!important;font-weight:700!important;padding:8px 14px!important}
+.and-setup-btn:disabled{opacity:.6;cursor:progress}
+.and-go{border-color:#4f8cff!important}
+.and-pill{font-size:14px;padding:4px 10px;border-radius:999px;background:#1b1d29;color:#9aa0b8}
+.and-pill.ok{background:#12301f;color:#6be39a}.and-pill.bad{background:#3a1720;color:#ff8a9a}.and-pill.run{background:#1d2140;color:#9db8ff}
+
+.and-grid{flex:1 1 auto;min-height:0;display:grid;gap:12px}
+.and-cell{min-width:0;min-height:0}
+.and-cell.and-phonecell{min-width:auto;min-height:auto}   /* the grid may never squeeze the phone's track below the phone */
+.and-phonecell{grid-area:phone;display:flex;justify-content:center;align-items:flex-start}
+.and-chat{grid-area:chat}
+.and-side{grid-area:side;display:flex;flex-direction:column;gap:10px;overflow:auto}
+/* wide: phone | chat | side ; landscape phone spans the top, chat + side below */
+.and-wide .and-grid{grid-template-columns:auto minmax(320px,1fr) minmax(280px,360px);grid-template-rows:minmax(0,1fr);grid-template-areas:"phone chat side"}
+.and-wide.and-land .and-grid{grid-template-columns:minmax(320px,1fr) minmax(280px,380px);grid-template-rows:auto minmax(260px,1fr);grid-template-areas:"phone phone" "chat side"}
+/* mid: phone left of chat and side; landscape: phone on top */
+.and-mid .and-grid{grid-template-columns:auto minmax(300px,1fr);grid-template-rows:minmax(300px,1fr) minmax(0,auto);grid-template-areas:"phone chat" "phone side"}
+.and-mid .and-side{max-height:46vh}
+.and-mid.and-land .and-grid{grid-template-columns:minmax(300px,1fr) minmax(260px,340px);grid-template-rows:auto minmax(220px,1fr);grid-template-areas:"phone phone" "chat side"}
+.and-mid.and-land .and-side{max-height:none}
+/* narrow: one column, chat is a drawer */
+.and-narrow .and-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;grid-template-areas:"phone" "side"}
+.and-narrow .and-side{overflow:visible}
+.and-narrow .and-chat{position:fixed;left:8px;right:8px;bottom:8px;height:min(78vh,620px);z-index:50;display:none;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.and-narrow.chat-open .and-chat{display:flex}
+.and-narrow.chat-open .and-fab{display:none}
+
+.and-fit{position:relative;flex:0 0 auto;overflow:visible}
+.and-fit>*{position:absolute;left:0;top:0;transform-origin:0 0}
+.and-fit .ph-wrap{align-items:center}
+.and-fit .ph-stage{width:380px;max-width:none;height:660px}
+.and-fit .ph-stage.land{width:660px;height:370px}
+
+.and-chat{display:flex;flex-direction:column;border:1px solid var(--mgd-border,#3a3f55);border-radius:14px;background:rgba(10,12,20,.92);overflow:hidden}
+.and-chathead{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--mgd-border,#3a3f55);background:linear-gradient(120deg,rgba(122,77,255,.22),rgba(255,46,136,.12))}
+.and-bubble-ico{font-size:20px}.and-chatsub{opacity:.6;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.and-x{display:none;background:none;border:0;color:inherit;font-size:22px;cursor:pointer}
+.and-narrow .and-x{display:block}
+.and-log{flex:1;min-height:80px;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
 .and-msg{max-width:92%;padding:7px 10px;border-radius:12px;font-size:16px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
 .and-msg.f{align-self:flex-start;background:#1d2338}
 .and-msg.u{align-self:flex-end;background:#2b4a7a}
 .and-msg.e{align-self:flex-start;background:#4a2330}
-.and-in{display:flex;gap:6px;padding:8px;border-top:1px solid var(--mgd-border,#3a3f55)}
-.and-in input{flex:1;padding:8px;border-radius:8px;border:1px solid var(--mgd-border,#3a3f55);background:#0b0d16;color:inherit}
-.and-bar{height:6px;border-radius:3px;background:#1b2033;overflow:hidden}
-.and-bar i{display:block;height:100%;background:#4f8cff;width:0}
+.and-typing{padding:2px 12px;font-size:14px;opacity:.7;animation:and-pulse 1.2s infinite}
+@keyframes and-pulse{50%{opacity:.3}}
+.and-chips{display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px 0}
+.and-chip{font-size:14px;padding:4px 10px;border-radius:999px;border:1px solid #3a3c48;background:#151724;color:inherit;cursor:pointer}
+.and-chip:hover{border-color:#7a4dff}
+.and-in{display:flex;gap:6px;padding:8px;align-items:flex-end}
+.and-in textarea{flex:1;resize:none;padding:8px;border-radius:9px;border:1px solid var(--mgd-border,#3a3f55);background:#0b0d16;color:inherit;font:inherit;font-size:15px;line-height:1.35}
+.and-send{padding:9px 14px;border-radius:9px;border:0;background:linear-gradient(120deg,#7a4dff,#ff2e88);color:#fff;font-weight:700;cursor:pointer}
+.and-fab{position:fixed;right:18px;bottom:18px;width:58px;height:58px;border-radius:50%;border:0;font-size:26px;cursor:pointer;z-index:49;display:none;
+  background:linear-gradient(135deg,#7a4dff,#ff2e88);color:#fff;box-shadow:0 10px 30px rgba(122,77,255,.55)}
+.and-narrow .and-fab{display:block}
+
+.and-card{border:1px solid var(--mgd-border,#3a3f55);border-radius:12px;padding:10px 12px;background:rgba(20,22,34,.75)}
+.and-card h3{margin:0 0 6px;font-size:17px}
+.and-card p{margin:4px 0;font-size:15px;line-height:1.45}
+.and-cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.and-mini{font-size:13px;padding:4px 9px;border-radius:8px;border:1px solid #3a3c48;background:#151724;color:inherit;cursor:pointer}
+.and-dim{opacity:.7;font-size:14px}
+.and-steps{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:14.5px}
+.and-steps li{display:grid;grid-template-columns:20px 1fr;column-gap:6px;align-items:baseline}
+.and-steps li i{font-style:normal;text-align:center;font-weight:700}
+.and-steps li small{grid-column:2;opacity:.75;font-size:13px;word-break:break-word}
+.st-wait{opacity:.5}.st-check i,.st-fixing i{color:#9db8ff;display:inline-block;animation:and-spin 1s linear infinite}
+.st-ok i,.st-fixed i{color:#6be39a}.st-fixed span::after{content:" (repariert)";opacity:.6;font-size:12px}
+.st-warn i{color:#ffcc66}.st-fail i,.st-fail span{color:#ff8a9a}
+@keyframes and-spin{to{transform:rotate(360deg)}}
+.and-tplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:8px}
+.and-tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid #2f3242;background:#141623;color:inherit;cursor:pointer;font:inherit}
+.and-tpl b{font-size:14px;line-height:1.25}.and-tpl small{font-size:12px;opacity:.65}
+.and-tpl:hover{border-color:#7a4dff;background:#1b1d2e}
+.and-tpl.k-native{border-left:3px solid #6be39a}.and-tpl.k-web{border-left:3px solid #4f8cff}.and-tpl.k-game{border-left:3px solid #ff2e88}.and-tpl.k-cross{border-left:3px solid #ffcc66}
+.and-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.and-row select{flex:1;min-width:120px}
+.and-projout{margin-top:6px;word-break:break-word}
+.and-phone{position:relative;width:288px;aspect-ratio:9/20;background:#05060a;border:2px solid var(--mgd-border,#3a3f55);border-radius:22px;overflow:hidden}
+.and-phone img{width:100%;height:100%;object-fit:contain;display:block;cursor:crosshair;user-select:none}
+.and-phone .and-off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:#9aa0b8;font-size:16px}
+.and-row button,.and-card button,.and-pop button{cursor:pointer}
 #and-pops{position:fixed;right:14px;bottom:14px;z-index:2000;display:flex;flex-direction:column;gap:8px;max-width:360px}
 .and-pop{background:#161a2b;border:1px solid #4f8cff;border-radius:12px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.6);font-size:16px;line-height:1.45}
 .and-pop b{display:block;margin-bottom:4px;font-size:17.5px}
 .and-pop ol{margin:6px 0 6px 18px;padding:0}
-@media(max-width:900px){.and-wrap{flex-direction:column}.and-left{width:auto}}
+@media(prefers-reduced-motion:reduce){.st-check i,.st-fixing i,.and-typing{animation:none}}

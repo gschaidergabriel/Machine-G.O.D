@@ -296,6 +296,12 @@ body.dragging .ct,body.dragging .cmpw,body.dragging .drawer{transition:none}
 .dtabs button{min-height:36px;padding:0 14px;border-radius:99px;color:var(--muted);font-weight:650;font-size:19px;white-space:nowrap}
 .dtabs button.on{background:var(--sel);color:var(--ink)}
 .dtabs button:hover{background:var(--hover)}
+.vp{display:flex;flex-direction:column;gap:10px;height:100%}.vz{width:100%;height:200px;border-radius:16px;background:var(--glass-2);border:1px solid var(--glass-brd);flex:none}
+.vst{font-weight:650;font-size:15px;text-align:center}.vst[data-s=listening]{color:var(--ok)}.vst[data-s=off]{color:var(--danger)}
+.vrow{display:flex;gap:8px}.vbtn{padding:7px 12px;border-radius:12px;background:var(--glass-2);border:1px solid var(--glass-brd);color:var(--ink);font-size:14px}.vbtn.on{background:var(--sel)}
+.vact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vact:empty{display:none}
+.vlog{flex:1;min-height:80px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}.vl.you b{color:var(--accent-c)}.vl.mg b{color:var(--ok)}.vl.sys{color:var(--danger)}
+.vin{display:flex;gap:8px}.vin input{flex:1;padding:8px 12px;border-radius:12px;background:var(--glass-2);border:1px solid var(--glass-brd);color:var(--ink)}
 .pane{flex:1;overflow:auto;padding:6px 16px 16px 18px;display:none;min-height:0}
 .pane.on{display:block}
 .pane.fr{padding:0}
@@ -507,6 +513,7 @@ body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
   <div class="brand"><div class="brand-row"><h1 class="brand-t">MACHINE G.O.D.</h1><button type="button" class="nbadge" id="nbadge" hidden aria-haspopup="dialog"><span class="nb-main"><span class="nb-name" id="nbName"></span><span class="nb-id" id="nbId"></span></span><span class="nb-mean" id="nbMean" aria-hidden="true"></span></button></div><p class="brand-s" data-i18n="tagline">Deine KI-Werkbank auf diesem Rechner</p></div>
   <div class="hdr-r">
    <span class="status" id="status" role="status"><i class="sdot"></i><span id="stLab">Verbinde …</span></span>
+   <button class="ib mag fx" id="bVoice" aria-pressed="false" data-i18n-title="t_voice"></button>
    <button class="ib mag fx" id="bPal" data-i18n-title="t_palette"></button>
    <button class="ib mag fx" id="bTheme" data-i18n-title="t_theme"></button>
    <button class="ib mag fx" id="bRp" data-i18n-title="t_drawer" aria-controls="drawer"></button>
@@ -541,6 +548,7 @@ body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
    <div class="pane" id="p-loop" role="tabpanel"></div>
    <div class="pane fr" id="p-con" role="tabpanel"><div class="conhead"><span id="conLbl"></span><a id="aClassic" href="#" target="_blank" rel="noopener" data-i18n="classic_new">In neuem Tab öffnen</a></div></div>
    <div class="pane" id="p-enc" role="tabpanel"></div>
+   <div class="pane" id="p-voice" role="tabpanel"></div>
    <div class="pane" id="p-set" role="tabpanel"></div>
   </aside>
  </div>
@@ -1254,6 +1262,822 @@ if (typeof module !== "undefined") module.exports = { createStore };
   root.MGShot = api;
 })(typeof window !== 'undefined' ? window : this);
 
+/* Live speech mode for the Desk: a "Stimme" tab in the right drawer (no extra page, no popup).
+ * Top: the visualization (orb + ring of bars + waveform, driven by the real playback of the reply, coloured by state).
+ * Below: state line, microphone and language switch, transcript, action confirm buttons, text input.
+ * The header button next to the status pill opens the tab and turns the speech mode on (server microphone); pressing it again turns it off.
+ * Talks to the host live-voice server (:8886: /state /text /events /servermic /voice /confirm; localhost-only CORS). Voice, persona and state live there.
+ * Pure helpers (stateOf, bars, url) are node-testable; mount() builds the DOM. */
+(function (root) {
+  'use strict';
+  var PORT = 8886;
+  var COLORS = { off: '#ff4d5e', idle: '#9a8cff', listening: '#5cf0a0', thinking: '#ffc94d', speaking: '#ff7ac0' };
+  var LANGS = ['de', 'en', 'auto'];
+  function url(loc) { return 'http://' + ((loc && loc.hostname) || '127.0.0.1') + ':' + PORT; }
+  // state of the panel from facts
+  function stateOf(f) {
+    if (!f.online) return 'off';
+    if (f.playing) return 'speaking';
+    if (f.busy) return 'thinking';
+    return f.mic ? 'listening' : 'idle';
+  }
+  // n bar heights 0..1 for time t (s): real spectrum while speaking, calm breathing otherwise
+  function bars(n, t, state, freq) {
+    var out = [], i, v;
+    for (i = 0; i < n; i++) {
+      if (state === 'speaking' && freq && freq.length) v = (freq[Math.floor(i * freq.length * 0.6 / n)] || 0) / 255;
+      else if (state === 'thinking') v = 0.18 + 0.16 * Math.sin(t * 5 + i * 0.7);
+      else if (state === 'listening') v = 0.12 + 0.1 * Math.sin(t * 2.2 + i * 0.35) + 0.05 * Math.sin(t * 7 + i);
+      else if (state === 'off') v = 0.04;
+      else v = 0.07 + 0.04 * Math.sin(t * 1.1 + i * 0.5);
+      out.push(Math.max(0, Math.min(1, v)));
+    }
+    return out;
+  }
+
+  function mount(o) {
+    var win = o.win || root, doc = win.document, pane = o.pane, base = url(win.location);
+    var S = { online: false, mic: false, busy: false, playing: false, lang: 'de' }, ctx = null, an = null, freq = null, wave = null, src = null, poll = null, raf = 0, active = false;
+    function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    pane.textContent = '';
+    var wrap = el('div', 'vp'), cv = el('canvas', 'vz'), st = el('div', 'vst'), row = el('div', 'vrow'), mic = el('button', 'vbtn fx'), lg = el('button', 'vbtn fx'), log = el('div', 'vlog'), act = el('div', 'vact'), form = el('form', 'vin'), inp = el('input'), go = el('button', 'vbtn fx', '➤');
+    cv.height = 200; cv.width = 400; cv.setAttribute('aria-hidden', 'true');
+    inp.type = 'text'; inp.autocomplete = 'off'; inp.placeholder = o.msg('ph'); go.type = 'submit';
+    mic.type = lg.type = 'button'; row.appendChild(mic); row.appendChild(lg);
+    form.appendChild(inp); form.appendChild(go);
+    [cv, st, row, act, log, form].forEach(function (e) { wrap.appendChild(e); });
+    pane.appendChild(wrap);
+
+    var OWN = { 'Content-Type': 'application/json', 'X-Actor': 'owner_gui' };
+    function J(path, opt) { return win.fetch(base + path, opt).then(function (r) { return r.json(); }); }
+    function say(cls, who, text) {
+      var d = el('div', 'vl ' + cls); d.appendChild(el('b', null, who + ' ')); d.appendChild(doc.createTextNode(text));
+      log.appendChild(d); while (log.children.length > 60) log.removeChild(log.firstChild); log.scrollTop = log.scrollHeight;
+    }
+    function render() {
+      var s = stateOf(S); st.textContent = o.msg('s_' + s); st.setAttribute('data-s', s);
+      mic.textContent = S.mic ? o.msg('mic_on') : o.msg('mic_off'); mic.classList.toggle('on', S.mic);
+      lg.textContent = o.msg('lang') + ': ' + S.lang.toUpperCase();
+      if (o.onState) o.onState(active, s);
+    }
+    function ac() {
+      if (!ctx) { var A = win.AudioContext || win.webkitAudioContext; ctx = new A(); an = ctx.createAnalyser(); an.fftSize = 256; an.connect(ctx.destination); freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    function play(b64) {
+      if (!b64) return;
+      var bin = win.atob(b64), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      var c = ac();
+      c.decodeAudioData(u.buffer, function (buf) {
+        if (src) { try { src.onended = null; src.stop(); } catch (e) { /* already ended */ } }
+        src = c.createBufferSource(); src.buffer = buf; src.connect(an); S.playing = true; render();
+        src.onended = function () { S.playing = false; render(); };
+        src.start();
+      }, function () { S.playing = false; render(); });
+    }
+    function handle(d) {
+      if (d.heard) say('you', o.msg('you'), d.heard);
+      if (d.reply) say('mg', 'MG', d.reply);
+      if (d.action) askAction(d.action);
+      if (d.audio_b64) play(d.audio_b64);
+    }
+    function askAction(a) {
+      act.textContent = ''; var t = el('span', null, a.text), y = el('button', 'vbtn fx on', o.msg('run')), n = el('button', 'vbtn fx', o.msg('cancel'));
+      y.type = n.type = 'button';
+      function done(ok) {
+        act.textContent = '';
+        J('/confirm', { method: 'POST', headers: OWN, body: JSON.stringify({ id: a.id, approve: ok }) }).then(function (r) {
+          if (r && r.reply) say('mg', 'MG', r.reply); if (r && r.audio_b64) play(r.audio_b64);
+        }, function () { /* offline: the state line says so */ });
+      }
+      y.onclick = function () { done(true); }; n.onclick = function () { done(false); };
+      act.appendChild(t); act.appendChild(y); act.appendChild(n);
+    }
+    function sendText(text) {
+      text = (text || '').trim(); if (!text) return;
+      ac(); S.busy = true; render();
+      J('/text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) }).then(function (d) {
+        S.busy = false; if (d.error) { say('sys', '!', d.error); render(); return; }
+        handle(d); render();
+      }, function () { S.busy = false; S.online = false; say('sys', '!', o.msg('down')); render(); });
+    }
+    function events() {
+      J('/events').then(function (d) {
+        S.online = true; var m0 = S.mic; S.mic = !!d.servermic;
+        (d.events || []).forEach(handle);
+        if (m0 !== S.mic || (d.events || []).length) render();
+      }, function () { if (S.online) { S.online = false; render(); } });
+    }
+    function setMic(on) {
+      if (on) ac();
+      return J('/servermic', { method: 'POST', headers: OWN, body: JSON.stringify({ on: on }) }).then(function (d) {
+        S.online = true; S.mic = on && !d.error; if (d.error) say('sys', '!', d.error); render();
+      }, function () { S.online = false; S.mic = false; say('sys', '!', o.msg('down')); render(); });
+    }
+    function loadLang() { J('/voice').then(function (d) { if (d && d.lang) { S.lang = d.lang; render(); } }, function () { /* offline */ }); }
+    function draw(ts) {
+      raf = win.requestAnimationFrame(draw);
+      if (!pane.classList.contains('on')) return;
+      var t = ts / 1000, s = stateOf(S), col = COLORS[s], g = cv.getContext('2d'), W = cv.width, H = cv.height, cx = W / 2, cy = H / 2 - 8, n = 72, i;
+      if (an && s === 'speaking') { an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave); }
+      var b = bars(n, t, s, freq), lvl = 0; for (i = 0; i < n; i++) lvl += b[i]; lvl /= n;
+      g.clearRect(0, 0, W, H);
+      var r0 = 34 + lvl * 26, gr = g.createRadialGradient(cx, cy, 4, cx, cy, r0 * 1.9);
+      gr.addColorStop(0, col + 'ee'); gr.addColorStop(0.45, col + '55'); gr.addColorStop(1, col + '00');
+      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r0 * 1.9, 0, 6.2832); g.fill();
+      g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = 3;
+      for (i = 0; i < n; i++) {
+        var a = i / n * 6.2832 + t * 0.15, r1 = r0 + 10, r2 = r1 + 4 + b[i] * 52;
+        g.globalAlpha = 0.45 + b[i] * 0.55; g.beginPath(); g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); g.stroke();
+      }
+      g.globalAlpha = 0.9; g.lineWidth = 2; g.beginPath();
+      for (i = 0; i < 100; i++) {
+        var x = 20 + i * (W - 40) / 99, y = H - 16 + (s === 'speaking' && wave ? ((wave[Math.floor(i * wave.length / 100)] || 128) - 128) / 128 * 14 : Math.sin(t * 2 + i * 0.2) * (s === 'off' ? 0 : 1.5));
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.stroke(); g.globalAlpha = 1;
+    }
+    function start() {
+      if (active) return; active = true; ac(); events(); loadLang(); poll = win.setInterval(events, 700); if (!raf) raf = win.requestAnimationFrame(draw);
+      setMic(true); render();
+    }
+    function stop() {
+      if (!active) return; active = false; win.clearInterval(poll); poll = null;
+      if (src) { try { src.onended = null; src.stop(); } catch (e) { /* ok */ } src = null; S.playing = false; }
+      setMic(false); render();
+    }
+    mic.onclick = function () { if (!active) { start(); return; } setMic(!S.mic); };
+    lg.onclick = function () {
+      var next = LANGS[(LANGS.indexOf(S.lang) + 1) % LANGS.length];
+      J('/voice', { method: 'POST', headers: OWN, body: JSON.stringify({ lang: next }) }).then(function (d) { if (d && d.lang) { S.lang = d.lang; render(); } }, function () { /* offline */ });
+    };
+    form.onsubmit = function (e) { e.preventDefault(); var v = inp.value; inp.value = ''; sendText(v); };
+    render();
+    return { start: start, stop: stop, isActive: function () { return active; }, state: function () { return stateOf(S); } };
+  }
+
+  var api = { url: url, stateOf: stateOf, bars: bars, mount: mount, PORT: PORT, COLORS: COLORS, LANGS: LANGS };
+  if (typeof module !== 'undefined') module.exports = api;
+  root.MGSprache = api;
+})(typeof window !== 'undefined' ? window : this);
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.MGDFace = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const VISEMES = ['rest', 'closed', 'open', 'wide', 'round', 'teeth', 'tongue', 'smile'];
+
+  const SHAPES = {
+    rest: { open: 0.05, wide: 0, round: 0, teeth: false, tongue: false },
+    closed: { open: 0, wide: 0, round: 0, teeth: false, tongue: false },
+    open: { open: 0.8, wide: 0.3, round: 0.2, teeth: false, tongue: false },
+    wide: { open: 0.7, wide: 0.8, round: 0.1, teeth: false, tongue: false },
+    round: { open: 0.6, wide: 0.2, round: 0.8, teeth: false, tongue: false },
+    teeth: { open: 0.4, wide: 0.4, round: 0, teeth: true, tongue: false },
+    tongue: { open: 0.5, wide: 0.3, round: 0.2, teeth: false, tongue: true },
+    smile: { open: 0.3, wide: 0.7, round: 0.1, teeth: false, tongue: false }
+  };
+
+  function mouthShape(name) {
+    return SHAPES[name] || SHAPES.rest;
+  }
+
+  function eyeOffset(tx, ty, max) {
+    const x = Math.max(-max, Math.min(max, tx * max));
+    const y = Math.max(-max, Math.min(max, ty * max));
+    return { x, y };
+  }
+
+  function ease(cur, target, dt_ms, tau_ms = 120) {
+    if (dt_ms <= 0) return target;
+    const alpha = 1 - Math.exp(-dt_ms / tau_ms);
+    return cur + (target - cur) * alpha;
+  }
+
+  function nextBlinkMs(rng) {
+    const r = rng();
+    return 2000 + Math.floor(r * 5001);
+  }
+
+  const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : { matches: false, addEventListener: () => {}, removeEventListener: () => {} };
+
+  function createFace(host, opts) {
+    opts = opts || {};
+    const maxEyeOffset = opts.maxEyeOffset || 3;
+    const faceColor = opts.faceColor || '#1a1a1a';
+    const skinColor = opts.skinColor || '#6fb83a';     // Hulk green (owner's answer 2026-12-17)
+    const skinShade = opts.skinShade || '#3f7d1f';
+    const shirtColor = opts.shirtColor || '#2b2b2b';   // Machine God dark gray
+    const hairColor = opts.hairColor || '#ff3b0a';     // fire red
+    const hairFlame = opts.hairFlame || '#ff7a1a';
+    const eyeColor = opts.eyeColor || '#ff2a00';       // fire-red eyes (owner 2026-12-17)
+    const pupilColor = opts.pupilColor || '#5a0a00';
+    const accentColor = opts.accentColor || '#8b0000';
+    const accentColorBright = opts.accentColorBright || '#c1121f';
+
+    let reducedMotion = reducedMotionQuery.matches;
+    let speaking = false;
+    let currentViseme = 'rest';
+    let gazeX = 0, gazeY = 0;
+    let targetGazeX = 0, targetGazeY = 0;
+    let blinkTimer = null;
+    let animationFrame = null;
+    let lastTime = 0;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+
+    function createSVGElement(tag, attrs) {
+      const el = document.createElementNS(svgNS, tag);
+      Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+      return el;
+    }
+
+    function scheduleBlink() {
+      if (blinkTimer) clearTimeout(blinkTimer);
+      if (reducedMotion) return;
+      const delay = nextBlinkMs(Math.random);
+      blinkTimer = setTimeout(() => {
+        const lids = host.querySelectorAll('.mgd-lid');
+        lids.forEach(lid => lid.classList.add('blink'));
+        setTimeout(() => {
+          lids.forEach(lid => lid.classList.remove('blink'));
+          scheduleBlink();
+        }, 150);
+      }, delay);
+    }
+
+    function animate(time) {
+      if (!lastTime) lastTime = time;
+      const dt = time - lastTime;
+      lastTime = time;
+
+      if (!reducedMotion) {
+        gazeX = ease(gazeX, targetGazeX, dt);
+        gazeY = ease(gazeY, targetGazeY, dt);
+      } else {
+        gazeX = targetGazeX;
+        gazeY = targetGazeY;
+      }
+
+      const pupils = host.querySelectorAll('.mgd-pupil');
+      pupils.forEach(p => {
+        p.setAttribute('cx', gazeX);
+        p.setAttribute('cy', gazeY);
+      });
+
+      animationFrame = requestAnimationFrame(animate);
+    }
+
+    function buildFace() {
+      host.classList.add('mgd-face');
+      host.innerHTML = '';
+
+      const svg = createSVGElement('svg', {
+        width: '100%',
+        height: '100%',
+        viewBox: '-62 -74 124 154',
+        preserveAspectRatio: 'xMidYMid meet'
+      });
+
+      // Male, Hulk-like figure: broad chest and shoulders, thick neck, heavy brow, square jaw, fire-red hair, fire-red eyes.
+      const fig = createSVGElement('g', { class: 'mgd-figure' });
+      const add = (tag, a) => { fig.appendChild(createSVGElement(tag, a)); };
+      const ink = { stroke: '#0d0d0d', 'stroke-width': '1.5', 'stroke-linejoin': 'round' };
+      const mk = (d, fill, cls) => add('path', Object.assign({ d: d, fill: fill, class: cls || 'mgd-fig' }, ink));
+      mk('M -58 78 Q -60 40 -30 34 L 30 34 Q 60 40 58 78 Z', shirtColor, 'mgd-body');
+      mk('M -18 20 L 18 20 L 24 40 L -24 40 Z', skinShade, 'mgd-neck');
+      mk('M -34 -24 L 34 -24 L 38 12 Q 36 38 0 38 Q -36 38 -38 12 Z', skinColor, 'mgd-face-shape');
+      mk('M -36 -22 Q 0 -34 36 -22 L 36 -14 Q 0 -24 -36 -14 Z', skinShade, 'mgd-brow');
+      mk('M -34 -30 L -46 -18 L -39 -17 L -45 -2 L -37 -5 L -41 12 L -34 4 Z', hairColor, 'mgd-hair');
+      mk('M 34 -30 L 46 -18 L 39 -17 L 45 -2 L 37 -5 L 41 12 L 34 4 Z', hairColor, 'mgd-hair');
+      mk('M -30 -30 L -24 -22 L -16 -30 L -8 -22 L 0 -31 L 8 -22 L 16 -30 L 24 -22 L 30 -30 Z', hairFlame, 'mgd-hair');
+      mk('M -36 -22 L -38 -44 L -28 -36 L -26 -58 L -16 -42 L -8 -66 L 0 -46 L 8 -66 L 16 -42 L 26 -58 L 28 -36 L 38 -44 L 36 -22 Z', hairColor, 'mgd-hair');
+      mk('M -22 -24 L -20 -40 L -12 -32 L -6 -52 L 0 -34 L 6 -52 L 12 -32 L 20 -40 L 22 -24 Z', hairFlame, 'mgd-hair');
+      svg.appendChild(fig);
+
+      const leftEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(-16, -8)' });
+      const leftEyeWhite = createSVGElement('ellipse', {
+        cx: '0', cy: '0', rx: '7.5', ry: '4.2',
+        fill: eyeColor, stroke: '#0d0d0d', 'stroke-width': '1.5'
+      });
+      const leftPupil = createSVGElement('circle', {
+        cx: '0', cy: '0', r: '2.6',
+        fill: pupilColor, class: 'mgd-pupil'
+      });
+      const leftLid = createSVGElement('path', {
+        d: 'M -9 0 Q 0 -6 9 0',
+        fill: 'none', stroke: skinShade, 'stroke-width': '5',
+        'stroke-linecap': 'round', class: 'mgd-lid', 'transform': 'translate(0, -3.5)'
+      });
+      leftEyeGroup.append(leftEyeWhite, leftPupil, leftLid);
+
+      const rightEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(16, -8)' });
+      const rightEyeWhite = createSVGElement('ellipse', {
+        cx: '0', cy: '0', rx: '7.5', ry: '4.2',
+        fill: eyeColor, stroke: '#0d0d0d', 'stroke-width': '1.5'
+      });
+      const rightPupil = createSVGElement('circle', {
+        cx: '0', cy: '0', r: '2.6',
+        fill: pupilColor, class: 'mgd-pupil'
+      });
+      const rightLid = createSVGElement('path', {
+        d: 'M -9 0 Q 0 -6 9 0',
+        fill: 'none', stroke: skinShade, 'stroke-width': '5',
+        'stroke-linecap': 'round', class: 'mgd-lid', 'transform': 'translate(0, -3.5)'
+      });
+      rightEyeGroup.append(rightEyeWhite, rightPupil, rightLid);
+
+      const mouthGroup = createSVGElement('g', { class: 'mgd-mouth', transform: 'translate(0, 22)' });
+      const mouthPath = createSVGElement('path', {
+        d: 'M -17 0 Q 0 3 17 0',
+        fill: 'none', stroke: accentColor, 'stroke-width': '3',
+        'stroke-linecap': 'round', class: 'mgd-mouth-path'
+      });
+      const teethGroup = createSVGElement('g', { class: 'mgd-teeth', transform: 'translate(-15, -2)' });
+      for (let i = 0; i < 6; i++) {
+        const tooth = createSVGElement('rect', {
+          x: i * 5, y: '0', width: '4', height: '8',
+          fill: '#3a0000', rx: '1'
+        });
+        teethGroup.appendChild(tooth);
+      }
+      const tongue = createSVGElement('ellipse', {
+        cx: '0', cy: '6', rx: '10', ry: '6',
+        fill: accentColorBright, class: 'mgd-tongue', style: 'display:none'
+      });
+      mouthGroup.append(mouthPath, teethGroup, tongue);
+
+      svg.append(leftEyeGroup, rightEyeGroup, mouthGroup);
+      host.appendChild(svg);
+
+      setViseme('rest');   // hide teeth/tongue until the first real viseme
+      scheduleBlink();
+      animate(0);
+    }
+
+    function setViseme(name) {
+      currentViseme = VISEMES.includes(name) ? name : 'rest';
+      const shape = mouthShape(currentViseme);
+      const mouthPath = host.querySelector('.mgd-mouth-path');
+      const teethGroup = host.querySelector('.mgd-teeth');
+      const tongueEl = host.querySelector('.mgd-tongue');
+
+      if (!mouthPath) return;
+
+      const open = shape.open;
+      const wide = shape.wide;
+      const round = shape.round;
+
+      const w = 17 * (1 - wide * 0.15) * (1 - round * 0.35);
+      const h = open * 20;
+      const d = open < 0.1 ? `M ${-w} 0 Q 0 3 ${w} 0`
+        : `M ${-w} 0 Q 0 ${-h * 0.15} ${w} 0 Q 0 ${h * 1.4} ${-w} 0 Z`;
+      mouthPath.setAttribute('fill', open < 0.1 ? 'none' : '#2a0000');
+      mouthPath.setAttribute('d', d);
+
+      if (teethGroup) {
+        teethGroup.style.display = shape.teeth ? 'block' : 'none';
+      }
+      if (tongueEl) {
+        tongueEl.style.display = shape.tongue ? 'block' : 'none';
+      }
+    }
+
+    function lookAt(x, y) {
+      targetGazeX = Math.max(-1, Math.min(1, x)) * maxEyeOffset;
+      targetGazeY = Math.max(-1, Math.min(1, y)) * maxEyeOffset;
+    }
+
+    function setReducedMotion(bool) {
+      reducedMotion = bool;
+      if (!reducedMotion) {
+        scheduleBlink();
+      } else if (blinkTimer) {
+        clearTimeout(blinkTimer);
+        blinkTimer = null;
+        host.querySelectorAll('.mgd-lid').forEach(l => l.classList.remove('blink'));
+      }
+    }
+
+    function setExpression(name) {
+      const lids = host.querySelectorAll('.mgd-lid');
+      const eyeWhites = host.querySelectorAll('.mgd-eye ellipse:first-child');
+      switch (name) {
+        case 'tired':
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -1.2)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '4.2'));
+          break;
+        case 'alert':
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -5.5)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '5.6'));
+          break;
+        case 'calm':
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -2.4)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '4.2'));
+          break;
+        case 'neutral':
+        default:
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -3.5)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '4.2'));
+      }
+    }
+
+    function setSpeaking(bool) {
+      speaking = bool;
+    }
+
+    function destroy() {
+      if (blinkTimer) clearTimeout(blinkTimer);
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      host.innerHTML = '';
+      host.classList.remove('mgd-face');
+    }
+
+    if (typeof document !== 'undefined') {
+      buildFace();
+      setViseme('rest');
+      setExpression('neutral');
+    }
+
+    return {
+      setViseme,
+      lookAt,
+      setReducedMotion,
+      setExpression,
+      setSpeaking,
+      destroy
+    };
+  }
+
+  return {
+    VISEMES,
+    mouthShape,
+    eyeOffset,
+    ease,
+    nextBlinkMs,
+    createFace
+  };
+});
+(function(root) {
+  'use strict';
+
+  var api = {
+    glance: glance,
+    mount: mount
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+
+  root.MGAvatar = api;
+
+  function glance(rnd) {
+    rnd = rnd || Math.random;
+    return [(rnd() * 2 - 1) * 0.8, (rnd() * 2 - 1) * 0.35];
+  }
+
+  var styleInjected = false;
+  var face = null;
+  var lookInterval = null;
+  var outTimer = null;
+
+  function injectStyle() {
+    if (styleInjected) return;
+    var css = ".mgd-face {\n  width: 100%;\n  height: 100%;\n  display: block;\n  background: transparent;\n}\n\n.mgd-face-shape {\n  transition: fill 0.3s ease;\n}\n\n.mgd-eye {\n  transition: transform 0.2s ease;\n}\n\n.mgd-pupil {\n  transition: cx 0.1s linear, cy 0.1s linear;\n}\n\n.mgd-lid {\n  transition: transform 0.15s ease;\n}\n\n.mgd-lid.blink {\n  transform: translate(0, 0) !important;\n}\n\n.mgd-mouth {\n  transition: transform 0.1s ease;\n}\n\n.mgd-mouth-path {\n  transition: d 0.08s ease-out;\n  vector-effect: non-scaling-stroke;\n}\n\n.mgd-teeth {\n  transition: opacity 0.1s ease;\n}\n\n.mgd-teeth rect {\n  transition: fill 0.2s ease;\n}\n\n.mgd-tongue {\n  transition: opacity 0.1s ease, transform 0.1s ease;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .mgd-face-shape,\n  .mgd-eye,\n  .mgd-pupil,\n  .mgd-lid,\n  .mgd-mouth,\n  .mgd-mouth-path,\n  .mgd-teeth,\n  .mgd-teeth rect,\n  .mgd-tongue {\n    transition: none !important;\n    animation: none !important;\n  }\n\n  .mgd-lid.blink {\n    transition: none !important;\n  }\n}" +
+      '#mgdAv{position:fixed;right:26px;bottom:104px;width:230px;height:290px;z-index:60;pointer-events:none;display:none;border-radius:18px;}' +
+      '#mgdAv.show{display:block;}' +
+      '#mgdAv .avbox{width:100%;height:100%;border-radius:18px;border:2px solid #ff3b0a;box-shadow:0 0 24px #ff3b0a, inset 0 0 24px rgba(255,59,10,0.3);background:radial-gradient(ellipse at center,rgba(30,10,5,0.95) 0%,rgba(10,2,1,0.98) 100%);overflow:hidden;transform-origin:center;}' +
+      '#mgdAv .avgrid{position:absolute;top:0;left:0;width:100%;height:100%;background-image:linear-gradient(rgba(255,59,10,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,59,10,0.06) 1px,transparent 1px);background-size:12px 12px;pointer-events:none;}' +
+      '#mgdAv .avface{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:140px;height:140px;}' +
+      '#mgdAv .avscan{position:absolute;top:0;left:0;width:100%;height:4px;background:linear-gradient(90deg,transparent,#ff8c00,#ff3b00,#ff8c00,transparent);opacity:0;pointer-events:none;}' +
+      '#mgdAv .avtag{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-family:monospace;font-size:11px;color:#ff8c00;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;}' +
+      '#mgdAv .avtag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff0000;margin-right:6px;animation:blink 1s infinite;vertical-align:middle;}' +
+      '@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}' +
+      '@keyframes materialiseBox{0%{transform:scale(.55,.04);filter:brightness(3)}60%{transform:scale(1.02,1.02);filter:brightness(1.2)}100%{transform:scale(1);filter:brightness(1)}}' +
+      '@keyframes faceIn{0%{opacity:0;filter:blur(8px) hue-rotate(120deg);transform:translate(-50%,-50%) translateX(-4px)}20%{transform:translate(-50%,-50%) translateX(4px)}40%{transform:translate(-50%,-50%) translateX(-2px)}60%{transform:translate(-50%,-50%) translateX(2px)}100%{opacity:1;filter:blur(0) hue-rotate(0);transform:translate(-50%,-50%)}}' +
+      '@keyframes scanSweep{0%{top:0;opacity:1}100%{top:100%;opacity:0}}' +
+      '@keyframes powerDownBox{0%{transform:scale(1);filter:brightness(1)}30%{transform:scale(1.02,.06);filter:brightness(4)}100%{transform:scale(.55,0);filter:brightness(1);opacity:0}}' +
+      '@keyframes faceOut{0%{opacity:1;filter:blur(0)}40%{opacity:.6;filter:blur(4px) hue-rotate(60deg)}100%{opacity:0;filter:blur(12px) hue-rotate(180deg)}}' +
+      '#mgdAv.show .avbox{animation:materialiseBox .9s cubic-bezier(.22,1,.36,1) forwards;}' +
+      '#mgdAv.show .avface{animation:faceIn .7s cubic-bezier(.22,1,.36,1) .1s both;}' +
+      '#mgdAv.show .avscan{animation:scanSweep .9s ease-out .1s forwards;}' +
+      '#mgdAv.out .avbox{animation:powerDownBox .6s cubic-bezier(.55,0,.68,.19) forwards;}' +
+      '#mgdAv.out .avface{animation:faceOut .5s ease-in forwards;}' +
+      '#mgdAv.out .avscan{display:none;}' +
+      '@media (prefers-reduced-motion:reduce){#mgdAv .avbox,#mgdAv .avface,#mgdAv .avscan{animation:none!important;transition:opacity .3s!important}#mgdAv .avscan,#mgdAv .avtag::before{display:none!important}#mgdAv.show .avbox,#mgdAv.show .avface{opacity:1}#mgdAv.out .avbox,#mgdAv.out .avface{opacity:0}}' +
+      '@media (max-width:900px){#mgdAv{right:12px;bottom:130px;width:150px;height:190px}#mgdAv .avface{width:90px;height:90px}}';
+
+    var style = document.createElement('style');
+    style.textContent = css;
+    document.head.appendChild(style);
+    styleInjected = true;
+  }
+
+  function ensureAvatar() {
+    var el = document.getElementById('mgdAv');
+    if (el) return el;
+    injectStyle();
+    el = document.createElement('div');
+    el.id = 'mgdAv';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML =
+      '<div class="avbox">' +
+        '<div class="avgrid"></div>' +
+        '<div class="avface"></div>' +
+        '<div class="avscan"></div>' +
+        '<div class="avtag">LIVE</div>' +
+      '</div>';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function show() {
+    var el = ensureAvatar();
+    if (outTimer) {
+      clearTimeout(outTimer);
+      outTimer = null;
+    }
+    el.classList.remove('out');
+    el.offsetWidth;
+    el.classList.add('show');
+    if (!face && root.MGDFace && root.MGDFace.createFace) {
+      var faceEl = el.querySelector('.avface');
+      if (faceEl) {
+        face = root.MGDFace.createFace(faceEl, {});
+      }
+    }
+    if (lookInterval) clearInterval(lookInterval);
+    lookInterval = setInterval(function() {
+      if (face && face.lookAt) {
+        var g = glance();
+        face.lookAt(g[0], g[1]);
+      }
+    }, 1800);
+  }
+
+  function hide() {
+    var el = document.getElementById('mgdAv');
+    if (!el || !el.classList.contains('show')) return;
+    if (lookInterval) {
+      clearInterval(lookInterval);
+      lookInterval = null;
+    }
+    el.classList.remove('show');
+    el.offsetWidth;
+    el.classList.add('out');
+    outTimer = setTimeout(function() {
+      el.classList.remove('out');
+      if (face && face.destroy) {
+        face.destroy();
+      }
+      face = null;
+      outTimer = null;
+    }, 650);
+  }
+
+  function sync(btn) {
+    var pressed = btn.getAttribute('aria-pressed') === 'true';
+    if (pressed) show();
+    else hide();
+  }
+
+  function mount(o) {
+    var btn = o && o.btn;
+    var doc = (o && o.doc) || document;
+    if (!btn) return;
+    sync(btn);
+    if (root.MutationObserver) {
+      var observer = new root.MutationObserver(function(mutations) {
+        mutations.forEach(function(m) {
+          if (m.type === 'attributes' && m.attributeName === 'aria-pressed') {
+            sync(btn);
+          }
+        });
+      });
+      observer.observe(btn, { attributes: true, attributeFilter: ['aria-pressed'] });
+    }
+  }
+})(typeof window !== 'undefined' ? window : this);
+/* Maintenance page (Wartung) native in the Desk: measured state of the computer and SAFE clean-up, every action as a
+   preview first (what exactly, how many bytes) and only after a second click. Real data (backups, worktrees, VM disks,
+   databases, models) is only listed: Gabriel decides; backups/snapshots can at most be MOVED to the trash after he
+   ticks them. Vanilla ES5, textContent only. window.MGWartung = { mount, fmtB, STR }. Talks to the host bridge
+   sync/mgd_wartung.py (port 8883). */
+(function (root) {
+  'use strict';
+  var STR = {
+    de: {
+      title: 'Wartung', sub: 'Aufräumen und Pflege, sicher: erst Vorschau, dann ein Klick. Gelöscht werden nur Caches, die sich selbst neu bauen. Echte Daten entscheidet Gabriel.',
+      down: 'Wartungs-Brücke 8883 nicht erreichbar (mgd up oder systemctl --user start mgd-wartung).', reload: 'Aktualisieren', measure: 'Neu messen', health: 'Gesundheits-Check',
+      disk: 'Platte', ram: 'RAM frei', swap: 'Swap frei', load: 'Last', temp: 'Temperatur', free: 'frei', of: 'von',
+      caches: 'Caches (neu erzeugbar)', journal: 'Systemprotokoll (Journal, Benutzer)', apt: 'apt-Paketcache', units: 'Fehlgeschlagene Dienste (Benutzer)', procs: 'Größte Prozesse (RAM)',
+      dirs: 'Größte Ordner in ~', cdirs: 'Größte Ordner in ~/.cache', real: 'Echte Daten: Gabriel entscheidet', backups: 'Backups', snaps: 'Alte VM-Schnappschüsse', live: 'Laufende VM-Platten (nie angefasst)',
+      wts: 'Git-Worktrees (nur Liste)', cont: 'Container', log: 'Protokoll', none: 'nichts', measuring: 'wird gemessen …', busy: 'läuft gerade: ',
+      preview: 'Vorschau', run: 'Jetzt ausführen', cancel: 'Abbrechen', restart: 'Neu starten', end: 'Beenden (TERM)', prot: 'geschützt',
+      p_clean: '{n} Dateien, {b} werden aus {p} gelöscht (Cache, baut sich neu).', p_skip: '{n} geschützte Dateien bleiben.',
+      p_journal: 'Journal jetzt {b}. Befehl: {c}', p_unit: 'Befehl: {c}', p_kill: 'Prozess {pid} ({c}) mit {b} RAM wird mit TERM beendet.',
+      p_trash: '{n} Einträge ({b}) kommen in den Papierkorb, nichts wird gelöscht. Platz wird erst frei, wenn der Papierkorb geleert wird.',
+      refused: 'abgelehnt', freed: 'Frei geworden (gemessen auf der Platte): {b}', before: 'vorher {a}, nachher {b}', moved: '{n} in den Papierkorb verschoben',
+      trash_sel: 'Ausgewählte in den Papierkorb …', only_cmd: 'nur als Befehl für Gabriel:', copy: 'Kopieren', days: 'älter als', ok: 'ok', warn: 'prüfen',
+      dry: 'Probelauf (nichts geändert)', at: 'gemessen', keep: 'Gabriel entscheidet', unit_active: 'Status danach: '
+    },
+    en: {
+      title: 'Maintenance', sub: 'Clean up and look after the computer, safely: preview first, then one click. Only caches that rebuild themselves are deleted. Real data is Gabriel\'s call.',
+      down: 'Maintenance bridge 8883 not reachable (mgd up or systemctl --user start mgd-wartung).', reload: 'Refresh', measure: 'Measure again', health: 'Health check',
+      disk: 'Disk', ram: 'RAM free', swap: 'Swap free', load: 'Load', temp: 'Temperature', free: 'free', of: 'of',
+      caches: 'Caches (regenerable)', journal: 'System log (journal, user)', apt: 'apt package cache', units: 'Failed services (user)', procs: 'Biggest processes (RAM)',
+      dirs: 'Biggest folders in ~', cdirs: 'Biggest folders in ~/.cache', real: 'Real data: Gabriel decides', backups: 'Backups', snaps: 'Old VM snapshots', live: 'Running VM disks (never touched)',
+      wts: 'Git worktrees (list only)', cont: 'Containers', log: 'Log', none: 'nothing', measuring: 'measuring …', busy: 'running now: ',
+      preview: 'Preview', run: 'Run now', cancel: 'Cancel', restart: 'Restart', end: 'End (TERM)', prot: 'protected',
+      p_clean: '{n} files, {b} will be deleted from {p} (cache, rebuilds itself).', p_skip: '{n} protected files stay.',
+      p_journal: 'Journal is {b} now. Command: {c}', p_unit: 'Command: {c}', p_kill: 'Process {pid} ({c}) using {b} RAM gets TERM.',
+      p_trash: '{n} items ({b}) go to the trash, nothing is deleted. Space only comes back when the trash is emptied.',
+      refused: 'refused', freed: 'Freed (measured on disk): {b}', before: 'before {a}, after {b}', moved: '{n} moved to the trash',
+      trash_sel: 'Move selected to the trash …', only_cmd: 'command for Gabriel only:', copy: 'Copy', days: 'older than', ok: 'ok', warn: 'check',
+      dry: 'dry run (nothing changed)', at: 'measured', keep: 'Gabriel decides', unit_active: 'state after: '
+    }
+  };
+  var CSS = '.wt{position:absolute;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 20% -10%,#1d2b25,#15131f 60%);color:#e9e7f3;font:16.5px/1.5 system-ui,sans-serif}' +
+    '.wt-in{max-width:1040px;margin:0 auto;padding:26px 22px 60px}.wt h2{margin:0 0 4px;font-size:28px;background:linear-gradient(120deg,#5cf0a0,#3ddcff);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+    '.wt-sub{opacity:.78;margin:0 0 12px}.wt-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}' +
+    '.wt-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.wt-tile{border:1px solid #2f2a45;border-radius:14px;padding:10px 14px;background:rgba(24,20,38,.8)}' +
+    '.wt-tile b{display:block;font-size:22px}.wt-tile small{opacity:.7}.wt-tile.bad{border-color:#b04a5a}.wt-meter{height:6px;border-radius:3px;background:#2a2540;margin-top:6px;overflow:hidden}.wt-meter i{display:block;height:100%;background:linear-gradient(90deg,#5cf0a0,#ffc94d,#ff4d5e)}' +
+    '.wt-sec{margin-top:22px}.wt-sec h3{margin:0 0 6px;font:700 14px system-ui;letter-spacing:.08em;text-transform:uppercase;opacity:.75}' +
+    '.wt-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid #2a2540;border-radius:12px;padding:8px 12px;margin:6px 0;background:rgba(20,17,32,.75)}' +
+    '.wt-row .n{flex:1 1 260px;min-width:0}.wt-row .n small{display:block;opacity:.6;font:13px ui-monospace,monospace;word-break:break-all}.wt-row .s{font-variant-numeric:tabular-nums;min-width:86px;text-align:right}' +
+    '.wt-pv{flex-basis:100%;border-left:3px solid #ffc94d;padding:6px 10px;background:#1b1726;border-radius:8px;display:flex;flex-direction:column;gap:6px}.wt-pv .acts{display:flex;gap:8px;flex-wrap:wrap}' +
+    '.wt-res{flex-basis:100%;border-left:3px solid #5cf0a0;padding:6px 10px;background:#14201b;border-radius:8px}.wt-err{color:#ff7a8a}.wt-dim{opacity:.6}' +
+    '.wt button.b{padding:6px 14px;border-radius:999px;border:1px solid #3a3358;background:#1d1830;color:#f1effa;font:600 14.5px system-ui;cursor:pointer}.wt button.b:hover{border-color:#5cf0a0}' +
+    '.wt button.pri{background:linear-gradient(120deg,#1fa070,#1f8fd0);border-color:transparent}.wt button.dng{background:linear-gradient(120deg,#c0405a,#d07a1f);border-color:transparent}.wt button:disabled{opacity:.5;cursor:wait}' +
+    '.wt code{font:13.5px ui-monospace,monospace;background:#0f0c1a;padding:2px 6px;border-radius:6px}.wt select{padding:4px 8px;border-radius:8px;border:1px solid #3a3358;background:#0f0c1a;color:#f1effa}' +
+    '.wt-hbar{height:8px;border-radius:4px;background:linear-gradient(90deg,#3ddcff,#b79cff);min-width:2px}.wt-ok{color:#5cf0a0}.wt-no{color:#ffc94d}' +
+    '@media(prefers-reduced-motion:reduce){.wt *{transition:none!important;animation:none!important}}';
+
+  /* pure: bytes as text (1024 steps), null -> '…' */
+  function fmtB(b) {
+    if (b == null || isNaN(b)) return '…';
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0, v = Math.abs(b);
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (b < 0 ? '-' : '') + (i === 0 ? String(v) : v.toFixed(v < 10 ? 1 : 0)) + ' ' + u[i];
+  }
+  function fmt(s, o) { return s.replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : String(o[k]); }); }
+
+  function mount(node, o) {
+    o = o || {}; var S = STR[o.lang === 'en' ? 'en' : 'de'], doc = node.ownerDocument || root.document;
+    var base = o.api !== undefined ? o.api : (root.location ? root.location.protocol + '//' + root.location.hostname + ':8883' : '');
+    if (!doc.getElementById('wt-css')) { var sty = doc.createElement('style'); sty.id = 'wt-css'; sty.textContent = CSS; doc.head.appendChild(sty); }
+    function E(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function B(txt, cls, fn) { var b = E('button', 'b' + (cls ? ' ' + cls : ''), txt); b.type = 'button'; b.onclick = fn; return b; }
+    function api(path, body) {
+      var init = body ? { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'X-MGD': '1' } };
+      return root.fetch(base + '/wartung/' + path, init).then(function (r) { return r.json(); });
+    }
+    node.textContent = '';
+    var wrap = E('div', 'wt'), inn = E('div', 'wt-in'); wrap.appendChild(inn); node.appendChild(wrap);
+    inn.appendChild(E('h2', null, S.title)); inn.appendChild(E('p', 'wt-sub', S.sub));
+    var bar = E('div', 'wt-bar'), out = E('div'), hl = E('div'), stamp = E('span', 'wt-dim');
+    bar.appendChild(B(S.reload, null, function () { load(); }));
+    bar.appendChild(B(S.measure, null, function () { api('measure', {}).then(function () { load(); setTimeout(load, 8000); }); }));
+    bar.appendChild(B(S.health, 'pri', health)); bar.appendChild(stamp);
+    inn.appendChild(bar); inn.appendChild(hl); inn.appendChild(out);
+
+    function sec(title) { var s = E('div', 'wt-sec'); s.appendChild(E('h3', null, title)); out.appendChild(s); return s; }
+    function row(parent, name, sub, size) {
+      var r = E('div', 'wt-row'), n = E('div', 'n', name); if (sub) n.appendChild(E('small', null, sub));
+      r.appendChild(n); if (size !== undefined) r.appendChild(E('span', 's', size)); parent.appendChild(r); return r;
+    }
+    function cmdLine(parent, label, cmd) {
+      var p = E('div', 'wt-dim'); p.appendChild(doc.createTextNode(label + ' ')); p.appendChild(E('code', null, cmd));
+      var cb = B(S.copy, null, function () { try { root.navigator.clipboard.writeText(cmd); cb.textContent = '✓'; } catch (e) { /* no clipboard */ } }); p.appendChild(doc.createTextNode(' ')); p.appendChild(cb);
+      parent.appendChild(p);
+    }
+    /* preview box under a row: describe(r) -> text; on "Run now" the nonce goes to /run with dry_run:false */
+    function flow(r, kind, body, describe, danger) {
+      var old = r.querySelector('.wt-pv,.wt-res'); if (old) old.remove();
+      var pv = E('div', 'wt-pv', S.dry + ' …'); r.appendChild(pv);
+      api('preview', Object.assign({ kind: kind }, body)).then(function (p) {
+        pv.textContent = '';
+        if (p.error) { pv.appendChild(E('div', 'wt-err', p.error)); pv.appendChild(B(S.cancel, null, function () { pv.remove(); })); return; }
+        pv.appendChild(E('div', null, S.dry + ': ' + describe(p)));
+        var acts = E('div', 'acts'), go = B(S.run, danger ? 'dng' : 'pri', function () {
+          go.disabled = true;
+          api('run', { nonce: p.nonce, dry_run: false }).then(function (res) { pv.remove(); result(r, res); }, function (e) { pv.textContent = e.message; });
+        });
+        acts.appendChild(go); acts.appendChild(B(S.cancel, null, function () { pv.remove(); })); pv.appendChild(acts);
+      }, function (e) { pv.textContent = S.down + ' ' + e.message; });
+    }
+    function result(r, res) {
+      var box = E('div', 'wt-res'); r.appendChild(box);
+      if (res.error) { box.className = 'wt-res wt-err'; box.textContent = res.error; return; }
+      box.appendChild(E('div', null, fmt(S.freed, { b: fmtB(res.freed_bytes) })));
+      if (res.bytes_before != null) box.appendChild(E('div', 'wt-dim', fmt(S.before, { a: fmtB(res.bytes_before), b: fmtB(res.bytes_after) })));
+      if (res.moved) box.appendChild(E('div', null, fmt(S.moved, { n: res.moved.length })));
+      (res.refused || []).forEach(function (x) { box.appendChild(E('div', 'wt-err', S.refused + ': ' + x.path + ' (' + x.why + ')')); });
+      if (res.active) box.appendChild(E('div', null, S.unit_active + res.active));
+      if (res.text) box.appendChild(E('div', 'wt-dim', res.text));
+      setTimeout(load, 1500);
+    }
+    function tile(parent, label, big, small, pct, bad) {
+      var t = E('div', 'wt-tile' + (bad ? ' bad' : '')); t.appendChild(E('small', null, label)); t.appendChild(E('b', null, big)); if (small) t.appendChild(E('small', null, small));
+      if (pct != null) { var m = E('div', 'wt-meter'), i = E('i'); i.style.width = Math.max(0, Math.min(100, pct)) + '%'; m.appendChild(i); t.appendChild(m); }
+      parent.appendChild(t);
+    }
+    function hbars(parent, list) {
+      if (!list) { parent.appendChild(E('div', 'wt-dim', S.measuring)); return; }
+      var max = list.length ? list[0][1] : 1;
+      list.forEach(function (x) { var r = row(parent, x[0], null, fmtB(x[1])), h = E('div', 'wt-hbar'); h.style.width = Math.round(160 * x[1] / max) + 'px'; r.insertBefore(h, r.lastChild); });
+    }
+
+    function render(d) {
+      out.textContent = '';
+      if (!d || d.error) { out.appendChild(E('div', 'wt-err', S.down)); return; }
+      stamp.textContent = d.measured_at ? S.at + ' ' + new Date(d.measured_at * 1000).toLocaleTimeString() + (d.measuring ? ' · ' + S.measuring : '') : S.measuring;
+      var ti = E('div', 'wt-tiles'); out.appendChild(ti); var m = d.mem, k = d.disk;
+      tile(ti, S.disk, k.pct + ' %', fmtB(k.free) + ' ' + S.free + ' ' + S.of + ' ' + fmtB(k.total), k.pct, k.pct >= 90);
+      tile(ti, S.ram, fmtB(m.ram_avail), S.of + ' ' + fmtB(m.ram_total), 100 - 100 * m.ram_avail / m.ram_total, m.ram_avail / m.ram_total < 0.15);
+      tile(ti, S.swap, fmtB(m.swap_free), S.of + ' ' + fmtB(m.swap_total), m.swap_total ? 100 - 100 * m.swap_free / m.swap_total : 0, m.swap_total && m.swap_free / m.swap_total < 0.2);
+      tile(ti, S.load, m.load.map(function (x) { return x.toFixed(1); }).join(' / '), m.cpus + ' CPUs', 100 * m.load[0] / m.cpus, m.load[1] >= m.cpus);
+      var tmax = (d.temps || []).reduce(function (a, x) { return Math.max(a, x.c); }, 0);
+      tile(ti, S.temp, tmax ? Math.round(tmax) + ' °C' : '–', 'max', tmax, tmax >= 90);
+
+      var sc = sec(S.caches);
+      d.caches.filter(function (c) { return c.exists; }).forEach(function (c) {
+        var r = row(sc, c.label, c.path, fmtB(c.bytes));
+        if (c.busy && c.busy.length) { r.appendChild(E('span', 'wt-dim', S.busy + c.busy.join(', '))); return; }
+        r.appendChild(B(S.preview, null, function () { flow(r, 'clean', { id: c.id }, function (p) { return fmt(S.p_clean, { n: p.files, b: fmtB(p.bytes), p: p.path }) + (p.skipped_protected ? ' ' + fmt(S.p_skip, { n: p.skipped_protected }) : ''); }, c.id === 'trash'); }));
+      });
+
+      var sj = sec(S.journal), jr = row(sj, S.journal, d.journal.text, fmtB(d.journal.bytes)), sel = E('select');
+      [7, 14, 30, 90].forEach(function (n) { var op = E('option', null, S.days + ' ' + n + ' d'); op.value = n; if (n === 14) op.selected = true; sel.appendChild(op); });
+      jr.appendChild(sel); jr.appendChild(B(S.preview, null, function () { flow(jr, 'journal', { days: +sel.value }, function (p) { return fmt(S.p_journal, { b: fmtB(p.bytes_now), c: p.cmd }) + ' ' + p.note; }); }));
+      var ar = row(sj, S.apt, null, fmtB(d.apt.bytes)); cmdLine(ar, S.only_cmd, d.apt.cmd);
+
+      var su = sec(S.units);
+      if (!d.units.length) su.appendChild(E('div', 'wt-dim', S.none));
+      d.units.forEach(function (u) { var r = row(su, u, 'journalctl --user -u ' + u); r.appendChild(B(S.restart, null, function () { flow(r, 'unit', { unit: u }, function (p) { return fmt(S.p_unit, { c: p.cmd }); }); })); });
+
+      var sp = sec(S.procs);
+      d.procs.forEach(function (p) {
+        var r = row(sp, p.comm + ' · ' + p.pid, p.cmd + (p.unit ? '  [' + p.unit + ']' : ''), fmtB(p.rss));
+        if (p.protected) r.appendChild(E('span', 'wt-dim', S.prot));
+        else r.appendChild(B(S.end, null, function () { flow(r, 'kill', { pid: p.pid }, function (x) { return fmt(S.p_kill, { pid: x.pid, c: x.comm, b: fmtB(x.rss) }); }, true); }));
+      });
+
+      hbars(sec(S.dirs), d.home_dirs); hbars(sec(S.cdirs), d.cache_dirs);
+
+      var sr = sec(S.real), picked = {};
+      function realList(title, list, canPick) {
+        sr.appendChild(E('div', 'wt-dim', title));
+        if (!list.length) sr.appendChild(E('div', 'wt-dim', S.none));
+        list.slice().sort(function (a, b) { return (b.bytes || 0) - (a.bytes || 0); }).forEach(function (e) {
+          var r = row(sr, e.name || e.path, e.path + (e.mtime ? '  ·  ' + new Date(e.mtime * 1000).toLocaleDateString() : '') + (e.branch ? '  ·  ' + e.branch : ''), fmtB(e.bytes));
+          if (canPick && e.trash_ok) { var cb = E('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', e.path); cb.onchange = function () { if (cb.checked) picked[e.path] = 1; else delete picked[e.path]; }; r.insertBefore(cb, r.firstChild); }
+          else r.appendChild(E('span', 'wt-dim', e.why || S.keep));
+          if (e.cmd) cmdLine(r, S.only_cmd, e.cmd);
+        });
+      }
+      realList(S.backups, d.backups, true); realList(S.snaps, d.snapshots, true); realList(S.live, d.live_images, false);
+      var tr = E('div', 'wt-row'); sr.appendChild(tr);
+      tr.appendChild(B(S.trash_sel, 'dng', function () {
+        flow(tr, 'trash', { paths: Object.keys(picked) }, function (p) {
+          return fmt(S.p_trash, { n: p.items.length, b: fmtB(p.bytes) }) + ' ' + p.items.map(function (i) { return i.path + ' (' + fmtB(i.bytes) + ')'; }).join(', ') +
+            (p.refused.length ? ' · ' + S.refused + ': ' + p.refused.map(function (x) { return x.path + ' (' + x.why + ')'; }).join(', ') : '');
+        }, true);
+      }));
+      realList(S.wts, d.worktrees, false);
+      if (d.containers.length) { var sk = sec(S.cont); d.containers.forEach(function (c) { var r = row(sk, c.tool, c.text); cmdLine(r, S.only_cmd, c.cmd); }); }
+
+      var sl = sec(S.log + ' · ' + d.log);
+      api('log').then(function (l) {
+        if (!l.entries.length) sl.appendChild(E('div', 'wt-dim', S.none));
+        l.entries.slice().reverse().slice(0, 12).forEach(function (x) { row(sl, x.ts + ' · ' + x.kind + ' ' + (x.id || x.unit || x.pid || (x.moved ? x.moved.length : '')), x.path || x.text || '', fmtB(x.freed_bytes)); });
+      }, function () { /* log optional */ });
+    }
+    function health() {
+      hl.textContent = S.measuring;
+      api('health').then(function (h) {
+        hl.textContent = ''; var s = E('div', 'wt-sec'); s.appendChild(E('h3', null, S.health)); hl.appendChild(s);
+        h.checks.forEach(function (c) { var r = row(s, c.name, c.text); r.appendChild(E('span', c.ok ? 'wt-ok' : 'wt-no', c.ok ? S.ok : S.warn)); });
+      }, function () { hl.textContent = S.down; });
+    }
+    function load() { return api('state').then(render, function () { render(null); }); }
+    load();
+    return { reload: load };
+  }
+
+  root.MGWartung = { mount: mount, fmtB: fmtB, STR: STR };
+  if (typeof module !== 'undefined') module.exports = root.MGWartung;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Chat attachments for the Desk composer: Ctrl+V of a clipboard image, drag & drop, attach button.
  * Files go to POST /api/upload (VM: ~/.mgd/uploads); on send each one becomes a line "[Anhang: <path>]" so the harness reads it by path.
  * Pure logic (name, check, build) is node-testable; mount() wires the DOM. */
@@ -1963,6 +2787,79 @@ if (typeof module !== "undefined") module.exports = { createStore };
   if (typeof module !== 'undefined') module.exports = root.MGSetup;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Geraete / Devices, host section: this computer's own cameras, microphone and emergency stop, set with clicks.
+   Talks to the host bridge sync/mgd_geraete.py on 127.0.0.1:8884 (X-MGD header). Text only, no image ever. Vanilla ES5, textContent only.
+   window.MGGeraete = { mount, STR }. Reuses the .dv-* look of devices.js. */
+(function (root) {
+  'use strict';
+  var BASE = 'http://127.0.0.1:8884';
+  var STR = {
+    de: {
+      h: 'Dieser Computer', cams: 'Kameras (mehrere gleichzeitig möglich)', mic: 'Mikrofon für den Sprachmodus', notaus: 'NOT-AUS',
+      cam_on: 'wird gelesen', cam_off: 'nicht gelesen', appr: 'freigegeben', blk: 'gesperrt', unp: 'nicht angesteckt',
+      mic_def: 'Systemstandard', down: 'Geräte-Brücke nicht erreichbar (Port 8884). Läuft „mgd-geraete“?',
+      all_off: 'Alles aus (Not-Aus aktiv)', stop: 'Alles ausschalten', resume: 'Not-Aus aufheben', loading: 'lädt …',
+      note: 'Hinweis: Mehrere Kameras werden gespeichert; die Retina liest gerade die erste in der Liste, gleichzeitiges Lesen folgt im Dienst.',
+      sure: 'Kamera „{n}“ freigeben und lesen? Nur Text kommt an, nie ein Bild.', yes: 'Freigeben', no: 'Abbrechen', mic_ok: 'Mikrofon gesetzt, gilt ab dem nächsten Sprachstart.'
+    },
+    en: {
+      h: 'This computer', cams: 'Cameras (several at once)', mic: 'Microphone for live voice', notaus: 'EMERGENCY STOP',
+      cam_on: 'being read', cam_off: 'not read', appr: 'approved', blk: 'blocked', unp: 'not plugged in',
+      mic_def: 'System default', down: 'Devices bridge not reachable (port 8884). Is "mgd-geraete" running?',
+      all_off: 'Everything off (emergency stop active)', stop: 'Switch everything off', resume: 'Lift emergency stop', loading: 'loading …',
+      note: 'Note: several cameras are saved; the Retina currently reads the first one in the list, reading them at the same time follows in the service.',
+      sure: 'Approve and read camera "{n}"? Only text arrives, never an image.', yes: 'Approve', no: 'Cancel', mic_ok: 'Microphone set, applies from the next voice start.'
+    }
+  };
+  function mount(node, o) {
+    var S = STR[o && o.lang === 'en' ? 'en' : 'de'], doc = node.ownerDocument || root.document;
+    function E(t, c, x) { var e = doc.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+    function api(path, body) {
+      var init = body ? { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'X-MGD': '1' } };
+      return root.fetch(BASE + path, init).then(function (r) { return r.json(); });
+    }
+    var box = E('div', 'dv-add'), msg = E('div', 'dv-msg'), body = E('div');
+    box.appendChild(E('h3', null, S.h)); box.appendChild(body); box.appendChild(msg); node.appendChild(box);
+    function say(t, err) { msg.textContent = t || ''; msg.className = 'dv-msg' + (err ? ' err' : ''); }
+    function act(path, b) { return api(path, b).then(function (r) { if (r.error) { say(r.error, true); return load(); } say(''); draw(r); }, function () { say(S.down, true); }); }
+    function sw(on, label, fn) { var s = E('button', 'dv-sw'); s.type = 'button'; s.setAttribute('role', 'switch'); s.setAttribute('aria-checked', on ? 'true' : 'false'); s.setAttribute('aria-label', label); s.onclick = fn; return s; }
+    function camRow(d) {
+      var c = E('div', 'dv-card' + (d.selected ? ' on' : '')), t = E('div', 'dv-t');
+      c.appendChild(E('div', 'dv-ic', '\u{1F3A5}')); t.appendChild(E('div', 'dv-n', d.label || d.id));
+      t.appendChild(E('div', 'dv-m', (d.approved ? S.appr : S.blk) + (d.present ? '' : '  ·  ' + S.unp))); c.appendChild(t);
+      c.appendChild(E('div', 'dv-st', d.selected ? S.cam_on : S.cam_off));
+      c.appendChild(sw(d.selected, d.label, function () {
+        if (d.selected || d.approved) return act('/camera', { id: d.id, on: !d.selected });
+        if (t.querySelector('.dv-ask')) return;
+        var a = E('div', 'dv-ask'), y = E('button', 'b pri', S.yes), n = E('button', 'b', S.no); y.type = n.type = 'button';
+        a.appendChild(E('span', null, S.sure.replace('{n}', d.label || d.id))); a.appendChild(y); a.appendChild(n); t.appendChild(a);
+        y.onclick = function () { api('/approve', { id: d.id, on: true }).then(function () { act('/camera', { id: d.id, on: true }); }); };
+        n.onclick = function () { a.remove(); };
+      }));
+      return c;
+    }
+    function draw(s) {
+      body.textContent = '';
+      body.appendChild(E('div', 'dv-g', S.cams));
+      (s.devices || []).filter(function (d) { return d.kind === 'camera'; }).forEach(function (d) { body.appendChild(camRow(d)); });
+      body.appendChild(E('div', 'dv-sub', S.note));
+      body.appendChild(E('div', 'dv-g', S.mic));
+      var sel = E('select'), o0 = E('option', null, S.mic_def); o0.value = ''; sel.appendChild(o0);
+      (s.mics || []).forEach(function (m) { var op = E('option', null, m.name); op.value = m.alsa; if (m.selected) op.selected = true; sel.appendChild(op); });
+      sel.onchange = function () { act('/mic', { alsa: sel.value }).then(function () { say(S.mic_ok); }); };
+      body.appendChild(sel);
+      var row = E('div', 'dv-row'), nb = E('button', 'b' + (s.all_off ? ' pri' : ''), s.all_off ? S.resume : S.stop); nb.type = 'button';
+      nb.onclick = function () { act('/notaus', { on: !s.all_off }); };
+      row.appendChild(nb); if (s.all_off) row.appendChild(E('span', 'dv-msg err', S.all_off)); body.appendChild(row);
+    }
+    function load() { body.textContent = S.loading; return api('/state').then(draw, function () { body.textContent = ''; say(S.down, true); }); }
+    load();
+    return { reload: load };
+  }
+  root.MGGeraete = { mount: mount, STR: STR };
+  if (typeof module !== 'undefined') module.exports = root.MGGeraete;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Devices page (Geraete) native in the Desk: which devices may feed Machine God's own Retina (TEXT only), approve or block
    with one switch, add a push device (its token is shown once). Replaces the old console view.
    Vanilla ES5, textContent only. window.MGDevices = { mount, groups, STR }. Talks to /api/retina/* (forwarded to the GUI). */
@@ -2036,6 +2933,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     inn.appendChild(E('h2', null, S.title)); inn.appendChild(E('p', 'dv-sub', S.sub));
     var sum = E('div', 'dv-sum'), list = E('div'), msg = E('div', 'dv-msg');
     inn.appendChild(sum); inn.appendChild(list);
+    if (root.MGGeraete) root.MGGeraete.mount(inn, o);   // this computer: cameras, microphone, emergency stop (host bridge 8884)
 
     function say(t, err) { msg.textContent = t || ''; msg.className = 'dv-msg' + (err ? ' err' : ''); }
     function render(d) {
@@ -2297,12 +3195,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
   /* ---------- i18n: German default, English table, t(key) ---------- */
   var I18N = {
     de: {
-      tagline: 'Deine KI-Werkbank auf diesem Rechner', t_banner: 'Banner ein-/ausklappen', t_palette: 'Suchen und Befehle (Strg+K)', t_theme: 'Design wechseln (Dunkel/Dämmerung)', t_drawer: 'Seitenfenster (Strg+J)', nav_menu: 'Menü', nav_label: 'Navigation',
+      tagline: 'Deine KI-Werkbank auf diesem Rechner', t_banner: 'Banner ein-/ausklappen', t_palette: 'Suchen und Befehle (Strg+K)', t_voice: 'Live-Sprachmodus', tab_voice: 'Stimme', v_ph: 'Tippen statt sprechen …', v_you: 'Du', v_mic_on: 'Mikrofon an', v_mic_off: 'Mikrofon aus', v_lang: 'Sprache', v_run: 'Ausführen', v_cancel: 'Abbrechen', v_down: 'Live-Stimme nicht erreichbar (Dienst mgd-live-voice).', v_s_off: 'Offline', v_s_idle: 'Bereit', v_s_listening: 'Ich höre zu …', v_s_thinking: 'Denkt nach …', v_s_speaking: 'Spricht …', t_theme: 'Design wechseln (Dunkel/Dämmerung)', t_drawer: 'Seitenfenster (Strg+J)', nav_menu: 'Menü', nav_label: 'Navigation',
       sessions: 'Sitzungen', new_sess: 'Neue Sitzung', search_ph: 'Sitzungen durchsuchen', pin: 'Leiste fixieren', t_pin: 'Leiste fixieren (Strg+B)', t_rename: 'Zum Umbenennen klicken', chat_log: 'Chatverlauf',
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Datei anhängen (oder Strg+V / hineinziehen)', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_wartung: 'Wartung', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
@@ -2324,12 +3222,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
       tab_enc: 'Begegnungen', enc_last: 'zuletzt gesehen', enc_msgs: 'Nachrichten', enc_back: 'Zurück', enc_events: 'Verlauf', enc_first: 'erstmals', enc_err: 'Profil nicht verfügbar: ', a_name: 'Name anzeigen', a_enc: 'Begegnungen'
     },
     en: {
-      tagline: 'Your AI workbench on this machine', t_banner: 'Expand/collapse banner', t_palette: 'Search and commands (Ctrl+K)', t_theme: 'Switch theme (dark/dusk)', t_drawer: 'Side panel (Ctrl+J)', nav_menu: 'Menu', nav_label: 'Navigation',
+      tagline: 'Your AI workbench on this machine', t_banner: 'Expand/collapse banner', t_palette: 'Search and commands (Ctrl+K)', t_voice: 'Live speech mode', tab_voice: 'Voice', v_ph: 'Type instead of speaking …', v_you: 'You', v_mic_on: 'Mic on', v_mic_off: 'Mic off', v_lang: 'Language', v_run: 'Run', v_cancel: 'Cancel', v_down: 'Live voice not reachable (service mgd-live-voice).', v_s_off: 'Offline', v_s_idle: 'Ready', v_s_listening: 'Listening …', v_s_thinking: 'Thinking …', v_s_speaking: 'Speaking …', t_theme: 'Switch theme (dark/dusk)', t_drawer: 'Side panel (Ctrl+J)', nav_menu: 'Menu', nav_label: 'Navigation',
       sessions: 'Sessions', new_sess: 'New session', search_ph: 'Search sessions', pin: 'Pin sidebar', t_pin: 'Pin sidebar (Ctrl+B)', t_rename: 'Click to rename', chat_log: 'Conversation',
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attach file (or Ctrl+V / drag in)', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_wartung: 'Maintenance', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
@@ -2386,7 +3284,9 @@ if (typeof module !== "undefined") module.exports = { createStore };
     loop: '<path class="f" d="M5.2 12a6.8 6.8 0 0 1 11.6-4.8L19 9.4"/><path d="M19.2 5.4v4h-4"/><path class="f" d="M18.8 12a6.8 6.8 0 0 1-11.6 4.8L5 14.6"/><path d="M4.8 18.6v-4h4"/><circle class="a a-pulse" cx="12" cy="12" r="1.7"/>',
     brain: '<path class="f" d="M12 5.3c-1.2-1.3-3.6-1.2-4.6.3-1.9.2-3 2-2.4 3.7-1.3 1-1.4 3-.3 4.2-.5 1.8.7 3.6 2.6 3.7.8 1.6 3.3 2 4.7.6z"/><path class="f" d="M12 5.3c1.2-1.3 3.6-1.2 4.6.3 1.9.2 3 2 2.4 3.7 1.3 1 1.4 3 .3 4.2.5 1.8-.7 3.6-2.6 3.7-.8 1.6-3.3 2-4.7.6z"/><path class="a a-pulse" stroke-width="1.5" d="M8.4 10.2c1 .2 1.7.9 1.8 1.9M15.6 10.2c-1 .2-1.7.9-1.8 1.9M8.9 14.9c.8-.1 1.4-.6 1.6-1.3M15.1 14.9c-.8-.1-1.4-.6-1.6-1.3"/>',
     terminal: '<rect class="f" x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 10.2l3 2.4-3 2.4"/><path class="a a-blink" d="M12.5 15H17"/>',
+    wartung: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     settings: '<path d="M4 7h7.8M18.2 7H20M4 17h1.8M12.2 17H20"/><circle class="f a a-slide" style="--dx:-2.5px" cx="15" cy="7" r="2.6"/><circle class="f a a-slide" style="--dx:2.5px" cx="9" cy="17" r="2.6"/>',
+    mic: '<rect class="f" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
     search: '<circle class="f" cx="11" cy="11" r="6.2"/><path stroke-width="2.2" d="M20 20l-4.3-4.3"/><path class="a a-pulse" stroke-width="1.5" d="M8.2 10.4a3 3 0 0 1 2.2-2.2"/>',
     chrome: '<circle class="f" cx="12" cy="12" r="8.6"/><circle class="a a-pulse" cx="12" cy="12" r="3.4"/><path class="a" d="M12 8.6h8M8.7 14.4 4.7 7.5M15.3 14.4 11.3 21"/>',
     telegram: '<path class="f" d="M21 4 3 11.2l5.6 2.1L10.5 20l3.1-4.2 4.6 3.4z"/><path class="a a-pulse" d="M8.6 13.3 21 4"/>',
@@ -2402,7 +3302,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], pool: ['#5dffb0', '#3ddcff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], pool: ['#5dffb0', '#3ddcff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], mic: ['#ff4d5e', '#ffc94d'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'], wartung: ['#5cf0a0', '#ffc94d'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -2498,6 +3398,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
     { id: 'set', icon: 'settings', k: 'nav_set', kind: 'tab', tab: 'set', kw: 'settings einstellungen' },
+    { id: 'wartung', icon: 'wartung', k: 'nav_wartung', kind: 'mod', kw: 'wartung maintenance aufraeumen aufräumen cleanup clean cache platte disk speicher swap ram pflege health gesundheit', native: 'wartung' },
     { id: 'chromeset', icon: 'chrome', k: 'nav_chromeset', kind: 'mod', hidden: true, kw: 'browser cookies importieren standardbrowser desktop icon einrichten setup', native: 'chrome' }   // last on purpose: Alt+N indices of the rail stay
   ];
   var conLabel = '';
@@ -2551,6 +3452,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
     var node;
     if (v.native === 'files') { node = filesPage(); }
+    else if (v.native === 'wartung' && window.MGWartung) { node = el('div', 'wk-native'); window.MGWartung.mount(node, { lang: LANG }); }
     else if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
     else if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
     else if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: LANG, theme: 'dark', api: '/api/search' }); }
@@ -2743,12 +3645,13 @@ if (typeof module !== "undefined") module.exports = { createStore };
 
   /* ---------- header / composer state ---------- */
   function pollFails() { var m = 0; Object.keys(runs).forEach(function (k) { m = Math.max(m, runs[k].fails || 0); }); return m; }
+  var stKind = 'online';
   function renderStatus() {
     var kind = P.statusKind({ auth: authState, busy: Object.keys(runs).length > 0 || Object.keys(pendingSend).length > 0, fails: pollFails() });
     var a = authState, st = $('#status'), m = $('#stLab').getAttribute('data-model') || '';
     var omniDown = a && !a.error && a.effective === 'omni' && a.omnibrain_ok === false;
     var txt = { conn: t('st_conn'), online: t('st_online'), think: t('st_think'), offline: omniDown ? t('st_off_omni') : t('st_off') }[kind];
-    st.className = 'status ' + kind; $('#stLab').textContent = txt;
+    stKind = kind; st.className = 'status ' + kind; $('#stLab').textContent = txt;
     var det = a && !a.error ? (a.effective === 'omni' ? 'Omni Brain' : 'Subscription') + (m ? ' · ' + m : '') : (a && a.error ? a.error : '');
     st.title = det; $('#hint').textContent = omniDown ? t('omni_down') : '';
   }
@@ -2904,7 +3807,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
   function tabList() {
     var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }];   // Konsole removed (Gabriel 2026-12-15: the old black UI is history)
     if (encOk) l.push({ id: 'enc', k: 'tab_enc' });
-    l.push({ id: 'set', k: 'tab_set' }); return l;
+    l.push({ id: 'voice', k: 'tab_voice' }); l.push({ id: 'set', k: 'tab_set' }); return l;
   }
   var curTab = 'act';
   function buildTabs() {
@@ -3150,7 +4053,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
   function openTabNow(tab) {
     curTab = tab;
     document.querySelectorAll('#dtabs button').forEach(function (b) { var on = b.getAttribute('data-t') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    ['act', 'org', 'loop', 'con', 'enc', 'set'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === tab); });
+    ['act', 'org', 'loop', 'con', 'enc', 'voice', 'set'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === tab); });
     if (tab === 'act') renderActivity();
     if (tab === 'org') loadOrgans();
     if (tab === 'loop') { loopSig = ''; renderLoop(); }
@@ -3433,6 +4336,12 @@ if (typeof module !== "undefined") module.exports = { createStore };
   $('#bTheme').onclick = toggleTheme;
   $('#emblem').onclick = function () { banner_.toggle(); };
   var att = window.MGAttach ? window.MGAttach.mount({ inp: $('#inp'), btn: $('#bAttach'), cmpw: $('#cmpw'), before: $('#pill'), toast: toast, onChange: autosize }) : null;  // Strg+V / Drag&Drop / Knopf -> /api/upload
+  var voiceBar = null;   // Live-Sprachmodus: Reiter "Stimme" im rechten Seitenfenster, Knopf neben dem Status schaltet ihn ein/aus
+  if (window.MGSprache) {
+    $('#bVoice').appendChild(icon('mic', 20));
+    window.MGSprache.mount({ btn: $('#bVoice'), toast: toast, msg: function (k) { return SM[LANG][k]; } });
+    if (window.MGAvatar) window.MGAvatar.mount({ btn: $('#bVoice') });  // Avatar erscheint/verschwindet mit dem Sprachmodus
+  }
   if (window.MGShot) window.MGShot.mount({ att: att, toast: toast, inp: $('#inp') });  // Strg+Z tippen = Bildschirm, halten = Bereich frei waehlen
   $('#bSend').onclick = onSend;
   $('#q').oninput = renderList;

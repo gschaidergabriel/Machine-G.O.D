@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# mgd-okulus-feed: pushes text/numbers of THIS machine's Retina into the VM's Okulus (runs on the HOST; the VM has no Retina and no microphone).
+# usage: mgd-okulus-feed register | status | once [--zeige] | daemon       (format: docs/umzug/vorstufen.md, "Feed-Format")
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec nice -n 10 python3 -I "$ROOT/host/okulus-feed/okulus_feed.py" "$@"

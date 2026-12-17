@@ -1,0 +1,18 @@
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{position:relative;display:flex;flex-direction:column;background:#0b0b0d;color:#ececf0;font:13px "DejaVu Sans",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-bottom:1px solid #28282e;flex:none}
+header b{color:#93c5fd;letter-spacing:1.5px;font-size:12px}header #st{margin-left:auto;color:#7f7f8c;font-size:11px}header #st.on{color:#60a5fa}header #st.stop{color:#f59e0b}
+button{background:#0b1f55;color:#dbeafe;border:1px solid #1d4ed8;border-radius:4px;cursor:pointer;padding:4px 10px}button:hover:not(:disabled){border-color:#60a5fa}button:disabled{opacity:.4;cursor:default}
+#m{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.u,.a,.t,.e{white-space:pre-wrap;word-break:break-word;line-height:1.45}
+.u{align-self:flex-end;max-width:88%;border:1px solid #1d4ed8;background:#0b1f55;padding:6px 8px;border-radius:6px}
+.a{align-self:flex-start;max-width:94%;border:1px solid #28282e;background:#101012;padding:6px 8px;border-radius:6px}
+.t{color:#7f7f8c;font-size:11px}.t::before{content:"> ";color:#60a5fa}.e{color:#fca5a5}
+footer{display:flex;gap:6px;padding:8px;border-top:1px solid #28282e;flex:none}
+#i{flex:1;resize:none;height:54px;background:#101012;color:#ececf0;border:1px solid #28282e;border-radius:4px;padding:6px 8px;font:inherit}#i:focus{outline:none;border-color:#60a5fa}
+#s{width:76px}#s.stop{background:#451a03;border-color:#f59e0b;color:#fde68a}
+#ip{position:absolute;inset:38px 0 0 0;background:#0b0b0d;overflow:auto;padding:10px;z-index:5}#ip[hidden]{display:none}
+#ip h3{margin:0 0 6px;font-size:13px;color:#93c5fd}.n{color:#9ca3af;font-size:12px;line-height:1.4}
+.pf{border:1px solid #28282e;border-radius:6px;padding:6px 8px;margin:8px 0;background:#101012}.pf label{display:flex;gap:8px;align-items:center}
+.pf details{margin-top:4px}.pf summary{cursor:pointer;color:#9ca3af;font-size:12px}.dm{display:flex;gap:6px;font-size:12px;padding:1px 0}.dm span:last-child{margin-left:auto;color:#7f7f8c}
+.row{display:flex;gap:8px;margin-top:8px}

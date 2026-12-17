@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # CHECK models: default model is omnipool-smallh, the catalog is grouped (anthropic, omnibrain, providers), a click-equivalent switch persists and reverts, connector switches exist
+# 72h rules: with MGD_TEST_KEEP_VM=1 (run against the live VM, no mgd down/up) this check is skipped: switches the live default model for a moment. It then reports SKIP_LIVE and the run is PENDING_VM, not PASS.
+[ "${MGD_TEST_KEEP_VM:-}" = 1 ] && { echo "SKIP_LIVE: switches the live default model for a moment"; exit 0; }
 . "$(dirname "$0")/lib.sh"; need_up
 J() { curl -sf -m 60 "$@"; }
 J "$GUI/api/models" | python3 -c '

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""mgd-retina-ensure: remembers ANDREAS' choice per Retina device (by device NAME) and restores it after a VM rebuild. It never lifts a block of his and never approves anything he has not approved.
+Why: every `mgd sync` / data-disk rebuild empties the guest's device list (ids and tokens are new each time); the feeders register their devices again (blocked), and PIXY & co. register themselves.
+How (one pass, every INTERVAL seconds; the logic is okulus_geraete.abgleich, tested in test_okulus_geraete.py):
+  - device name not known yet: only RECORDED (state as found; a new device starts blocked and stays blocked)
+  - same id as recorded: the VM state IS Andreas' choice (he switched it in the Desk), the record follows it, nothing is changed in the VM
+  - new id for a recorded name (VM rebuilt): approve ONLY if the record says approved; otherwise leave it blocked
+  - a leftover device of the same name as a host feeder's own device (orphan, other id): blocked if approved
+Record: ~/.config/mgd/okulus-feed/wahl.json (0600, names/ids/flags only, no tokens). One-time migration (2026-12-15): `mgd-okulus-feed migrate` seeds 'approved' for devices that already flowed through an approved collective
+device (host-sehen/-hoeren/-inhalt, approved by Andreas 2026-12-10); this script then applies it when the new device appears. The feeders register their own devices and prune their own stale entries.
+Idempotent; --once = a single pass. Prints names and counts only, never ids, tokens or lines.
+usage: mgd-retina-ensure [--once]"""
+import json
+import os
+import sys
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "host", "okulus-feed"))
+import okulus_geraete as G          # noqa: E402
+
+PORT = os.environ.get("MGD_GUI_PORT", "8861")
+BASE = "http://127.0.0.1:%s" % PORT
+CONF = os.path.expanduser(os.environ.get("MGD_FEED_CONF", "~/.config/mgd/okulus-feed"))
+INTERVAL = int(os.environ.get("MGD_ENSURE_S", "60"))
+
+
+def call(path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(BASE + path, data=data, headers={"X-MGD": "1", "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=8) as f:
+        return json.loads(f.read().decode())
+
+
+def once():
+    try:
+        d = call("/api/retina/devices")
+    except Exception:
+        return "vm unreachable"
+    devs = d.get("devices")
+    if d.get("error") or not isinstance(devs, list):
+        return "vm unreachable"
+    wahl = G.wahl_laden(CONF)
+    akt, neu, notizen = G.abgleich(devs, wahl, G.eigene_ids(CONF), time.time())
+    done = list(notizen)
+    for name, dev_id, approved, text in akt:
+        try:
+            call("/api/retina/device", {"id": dev_id, "approved": approved})
+            done.append("%s %s" % (text, name))
+        except Exception as e:
+            done.append("failed %s %s (%s)" % (text, name, type(e).__name__))
+            if name in wahl:
+                neu[name] = wahl[name]          # not restored: keep the old record, try again next pass
+            else:
+                neu.pop(name, None)
+    if neu != wahl:
+        try:
+            G.wahl_speichern(CONF, neu)
+        except OSError as e:
+            done.append("wahl not saved (%s)" % type(e).__name__)
+    return "; ".join(done) or "ok (%d devices, %d recorded)" % (len(devs), len(neu))
+
+
+def main():
+    if "--once" in sys.argv:
+        print(once())
+        return
+    last = None
+    while True:
+        r = once()
+        if r != last:
+            print(time.strftime("%H:%M:%S"), r, flush=True)
+            last = r
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    main()

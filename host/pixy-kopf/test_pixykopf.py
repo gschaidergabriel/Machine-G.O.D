@@ -1,0 +1,929 @@
+#!/usr/bin/env python3
+"""Tests des PIXY-Kopfes (ohne Hardware, ohne Netz, ohne echte Daten): Regler, Identitaet/Tracker, Stimm-Verknuepfung, Zubringer-Zeilen.
+Ausfuehren: HOME=<tmp> python3 test_pixykopf.py   (schreibt nur nach <tmp>)"""
+import json
+import math
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+import random
+
+import numpy as np
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER)
+import identitaet as ID  # noqa: E402
+import regler as RG  # noqa: E402
+import stimme as ST  # noqa: E402
+
+
+def zufallsvek(seed):
+    r = np.random.RandomState(seed)
+    return ID.norm(r.randn(128))
+
+
+def rausch(v, s, seed):
+    r = np.random.RandomState(seed)
+    return ID.norm(v + s * r.randn(128) * 0.15)
+
+
+class ReglerTest(unittest.TestCase):
+    def ziel(self, ts, cx, cy):
+        return {"ts": ts, "cx": cx, "cy": cy, "w": 1280, "h": 720, "f": 992.0}
+
+    def test_totzone(self):
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        self.assertIsNone(r.schritt(100.0, (0, 0), self.ziel(99.9, 645, 362)))
+        self.assertEqual(r.zustand, "zentriert")
+
+    def test_richtung_und_begrenzung(self):
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))        # Pan+ = links, Tilt+ = oben
+        n = r.schritt(100.0, (0, 0), self.ziel(99.9, 1100, 100))          # Gesicht rechts oben -> Kamera rechts (Pan -), hoch (Tilt +)
+        self.assertLess(n[0], 0)
+        self.assertGreater(n[1], 0)
+        self.assertLessEqual(abs(n[0]), r.SCHRITT_MAX + 1e-6)
+
+    def test_wartezeit_nach_bewegung(self):
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        self.assertIsNotNone(r.schritt(100.0, (0, 0), self.ziel(99.9, 1100, 360)))
+        self.assertIsNone(r.schritt(100.5, (-5, 0), self.ziel(100.4, 1100, 360)))      # Bild noch von vor der Bewegung / zu frueh
+        self.assertIsNotNone(r.schritt(102.0, (-5, 0), self.ziel(101.6, 1100, 360)))
+
+    def test_grenzen(self):
+        r = RG.Regler(RG.Kal(1, 1, 1, 1, True))
+        n = r.schritt(10.0, (RG.PAN_MAX - 1, 0), self.ziel(9.9, 1270, 360))
+        self.assertTrue(n is None or n[0] <= RG.PAN_MAX)
+        n = r.schritt(20.0, (0, RG.TILT_MIN + 0.5), self.ziel(19.9, 640, 700))
+        self.assertTrue(n is None or n[1] >= RG.TILT_MIN)
+        self.assertGreater(RG.TILT_MIN, -85)            # Privatfalle der Firmware
+
+    def test_suche_und_ruhe(self):
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        r.schritt(1000.0, (10, 20), self.ziel(999.9, 640, 360))
+        self.assertIsNone(r.schritt(1005.0, (10, 20), None))                   # noch kein Wandern
+        n = r.schritt(1015.0, (10, 20), None)
+        self.assertIsNotNone(n)                                              # Suchlauf beginnt lokal (um 10/20)
+        self.assertEqual(r.zustand, "suche")
+        self.assertLess(abs(n[0] - 10), 1.0)
+        n = r.schritt(1200.0, (50, 20), None)
+        self.assertEqual(n, r.RUHE)
+        self.assertEqual(r.zustand, "ruhe")
+
+    def test_halten_befehl(self):
+        r = RG.Regler()
+        r.befehl_halten(30, 10, 0.0, 5.0)
+        self.assertEqual(r.schritt(1.0, (0, 0), None), (30.0, 10.0))
+        self.assertIsNone(r.schritt(2.0, (30, 10), None))
+        r.schritt(6.0, (30, 10), None)
+        self.assertEqual(r.modus, "folgen")
+
+    def test_winkel(self):
+        ex, ey = RG.winkelfehler(640 + 992, 360, 1280, 720, 992.0)
+        self.assertAlmostEqual(ex, 45.0, places=1)
+        self.assertAlmostEqual(ey, 0.0, places=3)
+
+
+class IdentitaetTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        ref = os.path.join(self.d, "ref.npy")
+        self.a = zufallsvek(1)
+        np.save(ref, np.stack([rausch(self.a, 0.4, 10 + i) for i in range(15)]))
+        self.p = ID.Personen(os.path.join(self.d, "kopf.db"))
+        self.owner = self.p.sicherstellen_owner(ref)
+        self.t = [1000.0]
+
+    def msg(self, vec, box=(500, 200, 180, 220), yaw=0.0, kiefer=0.0):
+        self.t[0] += 0.5
+        return {"ts": self.t[0], "faces": [{"box": list(box), "gier": yaw, "nick": 0, "roll": 0, "abst": 80, "qual": 0.8, "kiefer": kiefer, "mund": 0.0,
+                                            "vec": None if vec is None else [float(x) for x in vec]}]}
+
+    def test_owner_wird_erkannt_und_alte_referenz_bleibt(self):
+        tr = ID.Tracker(self.p, jetzt=lambda: self.t[0])
+        for i in range(6):
+            res = tr.update(self.msg(rausch(self.a, 0.4, 100 + i)))
+        self.assertEqual(res[0]["person_id"], self.owner)
+        self.assertGreater(res[0]["score"], ID.SICHER)
+        n0 = len(self.p.vecs(self.owner))
+        self.assertEqual(n0, 15)
+        geschuetzt = self.p.c.execute("SELECT COUNT(*) FROM facevec WHERE geschuetzt=1").fetchone()[0]
+        self.assertEqual(geschuetzt, 15)
+
+    def test_passives_nachlernen_nur_bei_sicherem_treffer(self):
+        tr = ID.Tracker(self.p, jetzt=lambda: self.t[0])
+        for i in range(4):
+            res = tr.update(self.msg(rausch(self.a, 0.4, 200 + i)))
+        t = tr.tracks[res[0]["track"]]
+        f = self.msg(rausch(self.a, 0.4, 300))["faces"][0]
+        self.assertTrue(tr.lernen(t, f))
+        self.assertFalse(tr.lernen(t, f))                      # Abstand < 20 s
+        t.score = 0.4
+        self.t[0] += 100
+        self.assertFalse(tr.lernen(t, f))                      # nicht sicher genug
+
+    def test_fremder_wird_unbekannt_n_und_stabil(self):
+        tr = ID.Tracker(self.p, jetzt=lambda: self.t[0])
+        b = zufallsvek(99)
+        ids = set()
+        for i in range(12):
+            res = tr.update(self.msg(rausch(b, 0.4, 400 + i), box=(100, 100, 180, 220)))
+            ids.add(res[0]["person_id"])
+        ids.discard(None)
+        self.assertEqual(len(ids), 1)
+        pid = ids.pop()
+        self.assertNotEqual(pid, self.owner)
+        self.assertEqual(self.p.person(pid)["label"], "Person unbekannt 1")
+        # zweiter Fremder -> Nummer 2
+        c = zufallsvek(77)
+        for i in range(12):
+            res = tr.update(self.msg(rausch(c, 0.4, 500 + i), box=(700, 100, 180, 220)))
+        self.assertTrue(any(p["label"] == "Person unbekannt 2" for p in self.p.alle()))
+
+    def test_track_ids_stabil_und_getrennt(self):
+        tr = ID.Tracker(self.p, jetzt=lambda: self.t[0])
+        a = tr.update(self.msg(None, box=(100, 100, 150, 150)))[0]["track"]
+        b = tr.update(self.msg(None, box=(108, 104, 150, 150)))[0]["track"]
+        c = tr.update(self.msg(None, box=(900, 100, 150, 150)))[0]["track"]
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+
+    def test_zusammenfuehren_schuetzt_owner(self):
+        pid = self.p.neue_person(zufallsvek(5), 0.0, 0.8)
+        self.assertFalse(self.p.zusammenfuehren(pid, self.owner))
+        pid2 = self.p.neue_person(zufallsvek(6), 0.0, 0.8)
+        self.assertTrue(self.p.zusammenfuehren(pid, pid2))
+
+    def test_benennen_mit_profil(self):
+        pid = self.p.neue_person(zufallsvek(5), 0.0, 0.8)
+        self.p.benenne(pid, "Test Person", 123, "Test Person", "andreas")
+        self.assertEqual(self.p.finde("Test Person"), pid)
+        self.assertEqual(self.p.c.execute("SELECT profile_id FROM profilzuordnung WHERE person_id=?", (pid,)).fetchone()[0], 123)
+
+    def test_glaettung_abstand(self):
+        tr = ID.Tracker(self.p, jetzt=lambda: self.t[0])
+        for ab in (80, 80, 120, 80, 80):
+            m = self.msg(None)
+            m["faces"][0]["abst"] = ab
+            tr.update(m)
+        g = list(tr.glatt.values())[0]
+        self.assertLess(g["abst"], 100)
+
+
+class StimmeTest(unittest.TestCase):
+    def verlauf(self, spricht_tid, n=12):
+        v = []
+        for i in range(n):
+            lst = []
+            for tid in (1, 2):
+                k = (0.2 if i % 2 else 0.02) if tid == spricht_tid else 0.03
+                lst.append((tid, 10 + tid, k, 0.0, 0.8))
+            v.append((100.0 + i * 0.3, lst))
+        return v
+
+    def test_ein_sprecher(self):
+        s = ST.sprecher_im_fenster(self.verlauf(2), 99.9, 104)
+        self.assertEqual(s[0], 2)
+        self.assertEqual(s[1], 12)
+
+    def test_niemand_oder_beide_gibt_keine_aussage(self):
+        v = [(100.0 + i * 0.3, [(1, 11, 0.03, 0.0, 0.8), (2, 12, 0.03, 0.0, 0.8)]) for i in range(12)]
+        self.assertIsNone(ST.sprecher_im_fenster(v, 99.9, 104))
+        v2 = []
+        for i in range(12):
+            k = 0.2 if i % 2 else 0.02
+            v2.append((100.0 + i * 0.3, [(1, 11, k, 0.0, 0.8), (2, 12, k, 0.0, 0.8)]))
+        self.assertIsNone(ST.sprecher_im_fenster(v2, 99.9, 104))
+
+    def test_zu_wenig_bilder(self):
+        self.assertIsNone(ST.sprecher_im_fenster(self.verlauf(1, 2), 99.9, 104))
+
+
+class ZubringerTest(unittest.TestCase):
+    def test_zeilen_format_und_geheimnis(self):
+        import befehle
+        import zubringer as ZB
+
+        class K:
+            stimme = None
+            pass
+        old = befehle.status
+        befehle.status = lambda k, req=None: {"gesichter": [{"person": "Andreas|x", "person_id": 1, "score": 0.93, "abstand_cm": 78, "gier": -5, "nick": 2, "spricht": True}],
+                                             "pan": 3.0, "tilt": 30.0, "regler": "zentriert", "modus": "retina-fuehrt"}
+        try:
+            z = ZB.Zubringer(K(), tokens=type("T", (), {"d": {}})(), push=lambda k, t: None).zeilen()
+        finally:
+            befehle.status = old
+        a = z["augen"][0]
+        self.assertTrue(a.startswith("K|pixy-kopf|"))
+        self.assertEqual(a.count("|"), 3)                       # Praefix|ref|text|k=v: Person-Name darf kein | einschleusen
+        self.assertIn("78 cm", a)
+        self.assertIn("spricht", a)
+        self.assertTrue(z["ohren"][0].startswith("H|pixy-kopf|"))
+        self.assertLess(len(a), 500)
+
+
+class NeuregistrierungTest(unittest.TestCase):
+    def test_nach_vm_neubau_neu_registriert_und_freigegeben(self):
+        import zubringer as Z
+        vm, calls = {}, []
+
+        def req(path, body=None, base=None, methode=None):
+            calls.append((path, body))
+            if path == "/api/retina/devices":
+                return {"devices": [{"id": i} for i in vm]}
+            if path == "/api/retina/register":
+                i = "n%d" % (len(vm) + 1)
+                vm[i] = 1
+                return {"id": i, "token": "tok"}
+            return {}
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "g.json")
+        json.dump({"_freigabe": "x", "augen": {"id": "alt", "token": "t"}}, open(p, "w"))
+        t = Z.Tokens(p, req)
+        t._wahl_erlaubt = lambda n: True
+        self.assertEqual(t.sicherstellen("augen"), ("n1", "tok"))
+        self.assertIn(("/api/retina/device", {"id": "n1", "approved": True}), calls)
+        # gesperrt durch Andreas (wahl) -> keine Freigabe
+        calls.clear()
+        json.dump({"_freigabe": "x", "ohren": {"id": "alt", "token": "t"}}, open(p, "w"))
+        t = Z.Tokens(p, req)
+        t._wahl_erlaubt = lambda n: False
+        t.sicherstellen("ohren")
+        self.assertFalse(any(c[0] == "/api/retina/device" for c in calls))
+        # VM nicht erreichbar -> nichts tun
+        t.req = lambda *a, **k: (_ for _ in ()).throw(OSError("weg"))
+        self.assertEqual(t.sicherstellen("augen"), (None, None))
+
+
+class MotorikTest(unittest.TestCase):
+    def synth(self, S_pan=0.95, S_tilt=1.05, n=40, seed=3):
+        r = np.random.RandomState(seed)
+        schritte = []
+        for i in range(n):
+            dp, dt = int(r.randint(-12, 13)), int(r.randint(-8, 9))
+            e0 = np.array([r.uniform(-5, 5), r.uniform(-4, 4)])
+            serie = []
+            for t in np.arange(-1.2, 3.4, 0.6):
+                f = 0.0 if t < 0.25 else min(1.0, 1 - np.exp(-(t - 0.25) / 0.25))
+                serie.append((float(t), float(e0[0] + f * S_pan * dp + r.normal(0, 0.3)), float(e0[1] + f * S_tilt * dt + r.normal(0, 0.3))))
+            schritte.append({"dp": dp, "dt": dt, "pos_vorher": [0, 0], "serie": serie})
+        return schritte
+
+    def test_fit_findet_verstaerkung(self):
+        import motorik as M
+        P = M.fit_plant(self.synth())
+        self.assertAlmostEqual(P["S_pan"], 0.95, delta=0.08)
+        self.assertAlmostEqual(P["S_tilt"], 1.05, delta=0.08)
+        self.assertLess(P["sigma"], 0.6)
+
+    def test_netz_schlaegt_regler_im_simulator_und_speichert(self):
+        import motorik as M
+        P = M.fit_plant(self.synth())
+        P["Lobs"] = 0.35
+        n = M.Netz(seed=7)
+        M.imitieren(P, n, epochen=200)
+        a = M.bewerte(lambda: M.PID(P), P, "still", n=12)
+        b = M.bewerte(lambda: n.kopie(), P, "still", n=12)
+        self.assertEqual(b["erfolg"], 1.0)
+        self.assertLess(b["lock_s_median"], a["lock_s_median"])
+        self.assertLess(b["restfehler_mittel"], a["restfehler_mittel"] + 0.5)
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "v001.json")
+        n.speichern(p, {"x": 1})
+        m = M.Netz.laden(p)
+        x = np.array([0.5, 0.1, 0, 0, 1, 0, 0])
+        np.testing.assert_allclose(n.vor(x), m.vor(x))
+        self.assertEqual(oct(os.stat(p).st_mode & 0o777), "0o600")
+
+    def test_netz_inferenz_schnell_und_begrenzt(self):
+        import motorik as M
+        n = M.Netz(seed=1)
+        t = time.time()
+        for i in range(2000):
+            n.entscheide(30.0, -30.0, 10.0 + i)
+        self.assertLess((time.time() - t) / 2000, 0.001)
+        d = n.entscheide(100.0, 100.0, 5000.0)
+        self.assertLessEqual(max(abs(d[0]), abs(d[1])), M.SCHRITT_MAX)
+
+    def test_regler_nutzt_netz(self):
+        import motorik as M
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        r.netz = M.Netz(seed=2)
+        ziel = {"ts": 99.9, "cx": 1100, "cy": 360, "w": 1280, "h": 720, "f": 992.0}
+        out = r.schritt(100.0, (0, 0), ziel)
+        self.assertTrue(out is None or isinstance(out, tuple))
+
+
+class LernenTest(unittest.TestCase):
+    def setUp(self):
+        import collections
+        import lernen
+        import motorik as M
+        self.M, self.L = M, lernen
+        self.dir = tempfile.mkdtemp()
+        self.t = [5000.0]
+
+        class K:
+            pass
+        k = K()
+        k.fehler = collections.deque(maxlen=2000)
+        k.ziel = {"track": 1}
+        k.regler = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        k.regler.zustand = "folgt"
+        k.regler.letzter_fehler = (10.0, 0.0, 5000.0)
+        k.regler.netz = M.Netz(seed=1)
+        self.k = k
+        self.lr = lernen.Lerner(k, uhr=lambda: self.t[0], verzeichnis=self.dir)
+
+    def test_beispiel_wird_aufgezeichnet_und_ausgewertet(self):
+        self.lr.beobachte(5000.0, (0.0, 0.0), (-9.0, 0.0), self.k.regler, 5, 1)
+        for i in range(8):
+            self.k.fehler.append((5001.2 + i * 0.2, 0.5, 0.1))
+        self.t[0] = 5003.0
+        self.lr.tick(5003.0)
+        z = self.M.beispiele_lesen(os.path.join(self.dir, "beispiele.jsonl"))
+        self.assertEqual(len(z), 1)
+        self.assertTrue(z[0]["ok"])
+        self.assertEqual(z[0]["cmd"], [-9, 0])
+        self.assertEqual(oct(os.stat(os.path.join(self.dir, "beispiele.jsonl")).st_mode & 0o777), "0o600")
+
+    def test_beispiel_ohne_gleiches_ziel_zaehlt_nicht(self):
+        self.lr.beobachte(5000.0, (0.0, 0.0), (-9.0, 0.0), self.k.regler, 5, 1)
+        self.k.fehler.append((5001.5, 0.0, 0.0))
+        self.k.ziel = {"track": 2}
+        self.lr.tick(5003.0)
+        self.assertFalse(self.M.beispiele_lesen(os.path.join(self.dir, "beispiele.jsonl"))[0]["ok"])
+
+    def test_s_wird_aus_betrieb_nachgezogen_ausreisser_ignoriert(self):
+        P0 = {"S_pan": 1.0, "S_tilt": 1.0}
+        bsp = [{"ok": True, "vor": [10, 0], "nach": [2.0, 0], "cmd": [-10, 0]} for _ in range(40)]
+        bsp += [{"ok": True, "vor": [10, 0], "nach": [30.0, 0], "cmd": [-10, 0]} for _ in range(5)]        # Person gesprungen
+        P, n = self.M.fit_mit_beispielen(P0, bsp)
+        self.assertGreater(n, 30)
+        self.assertLess(P["S_pan"], 1.0)             # zog Richtung 0,8
+        self.assertGreater(P["S_pan"], 0.75)
+
+    def test_schatten_uebernahme_nur_wenn_besser(self):
+        import json
+        n = self.M.Netz(seed=2)
+        n.speichern(os.path.join(self.dir, "v007.json"), {"plant": {}})
+        self.lr.shadow = {"version": 7, "n": 50, "r_act": 50 * 2.0, "r_kand": 50 * 1.99, "P": {"S_pan": 1, "S_tilt": 1}, "t": 0}
+        self.lr._pruefe_schatten()
+        self.assertIsNotNone(self.lr.shadow)                      # nur 0,5 % besser: nicht uebernehmen
+        self.lr.shadow["r_kand"] = 50 * 1.5
+        self.lr._pruefe_schatten()
+        self.assertIsNone(self.lr.shadow)                         # 25 % besser: uebernommen
+        self.assertEqual(json.load(open(os.path.join(self.dir, "aktiv.json")))["version"], 7)
+        prot = open(os.path.join(self.dir, "lernprotokoll.jsonl")).read()
+        self.assertIn("uebernommen", prot)
+
+    def test_schatten_verwerfen_nach_max(self):
+        self.lr.shadow = {"version": 9, "n": 250, "r_act": 250 * 1.0, "r_kand": 250 * 1.2, "P": {}, "t": 0}
+        self.lr._pruefe_schatten()
+        self.assertIsNone(self.lr.shadow)
+        self.assertIn("verworfen", open(os.path.join(self.dir, "lernprotokoll.jsonl")).read())
+
+    def test_sprecher_gewicht_lernt(self):
+        for _ in range(30):
+            self.lr.sprecher_ergebnis(80, True)
+            self.lr.sprecher_ergebnis(20, False)
+        import random
+        random.seed(1)
+        waehl = [self.lr.faktor() for _ in range(50)]
+        self.assertGreater(waehl.count(80.0), 35)
+
+    def test_kpi_zeile(self):
+        self.lr.st["beispiele_gesamt"] = 12
+        self.L._anhaengen(os.path.join(self.dir, "kpi.jsonl"), {"t": 5000, "zielfehler_mittel": 1.7, "lock_s_median": 1.1, "version": 5})
+        z = self.lr.kpi_zeile()
+        self.assertIn("1.7", z)
+        self.assertIn("12 Beispiele", z)
+
+
+class BlickwilleTest(unittest.TestCase):
+    RATEN = {(-60, 15): 0.004, (60, 35): 0.002, (0, 15): 0.01}
+
+    def test_rhythmus_abdeckung_ruhe(self):
+        import blicksim as S
+        r = S.lauf(self.RATEN, dauer_s=900, seed=3)
+        ketten = r["kette"]
+        self.assertLess(r["wechsel_je_min"], 8.0)                    # keine hektischen Sakkaden
+        self.assertGreater(r["wechsel_je_min"], 2.0)                 # aber auch kein Starren
+        ts = [k[0] for k in ketten]
+        self.assertGreaterEqual(min(b - a for a, b in zip(ts, ts[1:])), 2.5 - 1e-6)
+        self.assertGreaterEqual(len({k[3] for k in ketten}), 10)      # Neugier: viele verschiedene Zellen in 15 min
+        self.assertTrue(any(k[1] == "RUHE" for k in ketten))
+        self.assertGreater(r["ruhe_anteil"], 0.03)
+        arten = {k[1] for k in ketten}
+        self.assertTrue({"LOOK_DIR", "RUHE"} <= arten and arten & {"LOOK_AT", "LISTEN_TO"})
+
+    def test_kein_dauerkreisen(self):
+        import collections
+        import blicksim as S
+        r = S.lauf({}, dauer_s=900, seed=5)                          # leere Welt: nichts zu finden
+        zellen = collections.Counter(k[3] for k in r["kette"] if k[1] == "LOOK_DIR")
+        self.assertLess(max(zellen.values()), 0.35 * sum(zellen.values()))      # keine Zelle dominiert
+
+    def test_mg_hat_vorrang(self):
+        import blickwille as BW
+        import random
+        t = [1000.0]
+        bw = BW.Blickwille(uhr=lambda: t[0], rng=random.Random(1), ordner=tempfile.mkdtemp())
+        self.assertIsNotNone(bw.schritt(t[0], (0, 0), [], 1))
+        t[0] += 20
+        bw.mg_befehl(t[0])
+        for i in range(100):
+            t[0] += 0.5
+            self.assertIsNone(bw.schritt(t[0], (0, 0), [], 1))        # 50 s lang schweigt der eigene Blickwille
+        t[0] += 20
+        self.assertIsNotNone(bw.schritt(t[0], (0, 0), [], 1))
+
+    def test_andreas_spricht_bevorzugt_aber_nicht_dauerziel(self):
+        import blickwille as BW
+        import random
+        wahl = {1: 0, 2: 0}
+        for seed in range(200):
+            t = [1000.0]
+            bw = BW.Blickwille(uhr=lambda: t[0], rng=random.Random(seed), ordner=tempfile.mkdtemp())
+            fz = [{"track": 1, "person_id": 1, "spricht": True, "neu": False, "pan_ort": -20.0, "tilt_ort": 15.0},
+                  {"track": 2, "person_id": 2, "spricht": True, "neu": False, "pan_ort": 20.0, "tilt_ort": 15.0}]
+            a = bw.schritt(t[0], (0, 15), fz, 1)
+            if a and a["absicht"] in ("LOOK_AT", "LISTEN_TO"):
+                wahl[a["ziel"]["person_id"]] += 1
+        self.assertGreater(wahl[1], wahl[2] * 1.15)                   # Andreas bevorzugt
+        self.assertGreater(wahl[2], 15)                               # aber nicht immer er
+
+    def test_gewoehnung(self):
+        import blickwille as BW
+        import random
+        t = [1000.0]
+        bw = BW.Blickwille(uhr=lambda: t[0], rng=random.Random(1), ordner=tempfile.mkdtemp())
+        h0 = bw._hab("p7", t[0])
+        bw._gewoehne("p7", t[0])
+        bw._gewoehne("p7", t[0])
+        self.assertGreater(bw._hab("p7", t[0]), h0 + 0.5)
+        self.assertLess(bw._hab("p7", t[0] + 600), 0.1)               # erholt sich
+
+    def test_lernen_gewichte_versioniert_und_nur_bei_gewinn(self):
+        import blickwille as BW
+        import random
+        d = tempfile.mkdtemp()
+        t = [1000.0]
+        bw = BW.Blickwille(uhr=lambda: t[0], rng=random.Random(1), ordner=d)
+        bw.kand = bw.g.kopie()
+        bw.kand.q["neugier"] = 0.9
+        bw.ab = {"akt": [100, 30.0, 10], "kand": [100, 31.0, 10]}      # kaum besser -> verwerfen
+        bw._kandidat_pruefen()
+        self.assertIsNone(bw.kand)
+        self.assertEqual(bw.g.version, 0)
+        bw.kand = bw.g.kopie()
+        bw.kand.q["neugier"] = 0.9
+        bw.ab = {"akt": [100, 30.0, 10], "kand": [100, 45.0, 10]}      # deutlich besser, gleich ruhig -> uebernehmen
+        bw._kandidat_pruefen()
+        self.assertEqual(bw.g.version, 1)
+        self.assertEqual(BW.Gewichte.laden(1, d).q["neugier"], 0.9)
+        bw.kand = bw.g.kopie()
+        bw.ab = {"akt": [100, 30.0, 10], "kand": [100, 50.0, 60]}      # besser, aber hektisch -> verwerfen
+        bw._kandidat_pruefen()
+        self.assertEqual(bw.g.version, 1)
+        self.assertIn("uebernommen", open(os.path.join(d, "blicklernen.jsonl")).read())
+
+    def test_ausloeser_lernen_steigen_und_fallen(self):
+        import blickwille as BW
+        g = BW.Gewichte()
+        w0 = g.w("neugier")
+        for _ in range(50):
+            g.lernen("neugier", 0.0)
+            g.lernen("sprecher", 1.0)
+        self.assertLess(g.w("neugier"), w0)
+        self.assertGreater(g.w("sprecher"), BW.PRIOR["sprecher"])
+
+
+class SchirmeTest(unittest.TestCase):
+    def st(self, bew):
+        return {"schirm%d" % i: {"aktiv": True, "bewegung": b} for i, b in enumerate(bew)}
+
+    def test_video_erst_nach_6s_und_nur_mit_retina_freigabe(self):
+        import schirme
+        sc = schirme.Schirme(ordner=tempfile.mkdtemp())
+        h = {"zustand": "ok", "zeilen": ["Schirm 2: Video, Wiedergabe"], "live": [], "bild": []}
+        sc.lies(100.0, self.st([0, 0.1, 0, 0]), h)
+        self.assertFalse(sc.info[2]["video"])
+        sc.lies(107.0, self.st([0, 0.1, 0, 0]), h)
+        self.assertTrue(sc.info[2]["video"])
+        self.assertEqual(sc.lies(108.0, self.st([0, 0.1, 0, 0]), {"zustand": "pause", "zeilen": []}), {})          # gesperrt/Pause: nichts ableiten
+        self.assertEqual(sc.lies(109.0, self.st([0, 0.1, 0, 0]), {"zustand": "ok", "zeilen": ["Schirm 2: [hidden: sensitive]"]}).get(2), None)
+
+    def test_ziele_nur_mit_blickpunkt_und_versionen(self):
+        import schirme
+        d = tempfile.mkdtemp()
+        sc = schirme.Schirme(ordner=d)
+        h = {"zustand": "ok", "zeilen": ["Schirm 3: Film"], "live": [], "bild": []}
+        sc.lies(0.0, self.st([0, 0, 0.2, 0]), h)
+        sc.lies(10.0, self.st([0, 0, 0.2, 0]), h)
+        self.assertEqual(sc.ziele(), [])
+        sc.setze(3, 40.0, 12.0)
+        sc.setze(3, 42.0, 12.0)
+        self.assertEqual(sc.ziele()[0][:3], (3, 42.0, 12.0))
+        self.assertTrue(os.path.exists(os.path.join(d, "schirme-v001.json")) and os.path.exists(os.path.join(d, "schirme-v002.json")))
+
+    def test_lernt_blickpunkt_aus_korrelation_ueberschreibt_aber_keine_handmessung(self):
+        import schirme
+        r = random.Random(4)
+        sc = schirme.Schirme(ordner=tempfile.mkdtemp())
+        for _ in range(60):
+            b = max(0.0, r.gauss(0.05, 0.05))
+            sc.probe((60, 15), 0.01 + 0.8 * b + r.gauss(0, 0.005), {1: b})            # dort sieht die Kamera das Schirmflackern
+            sc.probe((-60, 15), 0.01 + r.gauss(0, 0.01), {1: b})
+            sc.probe((0, 35), 0.01 + r.gauss(0, 0.01), {1: b})
+        neu = sc.lerne()
+        self.assertEqual(neu[0][0], 1)
+        self.assertEqual((neu[0][1]["pan"], neu[0][1]["tilt"]), (60.0, 15.0))
+        sc2 = schirme.Schirme(ordner=tempfile.mkdtemp())
+        sc2.setze(1, 10.0, 10.0, "einmessen")
+        sc2.korr = sc.korr
+        self.assertEqual(sc2.lerne(), [])
+        self.assertEqual(sc2.punkte["1"]["pan"], 10.0)
+
+    def test_blickwille_schaut_video(self):
+        import blickwille as BW
+        t = [1000.0]
+        gewaehlt = 0
+        for seed in range(60):
+            bw = BW.Blickwille(uhr=lambda: t[0], rng=random.Random(seed), ordner=tempfile.mkdtemp())
+            bw.schirm_ziele = [(2, 70.0, 20.0, "Video")]
+            a = bw.schritt(t[0], (0, 15), [], 1)
+            if a and a["ziel"].get("schirm") == 2:
+                gewaehlt += 1
+                self.assertIn("Video auf Schirm 2", bw.zeile())
+        self.assertGreater(gewaehlt, 12)                               # bevorzugt, aber nicht jedes Mal
+        self.assertLess(gewaehlt, 55)
+
+
+class SperreTest(unittest.TestCase):
+    def setUp(self):
+        import sperre
+        self.S = sperre
+        self.d = tempfile.mkdtemp()
+        self.t = [1000.0]
+        self.calls = []
+        self.gesperrt = True
+
+        def lauf(argv, timeout=15):
+            self.calls.append(argv)
+            if argv[:2] == ["loginctl", "list-sessions"]:
+                return 0, "c1 %d andreas seat0\n" % os.getuid()
+            if argv[:2] == ["loginctl", "show-session"] and "Class" in argv:
+                return 0, "Class=user\nActive=yes\nType=wayland\n"
+            if argv[:2] == ["loginctl", "show-session"]:
+                return 0, "LockedHint=%s\n" % ("yes" if self.gesperrt else "no")
+            if argv[:2] == ["loginctl", "unlock-session"]:
+                self.gesperrt = False
+                return 0, ""
+            if argv[:1] == ["gdbus"]:
+                return 0, "(uint64 %d,)" % getattr(self, "idle_ms", 600000)
+            if argv[:2] == ["loginctl", "lock-session"]:
+                self.gesperrt = True
+                return 0, ""
+            return 0, ""
+        self.sp = sperre.Sperre(lauf=lauf, uhr=lambda: self.t[0], bdir=self.d)
+
+    def freigabe(self):
+        open(self.sp.freigabe, "w").write("Andreas 15.12.")
+
+    def test_ohne_freigabe_inert(self):
+        ok, t = self.sp.entsperren("x", True)
+        self.assertFalse(ok)
+        self.assertFalse(self.sp.aufschieben(2))
+        self.assertFalse(any(c[0] == "loginctl" and c[1] == "unlock-session" for c in self.calls))
+        self.assertFalse(any(c[0] == "leerlauf-wache" for c in self.calls))
+
+    def test_notaus_schlaegt_freigabe(self):
+        self.freigabe()
+        open(self.sp.notaus, "w").write("x")
+        self.assertFalse(self.sp.erlaubt())
+        self.assertFalse(self.sp.entsperren("x", True)[0])
+
+    def test_nie_zusperren_wenn_andreas_arbeitet(self):
+        self.freigabe()
+        sp = self.sp
+        self.gesperrt = True
+        ok, _ = sp.entsperren("Video", True)
+        self.assertTrue(ok)
+        self.idle_ms = 5000
+        self.t[0] += 999
+        sp.nachsehen(False)
+        self.assertIsNone(sp.t_entsperrt)
+        self.assertFalse(self.gesperrt)
+
+    def test_entsperren_telegram_und_wieder_sperren(self):
+        self.freigabe()
+        ok, t = self.sp.entsperren("Video auf Schirm 2", True)
+        self.assertTrue(ok)
+        self.assertTrue(any(c[0] == "an-andreas" and "--nur-telegram" in c for c in self.calls))
+        self.assertFalse(self.gesperrt)
+        self.t[0] += 30
+        self.sp.nachsehen(False)
+        self.assertFalse(self.gesperrt)                              # noch in der 60-s-Frist
+        self.t[0] += 40
+        self.sp.nachsehen(False)
+        self.assertTrue(self.gesperrt)                               # kein Video -> wieder gesperrt
+        self.assertIn("gesperrt", open(self.sp.protokoll).read())
+
+    def test_video_haelt_offen_bis_ende(self):
+        self.freigabe()
+        self.sp.entsperren("v", True)
+        for _ in range(10):
+            self.t[0] += 30
+            self.sp.nachsehen(True)
+        self.assertFalse(self.gesperrt)
+        self.t[0] += 70
+        self.sp.nachsehen(False)
+        self.assertTrue(self.gesperrt)
+
+    def test_neugier_nur_alle_60_min(self):
+        self.freigabe()
+        self.assertTrue(self.sp.entsperren("neugier", False)[0])
+        self.sp.sperren("t")
+        self.t[0] += 600
+        self.assertFalse(self.sp.entsperren("neugier", False)[0])
+        self.t[0] += 3100
+        self.assertTrue(self.sp.entsperren("neugier", False)[0])
+
+    def test_unlock_abgelehnt_wird_nicht_umgangen(self):
+        self.freigabe()
+        alt = self.sp.lauf
+        self.sp.lauf = lambda argv, timeout=15: (1, "Authentication required") if argv[1] == "unlock-session" else alt(argv, timeout)
+        ok, t = self.sp.entsperren("x", True)
+        self.assertFalse(ok)
+        self.assertIn("nicht umgangen", t)
+
+    def test_aufschieben_befristet_und_telegram_nach_10_min(self):
+        self.freigabe()
+        self.assertTrue(self.sp.aufschieben(2, "Video"))
+        self.assertTrue(any(c[:2] == ["leerlauf-wache", "--pause"] and c[2] == "10" for c in self.calls))
+        for _ in range(40):
+            self.t[0] += 30
+            self.sp.aufschieben(2, "Video")
+        tel = [c for c in self.calls if c[0] == "an-andreas"]
+        self.assertEqual(len(tel), 1)                                # genau eine Zeile bei >10 min
+        open(self.sp.notaus, "w").write("x")
+        self.sp.notaus_pruefen()
+        self.assertTrue(any(c[:2] == ["leerlauf-wache", "--weiter"] for c in self.calls))
+
+
+class LageTest(unittest.TestCase):
+    def szene(self, seed, versatz=0, rauschen=1.0):
+        r = random.Random(seed)
+        basis_r = [100 + 60 * math.sin(i / 3.0) + 40 * (i % 7 == 0) for i in range(60)]
+        basis_c = [90 + 50 * math.cos(i / 5.0) + 30 * (i % 11 == 0) for i in range(64)]
+        zr = [basis_r[(i + versatz) % 60] + r.gauss(0, rauschen) for i in range(36)]
+        return {"r": [max(0, min(255, int(x))) for x in zr], "c": [max(0, min(255, int(x + r.gauss(0, rauschen)))) for x in basis_c]}
+
+    def laufe(self, lg, t0, dauer, versatz, pose=(0.0, 15.0), start_seed=0):
+        t = t0
+        ev = None
+        while t < t0 + dauer:
+            if lg.pose is None or lg.pose != pose:
+                lg.probe(t, pose, None, 0) if False else None
+            e = lg.probe(t, pose, self.szene(int(t) + start_seed, versatz), 0)
+            ev = ev or e
+            t += 1.0
+        return ev, t
+
+    def test_stabile_lage_kein_fehlwechsel_und_wechsel_bei_tischbewegung(self):
+        import lage
+        lg = lage.Lagen(ordner=tempfile.mkdtemp(), start="stehen")
+        ev, t = self.laufe(lg, 1000.0, 3600, 0)                          # eine Stunde dieselbe Szene
+        self.assertIsNone(ev)
+        self.assertEqual(lg.aktuell, "stehen")
+        # Tisch faehrt: Szene bleibt 9 Zeilen versetzt -> an Zellen ohne Referenz der anderen Lage nur nach 150 s mit Sprung (vorlaeufiger Wechsel)
+        ev, t = self.laufe(lg, t, 500, 9)
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev["wechsel"], ("stehen", "sitzen"))
+        ev2, t = self.laufe(lg, t, 1200, 9)                              # in der neuen Lage kein Flattern (Hysterese + Bestaetigung)
+        self.assertIsNone(ev2)
+        ev3, t = self.laufe(lg, t, 900, 0)                               # Tisch faehrt zurueck: gespeicherte Stehen-Szene wird erkannt
+        self.assertIsNotNone(ev3)
+        self.assertEqual(lg.aktuell, "stehen")
+
+    def test_szenenwechsel_ohne_zweite_lage_lernt_keine_falsche_beschriftung(self):
+        import lage
+        lg = lage.Lagen(ordner=tempfile.mkdtemp(), start="stehen")
+        self.laufe(lg, 1000.0, 600, 0)
+        n0 = len(lg.d["lagen"]["stehen"]["refs"])
+        # Kamera wird versetzt, Kopf besucht ZUSAETZLICH neue Zellen: darunter duerfen unter dem Namen 'stehen' keine Referenzen entstehen
+        t = 1600.0
+        for i in range(120):
+            lg.probe(t, (0.0, 15.0), self.szene(i, 20), 0)
+            t += 1.0
+        for i, pose in enumerate([(30.0, 15.0), (60.0, 15.0), (90.0, 15.0)]):
+            for k in range(8):
+                lg.probe(t, pose, self.szene(i + k, 20), 0)
+                t += 1.0
+        refs = lg.d["lagen"][lg.aktuell]["refs"]
+        for key in ("30,20", "60,20", "90,20", "30,10", "60,10", "90,10"):
+            if lg.aktuell == "stehen":
+                self.assertNotIn(key, refs)
+
+    def test_handlabel_hat_vorrang_und_bereinigt(self):
+        import lage
+        lg = lage.Lagen(ordner=tempfile.mkdtemp(), start="stehen")
+        self.laufe(lg, 1000.0, 300, 0)                                    # Szene A unter 'stehen' gelernt (war in Wahrheit 'sitzen')
+        lg.manuell("sitzen", 1300.0)                                       # Andreas/Claude: das ist sitzen
+        self.assertEqual(lg.aktuell, "sitzen")
+        self.assertIn("0,20", lg.d["lagen"]["sitzen"]["refs"])             # aktuelle Szene = Referenz von 'sitzen'
+        self.assertNotIn("0,20", lg.d["lagen"]["stehen"]["refs"])          # falsch beschriftete Referenz entfernt
+        ev, t = self.laufe(lg, 1400.0, 280, 9)                             # kurze Abweichung (<5 min) hebt die Beschriftung nicht auf
+        self.assertIsNone(ev)
+        self.assertEqual(lg.aktuell, "sitzen")
+
+    def test_bereinigen_entfernt_gleiche_referenzen_beider_lagen(self):
+        import lage
+        lg = lage.Lagen(ordner=tempfile.mkdtemp(), start="stehen")
+        sig = self.szene(1, 0)
+        for l in lage.LAGEN:
+            lg.d["lagen"][l]["refs"]["0,10"] = {"r": [float(x) for x in sig["r"]], "c": [float(x) for x in sig["c"]], "n": 5}
+        lg.d["lagen"]["stehen"]["refs"]["30,10"] = {"r": [float(x) for x in sig["r"]], "c": [float(x) for x in sig["c"]], "n": 5}
+        self.assertEqual(lg.bereinigen(), 1)
+        self.assertIn("30,10", lg.d["lagen"]["stehen"]["refs"])
+
+    def test_personen_im_bild_zaehlen_nicht(self):
+        import lage
+        lg = lage.Lagen(ordner=tempfile.mkdtemp(), start="stehen")
+        for t in range(1000, 1100):
+            lg.probe(float(t), (0.0, 15.0), self.szene(t, 0), 0)
+        n0 = lg.stat["proben"]
+        for t in range(1100, 1300):
+            lg.probe(float(t), (0.0, 15.0), self.szene(t, 15), 1)           # mit Gesicht im Bild: Profil verfaelscht -> ignoriert
+        self.assertEqual(lg.stat["proben"], n0)
+        self.assertEqual(lg.aktuell, "stehen")
+
+    def test_lage_zustand_wird_getauscht(self):
+        import kopfd
+        import blickwille as BW
+        d = tempfile.mkdtemp()
+        import lage
+        lg = lage.Lagen(ordner=d, start="stehen")
+
+        class F:
+            pass
+        f = F()
+        f.lagen = lg
+        f.blick = BW.Blickwille(ordner=d)
+        f.status_text = {}
+        f.lage_meldung = None
+        f.schirme = None
+        f.lage_wechseln = lambda neu, grund: kopfd.Kopfd.lage_wechseln(f, neu, grund)
+        f.lage_laden = lambda: kopfd.Kopfd.lage_laden(f)
+        f.lage_speichern_fuer = lambda l: kopfd.Kopfd.lage_speichern_fuer(f, l)
+        f.blick.fund = {(30, 35): 5}
+        f.lage_wechseln("sitzen", "test")
+        self.assertEqual(f.blick.fund, {})                                      # sitzen: eigene (leere) Karte
+        f.blick.fund = {(0, 15): 2}
+        f.lage_wechseln("stehen", "test")
+        self.assertEqual(f.blick.fund, {(30, 35): 5})                           # stehen: seine Karte ist zurueck
+        f.lage_wechseln("sitzen", "test")
+        self.assertEqual(f.blick.fund, {(0, 15): 2})
+        self.assertIn("Sitzen", f.lage_meldung[1])
+
+
+class SelbstheilungTest(unittest.TestCase):
+    def test_kopf_sucht_nach_umstecken_neu(self):
+        import uvc
+        pos = {"gone": False}
+        knoten = ["/dev/null"]
+        offene = []
+        alt = (uvc.get, uvc.set_)
+
+        def fake_get(fd, cid):
+            if pos["gone"] and os.readlink("/proc/self/fd/%d" % fd) == "/dev/null":
+                raise OSError(19, "No such device")
+            return 5 * uvc.PRO_GRAD
+        uvc.get = fake_get
+        uvc.set_ = lambda fd, cid, v: None
+        try:
+            k = uvc.Kopf(finder=lambda: knoten[0])
+            offene.append(k.fd)
+            self.assertEqual(k.lies(), (5.0, 5.0))
+            pos["gone"] = True
+            knoten[0] = "/dev/zero"                                      # neuer Knoten nach dem Umstecken
+            self.assertEqual(k.lies(), (5.0, 5.0))                       # kein Fehler: neu gesucht und neu geoeffnet
+            self.assertEqual(k.neuoeffnungen, 1)
+            self.assertEqual(k.node, "/dev/zero")
+            knoten[0] = None                                             # Kamera gerade abgezogen
+            k._zu()
+            with self.assertRaises(uvc.KopfWeg):
+                k.lies()
+            knoten[0] = "/dev/null"
+            pos["gone"] = False
+            self.assertEqual(k.lies(), (5.0, 5.0))                       # wieder da: Dienst laeuft weiter
+        finally:
+            uvc.get, uvc.set_ = alt
+
+    def test_start_ohne_kamera_wirft_nicht(self):
+        import uvc
+        k = uvc.Kopf(finder=lambda: None)
+        self.assertIsNone(k.fd)
+
+
+class SeriennummerTest(unittest.TestCase):
+    def baue(self, serial, port):
+        wurzel = tempfile.mkdtemp()
+        usb = os.path.join(wurzel, "devices/pci/usb5/" + port)
+        os.makedirs(os.path.join(usb, port + ":1.0/video4linux/video0"))
+        open(os.path.join(usb, "idVendor"), "w").write("328f")
+        if serial:
+            open(os.path.join(usb, "serial"), "w").write(serial)
+        v = os.path.join(wurzel, "class/video4linux/video0")
+        os.makedirs(os.path.dirname(v))
+        os.makedirs(v)
+        open(os.path.join(v, "name"), "w").write("EMEET PIXY: EMEET PIXY")
+        open(os.path.join(v, "index"), "w").write("0")
+        os.symlink(os.path.join(usb, port + ":1.0"), os.path.join(v, "device"))
+        return wurzel
+
+    def test_id_haengt_an_der_seriennummer_nicht_am_port(self):
+        sys.path.insert(0, "/home/andreas/vision")
+        import freigabe as F
+        F._KC["v"] = None
+        a = F.kameras(self.baue("A260801001002688", "5-1.4"))[0][0]["id"]
+        b = F.kameras(self.baue("A260801001002688", "1-3"))[0][0]["id"]
+        self.assertEqual(a, b)                                           # anderer Port, gleiche Id
+        c = F.kameras(self.baue("ANDERE-KAMERA-123", "5-1.4"))[0][0]["id"]
+        d = F.kameras(self.baue("ANDERE-KAMERA-123", "1-3"))[0][0]["id"]
+        self.assertNotEqual(c, d)                                        # nicht gelistete Geraete bleiben portgebunden (neue Geraete starten gesperrt)
+        self.assertNotEqual(a, c)
+
+
+class LernschutzTest(unittest.TestCase):
+    def blick(self):
+        import blickwille as BW
+        t = [1000.0]
+        bw = BW.Blickwille(uhr=lambda: t[0], rng=random.Random(1), ordner=tempfile.mkdtemp())
+        return bw, t
+
+    def abschluss(self, bw, t, ausl, gef=False):
+        bw.aktuell = {"t": t[0] - 10, "bis": t[0], "absicht": "LOOK_DIR", "grund": "x", "ziel": {"pan": 0.0, "tilt": 0.0}, "ausloeser": ausl, "gefunden": gef, "mg": False, "arm": "akt", "zelle": None}
+        bw._abschliessen(bw.aktuell, t[0])
+
+    def test_sinn_aus_kein_lernen(self):
+        bw, t = self.blick()
+        bw.t_gesicht = bw.t_stimme = t[0]
+        q0 = bw.g.q["sprecher"]
+        bw.sinne["hoeren"] = False
+        for _ in range(20):
+            self.abschluss(bw, t, "sprecher")
+        self.assertEqual(bw.g.q["sprecher"], q0)
+        self.assertEqual(bw.uebersprungen["sinn_hoeren_aus"], 20)
+        bw.sinne["hoeren"] = True
+        for _ in range(20):
+            self.abschluss(bw, t, "sprecher")
+        self.assertLess(bw.g.q["sprecher"], q0)
+
+    def test_leerer_raum_kein_lernen(self):
+        bw, t = self.blick()
+        t[0] += 3600                                                    # eine Stunde weder Gesicht noch Stimme
+        q0 = bw.g.q["neugier"]
+        for _ in range(50):
+            self.abschluss(bw, t, "neugier")
+        self.assertEqual(bw.g.q["neugier"], q0)
+        self.assertGreater(bw.uebersprungen["niemand_da"], 0)
+
+    def test_blind_aber_stimmen_kein_absenken_wohl_aber_anheben(self):
+        bw, t = self.blick()
+        bw.t_gesicht = t[0] - 1500                                      # seit 25 min kein Gesicht
+        bw.t_stimme = t[0]
+        q0 = bw.g.q["sprecher"]
+        for _ in range(30):
+            self.abschluss(bw, t, "sprecher", gef=False)
+        self.assertEqual(bw.g.q["sprecher"], q0)
+        self.abschluss(bw, t, "sprecher", gef=True)
+        self.assertGreater(bw.g.q["sprecher"], q0)
+
+
+class AbsichtTest(unittest.TestCase):
+    def test_absichten(self):
+        import absicht as A
+        self.assertEqual(A.parse("schau zu Andreas"), {"cmd": "schau", "ziel": "zu andreas"})
+        self.assertEqual(A.parse("hör zum Sprecher"), {"cmd": "schau", "ziel": "zu sprecher"})
+        self.assertEqual(A.parse("Schau nach links")["ziel"], "links")
+        self.assertEqual(A.parse("ruh dich aus")["cmd"], "ruhe")
+        self.assertEqual(A.parse("such")["cmd"], "suchen")
+        self.assertEqual(A.parse("verfolge Person 2")["ziel"], "zu Person unbekannt 2")
+        self.assertIsNone(A.parse("Wie wird das Wetter"))
+        self.assertEqual(A.parse("schau auf den Bildschirm, da laeuft ein Video"), {"cmd": "sperre", "wert": "video"})
+
+
+class UvcTest(unittest.TestCase):
+    def test_grenzen_der_kopf_klasse(self):
+        import uvc
+        self.assertGreater(uvc.TILT_SICHER_MIN_G, -85)
+        self.assertEqual(uvc.PRO_GRAD, 3600)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

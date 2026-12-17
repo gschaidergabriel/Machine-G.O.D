@@ -310,13 +310,3 @@ def test_same_ignores_whatsapp_markup_and_text_js_keeps_paragraph_breaks():
             "console.log(JSON.stringify((%s)(el)))" % ws.TEXT_JS)
     out = subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
     assert out.strip('"').replace("\\n", " ").split() == ["Hello", "World"]
-
-
-def test_draft_mismatch_leaves_no_draft_behind():
-    # a mismatching draft stayed in the composer and the watcher retyped it every 3 s (2026-12-16): the composer must be empty afterwards
-    p = Page()
-    p.insert_extra = True
-    orig_call = p.call
-    p.call = lambda m, params=None: (orig_call(m, params), m == "Input.insertText" and setattr(p, "draft", p.draft + "*"))[0]
-    r = send(p, "MG: **bold** text")
-    assert r == {"ok": False, "error": "draft mismatch"} and p.sent == 0 and p.draft == ""

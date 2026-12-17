@@ -71,6 +71,7 @@
     inn.appendChild(E('h2', null, S.title)); inn.appendChild(E('p', 'dv-sub', S.sub));
     var sum = E('div', 'dv-sum'), list = E('div'), msg = E('div', 'dv-msg');
     inn.appendChild(sum); inn.appendChild(list);
+    if (root.MGGeraete) root.MGGeraete.mount(inn, o);   // this computer: cameras, microphone, emergency stop (host bridge 8884)
 
     function say(t, err) { msg.textContent = t || ''; msg.className = 'dv-msg' + (err ? ' err' : ''); }
     function render(d) {

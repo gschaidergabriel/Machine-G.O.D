@@ -234,6 +234,21 @@ def gwt_immune_view(path, q=None, post=False):
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
+def immun_view(method, path, body, headers):
+    """the complete immune system (mgd_immun.py): GET /api/immun = the common status (written by the root thread in mgd-immune.py), POST /api/immun/ruf|tick (X-MGD) and
+    /api/immun/doktor (derived token of the host doctor). This process (user mg) only touches files in ~/.machine-god/immun, never the immune DB."""
+    try:
+        import mgd_immun
+        side = mgd_immun.FileSide(mgd_immun.default_cfg(HOME))
+        try:
+            tok = mgd_immun.doktor_token(open(os.path.join(HOME, ".secret", "db.token")).read().strip())
+        except OSError:
+            tok = ""
+        return mgd_immun.http_view(side, method, path, body, dict(headers.items()), tok)
+    except Exception as e:
+        return 500, {"error": type(e).__name__}
+
+
 _okulus = _vorstufe = None
 
 
@@ -733,18 +748,28 @@ def gwt_okulus():
         import mgd_okulus, mgd_gwt_immune as I
         eyes = gwt_eyes()
         key = os.path.join(HOME, ".secret", "omni.key")
-        _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
-                                    retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
-                                    picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+        if os.environ.get("MGD_OKULUS_STUFEN", "1") == "0":      # rollback: the earlier single Okulus (db okulus.db, class reason)
+            _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
+                                        retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
+                                        picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+        else:                                                    # 2026-12-16: THREE pre-stages (head / outdoor A / outdoor B), one shared depth-aware rotation (docs/umzug/okulus-drei-stufen.md)
+            import mgd_okulus_stufen as OS, mgd_okulus_rotation as ROT
+            db_dir = os.path.join(HOME, ".local", "share", "gwt-immune")
+            rot = ROT.Rotation(ROT.fetch_bauen(BASE), ROT.llm_bauen(BASE, key), lerne=ROT.lerne_bauen(BASE), skip=lambda: gwt_roles().banned_models(),
+                               cache_pfad=os.path.join(db_dir, "okulus-rangliste.json")) if os.path.isfile(key) else None
+            _okulus = OS.OkulusStufen(gwt_router(gwt_store()), db_dir, retina=retina(), flags_dir=os.path.join(HOME, ".machine-god", "okulus"), rotation=rot)
     return _okulus
 
 
-def gwt_okulus_loop():
-    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none)"""
+def gwt_okulus_loop(stufe=None, versatz=0):
+    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none). Three-stage mode: one thread per stage (head, outdoor A, outdoor B), staggered by `versatz` seconds;
+    the stages share one rotation (provider spread). The earlier single Okulus (MGD_OKULUS_STUFEN=0) runs as one loop."""
+    time.sleep(versatz)
     while True:
         try:
-            if OMNI["ok"]:
-                gwt_okulus().tick()
+            if OMNI["ok"] or stufe:                              # three-stage mode: the rotation has its own last resort (verdict from the numbers), so the beat does not wait for the pool
+                ok = gwt_okulus()
+                ok.tick(stufe) if stufe else ok.tick()
         except Exception:
             pass
         time.sleep(30)
@@ -1685,6 +1710,12 @@ def okulus_log_get(q):
         ok = gwt_okulus()
     except (ImportError, OSError, sqlite3.Error) as e:
         return 200, {"items": [], "last": 0, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    if hasattr(ok, "log"):                                                  # three stages: the verdicts of all of them in time order, each with its stage
+        try:
+            items, last = ok.log(after, limit)
+            return 200, {"items": items, "last": last}
+        except (OSError, sqlite3.Error) as e:
+            return 200, {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     try:
         ok._init()
         c = sqlite3.connect(ok.db_path, timeout=10)
@@ -2097,9 +2128,9 @@ list.appendChild(RC("div","dev-group",label));if(!devs.length)list.appendChild(R
 async function addDevice(){const n=document.getElementById("dev-name"),m=document.getElementById("dev-mod"),tk=document.getElementById("dev-token"),name=n.value.trim();if(!name)return devMsg("name required",true);
 try{const r=await POSTJ("/api/retina/register",{name,modality:m.value});if(r.error)return devMsg(r.error,true);n.value="";devMsg("device added. new devices start blocked");
 tk.textContent="token for "+name+" (copy it now, it is not shown again): "+r.token;tk.style.display="block";loadRetinaDevices()}catch(e){devMsg(e.message,true)}}
-function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",it.kurz||""));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
+function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",(it.stufe?"["+it.stufe+"] ":"")+(it.kurz||"")));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
 async function loadOkulus(){const log=document.getElementById("okulus-log"),st=document.getElementById("okulus-status");if(!log)return;
-try{const s=await J("/api/gwt/okulus");st.textContent=s.line||"(no status yet)"}catch(e){}
+try{const s=await J("/api/gwt/okulus");st.textContent=(s.line||"(no status yet)")+(s.rotation?" | "+s.rotation:"")}catch(e){}
 try{const d=await J("/api/gwt/okulus/log?after="+OKULUS_AFTER+"&limit=100");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
 const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no reflections yet ("+d.error+")"}
 d.items.forEach(it=>log.appendChild(okulusLine(it)));OKULUS_AFTER=d.last||OKULUS_AFTER;while(log.childElementCount>500)log.firstElementChild.remove();if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
@@ -2571,6 +2602,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, config())
             elif u.path == "/api/immune":
                 self.reply(200, immune_status())
+            elif u.path == "/api/immun":
+                self.reply(*immun_view("GET", u.path, {}, self.headers))
             elif u.path == "/api/pool":
                 self.reply(200, pool_view())
             elif u.path == "/api/models":
@@ -2750,6 +2783,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
+        if u.path.startswith("/api/immun/"):
+            body = self.json_body()
+            return None if body is None else self.reply(*immun_view("POST", u.path, body, self.headers))
         if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily", "/api/gwt/immune/arm"):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
         if u.path in ("/api/omni/respawn", "/api/omni/probe", "/api/omni/rescan"):
@@ -2892,7 +2928,11 @@ if __name__ == "__main__":
     if os.environ.get("MGD_GWT_IMMUNE", "1") != "0":
         threading.Thread(target=gwt_immune_loop, daemon=True).start()
     if os.environ.get("MGD_OKULUS", "1") != "0":
-        threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+        if os.environ.get("MGD_OKULUS_STUFEN", "1") == "0":
+            threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+        else:
+            for _i, _st in enumerate(("kopf", "aussen-a", "aussen-b")):
+                threading.Thread(target=gwt_okulus_loop, args=(_st, 10 * _i), daemon=True).start()
     if os.environ.get("MGD_CDAEMON", "1") != "0":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
         if os.environ.get("MGD_DREAM", "1") != "0":

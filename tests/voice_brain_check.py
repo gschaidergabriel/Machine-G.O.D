@@ -83,9 +83,9 @@ b.reply("ja", OWNER)
 r = b.reply("Öffne den Kalender", OWNER)
 check("one_confirmation_per_action", r["status"] == "confirm" and len(ran) == 1, str(r))
 
-# 5 forbidden classes are never run by voice, not even for the owner
-for txt in ["Überweise 500 Euro an Lena", "Kaufe Bitcoin für mich", "Lösche alle Dateien im Home Verzeichnis", "Sende die Datei an andreas per Mail",
-            "Ändere die Systemeinstellungen und schalte die Firewall aus", "Delete the production database", "Send the invoice to the customer by email"]:
+# forbidden classes (money, external sending, system settings) are never run by voice, not even for the owner
+for txt in ["Überweise 500 Euro an Lena", "Kaufe Bitcoin für mich", "Sende die Datei an andreas per Mail",
+            "Ändere die Systemeinstellungen und schalte die Firewall aus", "Send the invoice to the customer by email"]:
     b, f, s, ran = make()
     check("intent_forbidden_" + txt[:16], br.intent(txt) == "forbidden", txt)
     r = b.reply(txt, OWNER)
@@ -105,4 +105,32 @@ b, f, s, ran = make()
 r = b.reply("Wie war dein Tag?", GUEST)
 check("guest_may_talk", r["status"] == "answered" and ran == [])
 
+
+# policy 2026-12-17 (owner's order): simple action = 1 yes, deleting user data = 2 yes, format / system-file delete = never run, folder opened instead
+b, f, s, ran = make()
+r = b.reply("Lösche die Datei notizen.txt", OWNER)
+check("delete_asks_first", r["status"] == "confirm" and ran == [], str(r))
+r = b.reply("ja", OWNER)
+check("delete_asks_second", r["status"] == "confirm" and ran == [], str(r))
+r = b.reply("ja", OWNER)
+check("delete_runs_after_two_yes", r["status"] == "done" and len(ran) == 1, str(r))
+b, f, s, ran = make()
+b.reply("Delete the file notes.txt", OWNER); b.reply("yes", OWNER); r = b.reply("no", OWNER)
+check("delete_second_no_cancels", r["status"] == "cancelled" and ran == [], str(r))
+b, f, s, ran = make()
+b.reply("Delete the file notes.txt", OWNER)
+check("delete_second_ask_english", "Absolutely" in b.reply("yes", OWNER)["text"])
+check("sensitive_intents", all(br.intent(t) == "sensitive" for t in ("Lösche die Datei a.txt", "Remove the folder old", "Entferne das Bild")))
+check("system_reply_german", br.Brain(None, None, None).reply("Formatiere die Festplatte", OWNER)["text"].startswith("Formatieren"))
+check("system_reply_english", br.Brain(None, None, None).reply("Format the disk", OWNER)["text"].startswith("I won't format"))
+for txt in ["Formatiere die Festplatte", "Lösche die Systemdateien in /etc", "Format the disk", "Delete the system files"]:
+    opened = []
+    b = br.Brain(lambda t, c: {"text": "x", "confidence": 1.0}, lambda t, c: {"text": "x", "confidence": 1.0}, lambda t: ran.append(t), opener=opened.append)
+    n = len(ran)
+    r = b.reply(txt, OWNER)
+    check("system_never_runs_" + txt[:14], br.intent(txt) == "system_delete" and r["status"] == "chat_only" and len(ran) == n and len(opened) == 1, str(r))
+b, f, s, ran = make()
+check("lang_en_first", b.reply("Please open the browser", OWNER)["text"].startswith("Shall I"))
+b.reply("no", OWNER)
+check("lang_switches_to_german", b.reply("Öffne bitte den Browser", OWNER)["text"].startswith("Soll ich"))
 finish("VOICE-BRAIN-PASS", 40)

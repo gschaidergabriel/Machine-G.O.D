@@ -296,6 +296,12 @@ body.dragging .ct,body.dragging .cmpw,body.dragging .drawer{transition:none}
 .dtabs button{min-height:36px;padding:0 14px;border-radius:99px;color:var(--muted);font-weight:650;font-size:19px;white-space:nowrap}
 .dtabs button.on{background:var(--sel);color:var(--ink)}
 .dtabs button:hover{background:var(--hover)}
+.vp{display:flex;flex-direction:column;gap:10px;height:100%}.vz{width:100%;height:200px;border-radius:16px;background:var(--glass-2);border:1px solid var(--glass-brd);flex:none}
+.vst{font-weight:650;font-size:15px;text-align:center}.vst[data-s=listening]{color:var(--ok)}.vst[data-s=off]{color:var(--danger)}
+.vrow{display:flex;gap:8px}.vbtn{padding:7px 12px;border-radius:12px;background:var(--glass-2);border:1px solid var(--glass-brd);color:var(--ink);font-size:14px}.vbtn.on{background:var(--sel)}
+.vact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vact:empty{display:none}
+.vlog{flex:1;min-height:80px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}.vl.you b{color:var(--accent-c)}.vl.mg b{color:var(--ok)}.vl.sys{color:var(--danger)}
+.vin{display:flex;gap:8px}.vin input{flex:1;padding:8px 12px;border-radius:12px;background:var(--glass-2);border:1px solid var(--glass-brd);color:var(--ink)}
 .pane{flex:1;overflow:auto;padding:6px 16px 16px 18px;display:none;min-height:0}
 .pane.on{display:block}
 .pane.fr{padding:0}
@@ -507,6 +513,7 @@ body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
   <div class="brand"><div class="brand-row"><h1 class="brand-t">MACHINE G.O.D.</h1><button type="button" class="nbadge" id="nbadge" hidden aria-haspopup="dialog"><span class="nb-main"><span class="nb-name" id="nbName"></span><span class="nb-id" id="nbId"></span></span><span class="nb-mean" id="nbMean" aria-hidden="true"></span></button></div><p class="brand-s" data-i18n="tagline">Deine KI-Werkbank auf diesem Rechner</p></div>
   <div class="hdr-r">
    <span class="status" id="status" role="status"><i class="sdot"></i><span id="stLab">Verbinde …</span></span>
+   <button class="ib mag fx" id="bVoice" aria-pressed="false" data-i18n-title="t_voice"></button>
    <button class="ib mag fx" id="bPal" data-i18n-title="t_palette"></button>
    <button class="ib mag fx" id="bTheme" data-i18n-title="t_theme"></button>
    <button class="ib mag fx" id="bRp" data-i18n-title="t_drawer" aria-controls="drawer"></button>
@@ -541,6 +548,7 @@ body.wk-open .wk{display:block}body.wk-open .cmpw{display:none}
    <div class="pane" id="p-loop" role="tabpanel"></div>
    <div class="pane fr" id="p-con" role="tabpanel"><div class="conhead"><span id="conLbl"></span><a id="aClassic" href="#" target="_blank" rel="noopener" data-i18n="classic_new">In neuem Tab öffnen</a></div></div>
    <div class="pane" id="p-enc" role="tabpanel"></div>
+   <div class="pane" id="p-voice" role="tabpanel"></div>
    <div class="pane" id="p-set" role="tabpanel"></div>
   </aside>
  </div>

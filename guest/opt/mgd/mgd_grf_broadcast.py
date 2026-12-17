@@ -115,8 +115,6 @@ def self_line(grf: dict, prev_path: str, prompt=None) -> str:
     reason = interest.get("reason")
     if topics:
         lines.append(f"top interest: {topics[0][0]}")
-    elif interest:   # silence here made MG name a remembered topic (cft-2 final4 A05)
-        lines.append("top interest: none ranks right now (an earlier topic is not current)")
     if reason:
         lines.append(f"interest reason: {reason}")
     rb = interest.get("budget_left")

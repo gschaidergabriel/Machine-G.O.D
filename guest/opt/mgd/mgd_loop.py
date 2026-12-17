@@ -51,6 +51,13 @@ SPEC = {
     "thal3": {"mode": ("enum", ("cusum", "ath")), "k": ("num", 0.0, 3.0), "h": ("num", 1.0, 20.0), "target_rate": ("num", 0.001, 0.1), "window": ("int", 30, 1000)},
     "thal_multi": {"mode": ("enum", ("divnorm",)), "sigma": ("num", 0.01, 1.0)},
     "thal_dt": {"mode": ("enum", ("dt_aware",))},
+    # LOOP4: bio-inspired candidates H36-H41 (mechanisms in loop/mgd_loop_bench.py; ranges identical to the BOUNDS of mgd_overlay_live)
+    "eea_prio": {"prio_alpha": ("num", 0.1, 2.0), "prio_mix": ("num", 0.0, 1.0)},
+    "eea_cls": {"cls_rate": ("num", 0.001, 0.2), "cls_mix": ("num", 0.0, 1.0)},
+    "assoc_bcm": {"bcm_eta": ("num", 0.001, 0.3), "bcm_rate": ("num", 0.001, 0.5)},
+    "gwt_ne": {"ne_gain": ("num", 0.0, 3.0), "ne_explore": ("num", 0.0, 0.5)},
+    "gwt_rpe": {"rpe_lr": ("num", 0.05, 0.6), "rpe_v": ("num", 0.01, 0.5)},
+    "thal_dishab": {"dishab_restore": ("num", 0.05, 1.0)},
 }
 STATI = ("offen", "kandidat", "getestet", "vorschlag", "angewendet", "verworfen")
 

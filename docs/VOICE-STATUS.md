@@ -144,9 +144,9 @@ factual questions could go to the strong tier.
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash
-~/omega-voice/venv/bin/python guest/opt/mgd/voice/run_server.py     # port 8872, or MGD_VOICE_PORT=...
+~/omega-voice/venv/bin/python guest/opt/mgd/voice/run_server.py     # port 8886, or MGD_VOICE_PORT=...
 ```
-Open `http://127.0.0.1:8872`, click the big button once, talk. The block switch on the page and the file `~/mgd/voice_blocked` are the owner's switch
+Open `http://127.0.0.1:8886`, click the big button once, talk. The block switch on the page and the file `~/mgd/voice_blocked` are the owner's switch
 (the block flag was removed on the owner's chat order 2026-12-05). The server binds 127.0.0.1 only, has no CORS headers and rejects any Host header other than
 127.0.0.1/localhost (DNS-rebinding guard). Transcript lines go to `~/mgd/voice/transcript.jsonl`; set `MGD_VOICE_CHAT_URL` to also POST them to the GUI chat.
 The whisper model is `small` int8 from the local cache; `base` multilingual would be faster but needs a download (owner's OK).

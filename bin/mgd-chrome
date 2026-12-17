@@ -12,6 +12,8 @@ if not urls:      # already running: bring its tab to the front (window focus is
         pages = [x for x in mgd_chrome.http("/json/list") if x.get("type") == "page"]
         if pages:
             mgd_chrome.http("/json/activate/" + pages[0]["id"])
+        else:         # Chrome lives on without a window (extension background page): open a new window
+            mgd_chrome.new_tab(mgd_chrome.HOME_URL)
     except (OSError, ValueError):
         pass
 for u in urls:
