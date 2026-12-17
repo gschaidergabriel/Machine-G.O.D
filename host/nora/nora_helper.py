@@ -305,7 +305,7 @@ class NoraHandler(BaseHTTPRequestHandler):
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Nora</title>
+  <title>Avatar</title>
   <link rel="stylesheet" href="/face.css">
   <style>
     body { margin:0; background:#000; color:#fff; font-family:sans-serif; height:100vh; display:flex; flex-direction:column; }

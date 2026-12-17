@@ -47,8 +47,15 @@
 
   function createFace(host, opts) {
     opts = opts || {};
-    const maxEyeOffset = opts.maxEyeOffset || 6;
+    const maxEyeOffset = opts.maxEyeOffset || 3;
     const faceColor = opts.faceColor || '#1a1a1a';
+    const skinColor = opts.skinColor || '#9a8470';     // neutral muted tan (not green; the owner's wish about green skin is open)
+    const skinShade = opts.skinShade || '#6e5d4c';
+    const shirtColor = opts.shirtColor || '#2b2b2b';   // Machine God dark gray
+    const hairColor = opts.hairColor || '#ff3b0a';     // fire red
+    const hairFlame = opts.hairFlame || '#ff7a1a';
+    const hatColor = opts.hatColor || '#2e8b2e';       // green hat
+    const hatBand = opts.hatBand || '#1b5e1b';
     const accentColor = opts.accentColor || '#8b0000';
     const accentColorBright = opts.accentColorBright || '#c1121f';
 
@@ -112,52 +119,62 @@
       const svg = createSVGElement('svg', {
         width: '100%',
         height: '100%',
-        viewBox: '-50 -50 100 100',
+        viewBox: '-62 -72 124 152',
         preserveAspectRatio: 'xMidYMid meet'
       });
 
-      const faceCircle = createSVGElement('circle', {
-        cx: '0', cy: '0', r: '48',
-        fill: faceColor,
-        class: 'mgd-face-shape'
-      });
-      svg.appendChild(faceCircle);
+      // Male, Hulk-like figure: broad chest and shoulders, thick neck, heavy brow, square jaw, fire-red hair, green hat.
+      const fig = createSVGElement('g', { class: 'mgd-figure' });
+      const add = (tag, a) => { fig.appendChild(createSVGElement(tag, a)); };
+      const ink = { stroke: '#0d0d0d', 'stroke-width': '1.5', 'stroke-linejoin': 'round' };
+      const mk = (d, fill, cls) => add('path', Object.assign({ d: d, fill: fill, class: cls || 'mgd-fig' }, ink));
+      mk('M -58 78 Q -60 40 -30 34 L 30 34 Q 60 40 58 78 Z', shirtColor, 'mgd-body');
+      mk('M -18 20 L 18 20 L 24 40 L -24 40 Z', skinShade, 'mgd-neck');
+      mk('M -34 -24 L 34 -24 L 38 12 Q 36 38 0 38 Q -36 38 -38 12 Z', skinColor, 'mgd-face-shape');
+      mk('M -36 -22 Q 0 -34 36 -22 L 36 -14 Q 0 -24 -36 -14 Z', skinShade, 'mgd-brow');
+      mk('M -34 -30 L -46 -18 L -39 -17 L -45 -2 L -37 -5 L -41 12 L -34 4 Z', hairColor, 'mgd-hair');
+      mk('M 34 -30 L 46 -18 L 39 -17 L 45 -2 L 37 -5 L 41 12 L 34 4 Z', hairColor, 'mgd-hair');
+      mk('M -30 -30 L -24 -22 L -16 -30 L -8 -22 L 0 -31 L 8 -22 L 16 -30 L 24 -22 L 30 -30 Z', hairFlame, 'mgd-hair');
+      mk('M -26 -32 L -22 -60 Q 0 -68 22 -60 L 26 -32 Z', hatColor, 'mgd-hat');
+      mk('M -25 -42 L 25 -42 L 25.5 -36 L -25.5 -36 Z', hatBand, 'mgd-hat-band');
+      add('ellipse', Object.assign({ cx: '0', cy: '-31', rx: '54', ry: '8', fill: hatColor, class: 'mgd-hat' }, ink));
+      svg.appendChild(fig);
 
-      const leftEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(-18, -10)' });
+      const leftEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(-16, -8)' });
       const leftEyeWhite = createSVGElement('ellipse', {
-        cx: '0', cy: '0', rx: '14', ry: '16',
+        cx: '0', cy: '0', rx: '7.5', ry: '4.2',
         fill: '#1a1a1a', stroke: accentColor, 'stroke-width': '1.5'
       });
       const leftPupil = createSVGElement('circle', {
-        cx: '0', cy: '0', r: '6',
+        cx: '0', cy: '0', r: '2.6',
         fill: accentColorBright, class: 'mgd-pupil'
       });
       const leftLid = createSVGElement('path', {
-        d: 'M -14 0 Q 0 -16 14 0',
-        fill: 'none', stroke: faceColor, 'stroke-width': '4',
-        'stroke-linecap': 'round', class: 'mgd-lid', 'transform': 'translate(0, -16)'
+        d: 'M -9 0 Q 0 -6 9 0',
+        fill: 'none', stroke: skinShade, 'stroke-width': '5',
+        'stroke-linecap': 'round', class: 'mgd-lid', 'transform': 'translate(0, -3.5)'
       });
       leftEyeGroup.append(leftEyeWhite, leftPupil, leftLid);
 
-      const rightEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(18, -10)' });
+      const rightEyeGroup = createSVGElement('g', { class: 'mgd-eye', transform: 'translate(16, -8)' });
       const rightEyeWhite = createSVGElement('ellipse', {
-        cx: '0', cy: '0', rx: '14', ry: '16',
+        cx: '0', cy: '0', rx: '7.5', ry: '4.2',
         fill: '#1a1a1a', stroke: accentColor, 'stroke-width': '1.5'
       });
       const rightPupil = createSVGElement('circle', {
-        cx: '0', cy: '0', r: '6',
+        cx: '0', cy: '0', r: '2.6',
         fill: accentColorBright, class: 'mgd-pupil'
       });
       const rightLid = createSVGElement('path', {
-        d: 'M -14 0 Q 0 -16 14 0',
-        fill: 'none', stroke: faceColor, 'stroke-width': '4',
-        'stroke-linecap': 'round', class: 'mgd-lid', 'transform': 'translate(0, -16)'
+        d: 'M -9 0 Q 0 -6 9 0',
+        fill: 'none', stroke: skinShade, 'stroke-width': '5',
+        'stroke-linecap': 'round', class: 'mgd-lid', 'transform': 'translate(0, -3.5)'
       });
       rightEyeGroup.append(rightEyeWhite, rightPupil, rightLid);
 
       const mouthGroup = createSVGElement('g', { class: 'mgd-mouth', transform: 'translate(0, 22)' });
       const mouthPath = createSVGElement('path', {
-        d: 'M -20 0 Q 0 8 20 0',
+        d: 'M -17 0 Q 0 3 17 0',
         fill: 'none', stroke: accentColor, 'stroke-width': '3',
         'stroke-linecap': 'round', class: 'mgd-mouth-path'
       });
@@ -178,6 +195,7 @@
       svg.append(leftEyeGroup, rightEyeGroup, mouthGroup);
       host.appendChild(svg);
 
+      setViseme('rest');   // hide teeth/tongue until the first real viseme
       scheduleBlink();
       animate(0);
     }
@@ -195,13 +213,11 @@
       const wide = shape.wide;
       const round = shape.round;
 
-      let d;
-      if (open < 0.1) {
-        d = `M ${-20 * (1 - wide * 0.3)} 0 Q 0 ${8 * round} ${20 * (1 - wide * 0.3)} 0`;
-      } else {
-        const h = 8 + open * 16;
-        d = `M ${-20 * (1 - wide * 0.2)} 0 Q 0 ${h * (0.5 + round * 0.5)} ${20 * (1 - wide * 0.2)} 0`;
-      }
+      const w = 17 * (1 - wide * 0.15) * (1 - round * 0.35);
+      const h = open * 20;
+      const d = open < 0.1 ? `M ${-w} 0 Q 0 3 ${w} 0`
+        : `M ${-w} 0 Q 0 ${-h * 0.15} ${w} 0 Q 0 ${h * 1.4} ${-w} 0 Z`;
+      mouthPath.setAttribute('fill', open < 0.1 ? 'none' : '#2a0000');
       mouthPath.setAttribute('d', d);
 
       if (teethGroup) {
@@ -233,19 +249,21 @@
       const eyeWhites = host.querySelectorAll('.mgd-eye ellipse:first-child');
       switch (name) {
         case 'tired':
-          lids.forEach(l => l.setAttribute('transform', 'translate(0, -8)'));
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -1.2)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '4.2'));
           break;
         case 'alert':
-          lids.forEach(l => l.setAttribute('transform', 'translate(0, -20)'));
-          eyeWhites.forEach(e => e.setAttribute('ry', '18'));
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -5.5)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '5.6'));
           break;
         case 'calm':
-          lids.forEach(l => l.setAttribute('transform', 'translate(0, -12)'));
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -2.4)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '4.2'));
           break;
         case 'neutral':
         default:
-          lids.forEach(l => l.setAttribute('transform', 'translate(0, -16)'));
-          eyeWhites.forEach(e => e.setAttribute('ry', '16'));
+          lids.forEach(l => l.setAttribute('transform', 'translate(0, -3.5)'));
+          eyeWhites.forEach(e => e.setAttribute('ry', '4.2'));
       }
     }
 
