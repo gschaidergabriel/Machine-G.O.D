@@ -1,0 +1,21 @@
+[Unit]
+Description=MGD self-improvement loop: ONE cycle (read measurements, pick a bio-inspired hypothesis, shadow bench, keep only a confirmed gain); started by mgd-loop.timer every 2 h inside the VM
+After=mgd-brain.service
+Requires=mgd-brain.service
+
+[Service]
+Type=oneshot
+User=mg
+Environment=HOME=/home/mg
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=60%
+MemoryMax=600M
+TimeoutStartSec=600
+NoNewPrivileges=yes
+ProtectSystem=full
+# AF_INET only for the omnipool on 127.0.0.1 (mgd-improver has AF_UNIX only because it has no model call); everything else is denied by the IP filter
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+ExecStart=/usr/bin/python3 /opt/mgd/mgd_loop.py run

@@ -1,0 +1,20 @@
+[Unit]
+Description=MGD camera service (approved cameras only, read-only via the host relay, frames in RAM, text and numbers out)
+After=mgd-net.service mgd-data.service mgd-gui.service
+# inert until Andreas creates the switch file (and the host relay MGD_CAM_NET=1 plus credentials are in place)
+ConditionPathExists=/home/mg/.mgd/kamera/AN
+ConditionPathExists=/home/mg/.mgd/kamera/targets.json
+
+[Service]
+User=mg
+Environment=HOME=/home/mg
+ExecStart=/usr/bin/python3 -I /opt/mgd/mgd_kamera.py run
+Restart=on-failure
+RestartSec=10
+Nice=10
+CPUQuota=60%
+MemoryMax=400M
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+{
+  "version" : "9.9.4",
+  "buildTime" : "20261210133158+0000",
+  "commitId" : "2ba2e7612d71111c28a471d1c68e0a7bf8605a7c",
+  "current" : true,
+  "snapshot" : false,
+  "nightly" : false,
+  "releaseNightly" : false,
+  "activeRc" : false,
+  "rcFor" : "",
+  "milestoneFor" : "",
+  "broken" : false,
+  "downloadUrl" : "https://services.gradle.org/distributions/gradle-9.9.4-bin.zip",
+  "checksumUrl" : "https://services.gradle.org/distributions/gradle-9.9.4-bin.zip.sha256",
+  "checksum" : "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b",
+  "wrapperChecksumUrl" : "https://services.gradle.org/distributions/gradle-9.9.4-wrapper.jar.sha256",
+  "wrapperChecksum" : "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+  "released" : true,
+  "releasedOrActiveRc" : true,
+  "publicationSlot" : "9.9.4",
+  "final" : true
+}

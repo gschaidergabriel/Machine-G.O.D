@@ -3,7 +3,7 @@
 It speaks the same tool surface as the browser extension Claude uses (tabs_context_mcp, tabs_create_mcp, navigate, read_page, get_page_text, find,
 computer{left_click,type,key,scroll,wait,hover}, form_input) so the agent's habits carry over. Own code, stdlib only; nothing of any extension is copied.
 The user logs in (Google, WhatsApp, ...) once in THIS window; the session stays in the profile. Host side only. DevTools port is 127.0.0.1 only."""
-import base64, json, os, socket, struct, subprocess, time, urllib.request
+import base64, json, os, re, socket, struct, subprocess, time, urllib.request
 
 HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 PROFILE = os.path.join(HOME, "chrome-agent")
@@ -171,12 +171,28 @@ def glide(w, x, y):
     LAST_POS["p"] = (x, y)
 
 
-def mouse(w, x, y, kind="click", n=1):
+def CLICK_MODS(text):
+    """'ctrl+shift' -> CDP modifier bitmask (alt 1, ctrl 2, meta/cmd 4, shift 8)"""
+    parts = [p.strip().lower() for p in str(text or "").replace(",", "+").split("+") if p.strip()]
+    return (1 if "alt" in parts else 0) | (2 if ("ctrl" in parts or "control" in parts) else 0) | (4 if ("cmd" in parts or "meta" in parts or "win" in parts or "windows" in parts) else 0) | (8 if "shift" in parts else 0)
+
+
+def mouse(w, x, y, kind="click", n=1, button="left", mods=0):
     glide(w, x, y)
     if kind == "hover":
         return
     for t in ("mousePressed", "mouseReleased"):
-        w.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": "left", "clickCount": n})
+        w.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": button, "clickCount": n, "modifiers": mods})
+
+
+def drag(w, x0, y0, x1, y1, mods=0):
+    """press at the start, move in steps, release at the end (the pointer glides like for a person)"""
+    glide(w, x0, y0)
+    w.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x0, "y": y0, "button": "left", "clickCount": 1, "modifiers": mods})
+    for i in range(1, 5):
+        w.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x0 + (x1 - x0) * i / 4, "y": y0 + (y1 - y0) * i / 4, "button": "left", "buttons": 1, "modifiers": mods})
+    LAST_POS["p"] = (x1, y1)
+    w.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x1, "y": y1, "button": "left", "clickCount": 1, "modifiers": mods})
 
 
 def xy(w, a):
@@ -200,13 +216,18 @@ def key(w, text):
 
 def computer(w, a):
     act = a.get("action", "")
-    if act in ("left_click", "double_click", "triple_click", "hover"):
+    if act in ("left_click", "right_click", "double_click", "triple_click", "hover"):
         x, y = xy(w, a)
-        mouse(w, x, y, "hover" if act == "hover" else "click", {"double_click": 2, "triple_click": 3}.get(act, 1))
+        mouse(w, x, y, "hover" if act == "hover" else "click", {"double_click": 2, "triple_click": 3}.get(act, 1), "right" if act == "right_click" else "left", CLICK_MODS(a.get("modifiers")))
+    elif act == "left_click_drag":
+        sx, sy = a["start_coordinate"]
+        x, y = xy(w, a)
+        drag(w, sx, sy, x, y, CLICK_MODS(a.get("modifiers")))
     elif act == "type":
         w.call("Input.insertText", {"text": a.get("text", "")})
     elif act == "key":
-        key(w, a.get("text", ""))
+        for _ in range(max(1, min(int(a.get("repeat", 1) or 1), 100))):
+            key(w, a.get("text", ""))
     elif act in ("scroll", "scroll_to"):
         if act == "scroll_to":
             xy(w, a)
@@ -220,6 +241,41 @@ def computer(w, a):
     else:
         raise ValueError("action %r not supported (no screenshots by design)" % act)
     return "%s done" % act
+
+
+CONSOLE_HOOK_JS = """(()=>{if(window.__mgd_console)return;const b=window.__mgd_console=[];for(const k of ['log','info','warn','error','debug']){const o=console[k].bind(console);console[k]=(...a)=>{try{b.push({type:k==='warn'?'warning':k,text:a.map(x=>typeof x==='string'?x:(()=>{try{return JSON.stringify(x)}catch(e){return String(x)}})()).join(' ').slice(0,2000)});if(b.length>500)b.shift()}catch(e){}o(...a)}}addEventListener('error',e=>b.push({type:'error',text:String(e.message||e).slice(0,2000)}));addEventListener('unhandledrejection',e=>b.push({type:'error',text:('Unhandled rejection: '+(e.reason&&e.reason.message||e.reason)).slice(0,2000)}))})()"""
+NETWORK_JS = """performance.getEntriesByType('resource').slice(-500).map(e=>({name:e.name,initiatorType:e.initiatorType,duration:e.duration,responseStatus:e.responseStatus||0}))"""
+
+
+def js_tool(w, code):
+    """run page JavaScript (consent 'write' needed, checked by mgd_browser); the value comes back as text, a thrown error as its description"""
+    r = w.call("Runtime.evaluate", {"expression": code, "returnByValue": True, "awaitPromise": True})
+    if "exceptionDetails" in r:
+        d = r["exceptionDetails"]
+        return "Error: " + str((d.get("exception") or {}).get("description") or d.get("text") or "js error")[:2000]
+    v = (r.get("result") or {}).get("value")
+    return (v if isinstance(v, str) else json.dumps(v, default=str, ensure_ascii=False))[:20000]
+
+
+def filter_console(entries, pattern="", only_errors=False, limit=100):
+    """newest `limit` messages (oldest first), optionally only errors and/or matching a regular expression"""
+    rx = re.compile(pattern, re.I) if pattern else None
+    out = [e for e in entries if (not only_errors or e.get("type") == "error") and (rx is None or rx.search(str(e.get("text", ""))))]
+    out = out[-max(1, int(limit)):]
+    return "\n".join("[%s] %s" % (e.get("type", "log"), str(e.get("text", ""))) for e in out) or "no messages"
+
+
+def format_network(entries, url_pattern="", limit=100):
+    """one line per request: status, kind, duration, URL; newest `limit`, URL substring filter"""
+    out = [e for e in entries if not url_pattern or url_pattern in str(e.get("name", ""))]
+    out = out[-max(1, int(limit)):]
+    return "\n".join("%s %s %.0fms %s" % (e.get("responseStatus") or "-", e.get("initiatorType", "?"), float(e.get("duration") or 0), e.get("name", "")) for e in out) or "no requests"
+
+
+def resize(w, width, height):
+    win = w.call("Browser.getWindowForTarget")
+    w.call("Browser.setWindowBounds", {"windowId": win["windowId"], "bounds": {"width": int(width), "height": int(height), "windowState": "normal"}})
+    return "resized to %dx%d" % (int(width), int(height))
 
 
 def run(tool, a):
@@ -258,6 +314,17 @@ def run(tool, a):
             return "set" if ok else "ref not found"
         if tool == "computer":
             return computer(w, a)
+        if tool == "javascript_tool":
+            return js_tool(w, str(a.get("text", "")))
+        if tool == "read_console_messages":
+            ev(w, CONSOLE_HOOK_JS)   # the page keeps no console history: from the first call on a small buffer records it
+            return filter_console(ev(w, "window.__mgd_console||[]") or [], a.get("pattern", ""), bool(a.get("onlyErrors")), a.get("limit", 100))
+        if tool == "read_network_requests":
+            return format_network(ev(w, NETWORK_JS) or [], a.get("urlPattern", ""), a.get("limit", 100))
+        if tool == "resize_window":
+            if a.get("preset") in ("mobile", "tablet", "desktop"):
+                return resize(w, *{"mobile": (375, 812), "tablet": (768, 1024), "desktop": (1280, 900)}[a["preset"]])
+            return resize(w, a["width"], a["height"])
         raise ValueError("tool %r not supported by Machine God's Chrome" % tool)
     finally:
         w.s.close()

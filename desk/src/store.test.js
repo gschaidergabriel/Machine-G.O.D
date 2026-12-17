@@ -163,6 +163,20 @@ function runTests() {
   }
   assert.strictEqual(msgLimitStore.get(ml.id).msgs.length, 500, "max messages per session: keeps 500");
 
+  const rs = createStore(createFakeStorage(), "restore.key");
+  const r1 = rs.create();
+  rs.addMsg(r1.id, { role: "user", text: "hello" });
+  rs.setJob(r1.id, "job1");
+  const snap = rs.get(r1.id);
+  rs.remove(r1.id);
+  assert.strictEqual(rs.get(r1.id), null, "restore: removed");
+  assert.strictEqual(rs.restore(snap), true, "restore: ok");
+  assert.strictEqual(rs.get(r1.id).msgs.length, 1, "restore: msgs back");
+  assert.strictEqual(rs.get(r1.id).job, null, "restore: job dropped");
+  assert.strictEqual(rs.getActive().id, r1.id, "restore: active");
+  assert.strictEqual(rs.restore(snap), false, "restore: duplicate id refused");
+  assert.strictEqual(rs.restore({ id: 1 }), false, "restore: garbage refused");
+
   console.log("STORE_TESTS_OK");
 }
 

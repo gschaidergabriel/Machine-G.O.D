@@ -2,11 +2,16 @@
 faster with frequent stimulation, stimulus specificity, weaker stimuli habituate more, dishabituation by a strong other stimulus.
 gain(cid, t) in [floor, 1] multiplies a candidate's workspace value (`compete(prior=lambda c: gain-1)`). Stdlib only. Spec: docs/BIO_GWT_SPEC.md."""
 import math
+try:
+    import mgd_overlay_live as _OL          # accepted loop overlays; default = unchanged
+except ImportError:
+    class _OL:
+        get = staticmethod(lambda organ, key, default=None, **kw: default)
 
 
 class Habituation:
     def __init__(self, a=0.35, tau_rec=30.0, dishab=0.6, floor=0.05):
-        self.a, self.tau_rec, self.dishab, self.floor = a, tau_rec, dishab, floor
+        self.a, self.tau_rec, self.dishab, self.floor = _OL.get("bio", "hab_a", a), _OL.get("bio", "hab_tau", tau_rec), dishab, floor
         self.h = {}  # cid -> (habituation level 0..1 at time t_last, t_last)
 
     def _level(self, cid, t):
