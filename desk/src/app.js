@@ -28,7 +28,7 @@
       sl_title: 'Wann gehst du schlafen?', sl_body: 'Wenn du schläfst, schläft Machine God auch und träumt: lange Nachtträume im Schlaf, kurze Tagträume tagsüber. Jederzeit änderbar unter Einstellungen.', sl_save: 'Speichern', sl_later: 'Später',
       tab_act: 'Aktivität', tab_org: 'Gehirn', tab_loop: 'Loop', loop_refl: 'Reflexionen', loop_log: 'Protokoll', loop_none: 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal.', loop_unavail: 'Loop nicht erreichbar: ', loop_copy: 'Kopieren', loop_copied: 'Kopiert', loop_more: 'Mehr', loop_less: 'Weniger', loop_beat: 'Takt', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
       deleted: 'Sitzung gelöscht', undo: 'Rückgängig', restored: 'Sitzung wiederhergestellt', copy: 'Kopieren', copied: 'Kopiert', copy_fail: 'Kopieren fehlgeschlagen', model_set: 'Modell: {0}', model_na: 'Modell nicht verfügbar', omni_down: 'Omni Brain ist aus: Antworten schlagen fehl',
-      busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?', filebridge_missing: 'Dateibrücke in der VM nicht verfügbar (Endpunkt fehlt). Bitte Machine God aktualisieren.',
+      busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?', filebridge_missing: 'Dateibrücke in der VM nicht verfügbar (Endpunkt fehlt). Bitte Machine God aktualisieren.', filebridge_down: 'Dateibrücke läuft nicht (Port 8868).',
       del_all_confirm: 'Alle in diesem Browser gespeicherten Sitzungen löschen? (Machine God behält sein eigenes Gedächtnis.)', all_deleted: 'Alle lokalen Sitzungen gelöscht',
       set_theme: 'Design', dusk: 'Dämmerung', dark: 'Dunkel', set_lang: 'Sprache', set_banner: 'Banner', banner_show: 'Anzeigen', set_classic: 'Klassische Konsole', open: 'Öffnen', set_clear: 'Lokale Sitzungen', clear: 'Alle löschen',
       pal_title: 'Befehlspalette', pal_ph: 'Suchen oder Befehl eingeben …', pal_empty: 'Nichts gefunden', pal_recent: 'Zuletzt', pal_foot: '↑↓ wählen · Enter ausführen · Esc schließen', g_sess: 'Sitzung', g_view: 'Ansicht', g_act: 'Aktion',
@@ -55,7 +55,7 @@
       sl_title: 'When do you go to sleep?', sl_body: 'When you sleep, Machine God sleeps too and dreams: long night-dreams while asleep, short day-dreams during the day. Changeable any time in Settings.', sl_save: 'Save', sl_later: 'Later',
       tab_act: 'Activity', tab_org: 'Brain', tab_loop: 'Loop', loop_refl: 'Reflections', loop_log: 'Log', loop_none: 'No reflections yet: the daemon reflects once every three minutes.', loop_unavail: 'Loop unavailable: ', loop_copy: 'Copy', loop_copied: 'Copied', loop_more: 'More', loop_less: 'Less', loop_beat: 'Beat', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
       deleted: 'Session deleted', undo: 'Undo', restored: 'Session restored', copy: 'Copy', copied: 'Copied', copy_fail: 'Copy failed', model_set: 'Model: {0}', model_na: 'model unavailable', omni_down: 'Omni Brain is down: answers will fail',
-      busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?', filebridge_missing: 'File bridge in VM not available (endpoint missing). Please update Machine God.',
+      busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?', filebridge_missing: 'File bridge in VM not available (endpoint missing). Please update Machine God.', filebridge_down: 'File bridge is not running (port 8868).',
       del_all_confirm: 'Delete all sessions stored in this browser? (Machine God keeps its own memory.)', all_deleted: 'All local sessions deleted',
       set_theme: 'Theme', dusk: 'Dusk', dark: 'Dark', set_lang: 'Language', set_banner: 'Banner', banner_show: 'Show', set_classic: 'Classic console', open: 'Open', set_clear: 'Local sessions', clear: 'Delete all',
       pal_title: 'Command palette', pal_ph: 'Search or type a command …', pal_empty: 'Nothing found', pal_recent: 'Recent', pal_foot: '↑↓ select · Enter run · Esc close', g_sess: 'Session', g_view: 'View', g_act: 'Action',
@@ -635,22 +635,28 @@
       var v = inp.value.trim(); if (!v) return; msg.textContent = '…';
       fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: v }) })
         .then(function (r) {
-          if (!r.ok) throw { status: r.status };
-          return r.json();
-        })
-        .then(function (d) {
-          if (d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; }
-          else { msg.className = 'dv-msg err'; msg.textContent = d.reason || d.error || '?'; }
+          return r.text().then(function (tx) {
+            var d; try { d = JSON.parse(tx); } catch (e) { d = null; }
+            if (!r.ok) {
+              if (d && d.reason) {
+                var re = String(d.reason).toLowerCase();
+                if (re.includes('not reachable') || re.includes('refused')) {
+                  msg.className = 'dv-msg err'; msg.textContent = t('filebridge_down');
+                } else {
+                  msg.className = 'dv-msg err'; msg.textContent = d.reason;
+                }
+                return;
+              }
+              if (r.status === 404 || !d) { msg.className = 'dv-msg err'; msg.textContent = t('filebridge_missing'); return; }
+              msg.className = 'dv-msg err'; msg.textContent = d && d.error ? d.error : ('HTTP ' + r.status);
+              return;
+            }
+            if (d && d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; }
+            else { msg.className = 'dv-msg err'; msg.textContent = d && (d.reason || d.error) ? (d.reason || d.error) : '?'; }
+          });
         })
         .catch(function (e) {
-          msg.className = 'dv-msg err';
-          if (e && e.status === 404) {
-            msg.textContent = t('filebridge_missing');
-          } else if (e instanceof SyntaxError || (e && e.status && e.status !== 200)) {
-            msg.textContent = t('filebridge_missing');
-          } else {
-            msg.textContent = e && e.message ? e.message : t('filebridge_missing');
-          }
+          msg.className = 'dv-msg err'; msg.textContent = t('filebridge_missing');
         });
     };
     inp.onkeydown = function (e) { if (e.key === 'Enter') go.onclick(); };
