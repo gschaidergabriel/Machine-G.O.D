@@ -4,6 +4,7 @@ It speaks the same tool surface as the browser extension Claude uses (tabs_conte
 computer{left_click,type,key,scroll,wait,hover}, form_input) so the agent's habits carry over. Own code, stdlib only; nothing of any extension is copied.
 The user logs in (Google, WhatsApp, ...) once in THIS window; the session stays in the profile. Host side only. DevTools port is 127.0.0.1 only."""
 import base64, json, math, os, random, re, shutil, socket, struct, subprocess, sys, threading, time, urllib.request
+import mgd_overlay   # red arrow pointer + edge glow, same directory
 
 HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 PROFILE = os.path.join(HOME, "chrome-agent")
@@ -79,7 +80,7 @@ def http(path, method="GET", timeout=5):
 # page sees a normal Chrome (navigator.webdriver stays false). --enable-unsafe-extension-debugging is needed for Extensions.loadUnpacked.
 CHROME_FLAGS = ["--user-data-dir=" + PROFILE, "--remote-debugging-port=%d" % PORT, "--remote-debugging-address=127.0.0.1", "--remote-allow-origins=http://127.0.0.1",
                 "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble", "--disable-session-crashed-bubble",
-                "--class=MGD-Chrome", "--window-size=1100,800"]
+                "--disable-features=OutdatedUpgradeBubble", "--class=MGD-Chrome", "--window-size=1100,800"]
 UNIT = "mgd-chrome.service"
 UNIT_FILE = os.path.expanduser("~/.config/systemd/user/" + UNIT)
 
@@ -96,6 +97,12 @@ def alive(timeout=1.5):
         return False
 
 
+# Blue frame so Machine God's Chrome is told apart from the owner's own Chrome at a glance (keys of "Customize Chrome > colour");
+# system_theme 0 = not GTK, else the GTK theme hides the colour.
+THEME_ARGB = 0xFF2F7BFF          # electric blue
+THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 2}   # signed int32, vibrant, dark
+
+
 def prepare_profile(profile=None):
     """Only while Chrome is NOT running: 'continue where you left off' (tabs come back after a restart) and no 'restore pages?' bubble after a crash."""
     f = os.path.join(profile or PROFILE, "Default", "Preferences")
@@ -106,6 +113,11 @@ def prepare_profile(profile=None):
     d.setdefault("session", {})["restore_on_startup"] = 1
     pr = d.setdefault("profile", {})
     pr["exit_type"], pr["exited_cleanly"] = "Normal", True
+    d.setdefault("browser", {}).setdefault("theme", {}).update(THEME)
+    d["browser"]["theme"].pop("saved_local_theme", None)
+    e = d.setdefault("extensions", {}).setdefault("theme", {})
+    e["system_theme"] = 0
+    e.pop("id", None)
     tmp = f + ".mgd-tmp"
     json.dump(d, open(tmp, "w"), separators=(",", ":"))
     os.replace(tmp, f)
@@ -288,16 +300,13 @@ def move_plan(x0, y0, x, y, rng=None):
     return bezier_path(x0, y0, x, y, rng)
 
 
-def _cursor(w, x, y):
-    try:
-        ev(w, CURSOR_JS % (float(x), float(y)))
-    except Exception:
-        pass
+def _cursor(w, x, y, click=False):
+    mgd_overlay.show(w, x, y, click=click)      # glowing red arrow, never raises
 
 
 def glide(w, x, y, buttons=0, mods=0):
-    """Machine God's own pointer: events go straight into the page over DevTools. The pointer travels along a human-like curve (8-16 ms per step) and an orange
-    dot shows where it is, so hover menus fire like for a person and the owner can watch."""
+    """Machine God's own pointer: events go straight into the page over DevTools. The pointer travels along a human-like curve (8-16 ms per step) and a glowing
+    red arrow (mgd_overlay) shows where it is, so hover menus fire like for a person and the owner can watch."""
     if "p" in LAST_POS:
         x0, y0 = LAST_POS["p"]
     else:
@@ -334,6 +343,7 @@ def mouse(w, x, y, kind="click", n=1, button="left", mods=0):
     glide(w, x, y)
     if kind == "hover":
         return
+    _cursor(w, x, y, click=True)                        # red ripple where it clicks
     pause(RNG.uniform(0.04, 0.12))                      # the hand settles before the click
     for c in range(1, n + 1):
         w.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": button, "clickCount": c, "modifiers": mods})

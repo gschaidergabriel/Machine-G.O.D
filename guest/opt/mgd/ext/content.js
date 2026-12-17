@@ -1,6 +1,6 @@
 // Machine God extension, page part. Two things, both in closed shadow roots under <html> (not under <body>), aria-hidden and without any text in the light DOM,
 // so Machine God's own page reads (read_page / get_page_text) never see them:
-//  1. a small "MG" button at the bottom right that opens the side panel
+//  1. a small "MG" button at the top right that opens the side panel
 //  2. while Machine God works in this tab (message from background.js): a glowing blue border around the page and a thin bar "Machine God arbeitet ... [Stopp]".
 // Both ignore the mouse (pointer-events:none) except the buttons themselves, so clicks of Machine God's pointer are never swallowed.
 (() => {
@@ -8,7 +8,7 @@
   const mk = (id, css) => { const h = document.createElement("div"); h.id = id; h.setAttribute("aria-hidden", "true"); h.style.cssText = "all:initial;" + css; return [h, h.attachShadow({mode: "closed"})]; };
   const FONT = 'font:13px "DejaVu Sans",system-ui,sans-serif';
 
-  const [dock, dr] = mk("mgd-dock-host", "position:fixed;right:14px;bottom:14px;z-index:2147483646;");
+  const [dock, dr] = mk("mgd-dock-host", "position:fixed;right:14px;top:4px;z-index:2147483646;");
   dr.innerHTML = `<style>:host{all:initial}button{width:40px;height:40px;border:1px solid #1d4ed8;border-radius:50%;background:#0b1f55;color:#93c5fd;cursor:pointer;font:700 12px system-ui;opacity:.55}button:hover{opacity:1;border-color:#60a5fa}</style><button type="button" title="Machine God">MG</button>`;
   dr.querySelector("button").onclick = () => { try { chrome.runtime.sendMessage({t: "open-panel"}); } catch (e) {} };
 
