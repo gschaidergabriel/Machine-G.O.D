@@ -101,7 +101,7 @@ Only the Claude Agent SDK (from npm) and the Debian packages for the guest still
 
 ## F · From source (enthusiasts)
 
-The complete code lives on the [`source`](https://github.com/gschaidergabriel/Machine-G.O.D/tree/source) branch.
+The complete code lives on the `source` branch ([browse it](https://github.com/gschaidergabriel/Machine-G.O.D/tree/source)).
 
 ```bash
 git clone -b source https://github.com/gschaidergabriel/Machine-G.O.D machine-god && cd machine-god
