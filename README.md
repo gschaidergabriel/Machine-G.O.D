@@ -1,22 +1,61 @@
-https://github.com/user-attachments/assets/bc61dfde-d896-494f-9fa0-edd4c97b55b8
-
 <div align="center">
 
-<a href="https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest"><img src="docs/media/banner.webp" width="100%" alt="Machine G.O.D. trailer"></a>
+<a href="https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest"><img src="docs/media/banner.gif" width="100%" alt="MACHINE G.O.D. - your new god runs locally"></a>
 
-# MACHINE G.O.D.
+**An AI agent that lives inside its own locked computer on your PC.**
+It thinks, remembers, builds things and talks to you. It cannot get out unless you open the door.
 
-**A sealed VM with a mind inside, and a short list of doors to the outside.**
-
-EntityOS guest on QEMU/KVM, the Machine God harness, a global-workspace cognition layer and persistent memory.
-All model calls go through one host port. No keys, no DNS and no internet inside.
-
-[**▶ Watch the film**](https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest) ·
-[**Install**](#install) ·
-[**Step-by-step guide**](INSTALL.md) ·
-[**Source code (`source` branch)**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/source)
+[**Install**](#install) · [**Watch the film**](#-the-film) · [**Step-by-step guide**](INSTALL.md) · [**Source code**](https://github.com/gschaidergabriel/Machine-G.O.D/tree/source)
 
 </div>
+
+---
+
+## In one minute
+
+> **Machine G.O.D.** is a small virtual computer (a VM) that runs on your Linux PC. Inside it lives an AI agent with a desktop, a memory and tools. You talk to it in your browser. It works on its own, but it **cannot touch your real computer, your files or the internet** without asking you first.
+
+### What it does for you
+
+| | |
+|---|---|
+| 💬 **Talks and works** | Chat with it in a desktop-style UI. Give it a task, it plans, writes code, runs it and reports back. |
+| 🧠 **Remembers** | It keeps its own long-term memory on its own disk. Tomorrow it still knows what you did today. |
+| 📄 **Makes real files** | Documents, spreadsheets, images, converted files: they land in a shared folder you can open. |
+| 🌐 **Uses the web, carefully** | It asks the host to open pages for it. Logins are only moved after **you** click *Yes* in a dialog on your desktop. |
+| 📱 **Reaches you** | Optional Telegram and WhatsApp setup, so it can message you when something is done. |
+| 🌙 **Dreams** | When idle it sorts and connects what it learned, like sleep for its memory. |
+
+### Why a locked VM?
+
+An agent that can run code can also break things. So Machine G.O.D. lives behind a wall:
+
+- **No internet inside.** The VM has no network of its own.
+- **Five small doors.** Every request out (AI models, browser, mail, research papers, files) goes through one host service that checks it and writes a log line.
+- **No keys inside.** Your API keys stay on the host. The VM never sees them.
+- **You decide.** Anything sensitive needs your click on the host, not the agent's.
+
+### What you need
+
+- ✅ Linux on a normal 64-bit PC (x86_64) with virtualization on (KVM; almost every PC from the last 10 years)
+- ✅ about **6 GB** free disk and **4 GB** free RAM
+- ✅ one **free** API key from an AI provider (NVIDIA, Groq, OpenRouter, Gemini, ...). The installer shows you where to get one. No credit card needed.
+
+### Install in 3 steps
+
+1. **Download and run the installer** (one line in a terminal, or the `.deb` / setup file, see [Install](#install) below).
+2. **Paste your free API key** when the wizard asks.
+3. **Click once to approve** `machine_god` at <http://127.0.0.1:8799/#connect>, then open **Machine God** from your app menu.
+
+That's it. The installer downloads the newest version, builds the VM and checks every file against its checksum.
+
+---
+
+## 🎬 The film
+
+https://github.com/user-attachments/assets/bc61dfde-d896-494f-9fa0-edd4c97b55b8
+
+---
 
 ## Install
 
