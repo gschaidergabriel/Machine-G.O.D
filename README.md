@@ -43,7 +43,7 @@ Click to open. Every picture is a real screen from a fresh install, no keys, no 
 
 <br><img src="docs/media/shots/view-chat.jpg" width="100%" alt="Desk home">
 
-You type, it works. It plans, runs code inside its VM and reports back. The rail on the left holds every tool; `Alt+1` to `Alt+9` jump between them. Two languages (English, German), two themes (dark and dusk, for when the sun stops coming back).
+You type, it works. It plans, runs code inside its VM and reports back. The rail on the left holds every tool; `Alt+1` to `Alt+7` jump to the first seven, `?` lists every shortcut. Two languages (English, German), two themes (dark and dusk, for when the sun stops coming back).
 </details>
 
 <details>
