@@ -1249,6 +1249,217 @@ if (typeof module !== "undefined") module.exports = { createStore };
   root.MGShot = api;
 })(typeof window !== 'undefined' ? window : this);
 
+/* Maintenance page (Wartung) native in the Desk: measured state of the computer and SAFE clean-up, every action as a
+   preview first (what exactly, how many bytes) and only after a second click. Real data (backups, worktrees, VM disks,
+   databases, models) is only listed: Gabriel decides; backups/snapshots can at most be MOVED to the trash after he
+   ticks them. Vanilla ES5, textContent only. window.MGWartung = { mount, fmtB, STR }. Talks to the host bridge
+   sync/mgd_wartung.py (port 8883). */
+(function (root) {
+  'use strict';
+  var STR = {
+    de: {
+      title: 'Wartung', sub: 'Aufräumen und Pflege, sicher: erst Vorschau, dann ein Klick. Gelöscht werden nur Caches, die sich selbst neu bauen. Echte Daten entscheidet Gabriel.',
+      down: 'Wartungs-Brücke 8883 nicht erreichbar (mgd up oder systemctl --user start mgd-wartung).', reload: 'Aktualisieren', measure: 'Neu messen', health: 'Gesundheits-Check',
+      disk: 'Platte', ram: 'RAM frei', swap: 'Swap frei', load: 'Last', temp: 'Temperatur', free: 'frei', of: 'von',
+      caches: 'Caches (neu erzeugbar)', journal: 'Systemprotokoll (Journal, Benutzer)', apt: 'apt-Paketcache', units: 'Fehlgeschlagene Dienste (Benutzer)', procs: 'Größte Prozesse (RAM)',
+      dirs: 'Größte Ordner in ~', cdirs: 'Größte Ordner in ~/.cache', real: 'Echte Daten: Gabriel entscheidet', backups: 'Backups', snaps: 'Alte VM-Schnappschüsse', live: 'Laufende VM-Platten (nie angefasst)',
+      wts: 'Git-Worktrees (nur Liste)', cont: 'Container', log: 'Protokoll', none: 'nichts', measuring: 'wird gemessen …', busy: 'läuft gerade: ',
+      preview: 'Vorschau', run: 'Jetzt ausführen', cancel: 'Abbrechen', restart: 'Neu starten', end: 'Beenden (TERM)', prot: 'geschützt',
+      p_clean: '{n} Dateien, {b} werden aus {p} gelöscht (Cache, baut sich neu).', p_skip: '{n} geschützte Dateien bleiben.',
+      p_journal: 'Journal jetzt {b}. Befehl: {c}', p_unit: 'Befehl: {c}', p_kill: 'Prozess {pid} ({c}) mit {b} RAM wird mit TERM beendet.',
+      p_trash: '{n} Einträge ({b}) kommen in den Papierkorb, nichts wird gelöscht. Platz wird erst frei, wenn der Papierkorb geleert wird.',
+      refused: 'abgelehnt', freed: 'Frei geworden (gemessen auf der Platte): {b}', before: 'vorher {a}, nachher {b}', moved: '{n} in den Papierkorb verschoben',
+      trash_sel: 'Ausgewählte in den Papierkorb …', only_cmd: 'nur als Befehl für Gabriel:', copy: 'Kopieren', days: 'älter als', ok: 'ok', warn: 'prüfen',
+      dry: 'Probelauf (nichts geändert)', at: 'gemessen', keep: 'Gabriel entscheidet', unit_active: 'Status danach: '
+    },
+    en: {
+      title: 'Maintenance', sub: 'Clean up and look after the computer, safely: preview first, then one click. Only caches that rebuild themselves are deleted. Real data is Gabriel\'s call.',
+      down: 'Maintenance bridge 8883 not reachable (mgd up or systemctl --user start mgd-wartung).', reload: 'Refresh', measure: 'Measure again', health: 'Health check',
+      disk: 'Disk', ram: 'RAM free', swap: 'Swap free', load: 'Load', temp: 'Temperature', free: 'free', of: 'of',
+      caches: 'Caches (regenerable)', journal: 'System log (journal, user)', apt: 'apt package cache', units: 'Failed services (user)', procs: 'Biggest processes (RAM)',
+      dirs: 'Biggest folders in ~', cdirs: 'Biggest folders in ~/.cache', real: 'Real data: Gabriel decides', backups: 'Backups', snaps: 'Old VM snapshots', live: 'Running VM disks (never touched)',
+      wts: 'Git worktrees (list only)', cont: 'Containers', log: 'Log', none: 'nothing', measuring: 'measuring …', busy: 'running now: ',
+      preview: 'Preview', run: 'Run now', cancel: 'Cancel', restart: 'Restart', end: 'End (TERM)', prot: 'protected',
+      p_clean: '{n} files, {b} will be deleted from {p} (cache, rebuilds itself).', p_skip: '{n} protected files stay.',
+      p_journal: 'Journal is {b} now. Command: {c}', p_unit: 'Command: {c}', p_kill: 'Process {pid} ({c}) using {b} RAM gets TERM.',
+      p_trash: '{n} items ({b}) go to the trash, nothing is deleted. Space only comes back when the trash is emptied.',
+      refused: 'refused', freed: 'Freed (measured on disk): {b}', before: 'before {a}, after {b}', moved: '{n} moved to the trash',
+      trash_sel: 'Move selected to the trash …', only_cmd: 'command for Gabriel only:', copy: 'Copy', days: 'older than', ok: 'ok', warn: 'check',
+      dry: 'dry run (nothing changed)', at: 'measured', keep: 'Gabriel decides', unit_active: 'state after: '
+    }
+  };
+  var CSS = '.wt{position:absolute;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 20% -10%,#1d2b25,#15131f 60%);color:#e9e7f3;font:16.5px/1.5 system-ui,sans-serif}' +
+    '.wt-in{max-width:1040px;margin:0 auto;padding:26px 22px 60px}.wt h2{margin:0 0 4px;font-size:28px;background:linear-gradient(120deg,#5cf0a0,#3ddcff);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+    '.wt-sub{opacity:.78;margin:0 0 12px}.wt-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}' +
+    '.wt-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.wt-tile{border:1px solid #2f2a45;border-radius:14px;padding:10px 14px;background:rgba(24,20,38,.8)}' +
+    '.wt-tile b{display:block;font-size:22px}.wt-tile small{opacity:.7}.wt-tile.bad{border-color:#b04a5a}.wt-meter{height:6px;border-radius:3px;background:#2a2540;margin-top:6px;overflow:hidden}.wt-meter i{display:block;height:100%;background:linear-gradient(90deg,#5cf0a0,#ffc94d,#ff4d5e)}' +
+    '.wt-sec{margin-top:22px}.wt-sec h3{margin:0 0 6px;font:700 14px system-ui;letter-spacing:.08em;text-transform:uppercase;opacity:.75}' +
+    '.wt-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid #2a2540;border-radius:12px;padding:8px 12px;margin:6px 0;background:rgba(20,17,32,.75)}' +
+    '.wt-row .n{flex:1 1 260px;min-width:0}.wt-row .n small{display:block;opacity:.6;font:13px ui-monospace,monospace;word-break:break-all}.wt-row .s{font-variant-numeric:tabular-nums;min-width:86px;text-align:right}' +
+    '.wt-pv{flex-basis:100%;border-left:3px solid #ffc94d;padding:6px 10px;background:#1b1726;border-radius:8px;display:flex;flex-direction:column;gap:6px}.wt-pv .acts{display:flex;gap:8px;flex-wrap:wrap}' +
+    '.wt-res{flex-basis:100%;border-left:3px solid #5cf0a0;padding:6px 10px;background:#14201b;border-radius:8px}.wt-err{color:#ff7a8a}.wt-dim{opacity:.6}' +
+    '.wt button.b{padding:6px 14px;border-radius:999px;border:1px solid #3a3358;background:#1d1830;color:#f1effa;font:600 14.5px system-ui;cursor:pointer}.wt button.b:hover{border-color:#5cf0a0}' +
+    '.wt button.pri{background:linear-gradient(120deg,#1fa070,#1f8fd0);border-color:transparent}.wt button.dng{background:linear-gradient(120deg,#c0405a,#d07a1f);border-color:transparent}.wt button:disabled{opacity:.5;cursor:wait}' +
+    '.wt code{font:13.5px ui-monospace,monospace;background:#0f0c1a;padding:2px 6px;border-radius:6px}.wt select{padding:4px 8px;border-radius:8px;border:1px solid #3a3358;background:#0f0c1a;color:#f1effa}' +
+    '.wt-hbar{height:8px;border-radius:4px;background:linear-gradient(90deg,#3ddcff,#b79cff);min-width:2px}.wt-ok{color:#5cf0a0}.wt-no{color:#ffc94d}' +
+    '@media(prefers-reduced-motion:reduce){.wt *{transition:none!important;animation:none!important}}';
+
+  /* pure: bytes as text (1024 steps), null -> '…' */
+  function fmtB(b) {
+    if (b == null || isNaN(b)) return '…';
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0, v = Math.abs(b);
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (b < 0 ? '-' : '') + (i === 0 ? String(v) : v.toFixed(v < 10 ? 1 : 0)) + ' ' + u[i];
+  }
+  function fmt(s, o) { return s.replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : String(o[k]); }); }
+
+  function mount(node, o) {
+    o = o || {}; var S = STR[o.lang === 'en' ? 'en' : 'de'], doc = node.ownerDocument || root.document;
+    var base = o.api !== undefined ? o.api : (root.location ? root.location.protocol + '//' + root.location.hostname + ':8883' : '');
+    if (!doc.getElementById('wt-css')) { var sty = doc.createElement('style'); sty.id = 'wt-css'; sty.textContent = CSS; doc.head.appendChild(sty); }
+    function E(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function B(txt, cls, fn) { var b = E('button', 'b' + (cls ? ' ' + cls : ''), txt); b.type = 'button'; b.onclick = fn; return b; }
+    function api(path, body) {
+      var init = body ? { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'X-MGD': '1' } };
+      return root.fetch(base + '/wartung/' + path, init).then(function (r) { return r.json(); });
+    }
+    node.textContent = '';
+    var wrap = E('div', 'wt'), inn = E('div', 'wt-in'); wrap.appendChild(inn); node.appendChild(wrap);
+    inn.appendChild(E('h2', null, S.title)); inn.appendChild(E('p', 'wt-sub', S.sub));
+    var bar = E('div', 'wt-bar'), out = E('div'), hl = E('div'), stamp = E('span', 'wt-dim');
+    bar.appendChild(B(S.reload, null, function () { load(); }));
+    bar.appendChild(B(S.measure, null, function () { api('measure', {}).then(function () { load(); setTimeout(load, 8000); }); }));
+    bar.appendChild(B(S.health, 'pri', health)); bar.appendChild(stamp);
+    inn.appendChild(bar); inn.appendChild(hl); inn.appendChild(out);
+
+    function sec(title) { var s = E('div', 'wt-sec'); s.appendChild(E('h3', null, title)); out.appendChild(s); return s; }
+    function row(parent, name, sub, size) {
+      var r = E('div', 'wt-row'), n = E('div', 'n', name); if (sub) n.appendChild(E('small', null, sub));
+      r.appendChild(n); if (size !== undefined) r.appendChild(E('span', 's', size)); parent.appendChild(r); return r;
+    }
+    function cmdLine(parent, label, cmd) {
+      var p = E('div', 'wt-dim'); p.appendChild(doc.createTextNode(label + ' ')); p.appendChild(E('code', null, cmd));
+      var cb = B(S.copy, null, function () { try { root.navigator.clipboard.writeText(cmd); cb.textContent = '✓'; } catch (e) { /* no clipboard */ } }); p.appendChild(doc.createTextNode(' ')); p.appendChild(cb);
+      parent.appendChild(p);
+    }
+    /* preview box under a row: describe(r) -> text; on "Run now" the nonce goes to /run with dry_run:false */
+    function flow(r, kind, body, describe, danger) {
+      var old = r.querySelector('.wt-pv,.wt-res'); if (old) old.remove();
+      var pv = E('div', 'wt-pv', S.dry + ' …'); r.appendChild(pv);
+      api('preview', Object.assign({ kind: kind }, body)).then(function (p) {
+        pv.textContent = '';
+        if (p.error) { pv.appendChild(E('div', 'wt-err', p.error)); pv.appendChild(B(S.cancel, null, function () { pv.remove(); })); return; }
+        pv.appendChild(E('div', null, S.dry + ': ' + describe(p)));
+        var acts = E('div', 'acts'), go = B(S.run, danger ? 'dng' : 'pri', function () {
+          go.disabled = true;
+          api('run', { nonce: p.nonce, dry_run: false }).then(function (res) { pv.remove(); result(r, res); }, function (e) { pv.textContent = e.message; });
+        });
+        acts.appendChild(go); acts.appendChild(B(S.cancel, null, function () { pv.remove(); })); pv.appendChild(acts);
+      }, function (e) { pv.textContent = S.down + ' ' + e.message; });
+    }
+    function result(r, res) {
+      var box = E('div', 'wt-res'); r.appendChild(box);
+      if (res.error) { box.className = 'wt-res wt-err'; box.textContent = res.error; return; }
+      box.appendChild(E('div', null, fmt(S.freed, { b: fmtB(res.freed_bytes) })));
+      if (res.bytes_before != null) box.appendChild(E('div', 'wt-dim', fmt(S.before, { a: fmtB(res.bytes_before), b: fmtB(res.bytes_after) })));
+      if (res.moved) box.appendChild(E('div', null, fmt(S.moved, { n: res.moved.length })));
+      (res.refused || []).forEach(function (x) { box.appendChild(E('div', 'wt-err', S.refused + ': ' + x.path + ' (' + x.why + ')')); });
+      if (res.active) box.appendChild(E('div', null, S.unit_active + res.active));
+      if (res.text) box.appendChild(E('div', 'wt-dim', res.text));
+      setTimeout(load, 1500);
+    }
+    function tile(parent, label, big, small, pct, bad) {
+      var t = E('div', 'wt-tile' + (bad ? ' bad' : '')); t.appendChild(E('small', null, label)); t.appendChild(E('b', null, big)); if (small) t.appendChild(E('small', null, small));
+      if (pct != null) { var m = E('div', 'wt-meter'), i = E('i'); i.style.width = Math.max(0, Math.min(100, pct)) + '%'; m.appendChild(i); t.appendChild(m); }
+      parent.appendChild(t);
+    }
+    function hbars(parent, list) {
+      if (!list) { parent.appendChild(E('div', 'wt-dim', S.measuring)); return; }
+      var max = list.length ? list[0][1] : 1;
+      list.forEach(function (x) { var r = row(parent, x[0], null, fmtB(x[1])), h = E('div', 'wt-hbar'); h.style.width = Math.round(160 * x[1] / max) + 'px'; r.insertBefore(h, r.lastChild); });
+    }
+
+    function render(d) {
+      out.textContent = '';
+      if (!d || d.error) { out.appendChild(E('div', 'wt-err', S.down)); return; }
+      stamp.textContent = d.measured_at ? S.at + ' ' + new Date(d.measured_at * 1000).toLocaleTimeString() + (d.measuring ? ' · ' + S.measuring : '') : S.measuring;
+      var ti = E('div', 'wt-tiles'); out.appendChild(ti); var m = d.mem, k = d.disk;
+      tile(ti, S.disk, k.pct + ' %', fmtB(k.free) + ' ' + S.free + ' ' + S.of + ' ' + fmtB(k.total), k.pct, k.pct >= 90);
+      tile(ti, S.ram, fmtB(m.ram_avail), S.of + ' ' + fmtB(m.ram_total), 100 - 100 * m.ram_avail / m.ram_total, m.ram_avail / m.ram_total < 0.15);
+      tile(ti, S.swap, fmtB(m.swap_free), S.of + ' ' + fmtB(m.swap_total), m.swap_total ? 100 - 100 * m.swap_free / m.swap_total : 0, m.swap_total && m.swap_free / m.swap_total < 0.2);
+      tile(ti, S.load, m.load.map(function (x) { return x.toFixed(1); }).join(' / '), m.cpus + ' CPUs', 100 * m.load[0] / m.cpus, m.load[1] >= m.cpus);
+      var tmax = (d.temps || []).reduce(function (a, x) { return Math.max(a, x.c); }, 0);
+      tile(ti, S.temp, tmax ? Math.round(tmax) + ' °C' : '–', 'max', tmax, tmax >= 90);
+
+      var sc = sec(S.caches);
+      d.caches.filter(function (c) { return c.exists; }).forEach(function (c) {
+        var r = row(sc, c.label, c.path, fmtB(c.bytes));
+        if (c.busy && c.busy.length) { r.appendChild(E('span', 'wt-dim', S.busy + c.busy.join(', '))); return; }
+        r.appendChild(B(S.preview, null, function () { flow(r, 'clean', { id: c.id }, function (p) { return fmt(S.p_clean, { n: p.files, b: fmtB(p.bytes), p: p.path }) + (p.skipped_protected ? ' ' + fmt(S.p_skip, { n: p.skipped_protected }) : ''); }, c.id === 'trash'); }));
+      });
+
+      var sj = sec(S.journal), jr = row(sj, S.journal, d.journal.text, fmtB(d.journal.bytes)), sel = E('select');
+      [7, 14, 30, 90].forEach(function (n) { var op = E('option', null, S.days + ' ' + n + ' d'); op.value = n; if (n === 14) op.selected = true; sel.appendChild(op); });
+      jr.appendChild(sel); jr.appendChild(B(S.preview, null, function () { flow(jr, 'journal', { days: +sel.value }, function (p) { return fmt(S.p_journal, { b: fmtB(p.bytes_now), c: p.cmd }) + ' ' + p.note; }); }));
+      var ar = row(sj, S.apt, null, fmtB(d.apt.bytes)); cmdLine(ar, S.only_cmd, d.apt.cmd);
+
+      var su = sec(S.units);
+      if (!d.units.length) su.appendChild(E('div', 'wt-dim', S.none));
+      d.units.forEach(function (u) { var r = row(su, u, 'journalctl --user -u ' + u); r.appendChild(B(S.restart, null, function () { flow(r, 'unit', { unit: u }, function (p) { return fmt(S.p_unit, { c: p.cmd }); }); })); });
+
+      var sp = sec(S.procs);
+      d.procs.forEach(function (p) {
+        var r = row(sp, p.comm + ' · ' + p.pid, p.cmd + (p.unit ? '  [' + p.unit + ']' : ''), fmtB(p.rss));
+        if (p.protected) r.appendChild(E('span', 'wt-dim', S.prot));
+        else r.appendChild(B(S.end, null, function () { flow(r, 'kill', { pid: p.pid }, function (x) { return fmt(S.p_kill, { pid: x.pid, c: x.comm, b: fmtB(x.rss) }); }, true); }));
+      });
+
+      hbars(sec(S.dirs), d.home_dirs); hbars(sec(S.cdirs), d.cache_dirs);
+
+      var sr = sec(S.real), picked = {};
+      function realList(title, list, canPick) {
+        sr.appendChild(E('div', 'wt-dim', title));
+        if (!list.length) sr.appendChild(E('div', 'wt-dim', S.none));
+        list.slice().sort(function (a, b) { return (b.bytes || 0) - (a.bytes || 0); }).forEach(function (e) {
+          var r = row(sr, e.name || e.path, e.path + (e.mtime ? '  ·  ' + new Date(e.mtime * 1000).toLocaleDateString() : '') + (e.branch ? '  ·  ' + e.branch : ''), fmtB(e.bytes));
+          if (canPick && e.trash_ok) { var cb = E('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', e.path); cb.onchange = function () { if (cb.checked) picked[e.path] = 1; else delete picked[e.path]; }; r.insertBefore(cb, r.firstChild); }
+          else r.appendChild(E('span', 'wt-dim', e.why || S.keep));
+          if (e.cmd) cmdLine(r, S.only_cmd, e.cmd);
+        });
+      }
+      realList(S.backups, d.backups, true); realList(S.snaps, d.snapshots, true); realList(S.live, d.live_images, false);
+      var tr = E('div', 'wt-row'); sr.appendChild(tr);
+      tr.appendChild(B(S.trash_sel, 'dng', function () {
+        flow(tr, 'trash', { paths: Object.keys(picked) }, function (p) {
+          return fmt(S.p_trash, { n: p.items.length, b: fmtB(p.bytes) }) + ' ' + p.items.map(function (i) { return i.path + ' (' + fmtB(i.bytes) + ')'; }).join(', ') +
+            (p.refused.length ? ' · ' + S.refused + ': ' + p.refused.map(function (x) { return x.path + ' (' + x.why + ')'; }).join(', ') : '');
+        }, true);
+      }));
+      realList(S.wts, d.worktrees, false);
+      if (d.containers.length) { var sk = sec(S.cont); d.containers.forEach(function (c) { var r = row(sk, c.tool, c.text); cmdLine(r, S.only_cmd, c.cmd); }); }
+
+      var sl = sec(S.log + ' · ' + d.log);
+      api('log').then(function (l) {
+        if (!l.entries.length) sl.appendChild(E('div', 'wt-dim', S.none));
+        l.entries.slice().reverse().slice(0, 12).forEach(function (x) { row(sl, x.ts + ' · ' + x.kind + ' ' + (x.id || x.unit || x.pid || (x.moved ? x.moved.length : '')), x.path || x.text || '', fmtB(x.freed_bytes)); });
+      }, function () { /* log optional */ });
+    }
+    function health() {
+      hl.textContent = S.measuring;
+      api('health').then(function (h) {
+        hl.textContent = ''; var s = E('div', 'wt-sec'); s.appendChild(E('h3', null, S.health)); hl.appendChild(s);
+        h.checks.forEach(function (c) { var r = row(s, c.name, c.text); r.appendChild(E('span', c.ok ? 'wt-ok' : 'wt-no', c.ok ? S.ok : S.warn)); });
+      }, function () { hl.textContent = S.down; });
+    }
+    function load() { return api('state').then(render, function () { render(null); }); }
+    load();
+    return { reload: load };
+  }
+
+  root.MGWartung = { mount: mount, fmtB: fmtB, STR: STR };
+  if (typeof module !== 'undefined') module.exports = root.MGWartung;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Chat attachments for the Desk composer: Ctrl+V of a clipboard image, drag & drop, attach button.
  * Files go to POST /api/upload (VM: ~/.mgd/uploads); on send each one becomes a line "[Anhang: <path>]" so the harness reads it by path.
  * Pure logic (name, check, build) is node-testable; mount() wires the DOM. */
@@ -2295,7 +2506,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Datei anhängen (oder Strg+V / hineinziehen)', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_wartung: 'Wartung', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
@@ -2322,7 +2533,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attach file (or Ctrl+V / drag in)', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_wartung: 'Maintenance', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
@@ -2379,6 +2590,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     loop: '<path class="f" d="M5.2 12a6.8 6.8 0 0 1 11.6-4.8L19 9.4"/><path d="M19.2 5.4v4h-4"/><path class="f" d="M18.8 12a6.8 6.8 0 0 1-11.6 4.8L5 14.6"/><path d="M4.8 18.6v-4h4"/><circle class="a a-pulse" cx="12" cy="12" r="1.7"/>',
     brain: '<path class="f" d="M12 5.3c-1.2-1.3-3.6-1.2-4.6.3-1.9.2-3 2-2.4 3.7-1.3 1-1.4 3-.3 4.2-.5 1.8.7 3.6 2.6 3.7.8 1.6 3.3 2 4.7.6z"/><path class="f" d="M12 5.3c1.2-1.3 3.6-1.2 4.6.3 1.9.2 3 2 2.4 3.7 1.3 1 1.4 3 .3 4.2.5 1.8-.7 3.6-2.6 3.7-.8 1.6-3.3 2-4.7.6z"/><path class="a a-pulse" stroke-width="1.5" d="M8.4 10.2c1 .2 1.7.9 1.8 1.9M15.6 10.2c-1 .2-1.7.9-1.8 1.9M8.9 14.9c.8-.1 1.4-.6 1.6-1.3M15.1 14.9c-.8-.1-1.4-.6-1.6-1.3"/>',
     terminal: '<rect class="f" x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 10.2l3 2.4-3 2.4"/><path class="a a-blink" d="M12.5 15H17"/>',
+    wartung: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     settings: '<path d="M4 7h7.8M18.2 7H20M4 17h1.8M12.2 17H20"/><circle class="f a a-slide" style="--dx:-2.5px" cx="15" cy="7" r="2.6"/><circle class="f a a-slide" style="--dx:2.5px" cx="9" cy="17" r="2.6"/>',
     search: '<circle class="f" cx="11" cy="11" r="6.2"/><path stroke-width="2.2" d="M20 20l-4.3-4.3"/><path class="a a-pulse" stroke-width="1.5" d="M8.2 10.4a3 3 0 0 1 2.2-2.2"/>',
     chrome: '<circle class="f" cx="12" cy="12" r="8.6"/><circle class="a a-pulse" cx="12" cy="12" r="3.4"/><path class="a" d="M12 8.6h8M8.7 14.4 4.7 7.5M15.3 14.4 11.3 21"/>',
@@ -2395,7 +2607,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], pool: ['#5dffb0', '#3ddcff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], pool: ['#5dffb0', '#3ddcff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'], wartung: ['#5cf0a0', '#ffc94d'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -2491,6 +2703,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
     { id: 'set', icon: 'settings', k: 'nav_set', kind: 'tab', tab: 'set', kw: 'settings einstellungen' },
+    { id: 'wartung', icon: 'wartung', k: 'nav_wartung', kind: 'mod', kw: 'wartung maintenance aufraeumen aufräumen cleanup clean cache platte disk speicher swap ram pflege health gesundheit', native: 'wartung' },
     { id: 'chromeset', icon: 'chrome', k: 'nav_chromeset', kind: 'mod', hidden: true, kw: 'browser cookies importieren standardbrowser desktop icon einrichten setup', native: 'chrome' }   // last on purpose: Alt+N indices of the rail stay
   ];
   var conLabel = '';
@@ -2544,6 +2757,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
     var node;
     if (v.native === 'files') { node = filesPage(); }
+    else if (v.native === 'wartung' && window.MGWartung) { node = el('div', 'wk-native'); window.MGWartung.mount(node, { lang: LANG }); }
     else if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
     else if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
     else if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: LANG, theme: 'dark', api: '/api/search' }); }

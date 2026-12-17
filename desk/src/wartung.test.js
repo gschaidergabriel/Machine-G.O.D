@@ -1,0 +1,12 @@
+'use strict';
+var assert = require('assert'), fs = require('fs'), path = require('path');
+var W = require(path.join(__dirname, 'wartung.js'));
+assert.strictEqual(W.fmtB(0), '0 B'); assert.strictEqual(W.fmtB(1536), '1.5 KB'); assert.strictEqual(W.fmtB(5 * 1024 * 1024 * 1024), '5.0 GB');
+assert.strictEqual(W.fmtB(null), '…'); assert.strictEqual(W.fmtB(300 * 1024 * 1024), '300 MB');
+assert.deepStrictEqual(Object.keys(W.STR.de).sort(), Object.keys(W.STR.en).sort());
+var src = fs.readFileSync(path.join(__dirname, 'wartung.js'), 'utf8');
+assert.ok(!/innerHTML|eval\(|document\.write/.test(src), 'textContent only');
+assert.ok(/dry_run: false/.test(src) && /'preview'/.test(src), 'runs only via preview nonce');
+var built = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+assert.ok(built.indexOf('MGWartung') > 0 && built.indexOf("native: 'wartung'") > 0, 'built into the desk, Wartung is native');
+console.log('wartung.test OK');
