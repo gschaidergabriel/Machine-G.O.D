@@ -1,6 +1,6 @@
 # Installing Machine G.O.D.
 
-Every way below installs the **newest release** (desk UI, files bridge, pool brain, harness, cognition layer) into your user account. Pick one.
+Every way below installs Machine G.O.D. **from this repository** (VM image, desk UI and Rust UI, files bridge, pool brain, immune host, harness, cognition layer) into your user account. The repository contains everything; only the Android workbench is optional and not included. Pick one.
 
 - [Before you start](#before-you-start)
 - [A · One line in a terminal (wizard)](#a-one-line-in-a-terminal-wizard)
@@ -45,11 +45,11 @@ The wizard (dialog boxes in the terminal) walks you through it:
 1. checks Linux, x86_64, KVM and disk space;
 2. installs missing system packages with `apt` (asks for your password once; on Fedora/Arch it prints the one command to run);
 3. asks which free providers you have keys for and lets you paste them (hidden input);
-4. downloads the newest release and checks every file against `SHA256SUMS`;
+4. uses the repository it runs from (or clones it, when you piped it from curl) and checks every VM file against `vm/SHA256SUMS`;
 5. fetches the Claude Agent SDK from npm and checks its pinned sha512;
 6. builds the VM image (a few minutes), adds **Machine God** to your app menu and starts it.
 
-Options: `--unattended` (no questions), `--prefix DIR` (default `~/.local/share/machine-god`), `--version TAG`, `--no-desktop`, `--no-start`, `--uninstall`.
+Options: `--unattended` (no questions), `--prefix DIR` (default `~/.local/share/machine-god`), `--version BRANCH_OR_TAG` (what to clone when piped), `--no-desktop`, `--no-start`, `--uninstall`.
 Prefer to read it first? `curl -fsSLO https://raw.githubusercontent.com/gschaidergabriel/Machine-G.O.D/main/install.sh`, read it, then `bash install.sh`.
 
 ## B · The .deb package, a few clicks
@@ -91,29 +91,31 @@ docker compose -f docker/compose.yaml logs -f  # first start installs the newest
 - Plain docker: `docker build -f docker/Dockerfile -t machine-god . && docker run -d --name machine-god --network host --device /dev/kvm -v mg-data:/data -v $PWD/docker/keys.env:/data/home/.last-resort/keys.env:ro machine-god`.
 - On a remote server, forward the server's local ports 8874, 8861 and 8799 to your computer (port forwarding of your remote login) to reach the UI.
 
-## E · Offline or by hand
+## E · Offline
 
-1. From the [latest release](https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest) download into one folder: `SHA256SUMS`, `machine-god-app-*.tar.gz`, `machine-god-assets-*.tar.zst`, `install.sh`.
-2. Check them: `sha256sum -c SHA256SUMS --ignore-missing`.
-3. Install from that folder: `MG_LOCAL_DIR=$PWD bash install.sh`.
-
-Only the Claude Agent SDK (from npm) and the Debian packages for the guest still need the internet during this install.
-
-## F · From source (enthusiasts)
-
-The complete code lives on the `source` branch ([browse it](https://github.com/gschaidergabriel/Machine-G.O.D/tree/source)).
+The clone holds everything, including the VM image. Clone once while online, then install anywhere:
 
 ```bash
-git clone -b source https://github.com/gschaidergabriel/Machine-G.O.D machine-god && cd machine-god
-# base assets (guest image, harness, DB-Pulse): take them from a release
-mkdir -p ~/mgd-assets && curl -fL https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest/download/machine-god-assets-2026.12.17.tar.zst \
-  | tar -I 'zstd -d --long=27' -x -C ~/mgd-assets --strip-components=1
+git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D
+./install.sh --no-engines
+```
+
+Only the Claude Agent SDK (npm) still needs the internet once; `--no-engines` skips LibreOffice, pandoc and ImageMagick (file conversion then stays off).
+
+## F · Hacking on it (enthusiasts)
+
+The clone *is* the complete source. Change anything, then run `./install.sh` again (it keeps your Machine God's memory) or run the host app straight from the clone:
+
+```bash
+git clone https://github.com/gschaidergabriel/Machine-G.O.D machine-god && cd machine-god
+mkdir -p ~/mgd-assets && cat vm/parts/assets.tar.zst.* | tar -I 'zstd -d --long=27' -x -C ~/mgd-assets --strip-components=1
 export MGD_ASSETS=~/mgd-assets MGD_HOME=~/mgd MGD_UI=desk MGD_SRC_HOME=~/mgd-seed && mkdir -p ~/mgd-seed/.claude
-# the Claude Agent SDK for the harness (npm)
-(cd $MGD_ASSETS/machine-god/0.1.3 && npm install --no-save @anthropic-ai/claude-agent-sdk@0.3.323)
+(cd $MGD_ASSETS/machine-god/0.1.3 && npm install --no-save @anthropic-ai/claude-agent-sdk@0.3.323)   # the Claude Agent SDK (npm)
+(cd rust && cargo build --release)            # Rust desk server (or: install -D vm/bin/mgd-desk rust/target/release/mgd-desk)
 bin/mgd build && bin/mgd open
 ```
 
+- Rust parts: `rust/` (desk server), `rustui/` (Rust UI, `build-client.sh` for the WebAssembly client), `gridv2/rs`, `amythal/rs`, `core/` (Machine God core, `cargo build --release` there).
 - `bin/mgd` commands: `build`, `sync`, `up`, `down`, `status`, `open`, `selftest`, `install-desktop`.
 - Settings are environment variables (`MGD_HOME`, `MGD_ASSETS`, `MGD_GUI_PORT`, `MGD_DESK_PORT`, `MGD_OMNI_PORT`, `MGD_UI=desk|classic`, `MGD_KVM=auto|tcg`), or lines in `~/.config/machine-god/env`.
 - `MGD_SRC_HOME` is the home whose `~/.claude` (hooks, skills) is copied into the guest. Point it at an empty folder for a clean guest.

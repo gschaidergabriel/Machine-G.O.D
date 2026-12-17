@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# First start: install the newest release into /data (or MG_VERSION). Every start: boot the VM, stop it cleanly on docker stop.
+# First start: install Machine God from the repository copied into the image (/opt/machine-god/src) into /data. Every start: boot the VM, stop it cleanly on docker stop.
 set -euo pipefail
 export HOME="${HOME:-/data/home}"; mkdir -p "$HOME"
 P="${MG_PREFIX:-/data/machine-god}"
 if [ ! -f "$P/home/eos/rootfs-mgd.img" ] || [ "${MG_REINSTALL:-0}" = 1 ]; then
-  machine-god-install --unattended --no-desktop --no-start --prefix "$P" ${MG_VERSION:+--version "$MG_VERSION"}
+  /opt/machine-god/src/install.sh --unattended --no-desktop --no-start --prefix "$P"
 fi
 [ -e /dev/kvm ] || echo "WARNING: no /dev/kvm in the container (add --device /dev/kvm); the VM will be very slow" >&2
 MGD="$P/app/bin/mgd"

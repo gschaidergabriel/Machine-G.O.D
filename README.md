@@ -47,7 +47,7 @@ An agent that can run code can also break things. So Machine G.O.D. lives behind
 2. **Paste your free API key** when the wizard asks.
 3. **Click once to approve** `machine_god` at <http://127.0.0.1:8799/#connect>, then open **Machine God** from your app menu.
 
-That's it. The installer downloads the newest version, builds the VM and checks every file against its checksum.
+That's it. **Everything is in this repository**: the full source code, the Rust parts and the VM image. The installer checks every VM file against its checksum and builds the VM on your PC.
 
 ---
 
@@ -59,17 +59,18 @@ https://github.com/user-attachments/assets/bc61dfde-d896-494f-9fa0-edd4c97b55b8
 
 ## Install
 
-Linux x86_64 with KVM. About 600 MB download, 6 GB disk, 4 GB free RAM. The model calls are free: you bring one or more free API keys (NVIDIA, Groq, OpenRouter, Gemini, ...), the wizard tells you where to get them.
+Linux x86_64 with KVM. About 300 MB repository, 6 GB disk, 4 GB free RAM. The model calls are free: you bring one or more free API keys (NVIDIA, Groq, OpenRouter, Gemini, ...), the wizard tells you where to get them.
 
 | Way | Best for | How |
 |---|---|---|
-| **One line** | everyone with a terminal | `curl -fsSL https://raw.githubusercontent.com/gschaidergabriel/Machine-G.O.D/main/install.sh \| bash` |
+| **Clone and install** | everyone with a terminal | `git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && ./install.sh` |
+| **One line** | the same, without git knowledge | `curl -fsSL https://raw.githubusercontent.com/gschaidergabriel/Machine-G.O.D/main/install.sh \| bash` (clones this repository for you) |
 | **.deb, a few clicks** | Ubuntu / Debian desktop | download `machine-god-setup_*_all.deb` from [Releases](https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest), double-click, *Install*, then open **Machine God Setup** from the app menu |
 | **Setup file** | any distribution | download `MachineGod-Setup-x86_64.run` from [Releases](https://github.com/gschaidergabriel/Machine-G.O.D/releases/latest), then `chmod +x MachineGod-Setup-x86_64.run && ./MachineGod-Setup-x86_64.run` |
 | **Docker** | servers, tidy hosts | `git clone https://github.com/gschaidergabriel/Machine-G.O.D && cd Machine-G.O.D && cp docker/keys.env.example docker/keys.env` (add a key), then `docker compose -f docker/compose.yaml up -d` |
-| **From source** | enthusiasts | `git clone -b source https://github.com/gschaidergabriel/Machine-G.O.D`, see [INSTALL.md](INSTALL.md#f-from-source-enthusiasts) |
+| **Hack on it** | enthusiasts | the clone *is* the source: change anything, run `./install.sh` again, see [docs/DEVELOPER.md](docs/DEVELOPER.md) |
 
-Every way installs the newest release: the desk UI, the files bridge, the pool brain and the full harness. After the install, **approve `machine_god` once** in the pool brain at <http://127.0.0.1:8799/#connect> (it asks before any app may use your keys), then start Machine God from the app menu or with `mgd open`.
+Every way installs the same thing from this repository: the VM, the desk UI (Rust), the Rust UI, the files bridge, the pool brain, the immune host, EntityTube and the full harness. Only the **Android workbench** (the Android emulator Machine God can drive) is left out on purpose: it is large and optional. It lives on the branch `feat/mgd-android` and can be added later; the small Android bridge for a real phone is included. After the install, **approve `machine_god` once** in the pool brain at <http://127.0.0.1:8799/#connect> (it asks before any app may use your keys), then start Machine God from the app menu or with `mgd open`.
 
 The details, every option, updates, uninstall and troubleshooting are in **[INSTALL.md](INSTALL.md)**.
 
@@ -95,18 +96,26 @@ The VM can only ask. The host bridge decides, runs one job at a time and writes 
 
 ![Repository layout and branches](docs/img/arch-4-repository.svg)
 
-| Branch | What |
+## What is in this repository
+
+`main` is the whole product. Clone it and you have everything; no other branch or download is needed.
+
+| Folder | What |
 |---|---|
-| `main` | this page, the installer, the `.deb` builder and Docker files |
-| `source` | the complete source code of the release (host app, guest, desk UI, pool brain, image builder, tests) |
-| `feat/*`, `fix/*`, `integrate/*` | work in progress, not part of a release |
+| `bin/`, `host/`, `sync/` | the host app: `mgd` (start, stop, build), the bridges (files, setup, browser, mail, WhatsApp, Telegram), the immune host and the Claude Code relay |
+| `guest/` | everything inside the VM: the mind, its organs, the GUI, dreams, EntityTube, the immune system |
+| `desk/`, `rust/` | the desk UI and its Rust server (`rust/`, prebuilt binary in `vm/bin/`) |
+| `rustui/` | the Rust UI (server + WebAssembly client, prebuilt) |
+| `gridv2/`, `amythal/`, `fasgwt/`, `loop/`, `route/` | GRID v2 (Rust), the global-workspace experiments and the loop/route tools |
+| `core/` | the Machine God core: Rust core and Agent SDK bridge (Apache-2.0) |
+| `poolbrain/` | the pool brain that routes model calls to your free keys ([API-OMNI-BRAIN](https://github.com/gschaidergabriel/API-OMNI-BRAIN), MIT) |
+| `vm/` | the VM image: EntityOS base (Debian 13 kernel, initrd, root file system), the Machine God 0.1.3 runtime and DB-Pulse, split into parts and listed in `vm/SHA256SUMS` |
+| `image/`, `tools/`, `tests/` | image builder, tools, tests |
+| `docker/`, `packaging/` | Docker files, `.deb` and setup-file builder |
 
-## What gets downloaded
+Other branches (`feat/*`, `fix/*`, `integrate/*`, `source`) are work in progress or history; `main` already contains everything that is finished.
 
-- `machine-god-app-*.tar.gz`: the code of the `source` branch at the release tag.
-- `machine-god-assets-*.tar.zst`: the EntityOS guest base image (Debian 13, kernel, initrd), the Machine God harness 0.1.3 (Apache-2.0) and the DB-Pulse binary.
-- The Claude Agent SDK is **not** redistributed here: the installer fetches `@anthropic-ai/claude-agent-sdk` from the npm registry and checks its pinned sha512.
-- Every release file is listed with its sha256 in `SHA256SUMS`; the installer refuses anything that does not match.
+Downloaded at install time, not stored here: the Claude Agent SDK from npm (pinned sha512, Anthropic's terms) and, unless you pass `--no-engines`, LibreOffice, pandoc and ImageMagick from their upstream sites (pinned sha256).
 
 ## License
 

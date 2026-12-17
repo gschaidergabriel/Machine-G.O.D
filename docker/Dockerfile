@@ -6,9 +6,10 @@ RUN apt-get update \
       qemu-system-x86 qemu-utils e2fsprogs fakeroot dpkg python3 python3-pil curl ca-certificates \
       zstd xz-utils openssl util-linux procps \
  && rm -rf /var/lib/apt/lists/*
-COPY install.sh /usr/local/bin/machine-god-install
+COPY . /opt/machine-god/src
+RUN ln -s /opt/machine-god/src/install.sh /usr/local/bin/machine-god-install
 COPY docker/entrypoint.sh /usr/local/bin/machine-god-entrypoint
-RUN chmod 755 /usr/local/bin/machine-god-install /usr/local/bin/machine-god-entrypoint
+RUN chmod 755 /opt/machine-god/src/install.sh /usr/local/bin/machine-god-entrypoint
 ENV HOME=/data/home MG_PREFIX=/data/machine-god
 VOLUME /data
 ENTRYPOINT ["machine-god-entrypoint"]
