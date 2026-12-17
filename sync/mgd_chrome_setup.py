@@ -235,7 +235,11 @@ class Setup:
 
 def install_launcher(root=HERE.parent, home=HOME):
     """Desktop icon + application-menu entry for Machine God's Chrome (also what makes it selectable as the default browser)."""
-    icon = home / ".local/share/icons/hicolor/256x256/apps/machine-god.png"
+    for n in (48, 128, 256, 512):                     # own icon (blue browser ring with an eye), image/icon/mgd-chrome.svg is the source
+        d = home / (".local/share/icons/hicolor/%dx%d/apps" % (n, n))
+        d.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / ("image/icon/mgd-chrome-%d.png" % n), d / "mgd-chrome.png")
+    icon = home / ".local/share/icons/hicolor/256x256/apps/mgd-chrome.png"
     txt = ("[Desktop Entry]\nVersion=1.0\nType=Application\nName=Machine God Chrome\nGenericName=Web Browser\nComment=Machine God's own Chrome\n"
            "Exec=%s %%U\nIcon=%s\nTerminal=false\nStartupWMClass=MGD-Chrome\nCategories=Network;WebBrowser;\n"
            "MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\n" % (root / "bin/mgd-chrome", icon))
