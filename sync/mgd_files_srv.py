@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import mgd_files as mf
 from mgd_files import Fail
+import mgd_videostudio
 
 TOKEN = secrets.token_urlsafe(16)
 HERE = Path(__file__).resolve().parent
@@ -230,6 +231,15 @@ class H(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path == "/health":
             return self.send(200, {"ok": True})
+        if u.path == "/video/open":   # desk rail icon: one-time login URL of the local video studio, loopback Host only (no DNS rebinding)
+            r = mgd_videostudio.call({"cmd": "url"}) if (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost") else {"ok": False}
+            if not r.get("ok"):
+                return self.send(503, "Video studio not reachable: %s" % r.get("reason", "forbidden host"), "text/plain; charset=utf-8")
+            self.send_response(302)
+            self.send_header("location", r["url"])
+            self.send_header("cache-control", "no-store")
+            self.end_headers()
+            return
         if not self.authed(q):
             return self.send(403, {"ok": False, "reason": "forbidden"})
         try:
@@ -308,6 +318,8 @@ class H(BaseHTTPRequestHandler):
             return chat_forward("POST", "/send", {"text": b.get("text", "")}, b.get("path"))
         if r == "/chat/cancel":
             return chat_forward("POST", "/cancel", {"job": b.get("job")})
+        if r == "/video":
+            return mgd_videostudio.call(b)
         raise Fail("no such route %s" % r)
 
 
