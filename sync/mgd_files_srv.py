@@ -12,6 +12,13 @@ from urllib.parse import parse_qs, urlparse
 import mgd_files as mf
 from mgd_files import Fail
 import mgd_videostudio
+import mgd_short
+import mgd_imageroute
+import mgd_shortjob
+import mgd_ytupload
+import mgd_assets
+import mgd_audio
+import mgd_anim
 
 TOKEN = secrets.token_urlsafe(16)
 HERE = Path(__file__).resolve().parent
@@ -320,6 +327,20 @@ class H(BaseHTTPRequestHandler):
             return chat_forward("POST", "/cancel", {"job": b.get("job")})
         if r == "/video":
             return mgd_videostudio.call(b)
+        if r == "/image":
+            return mgd_imageroute.call(b)
+        if r == "/shortjob":
+            return mgd_shortjob.call(b)
+        if r == "/asset":
+            return mgd_assets.call(b)
+        if r == "/audio":
+            return mgd_audio.call(b)
+        if r == "/anim":
+            return mgd_anim.call(b)
+        if r == "/ytupload":
+            return mgd_ytupload.call(b)
+        if r == "/short":
+            return mgd_short.build(b)
         raise Fail("no such route %s" % r)
 
 

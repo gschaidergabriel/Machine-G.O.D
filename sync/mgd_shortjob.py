@@ -1,0 +1,73 @@
+# async short pipeline: one call starts it, MG only polls. lines: [{"text","image_prompt"|"image"}]; images via codex (/image), render via mgd_short.
+# optional "upload":{title,description,visibility} -> host uploads when the render is done. Jobs persist in ~/mgd/outbox/youtube/jobs and resume after a bridge restart.
+import json, threading, time, uuid
+from pathlib import Path
+import mgd_imageroute, mgd_short, mgd_ytupload
+JOBS = {}
+IMG, REN, UP = threading.Semaphore(1), threading.Semaphore(1), threading.Semaphore(1)  # queue: 1 image gen (bridge answers 429 otherwise), 1 render, 1 upload
+JD = Path("/home/immortal369/mgd/outbox/youtube/jobs")
+def _save(j, spec):
+    JD.mkdir(parents=True, exist_ok=True); (JD / (j["id"] + ".json")).write_text(json.dumps({"job": j, "spec": spec}))
+def _image(spec, i, l):
+    r = {"ok": False, "reason": "no attempt"}
+    for k in range(10):  # 429 = the image bridge has one ChatGPT slot: back off and retry instead of failing the whole video
+        try: r = mgd_imageroute.call({"prompt": l.get("image_prompt", ""), "preset": "short", "name": "s%d" % i})
+        except Exception as e: r = {"ok": False, "reason": str(e)[:200]}
+        if r.get("ok"): return r
+        if not any(w in str(r.get("reason", "")).lower() for w in ("429", "busy", "too many", "timed out", "timeout")): return r
+        time.sleep(40 * (k + 1))
+    return r
+def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
+    u, r = spec.get("upload"), j.get("result") or {}
+    if not (r.get("ok") and isinstance(u, dict)): return
+    j["step"] = "queued upload"; _save(j, spec)
+    with UP:
+        for k in range(3):
+            j["step"] = "upload try %d" % (k + 1); j["upload"] = mgd_ytupload.call({"path": r["path"], "title": u.get("title", ""), "description": u.get("description", ""), "visibility": u.get("visibility", "public")})
+            if (j["upload"] or {}).get("ok"): break
+            time.sleep(20)
+    j["step"] = ("saved to desktop" if "paused" in str((j["upload"] or {}).get("state")) else "uploaded") if (j["upload"] or {}).get("ok") else "upload failed"; _save(j, spec)
+def _reup(j, spec):
+    try: _upload(j, spec)
+    except Exception as e: j.update(step="upload failed", error=str(e)[:200])
+def _run(j, spec):
+    try:
+        seen = {x["image_prompt"]: x["image"] for x in spec["lines"] if x.get("image") and x.get("image_prompt")}
+        for i, l in enumerate(spec["lines"]):
+            if l.get("video"): continue
+            if not l.get("image") and l.get("image_prompt") in seen: l["image"] = seen[l["image_prompt"]]  # identical prompt = reuse the image (saves a slow ChatGPT image)
+            if not l.get("image"):
+                j["step"] = "image %d/%d" % (i + 1, len(spec["lines"]))
+                with IMG: r = _image(spec, i, l)
+                if not r.get("ok"): j.update(status="failed", error=r.get("reason")); _save(j, spec); return
+                l["image"] = r["path"]; seen[l.get("image_prompt")] = r["path"]; _save(j, spec)
+        j["step"] = "queued render"
+        if (j.get("result") or {}).get("ok"): r = j["result"]  # resumed after render: upload only
+        else:
+          with REN: j["step"] = "render"; r = mgd_short.build({"voice": spec.get("voice", "am_michael"), "out": spec.get("out", j["id"] + ".mp4"), "lines": spec["lines"], "music": spec.get("music"), "format": spec.get("format"), "opening": spec.get("opening")})
+        j.update(status="done" if r.get("ok") else "failed", result=r, error=None if r.get("ok") else r.get("reason"))
+        _upload(j, spec)
+    except Exception as e: j.update(status="failed", error=str(e)[:300])
+    _save(j, spec)
+def _start(j, spec): threading.Thread(target=_run, args=(j, spec), daemon=True).start()
+def _resume():  # after a restart: continue every job that was still running or failed on a rate limit
+    for f in sorted(JD.glob("*.json")) if JD.exists() else []:
+        try:
+            d = json.loads(f.read_text()); j, spec = d["job"], d["spec"]
+            JOBS[j["id"]] = j
+            if j.get("status") == "running" or (j.get("status") == "failed" and "429" in str(j.get("error"))) or str(j.get("step")).startswith(("queued upload", "upload try")):
+                j.update(status="running", error=None, step="resumed")
+                _start(j, spec)
+        except Exception: pass
+def call(b):
+    if b.get("id") and b.get("reupload"):
+        j = JOBS.get(str(b["id"]));  d = JD / (str(b["id"]) + ".json")
+        if not j or not d.exists() or not (j.get("result") or {}).get("ok"): return {"ok": False, "reason": "job has no finished render"}
+        threading.Thread(target=_reup, args=(j, json.loads(d.read_text())["spec"]), daemon=True).start(); return {"ok": True, "note": "reupload queued"}
+    if b.get("id"): return JOBS.get(str(b["id"])) or {"ok": False, "reason": "unknown job"}
+    if b.get("list"): return {"ok": True, "jobs": [{"id": k, "status": v.get("status"), "step": v.get("step")} for k, v in JOBS.items()]}
+    ls = b.get("lines")
+    if not isinstance(ls, list) or not 1 <= len(ls) <= 45 or any(not (isinstance(l, dict) and l.get("text") and (l.get("image") or l.get("image_prompt") or l.get("video"))) for l in ls): return {"ok": False, "reason": "lines: 1-45 of {text, image_prompt}"}
+    j = {"id": uuid.uuid4().hex[:10], "status": "running", "step": "start", "t0": int(time.time())}; JOBS[j["id"]] = j; _save(j, b); _start(j, b)
+    return {"ok": True, "job": j["id"], "note": "poll POST /shortjob {\"id\":job}; takes ~10 min, no waiting loop needed"}
+_resume()
