@@ -3,7 +3,7 @@
 It speaks the same tool surface as the browser extension Claude uses (tabs_context_mcp, tabs_create_mcp, navigate, read_page, get_page_text, find,
 computer{left_click,type,key,scroll,wait,hover}, form_input) so the agent's habits carry over. Own code, stdlib only; nothing of any extension is copied.
 The user logs in (Google, WhatsApp, ...) once in THIS window; the session stays in the profile. Host side only. DevTools port is 127.0.0.1 only."""
-import base64, json, os, socket, struct, subprocess, time, urllib.request
+import base64, hashlib, json, os, re, socket, struct, subprocess, time, urllib.request
 import mgd_overlay   # red arrow pointer + edge glow, same directory
 
 HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
@@ -184,14 +184,14 @@ def ev(w, expr):
     return r["result"].get("value")
 
 
-READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};R.els=[];const out=[];
+READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};const out=[];
 const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'};
 const inter='a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=checkbox],[contenteditable=true],[contenteditable=""],[tabindex]';
-const walk=(n,d)=>{for(const e of n.children){if(!vis(e))continue;const t=e.matches(inter);
- if(t||/^(H[1-6]|LI|P|LABEL|TD|TH|SPAN|DIV)$/.test(e.tagName)&&e.children.length===0&&(e.innerText||'').trim()){R.els.push(e);
+const walk=(n,d)=>{for(const e of n.children){if(getComputedStyle(e).display==='none')continue;if(!vis(e)){walk(e,d);if(e.shadowRoot)walk(e.shadowRoot,d);continue}const t=e.matches(inter);
+ if(t||/^(H[1-6]|LI|P|LABEL|TD|TH|SPAN|DIV)$/.test(e.tagName)&&e.children.length===0&&(e.innerText||'').trim()){let k=R.els.indexOf(e);if(k<0){R.els.push(e);k=R.els.length-1}
   const name=((e.getAttribute('aria-label')||e.innerText||e.value||e.placeholder||e.title||'')+'').replace(/\s+/g,' ').trim().slice(0,100);
-  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+(R.els.length-1):'')+'] '+name)}
- walk(e,d+1)}};walk(document.body,0);return out.join('\n')})()"""
+  if(t||name)out.push('  '.repeat(Math.min(d,6))+'['+(e.getAttribute('role')||e.tagName.toLowerCase())+(t?' ref_'+k:'')+'] '+name)}
+ walk(e,d+1);if(e.shadowRoot)walk(e.shadowRoot,d+1)}};walk(document.body,0);return out.join('\n')})()"""
 BOX_JS = """((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})(%d)"""
 KEYS = {"enter": ("Enter", 13), "tab": ("Tab", 9), "escape": ("Escape", 27), "esc": ("Escape", 27), "backspace": ("Backspace", 8), "delete": ("Delete", 46),
         "arrowdown": ("ArrowDown", 40), "arrowup": ("ArrowUp", 38), "arrowleft": ("ArrowLeft", 37), "arrowright": ("ArrowRight", 39), "space": (" ", 32)}
@@ -229,12 +229,13 @@ def xy(w, a):
 
 def key(w, text):
     for combo in text.split():
-        parts = combo.lower().split("+")
+        parts = ["ctrl" if x in ("control", "cmd", "meta", "command") else x for x in combo.lower().split("+")]
         mod = (2 if "ctrl" in parts else 0) | (1 if "alt" in parts else 0) | (8 if "shift" in parts else 0)
+        cmds = {"a": ["selectAll"], "c": ["copy"], "x": ["cut"], "v": ["paste"], "z": ["undo"]}.get(parts[-1], []) if parts[:-1] == ["ctrl"] else []
         k = parts[-1]
         name, code = KEYS.get(k, (k, ord(k.upper()) if len(k) == 1 else 0))
         for t in ("keyDown", "keyUp"):
-            w.call("Input.dispatchKeyEvent", {"type": t, "key": name, "windowsVirtualKeyCode": code, "modifiers": mod, "text": "\r" if name == "Enter" and t == "keyDown" else ""})
+            w.call("Input.dispatchKeyEvent", {"type": t, "key": name, "windowsVirtualKeyCode": code, "modifiers": mod, "text": "\r" if name == "Enter" and t == "keyDown" else "", **({"commands": cmds} if cmds and t == "keyDown" else {})})
 
 
 def computer(w, a):
@@ -261,10 +262,47 @@ def computer(w, a):
     return "%s done" % act
 
 
+def _store_image(b64, mime, name):
+    """Store a base64 image under ~/mgd/outbox/images/ with sanitised name.
+
+    Returns {"path","bytes","sha256","mime"}."""
+    allowed = {"image/png", "image/jpeg", "image/webp"}
+    if mime not in allowed:
+        raise ValueError("mime %r not allowed (only png/jpeg/webp)" % mime)
+    data = base64.b64decode(b64, validate=True)
+    if len(data) > 20 * 1024 * 1024:
+        raise ValueError("image over 20 MB")
+    # sanitise name: strip path parts, keep [A-Za-z0-9._-] only
+    base = os.path.basename(name or "image")
+    safe = re.sub(r"[^A-Za-z0-9._]", "_", base)
+    # replace running dots/ones at start
+    safe = safe.lstrip(".")
+    # add extension from mime
+    ext = ".png" if mime == "image/png" else ".jpg" if mime == "image/jpeg" else ".webp"
+    safe = safe if safe.endswith(ext) else safe + ext
+    # ensure directory exists
+    outdir = os.path.join(HOME, "outbox", "images")
+    os.makedirs(outdir, exist_ok=True)
+    # never overwrite: add -2, -3 suffix
+    stem, ex = os.path.splitext(safe)
+    dest = os.path.join(outdir, safe)
+    n = 2
+    while os.path.exists(dest):
+        dest = os.path.join(outdir, "%s-%d%s" % (stem, n, ex))
+        n += 1
+    with open(dest, "wb") as f:
+        f.write(data)
+    sha = hashlib.sha256(data).hexdigest()
+    return {"path": dest, "bytes": len(data), "sha256": sha, "mime": mime}
+
+
 def run(tool, a):
     """-> text result or raises. tabId in a is the public number."""
     if tool == "tabs_context_mcp":
         ensure()
+        live = {x["id"] for x in http("/json/list")}
+        for k in [k for k, v in ids.items() if v not in live]:   # forget tabs that were closed, else createIfEmpty keeps returning a dead id
+            del ids[k]
         if a.get("createIfEmpty") and not ids:
             new_tab()
         return "tabs: " + ", ".join("tabId %s" % i for i in ids)
@@ -295,6 +333,33 @@ def run(tool, a):
             v = json.dumps(a.get("value"))
             ok = ev(w, "((i,v)=>{const e=window.__mgd&&window.__mgd.els[i];if(!e)return false;e.scrollIntoView({block:'center'});if(e.type==='checkbox')e.checked=!!v;else if(e.tagName==='SELECT'){for(const o of e.options)if(o.value==v||o.text==v)e.value=o.value}else{const p=Object.getPrototypeOf(e),d=Object.getOwnPropertyDescriptor(p,'value');d?d.set.call(e,v):e.textContent=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})(%d,%s)" % (int(str(a["ref"]).replace("ref_", "")), v))
             return "set" if ok else "ref not found"
+        if tool == "save_image":
+            src = a.get("url")
+            if a.get("ref") is not None:   # an <img> from read_page/find (stable window.__mgd refs)
+                src = ev(w, "((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];return e?(e.currentSrc||e.src||null):null})(%d)" % int(str(a["ref"]).replace("ref_", "")))
+            if not src or not str(src).startswith(("https://", "blob:", "data:image/")):
+                raise ValueError("save_image: no usable image source (need an <img> ref or an https:/blob:/data:image URL)")
+            data_url = ev(w, "(async s=>{const r=await fetch(s,{credentials:'include'});const b=await r.blob();return await new Promise(o=>{const f=new FileReader();f.onloadend=()=>o(f.result);f.readAsDataURL(b)})})(%s)" % json.dumps(str(src)))
+            m = re.match(r"data:([^;,]+);base64,(.*)$", data_url or "", re.S)
+            if not m:
+                raise ValueError("save_image: could not read the image (empty or blocked)")
+            result = _store_image(m.group(2), m.group(1), a.get("name") or "")
+            return "saved %s (%d bytes, sha256 %s)" % (result["path"], result["bytes"], result["sha256"][:12])
+        if tool == "file_upload":
+            outbox = os.path.realpath(os.path.expanduser("~/mgd/outbox"))
+            files = [os.path.realpath(os.path.expanduser(str(f))) for f in (a.get("paths") or [])]
+            if not files or any(not f.startswith(outbox + os.sep) or not os.path.isfile(f) for f in files):
+                raise ValueError("file_upload: paths must be existing files under ~/mgd/outbox")
+            ref = a.get("ref")
+            if ref is not None:   # the file input belonging to this button: climb until an ancestor holds one
+                r = w.call("Runtime.evaluate", {"expression": "((i)=>{let e=(window.__mgd||{}).els&&window.__mgd.els[i];while(e){const x=e.querySelector&&e.querySelector('input[type=file]');if(x)return x;e=e.parentElement}return null})(%d)" % int(str(ref).replace("ref_", ""))})
+            else:
+              r = w.call("Runtime.evaluate", {"expression": "(()=>{const f=n=>{for(const e of n.querySelectorAll('*')){if(e.tagName==='INPUT'&&e.type==='file')return e;if(e.shadowRoot){const x=f(e.shadowRoot);if(x)return x}}return null};return f(document)})()"})
+            oid = r["result"].get("objectId")
+            if not oid:
+                return "no file input on the page: click the upload/change button first"
+            w.call("DOM.setFileInputFiles", {"files": files, "objectId": oid})
+            return "uploaded %d file(s) into the page's file input" % len(files)
         if tool == "computer":
             return computer(w, a)
         raise ValueError("tool %r not supported by Machine God's Chrome" % tool)
