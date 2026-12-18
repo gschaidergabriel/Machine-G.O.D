@@ -33,7 +33,7 @@ State dir `$MGD_HOME` (default `~/mgd`). Ports: GUI `$MGD_GUI_PORT` (default 885
   Built with `fakeroot sh -c 'chown -R 1000:1000 DIR; mke2fs -d DIR ...'`. Holds: the synced `.claude` snapshot, a consistent SQLite snapshot of unified.db
   (`sqlite3.Connection.backup`, never a raw copy; the live DB stays untouched on the host), harness state, workspace.
   Why not a shared folder: WAL/mmap over virtiofs can corrupt a live SQLite file.
-- Network: QEMU user-net with `restrict=on` (guest cannot reach the host or the internet) and exactly one guest forward
+- Network: QEMU user-net with `restrict=on` (guest cannot reach the host or the home network directly). Internet goes through one door: the HTTP proxy 10.0.2.100:3128 (`bin/mgd-egress`, run by QEMU per connection) that only connects to public internet addresses on web/git ports (80, 443, 8080, 8443, 9418, 22, 21); loopback, LAN, Tailscale and reserved ranges are refused after DNS, every request is logged to `$MGD_HOME/egress.log`, off switch `~/.machine-god/egress/AUS`. The guest gets `HTTP(S)_PROXY` from `/etc/mgd-env` and apt from `/etc/apt/apt.conf.d/95mgd-proxy` and exactly one guest forward
   `guestfwd=tcp:10.0.2.100:8799-tcp:127.0.0.1:8799` (the omnipool). The guest reaches the omnipool at `http://10.0.2.100:8799`.
   GUI: `hostfwd=tcp:127.0.0.1:${MGD_GUI_PORT}-:8851`. The guest needs static `10.0.2.15/24`, gateway 10.0.2.2, no DNS. `ip`/iproute2 is missing in the
   guest: supply it (or `busybox`) from Debian 13 (trixie) .deb packages downloaded on the host and unpacked with `dpkg-deb -x` into the image;

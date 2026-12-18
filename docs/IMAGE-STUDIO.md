@@ -45,7 +45,7 @@ A small "AI Photoshop" inside the Machine God GUI. You mark what you want change
                               │ ~/.mgd/studio (versions, durations)  │   │   bild / chatgpt-task       │──► ChatGPT
  timer, version strip      ◄─ │ poll /api/image/job/<id> every 3 s   │◄──│   audit, 1 job at a time    │    (your account)
                               └──────────────────────────────────────┘   └─────────────────────────────┘
-                               guest has no internet and never sees the studio key or the login
+                               guest reaches the web only via the egress proxy and never sees the studio key or the login
 ```
 
 1. **Mask → regions.** The mask is a canvas. On `Apply` it is downsampled to 64×64, flood-filled (8-connected) and merged into at most **6 percentage rectangles** (`x%,y%,w%,h%`). The studio CLI takes regions, not pixel masks, so the mask is approximated by bounding boxes. With no mask, the whole image is edited (`--general`).

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Machine God's door to the internet (one HTTP proxy connection per call).
+
+QEMU runs this for every guest connection to 10.0.2.100:3128 (guestfwd ...-cmd:), stdin/stdout = that connection.
+The VM itself stays on restrict=on user-net: it cannot see the host or the home network, only this proxy.
+The proxy speaks plain HTTP proxying (CONNECT host:port for https, absolute-URI requests for http) and only
+connects to PUBLIC internet addresses: loopback, private, link-local, CGNAT/Tailscale, multicast and reserved
+ranges are refused after DNS resolution, and the connection goes to the checked IP (no DNS-rebinding window).
+Off switch: file ~/.machine-god/egress/AUS (or MGD_EGRESS_OFF=1) -> every request gets 403.
+Log (one line per request, no bodies): $MGD_HOME/egress.log
+"""
+import ipaddress
+import os
+import selectors
+import socket
+import sys
+import time
+
+PORTS = {80, 443, 8080, 8443, 9418, 22, 21}   # web, git (9418/ssh 22), ftp; everything else is refused
+HOME = os.environ.get("MGD_HOME") or os.path.expanduser("~/mgd")
+OFF = os.path.expanduser("~/.machine-god/egress/AUS")
+CGNAT = ipaddress.ip_network("100.64.0.0/10")
+
+
+def public(ip):
+    a = ipaddress.ip_address(ip)
+    if getattr(a, "ipv4_mapped", None):
+        a = a.ipv4_mapped
+    return a.is_global and a not in CGNAT and not a.is_multicast
+
+
+def resolve(host, port):
+    """first public address of host, or raise ValueError"""
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    for fam, _, _, _, sa in infos:
+        if not public(sa[0]):
+            raise ValueError("blocked address %s" % sa[0])   # one private answer is enough to refuse (split-horizon tricks)
+    for fam, _, _, _, sa in infos:
+        return fam, sa
+    raise ValueError("no address")
+
+
+def parse_target(line):
+    """request line -> (method, host, port, rewritten line or None)"""
+    parts = line.split(" ")
+    if len(parts) != 3:
+        raise ValueError("bad request line")
+    method, target, ver = parts
+    if method == "CONNECT":
+        host, _, port = target.rpartition(":")
+        return method, host.strip("[]"), int(port), None
+    if not target.startswith("http://"):
+        raise ValueError("only http:// absolute URIs or CONNECT")
+    rest = target[7:]
+    hostport, _, path = rest.partition("/")
+    host, _, port = hostport.rpartition(":") if hostport.count(":") == 1 else (hostport, "", "")
+    return method, host.strip("[]"), int(port or 80), "%s /%s %s" % (method, path, ver)
+
+
+def wall(fd, b):
+    v = memoryview(b)
+    while v:
+        v = v[os.write(fd, v):]
+
+
+def log(msg):
+    try:
+        with open(os.path.join(HOME, "egress.log"), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%F %T"), msg))
+    except OSError:
+        pass
+
+
+def main():
+    inp, out = sys.stdin.buffer.raw, sys.stdout.buffer.raw
+    head = b""
+    while b"\r\n\r\n" not in head:
+        b = os.read(inp.fileno(), 65536)
+        if not b:
+            return
+        head += b
+        if len(head) > 65536:
+            return
+    hdr, _, extra = head.partition(b"\r\n\r\n")
+    lines = hdr.decode("latin-1").split("\r\n")
+
+    def deny(code, why):
+        wall(out.fileno(), ("HTTP/1.1 %s\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nmgd-egress: %s\n" % (code, why)).encode())
+        log("DENY %s %s" % (lines[0][:200], why))
+
+    if os.environ.get("MGD_EGRESS_OFF") == "1" or os.path.exists(OFF):
+        return deny("403 Forbidden", "internet door is switched off")
+    try:
+        method, host, port, newline = parse_target(lines[0])
+        if port not in PORTS:
+            raise ValueError("port %d not allowed" % port)
+        fam, sa = resolve(host, port)
+    except (ValueError, OSError) as e:
+        return deny("403 Forbidden", str(e)[:200])
+    try:
+        s = socket.socket(fam, socket.SOCK_STREAM)
+        s.settimeout(20)
+        s.connect(sa)
+        s.settimeout(None)
+    except OSError as e:
+        return deny("502 Bad Gateway", str(e)[:200])
+    log("OK %s %s:%d -> %s" % (method, host, port, sa[0]))
+    if method == "CONNECT":
+        wall(out.fileno(), b"HTTP/1.1 200 Connection established\r\n\r\n")
+        if extra:
+            s.sendall(extra)
+    else:
+        keep = [l for l in lines[1:] if not l.lower().startswith(("proxy-", "connection:"))]
+        s.sendall(("\r\n".join([newline] + keep + ["Connection: close"]) + "\r\n\r\n").encode("latin-1") + extra)
+    sel = selectors.DefaultSelector()
+    sel.register(inp.fileno(), selectors.EVENT_READ, "in")
+    sel.register(s, selectors.EVENT_READ, "sock")
+    idle = time.time()
+    while True:
+        ev = sel.select(timeout=60)
+        if not ev:
+            if time.time() - idle > 600:
+                break
+            continue
+        idle = time.time()
+        for key, _ in ev:
+            if key.data == "in":
+                b = os.read(inp.fileno(), 65536)
+                if not b:
+                    s.shutdown(socket.SHUT_WR)
+                    sel.unregister(inp.fileno())
+                else:
+                    s.sendall(b)
+            else:
+                b = s.recv(65536)
+                if not b:
+                    return
+                wall(out.fileno(), b)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (BrokenPipeError, ConnectionResetError):
+        pass
