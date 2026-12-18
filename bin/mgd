@@ -125,7 +125,7 @@ mail_up() {
 android_up() {
   curl -sf -m 2 "http://127.0.0.1:$ANDROIDPORT/health" >/dev/null 2>&1 && return 0
   mkdir -p "$RUN"
-  MGD_GUI_PORT="$PORT" setsid nohup python3 -I "$ROOT/sync/mgd_android.py" serve "$ANDROIDPORT" "$ANDROIDAGENT" >"$RUN/android.log" 2>&1 9>&- &
+  MGD_GUI_PORT="$PORT" MGD_DESK_PORT="$DESKPORT" setsid nohup python3 -I "$ROOT/sync/mgd_android.py" serve "$ANDROIDPORT" "$ANDROIDAGENT" >"$RUN/android.log" 2>&1 9>&- &
   echo $! >"$RUN/android.pid"
 }
 
