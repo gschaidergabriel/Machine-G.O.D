@@ -1,10 +1,10 @@
-/* fname.js: the self-chosen second name in the header, next to FRANKENSTEIN. Shown wordlessly (no label, no announcement) once /api/name has one;
+/* fname.js: the self-chosen second name in the header, next to THE MACHINE G.O.D.. Shown wordlessly (no label, no announcement) once /api/name has one;
    a click shows the plain-language meaning for 20 s, then it reverts. Plain ES2019, no eval, text only via textContent. */
 (function () {
   "use strict";
   var SHOW_MS = 20000, POLL_MS = 60000, timer = null, pop = null;
-  var css = "#hd .trow{display:flex;align-items:baseline;gap:14px;position:relative}" +
-    "#fname{background:none;border:0;padding:0;margin:0;font:inherit;font-size:15px;letter-spacing:3px;color:#c9ccd2;opacity:.82;cursor:pointer;text-transform:none;box-shadow:none}" +
+  var css = "#hd .trow{display:flex;align-items:baseline;gap:12px;position:relative}#hd .trow .sub{margin:0!important}" +
+    "#fname{background:none;border:0;padding:0;margin:0;font:inherit;font-size:13px;letter-spacing:2.4px;color:#c9ccd2;opacity:.82;cursor:pointer;text-transform:none;box-shadow:none}" +
     "#fname:hover{opacity:1;color:#fff}#fname[hidden]{display:none}" +
     "#fnx{position:absolute;left:0;top:100%;margin-top:6px;z-index:60;max-width:340px;padding:8px 11px;background:#121214;border:1px solid #26262b;color:#ececf0;font-size:12px;letter-spacing:.2px;line-height:1.45;white-space:normal}";
   var st = document.createElement("style");
