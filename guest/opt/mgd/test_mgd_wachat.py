@@ -389,25 +389,27 @@ def test_status_uses_heartbeat_freshness(tmp_path, monkeypatch, capsys):
     assert mgd_wachat.status(tmp_path) == 1
 
 
-def test_wrong_chat_triggers_heal_after_three_polls_and_at_most_once_a_minute(setup):
+def test_wrong_chat_heals_only_after_five_minutes_in_another_chat(setup):
     bridge, chat, state = setup
     bridge.self_chat = False
     calls, clock = [], [100]
     watcher = Watcher(bridge, chat, lambda: clock[0], state, native_send=bridge.send, heal=lambda: calls.append(clock[0]))
-    for _ in range(2):
+    for t in (100, 103, 106, 200, 399):
+        clock[0] = t
         watcher.cycle()
-    assert calls == []                      # not yet: two wrong polls could be a page reload
+    assert calls == []                      # the user reads another chat: never yank them out early
+    clock[0] = 400
     watcher.cycle()
-    assert calls == [100]
-    clock[0] = 130
+    assert calls == [400]
+    clock[0] = 650
     watcher.cycle()
-    assert calls == [100]                   # rate limited to one attempt per minute
-    clock[0] = 170
+    assert calls == [400]                   # at most once per five minutes
+    clock[0] = 700
     watcher.cycle()
-    assert calls == [100, 170]
+    assert calls == [400, 700]
     bridge.self_chat = True
     watcher.cycle()
-    assert watcher.wrong_polls == 0
+    assert watcher.wrong_polls == 0 and watcher.wrong_since is None
 
 
 def test_heal_failure_never_kills_the_loop(setup):

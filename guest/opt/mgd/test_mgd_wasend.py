@@ -168,7 +168,7 @@ def test_existing_identical_text_does_not_verify_a_new_send():
     assert p.sent == 1
 
 
-def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_missing():
+def test_open_self_is_a_noop_in_the_self_chat_and_never_navigates():
     t = [0.0]
     now, sleep = (lambda: t[0]), (lambda s: t.__setitem__(0, t[0] + s))
 
@@ -190,9 +190,7 @@ def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_miss
             return {}
     assert ws.open_self(P(True, False), now, sleep) == {"ok": True}
     p = P(False, False)
-    assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=436764378932"]
-    p = P(False, False, wid="")
-    assert ws.open_self(p, now, sleep) == {"ok": False, "error": "own number unknown"} and not p.nav
+    assert ws.open_self(p, now, sleep) == {"ok": False, "error": "self chat row not visible"} and not p.nav   # a navigate reloads WhatsApp
 
 
 def test_header_js_skips_the_avatar_initial():
