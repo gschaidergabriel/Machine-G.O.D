@@ -16,8 +16,8 @@
       chrome: 'Browser einrichten', hi_chrome: 'Ich richte mit dir meinen Browser ein: Desktop-Icon, Standardbrowser und Cookies aus deinen anderen Browsern. Frag, wenn etwas unklar ist.',
       s_ch1: 'Icon auf dem Desktop', d_ch1: 'Legt „Machine God Chrome“ auf den Desktop und ins Anwendungsmenü.', b_ch1: 'Icon anlegen',
       s_ch2: 'Standardbrowser', d_ch2: 'Links aus anderen Programmen öffnen dann in Machine Gods Chrome. Du kannst das jederzeit zurückstellen.', b_ch2: 'Zum Standardbrowser machen',
-      s_ch3: 'Cookies importieren', d_ch3: 'Alle Browser auf diesem Rechner, abwählen was du nicht willst. Die anderen Browser bleiben unverändert.', b_ch3: 'Cookies importieren', cks: 'Cookies', doms: 'Domains', loading: 'Lese Browser …', nobr: 'Keine Browser mit Cookies gefunden.',
-      sure: 'Sicher?', sure_def: 'Machine God Chrome wird Standardbrowser dieses Rechners. Fortfahren?', sure_imp: 'Cookies sind Zugangsdaten. Sie werden nur in Machine Gods Chrome kopiert. Jetzt importieren?', yes: 'Ja', no: 'Abbrechen', imported: 'Cookies importiert', skipped: 'nicht lesbar', finish: 'Fertig, zum Browser'
+      s_ch3: 'Cookies importieren', d_ch3: 'Vorausgewählt ist das Chrome-Profil, das du zuletzt benutzt hast. Pro Seite zählt nur ein Profil. Google meldet kopierte Sitzungen ab: dort einmal selbst anmelden. Die anderen Browser bleiben unverändert.', b_ch3: 'Cookies importieren', cks: 'Cookies', doms: 'Domains', loading: 'Lese Browser …', nobr: 'Keine Browser mit Cookies gefunden.',
+      sure: 'Sicher?', sure_def: 'Machine God Chrome wird Standardbrowser dieses Rechners. Fortfahren?', sure_imp: 'Cookies sind Zugangsdaten. Sie werden nur in Machine Gods Chrome kopiert. Jetzt importieren?', yes: 'Ja', no: 'Abbrechen', imported: 'Cookies importiert', skipped: 'nicht lesbar', sent: 'gesendet', finish: 'Fertig, zum Browser'
     },
     en: {
       tg: 'Telegram', wa: 'WhatsApp', down: 'Setup bridge not reachable. "mgd up" starts it.', ask: 'Ask Machine God …', send: 'Send', think: 'thinking …',
@@ -32,8 +32,8 @@
       chrome: 'Set up the browser', hi_chrome: 'I set up my browser with you: desktop icon, default browser and cookies from your other browsers. Ask if anything is unclear.',
       s_ch1: 'Desktop icon', d_ch1: 'Puts "Machine God Chrome" on the desktop and into the application menu.', b_ch1: 'Create icon',
       s_ch2: 'Default browser', d_ch2: "Links from other programs then open in Machine God's Chrome. You can switch back any time.", b_ch2: 'Make default browser',
-      s_ch3: 'Import cookies', d_ch3: 'All browsers on this machine, untick what you do not want. The other browsers stay unchanged.', b_ch3: 'Import cookies', cks: 'cookies', doms: 'domains', loading: 'Reading browsers …', nobr: 'No browsers with cookies found.',
-      sure: 'Sure?', sure_def: "Machine God Chrome becomes this machine's default browser. Continue?", sure_imp: "Cookies are credentials. They are only copied into Machine God's Chrome. Import now?", yes: 'Yes', no: 'Cancel', imported: 'cookies imported', skipped: 'unreadable', finish: 'Done, to the browser'
+      s_ch3: 'Import cookies', d_ch3: 'The Chrome profile you used last is preselected. Per site only one profile counts. Google signs copied sessions out: log in there once yourself. The other browsers stay unchanged.', b_ch3: 'Import cookies', cks: 'cookies', doms: 'domains', loading: 'Reading browsers …', nobr: 'No browsers with cookies found.',
+      sure: 'Sure?', sure_def: "Machine God Chrome becomes this machine's default browser. Continue?", sure_imp: "Cookies are credentials. They are only copied into Machine God's Chrome. Import now?", yes: 'Yes', no: 'Cancel', imported: 'cookies imported', skipped: 'unreadable', sent: 'sent', finish: 'Done, to the browser'
     }
   };
   var CSS = '.su{position:absolute;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 20% -10%,#241a3d,#15131f 60%);color:#e9e7f3;font:14px/1.5 system-ui,sans-serif}' +
@@ -109,7 +109,7 @@
     }
     function loadCk() {
       ck = { loading: true };
-      api('GET', '/browsers').then(function (r) { ck = r; r.browsers.forEach(function (b) { sel[b.id] = sel[b.id] || { on: b.cookies > 0, ex: {} }; }); render(); }).catch(function () { ck = null; up = false; render(); });
+      api('GET', '/browsers').then(function (r) { ck = r; r.browsers.forEach(function (b) { sel[b.id] = sel[b.id] || { on: preselect(b), ex: {} }; }); render(); }).catch(function () { ck = null; up = false; render(); });
     }
     function count() {
       var n = 0; if (ck && ck.browsers) ck.browsers.forEach(function (b) { var s = sel[b.id]; if (s && s.on) b.domains.forEach(function (d) { if (!s.ex[d.d]) n += d.n; }); });
@@ -131,7 +131,7 @@
       });
       var n = count(), bar = el('div', 'su-a'); bar.style.margin = '10px 0 0';
       if (n > 0) confirmBtn(bar, 'imp', S.b_ch3 + ' (' + n + ')', S.sure_imp, doImport);
-      if (ckRes && !ckRes.error) bar.appendChild(el('span', null, ckRes.imported + ' ' + S.imported + (ckRes.skipped ? ', ' + ckRes.skipped + ' ' + S.skipped : '')));
+      if (ckRes && !ckRes.error) bar.appendChild(el('span', null, ckRes.imported + ' ' + S.imported + (ckRes.skipped ? ', ' + ckRes.skipped + ' ' + S.skipped : '') + (ckRes.sent > ckRes.imported ? ' (' + ckRes.sent + ' ' + S.sent + ')' : '')));
       if (ckRes && ckRes.error) bar.appendChild(el('span', 'su-err', ckRes.error));
       a.appendChild(bar);
     }
@@ -177,6 +177,8 @@
     setTimeout(poll, 50); timer = setInterval(function () { if (!busy && !(doc.activeElement && doc.activeElement.type === 'password' && doc.activeElement.value)) poll(); }, 2500);
     return { stop: function () { clearInterval(timer); } };
   }
-  root.MGSetup = { mount: mount, steps: steps, STR: STR };
+  // only the profile Chrome last used is ticked: two ticked profiles logged in to one site with different accounts break that login
+  function preselect(b) { return !!b.suggested && b.cookies > 0; }
+  root.MGSetup = { mount: mount, steps: steps, STR: STR, preselect: preselect };
   if (typeof module !== 'undefined') module.exports = root.MGSetup;
 })(typeof window !== 'undefined' ? window : globalThis);
