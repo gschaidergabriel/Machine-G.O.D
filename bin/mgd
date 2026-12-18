@@ -28,6 +28,7 @@ cmd_build() {
 
 cmd_up() {
   omni_up
+  bridges_up   # mgd down stops them all; a VM restart (down + up) must bring them back, also when the VM is already running
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
   vm_pid >/dev/null && return 0
@@ -292,24 +293,20 @@ note() { command -v notify-send >/dev/null && notify-send -a "Machine God" -i ma
 
 gui_open() { pgrep -af -- "--class=MGD" | grep -qE -- "chrome.*--app=http://127.0.0.1:($PORT|$DESKPORT)( |$)"; }
 
+# every host bridge, idempotent (each checks its own health); also when the window is already open, since `mgd down` stops the browser bridge and wachat
+bridges_up() { mb_up; phone_up; browser_up; mail_up; files_up; android_up; setup_up; wachat_up; }
+
 cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
   # one instance only: a second click while the first is booting or open starts nothing
   flock -n 9 || { note "Machine God is already starting" "The window opens by itself, no second one is started."; return 0; }
-  gui_open && { files_up; android_up; setup_up; wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
+  gui_open && { bridges_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
   trap 'rc=$?; [ "$rc" -ne 0 ] && note "Machine God could not start" "Run: mgd open (log: $RUN/console.log)"; exit "$rc"' EXIT
   vm_pid >/dev/null || note "Machine God is starting" "The VM boots in up to 2 minutes, the window opens by itself."
   cmd_up
   for _ in $(seq 1 120); do curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 1; done
   curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 || { tail -5 "$RUN/console.log" 2>/dev/null; echo "gui not healthy in 120 s" >&2; return 1; }
-  mb_up
-  phone_up
-  browser_up
-  mail_up
-  files_up
-  android_up
-  setup_up
-  wachat_up
+  bridges_up
   gui_open && return 0
   local uiport="$PORT"; desk_enabled && desk_up && uiport="$DESKPORT"
   local c; c="$(chrome_bin)" || { echo "no chrome/chromium found" >&2; return 1; }

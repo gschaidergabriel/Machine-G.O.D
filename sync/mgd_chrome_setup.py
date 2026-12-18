@@ -23,7 +23,7 @@ def find_profiles(chromium=CHROMIUM, firefox=FIREFOX):
     for label, root, app in chromium:
         for db in sorted(list(root.glob("*/Network/Cookies")) + list(root.glob("*/Cookies"))):
             prof = db.parent.parent.name if db.parent.name == "Network" else db.parent.name
-            out.append({"id": hashlib.sha1(str(db).encode()).hexdigest()[:10], "browser": label, "profile": prof, "family": "chromium", "db": db, "app": app})
+            out.append({"id": hashlib.sha1(str(db).encode()).hexdigest()[:10], "browser": label, "profile": prof, "family": "chromium", "db": db, "app": app, "root": root})
     for label, root in firefox:
         for db in sorted(root.glob("*/cookies.sqlite")):
             out.append({"id": hashlib.sha1(str(db).encode()).hexdigest()[:10], "browser": label, "profile": db.parent.name, "family": "firefox", "db": db, "app": None})
@@ -56,6 +56,14 @@ def domains(p):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def last_used(p):
+    """Chrome's own 'last used profile' for this profile's browser (Local State), None when unknown."""
+    try:
+        return json.loads((Path(p["root"]) / "Local State").read_text())["profile"]["last_used"]
+    except Exception:
+        return None
+
+
 def listing(profiles=None):
     res = []
     for p in profiles if profiles is not None else find_profiles():
@@ -64,6 +72,7 @@ def listing(profiles=None):
         except Exception as e:                      # locked / unreadable: say so, do not hide the profile
             d, err = {}, type(e).__name__
         res.append({"id": p["id"], "browser": p["browser"], "profile": p["profile"], "cookies": sum(d.values()), "error": err,
+                    "suggested": p["family"] == "chromium" and "root" in p and last_used(p) == p["profile"],
                     "domains": [{"d": k, "n": n} for k, n in sorted(d.items(), key=lambda kv: (-kv[1], kv[0]))]})
     return res
 
@@ -110,6 +119,8 @@ def read_selected(p, exclude):
                 c = {"name": name, "value": val, "domain": h, "path": path or "/", "secure": bool(sec), "httpOnly": bool(ho)}
                 if exp and exp > 0:
                     c["expires"] = float(exp / 1000 if exp > 1e11 else exp)
+                    if c["expires"] < time.time():
+                        continue
                 if ss in SAMESITE and not (ss == 0 and not sec):
                     c["sameSite"] = SAMESITE[ss]
                 out.append(c)
@@ -124,7 +135,7 @@ def read_selected(p, exclude):
         if pw:
             keys[b"v11"] = _kdf(pw)
         for h, name, val, enc, path, exp, sec, ho, ss in con.execute("SELECT host_key,name,value,encrypted_value,path,expires_utc,is_secure,is_httponly,samesite FROM cookies"):
-            if h.lstrip(".") in exclude:
+            if h.lstrip(".") in exclude or (exp and exp / 1e6 - 11644473600 < time.time()):
                 continue
             try:
                 v = val if val else (decrypt(enc, keys, ver >= 24) if enc else "")
@@ -154,7 +165,8 @@ def cdp_sink(cookies):
     try:
         for i in range(0, len(cookies), 400):
             ws.call("Storage.setCookies", {"cookies": cookies[i:i + 400]})
-        return True
+        have = {(c["domain"], c["name"], c["path"], c["value"]) for c in ws.call("Storage.getCookies", {}).get("cookies", [])}
+        return sum(1 for c in cookies if (c["domain"], c["name"], c["path"], c["value"]) in have)   # what Chrome kept, counted, never returned
     except Exception:
         return False
     finally:
@@ -195,20 +207,25 @@ class Setup:
         if self.nonces.pop(str(nonce), 0) < time.time():
             return {"error": "confirmation expired: open the list again and confirm once more"}
         by_id = {p["id"]: p for p in self.profiles()}
-        cookies, skipped, used = [], 0, 0
+        cookies, skipped, used, taken, dropped = [], 0, 0, set(), set()
         for s in sel if isinstance(sel, list) else []:
             p = by_id.get(str(s.get("id")))
             if p:
                 c, k = read_selected(p, {str(x) for x in s.get("exclude", [])})
-                cookies += c
+                mine = {x["domain"].lstrip(".") for x in c}
+                dropped |= mine & taken                      # one profile per site: two accounts' cookies on one site break both logins
+                cookies += [x for x in c if x["domain"].lstrip(".") not in taken]
+                taken |= mine
                 skipped += k
                 used += 1
         if not cookies:
-            return {"imported": 0, "skipped": skipped, "profiles": used}
-        ok = self.sink(cookies)
-        if ok:
-            self.save(imported=len(cookies))
-        return {"imported": len(cookies) if ok else 0, "skipped": skipped, "profiles": used, "error": None if ok else "Machine God's Chrome did not accept the cookies"}
+            return {"imported": 0, "sent": 0, "skipped": skipped, "profiles": used, "conflicts": len(dropped)}
+        kept = self.sink(cookies)
+        kept = len(cookies) if kept is True else int(kept or 0)
+        if kept:
+            self.save(imported=kept)
+        return {"imported": kept, "sent": len(cookies), "skipped": skipped, "profiles": used, "conflicts": len(dropped),
+                "error": None if kept else "Machine God's Chrome did not accept the cookies"}
 
     def make_default(self):
         r = subprocess.run(["xdg-settings", "set", "default-web-browser", DESKTOP_ID], capture_output=True, text=True, timeout=15)
@@ -218,7 +235,11 @@ class Setup:
 
 def install_launcher(root=HERE.parent, home=HOME):
     """Desktop icon + application-menu entry for Machine God's Chrome (also what makes it selectable as the default browser)."""
-    icon = home / ".local/share/icons/hicolor/256x256/apps/machine-god.png"
+    for n in (48, 128, 256, 512):                     # own icon (blue browser ring with an eye), image/icon/mgd-chrome.svg is the source
+        d = home / (".local/share/icons/hicolor/%dx%d/apps" % (n, n))
+        d.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / ("image/icon/mgd-chrome-%d.png" % n), d / "mgd-chrome.png")
+    icon = home / ".local/share/icons/hicolor/256x256/apps/mgd-chrome.png"
     txt = ("[Desktop Entry]\nVersion=1.0\nType=Application\nName=Machine God Chrome\nGenericName=Web Browser\nComment=Machine God's own Chrome\n"
            "Exec=%s %%U\nIcon=%s\nTerminal=false\nStartupWMClass=MGD-Chrome\nCategories=Network;WebBrowser;\n"
            "MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\n" % (root / "bin/mgd-chrome", icon))
