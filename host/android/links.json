@@ -1,0 +1,54 @@
+{
+ "updated": "2026-12-15T05:40:00Z",
+ "jdk": {
+  "version": "17.0.21.1",
+  "mb": 190,
+  "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz",
+  "sha256": "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4",
+  "source": "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+ },
+ "cmdline_tools": {
+  "version": "17093898",
+  "mb": 165,
+  "url": "https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip",
+  "sha1": "004febf4fc1c08a429c3a8bb9811ce5b48c69652",
+  "source": "https://dl.google.com/android/repository/repository2-3.xml"
+ },
+ "gradle": {
+  "version": "9.9.4",
+  "mb": 130,
+  "url": "https://services.gradle.org/distributions/gradle-9.9.4-bin.zip",
+  "sha256": "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b",
+  "source": "https://services.gradle.org/versions/current"
+ },
+ "agp": {
+  "version": "9.5.3",
+  "source": "https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml"
+ },
+ "sdk_packages": [
+  "platform-tools",
+  "emulator",
+  "platforms;android-36",
+  "build-tools;36.0.0",
+  "system-images;android-36;google_apis;x86_64"
+ ],
+ "sdk_mb": {
+  "platform-tools": 15,
+  "emulator": 330,
+  "platforms;android-36": 100,
+  "build-tools;36.0.0": 145,
+  "system-images;android-36;google_apis;x86_64": 1800
+ },
+ "avd": {
+  "name": "mgd_phone",
+  "device": "pixel_8",
+  "image": "system-images;android-36;google_apis;x86_64",
+  "config": {
+   "hw.lcd.width": "720",
+   "hw.lcd.height": "1600",
+   "hw.lcd.density": "320",
+   "disk.dataPartition.size": "8G",
+   "hw.keyboard": "yes"
+  }
+ }
+}
