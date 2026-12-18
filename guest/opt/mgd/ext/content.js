@@ -4,7 +4,7 @@
 //  2. while Machine God works in this tab (message from background.js): a glowing blue border around the page and a thin bar "Machine God arbeitet ... [Stopp]".
 // Both ignore the mouse (pointer-events:none) except the buttons themselves, so clicks of Machine God's pointer are never swallowed.
 (() => {
-  if (window.top !== window || document.getElementById("mgd-dock-host")) return;
+  if (window.top !== window || document.getElementById("mgd-work-host")) return;
   const mk = (id, css) => { const h = document.createElement("div"); h.id = id; h.setAttribute("aria-hidden", "true"); h.style.cssText = "all:initial;" + css; return [h, h.attachShadow({mode: "closed"})]; };
   const FONT = 'font:13px "DejaVu Sans",system-ui,sans-serif';
 
@@ -32,5 +32,5 @@
     t.textContent = stopped ? "Machine God ist gestoppt" : "Machine God arbeitet …";
     x.textContent = stopped ? "Weiter" : "Stopp";
   });
-  for (const e of [dock, ov]) document.documentElement.appendChild(e);
+  for (const e of [ov]) document.documentElement.appendChild(e);
 })();
