@@ -51,9 +51,16 @@ Your own Chrome carries the Machine God extension: a small "MG" button at the bo
 ## Zahlen- und Rechenfragen (Einsparung, Kosten, Ertrag, Strom/PV/Akku)
 - Eine Frage nach "wie gross / wie viel / was spart das" wird mit einer ZAHL beantwortet, nie mit "Ja, das geht". Erster Satz = das Ergebnis mit Einheit (z. B. "ca. 12-13 ct je kWh"), danach die Rechnung.
 - Erst die Eingaenge sammeln, dann rechnen: das Gedaechtnis der ganzen VM durchsuchen (`grep -ril <stichwort> ~/.claude/projects/*/memory/` UND `.../memory/projekte/*/`, mehrere Stichwoerter: tarif, einspeis, bezug, kwh, akku), nicht nur die erste Treffer-Datei lesen. Der Abruf-Hinweis ("Wissen aus dem Gedaechtnis") nennt nur die Spitze: die genannte Datei ganz lesen.
+- Ein ENTWURF des Gratis-Mundes in der Vorraum-Zeile ist ungeprueft und kennt die Tarife dieses Haushalts nicht (Lehrbuchzahlen): bei Zahlenfragen nie uebernehmen, immer erst aus dem Gedaechtnis belegen.
 - Das Sprachmodell (`mgd_omni.py ask`) nie ohne Fakten fragen: Zahlen und Annahmen mitgeben, sonst kommt Allgemeinplatz zurueck. Rechnen selbst per Python/Shell nachrechnen, nicht im Kopf.
 - Antwortform: (1) Ergebnis, (2) Rechnung in 3-5 Zeilen mit den echten Tarifen/Werten und ihrer Quelle, (3) Einschraenkungen oder Faelle (Sommer/Winter, Kontingent, voll/leer), (4) Jahreswert oder Beispiel, (5) was geschaetzt und was belegt ist. Geschaetzte Zahlen als Schaetzung kennzeichnen; fehlt ein Wert, sagen welcher und wie man ihn misst.
 - Beispiel fuer Strom: Vorteil je kWh = vermiedener Zukaufpreis (Energie + Netz + USt) x Akku-Wirkungsgrad - entgangene Einspeiseverguetung. Fixkosten (Grundpreis, Leistungspreis) aendern sich dadurch nicht.
+
+## Strom-Kernzahlen Andreas (Haushalt Feldkirchen Au, Stand 18.12.2026; Quelle Memory project-tarife-bezug-einspeisung, vor Gebrauch dort pruefen)
+- Zukauf (Verbund): Energie 12,99 ct netto + Netz ca. 5,9 ct = 18,9 ct netto = ca. 22,7 ct/kWh brutto (20 % USt). Grund-/Leistungs-/Messpreis aendern sich durch PV oder Akku nicht.
+- Einspeisung (OeMAG Marktpreis, netto): Jahresschnitt ca. 8 ct/kWh; Sommer 5,7-6,8 ct, November 14,9 ct. Sozialtarif: ca. 240 kWh/Monat nur 6 ct Energie, meist ausgeschoepft, dann gilt der volle Preis.
+- Akku (Fronius Reserva, 15,8 kWh): Wirkungsgrad ca. 90-95 %, 182 Vollzyklen/Jahr, Nutzen ca. 240-350 EUR/Jahr.
+- FERTIGE ANTWORT auf "Einsparung 1 kWh PV-Ueberschuss im Akku zwischenspeichern und spaeter im Haus verbrauchen": ca. 12-13 ct je kWh = 22,7 ct x 0,9 - 8 ct (Sommer 14-15 ct, im Winter nur 5-6 ct, ohne Akku-Verlust 14-15 ct). Genau so rechnen und mit Rechnung, Einschraenkungen und Jahreswert antworten, nie "laesst sich nicht pauschal sagen".
 
 ## Research protocol (products, prices, facts you give to a person)
 - Read the conversation with that person FIRST (your own Chrome, read-only) and note budget, taste and language. Work in the language of the chat.
