@@ -8,8 +8,6 @@ import io
 import json
 import os
 import re
-import sqlite3
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -257,219 +255,18 @@ def _load(name):
 GATE = None   # set in main(): GateCache(fetch_gate_block)
 
 
-def ask_model(prompt, strong=False, sentences=2):
+def ask_model(prompt, strong=False):
+    """Grok -> small free models -> Haiku (llmchain). What failed and why is kept in TL.notes and spoken in the reply; the prompt never leaves this function."""
     if GATE is not None and os.environ.get("MGD_VOICE_GATE", "cached") == "cached":
         prompt = GATE.wrap(prompt)
-    cmd = ["bash", ASK] + (["-s"] if strong else []) + [prompt]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=40, env=dict(os.environ))   # smallH gate stays on: the model gets the full integrated prompt (identity, organs, memory)
-    except (subprocess.TimeoutExpired, OSError):
-        return ""
-    return clean_reply(r.stdout)
-
-
-SENSE_RE = re.compile(r"\b(sensor\w*|hoer\w*|hör\w*|hear|geraeusch\w*|geräusch\w*|ton|laut|bildschirm|screen|akku|battery|temperatur|temperature|cpu|ram|speicher|rechner|computer|laptop|system|zustand|status|umgebung|surroundings|gerade los|was passiert|was tue ich|was mache ich|wie geht es dir|wie fuehlst|wie fühlst|koerper|körper|body)\b", re.I)
-LOOK_RE = re.compile(r"\b(wie sieht|siehst du|schau|schaue|guck|was siehst|zeig mir|look at|what do you see|can you see|how does .* look|was ist da|wer ist da|wie ist es (hier|bei mir))\b|\b(zimmer|raum|room|bedroom|schlafzimmer|wohnzimmer|kamera|camera|bild|schreibtisch|desk)\b", re.I)
-
-
-RETINA = shutil.which("retina-frage") or os.path.expanduser("~/.local/bin/retina-frage")   # a systemd user service has no ~/.local/bin in PATH
-SIGHT_Q = ("Welche Gegenstaende und Moebel sind zu sehen, wo stehen sie (links, rechts, Mitte, vorne, hinten)?",
-           "Welche Personen sind zu sehen: Anzahl, Position, Haltung, Kleidung, Bewegung?",
-           "Wie sind Licht, Farben, Helligkeit und Stimmung im Bild?",
-           "Welcher Text, welche Zahlen oder Anzeigen sind lesbar, und was hat sich zuletzt bewegt oder veraendert?")
-
-
-def tidy(seg):
-    """Retina text for the model: facts only. No confidence scores, no ages, no source lines, no brightness number (measured separately), no 'Cortex:' copy."""
-    if re.match(r"\s*(Source:|Camera: brightness)", seg):
-        return ""
-    seg = re.sub(r"^\s*(Seen|Objects \(YOLO\)|Cortex|Camera|Screen \d+): ?", "", seg)
-    seg = re.sub(r"\s*\(\d?\.\d+\)", "", seg)                       # "(0.15)"
-    seg = re.sub(r"\s+\d?\.\d{2}\b", "", seg)                         # " 0.84", " 1.00"
-    seg = re.sub(r",? ?unbekannte Person", "", seg)
-    seg = re.sub(r"\s+,", ",", re.sub(r"\s{2,}", " ", seg)).strip(" ,;|")
-    return seg
-
-
-def look(text):
-    """Own Retina (camera as text, never an image), several targeted questions in parallel for detail; '' if not a seeing question or the Retina is silent."""
-    if not LOOK_RE.search(text or ""):
-        return ""
-    outs = [""] * len(SIGHT_Q)
-
-    def one(i):
-        try:
-            r = subprocess.run([RETINA, SIGHT_Q[i] + " (Frage des Nutzers: " + text + ")"], capture_output=True, text=True, timeout=45)
-            outs[i] = re.sub(r"\s+", " ", r.stdout or "").strip()
-        except (subprocess.TimeoutExpired, OSError):
-            pass
-    ts = [threading.Thread(target=one, args=(i,)) for i in range(len(SIGHT_Q))]
-    [t.start() for t in ts]
-    [t.join(50) for t in ts]
-    seen, parts = set(), []
-    for o in outs:
-        for seg in re.split(r" \| |\|\|", o):   # the layers repeat themselves between questions
-            seg = seg.strip()
-            seg = tidy(seg)
-            if not seg:
-                continue
-            m = re.search(r"vor (\d+)s", seg)
-            if m and int(m.group(1)) > 600:   # a layer that last updated hours ago ("ein dunkler Raum" from yesterday) is not what the camera sees now
-                continue
-            if seg and seg not in seen:
-                seen.add(seg); parts.append(seg)
-    return " | ".join(x for x in [light_line()] + parts if x)[:1800]
-
-
-def light_line():
-    """Measured room brightness from the live camera line in ~/vision/now.md, in words (the CLIP layer can be stale; this number is not)."""
-    try:
-        m = re.search(r"Kamera: aktiv.*?Helligkeit=([0-9.]+)", open(os.path.expanduser("~/vision/now.md"), encoding="utf-8").read())
-        v = float(m.group(1)) if m else None
-    except (OSError, ValueError):
-        v = None
-    if v is None:
-        return ""
-    return "Gemessene Helligkeit der Kamera %.2f von 1 (%s)" % (v, "dunkel" if v < 0.2 else "gedaempft" if v < 0.35 else "normal hell" if v < 0.65 else "sehr hell")
-
-
-def okulus_segments(raw):
-    """Retina text -> set of stable observations (numbers, ages and source lines dropped, so only real changes differ)."""
-    out = set()
-    for seg in re.split(r"\n|\|\||\| ", raw or ""):
-        seg = seg.strip()
-        if not seg or seg.lower().startswith("source") or "state" in seg.lower() and "old" in seg.lower():
-            continue
-        m = re.search(r"vor (\d+)s", seg)
-        if m and int(m.group(1)) > 600:   # stale layer, not the present
-            continue
-        seg = re.sub(r"\b\d+([.,]\d+)?\b", "#", seg)
-        seg = re.sub(r"(Bewegung)[^|.]*", r"\1", seg)   # which cells move changes every frame; that something moves is the signal
-        out.add(seg[:160])
-    return out
-
-
-def okulus_diff(prev, cur):
-    """(new, gone) observations between two segment sets."""
-    return sorted(cur - prev), sorted(prev - cur)
-
-
-class Okulus:
-    """Always-on pre-stage: the Retina (seeing/hearing, text only) is read about every 1.5 s (a read takes ~0.16 s); a thalamus-like diff keeps only real changes,
-    and each change becomes a short reflection with a timestamp. Frank (the reply prompt) gets the current picture and the fresh reflections on every turn,
-    so he already knows what happened before anyone asks."""
-
-    def __init__(self, interval=1.5, keep=6):
-        self.interval, self.keep = interval, keep
-        self.now, self.prev, self.events, self.t = "", set(), [], 0.0
-
-    def poll(self):
-        try:
-            r = subprocess.run([RETINA, "Was siehst und hoerst du gerade?"], capture_output=True, text=True, timeout=10)
-        except (subprocess.TimeoutExpired, OSError):
-            return
-        raw = re.sub(r"[ \t]+", " ", r.stdout or "").strip()
-        cur = okulus_segments(raw)
-        if not cur:
-            return
-        new, gone = okulus_diff(self.prev, cur)
-        if self.prev and (new or gone):
-            self.events.append((time.time(), ("neu: " + "; ".join(new) if new else "") + (" | weg: " + "; ".join(gone) if gone else "")))
-            self.events = self.events[-self.keep:]
-        self.prev, self.now, self.t = cur, "; ".join(sorted(cur)), time.time()
-
-    def run(self):
-        while True:
-            self.poll()
-            time.sleep(self.interval)
-
-    def line(self, max_age=120):
-        """The reflection for the reply prompt: the current picture plus changes of the last two minutes; '' if the Retina is silent."""
-        if not self.now or time.time() - self.t > 30:
-            return ""
-        ev = [("vor %ds: %s" % (time.time() - ts, e)) for ts, e in self.events if time.time() - ts < max_age]
-        return "Okulus (live, %.0fs alt): jetzt " % (time.time() - self.t) + self.now[:500] + ("; Aenderungen: " + " / ".join(ev[-3:])[:400] if ev else "")
-
-
-OKULUS = Okulus()
-
-
-def body_state():
-    """Measured body values of this machine as one line (load, memory, battery, temperature, uptime); only what can be read."""
-    out = []
-    try:
-        out.append("Last %s/%s/%s (1/5/15 min, %d Kerne)" % (*open("/proc/loadavg").read().split()[:3], os.cpu_count() or 0))
-        m = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo") if l.split()[0].rstrip(":") in ("MemTotal", "MemAvailable", "SwapTotal", "SwapFree")}
-        out.append("RAM frei %.1f von %.1f GB, Swap belegt %.1f GB" % (m["MemAvailable"] / 1048576, m["MemTotal"] / 1048576, (m["SwapTotal"] - m["SwapFree"]) / 1048576))
-        out.append("Laufzeit %.1f h" % (float(open("/proc/uptime").read().split()[0]) / 3600))
-    except (OSError, KeyError, ValueError):
-        pass
-    for p in ("/sys/class/power_supply/BAT0", "/sys/class/power_supply/BAT1"):
-        try:
-            out.append("Akku %s%% (%s)" % (open(p + "/capacity").read().strip(), open(p + "/status").read().strip()))
-            break
-        except OSError:
-            pass
-    try:
-        t = max(int(open("/sys/class/thermal/%s/temp" % z).read()) for z in os.listdir("/sys/class/thermal") if z.startswith("thermal_zone"))
-        out.append("heissester Temperatursensor %.0f Grad" % (t / 1000))
-    except (OSError, ValueError):
-        pass
-    return "; ".join(out)
-
-
-def memory_hint():
-    """Okulus memory comparison: what the camera showed earlier (Retina db, older than 10 min, distinct), so Frank can say what changed."""
-    try:
-        c = sqlite3.connect("file:" + os.path.expanduser("~/.local/share/retina/retina.db") + "?mode=ro", uri=True, timeout=2)
-        old = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 600))
-        rows = c.execute("SELECT ts, lage FROM f2_cortex WHERE quelle='kamera' AND ts < ? AND lage NOT LIKE '%wenig zu erkennen%' AND lage NOT LIKE '%dunkler Raum%' ORDER BY ts DESC LIMIT 60", (old,)).fetchall()
-        c.close()
-    except (sqlite3.Error, OSError):
-        return ""
-    seen, out = set(), []
-    for ts, lage in rows:
-        k = re.sub(r"\W+", " ", lage or "").lower()[:80]
-        if k and k not in seen:
-            seen.add(k); out.append("%s: %s" % (ts[5:16].replace("T", " "), re.sub(r"^Kamera: ?", "", lage)[:160]))
-        if len(out) >= 2:
-            break
-    return " / ".join(out)
-
-
-def senses(text):
-    """Everything the voice can actually sense for this question: body values and the Retina (camera, screen, sound as text)."""
-    s = look(text)
-    if SENSE_RE.search(text or "") or s:
-        b = body_state() if SENSE_RE.search(text or "") else ""   # body numbers only when he asks for them
-        if not s and LOOK_RE.pattern:   # a general sensor / state question without a seeing word: ask the Retina once, broadly
-            try:
-                r = subprocess.run([RETINA, "Was siehst und hoerst du gerade?"], capture_output=True, text=True, timeout=45)
-                s = re.sub(r"\s+", " ", r.stdout or "").strip()[:900]
-            except (subprocess.TimeoutExpired, OSError):
-                pass
-        mh = memory_hint() if s else ""
-        return ("Koerper: " + b + ". " if b else "") + ("Retina: " + s if s else "") + (" Frueher Gemerkt (Gedaechtnis): " + mh + "." if mh else "")
-    return ""
-
-
-BAD_RE = re.compile(r"(nicht auf diese dom[aä]ne|dom[aä]ne (ist )?nicht ausgerichtet|daten (sind|bleiben) unbekannt|sensorik (ist )?nicht (angeschlossen|ausgerichtet)|\.\.\.\s*daten|…\s*daten)", re.I)   # empty-shell phrases the small models fall into and then repeat from the history
-
-
-def good_reply(t):
-    """A spoken answer must be real sentences: after removing tone marks at least two words and six letters (no empty reply, no lone word)."""
-    s = re.sub(r"\[[^\]]*\]", "", t or "").strip()
-    if BAD_RE.search(s):
-        return False
-    return len(s.split()) >= 2 and len(re.sub(r"\W", "", s)) >= 6
-
-
-CLARIFY = {"de": "Entschuldige, das habe ich nicht richtig verstanden. Kannst du es noch einmal sagen?",
-           "en": "Sorry, I didn't quite catch that. Could you say it again?"}
-
-
-HALLU = {"thank you", "thanks", "thanks for watching", "you", "hmm", "mm", "uh", "ah"}   # never real answers like ja/okay/danke: the confirmation flow needs them
-HALLU_SUB = ("untertitel", "subtitles by", "amara.org", "thanks for watching", "danke fürs zuschauen", "danke fuers zuschauen", "vielen dank fürs zuschauen", "copyright")
+        load = os.getloadavg()[0]
+    except OSError:
+        load = None
+    res = _load("llmchain").run_chain(prompt, load=load)
+    TL.notes = res["notes"]
+    print("chain model=%s failed=%s" % (res["model"] or "none", [f[0] for f in res["failed"]]), flush=True)
+    return clean_reply(res["text"]) if res["text"] else "Gerade antwortet kein Modell, ich sage dir gleich warum."
 
 
 class Engines:
@@ -656,30 +453,12 @@ def main():
     brain_mod, server_mod = _load("brain"), _load("server")
     speaker = default_speaker()
 
-    def answer(text, strong_first):
-        p = build_prompt(text, speaker, HISTORY)
-        sight = senses(text)
-        oku = OKULUS.line()
-        if oku and not sight:
-            p = p.replace("Nutzer: " + text, "[" + oku + " Nutze das nur, wenn es zur Frage passt; spricht er davon, antworte konkret daraus. Hat sich etwas Auffaelliges geaendert, darfst du es von dir aus kurz ansprechen.]\nNutzer: " + text, 1) if "Nutzer: " + text in p else p
-        if sight:
-            p = p.replace("Nutzer: " + text, "[Sehsinn: " + sight + " Das ist deine eigene Wahrnehmung (Kamera als Text) und kein Text zum Vorlesen: deute sie, gleiche sie mit dem unter Frueher Gemerkten ab und sage in eigenen Worten, was du dir dabei denkst; beschreibe ruhig Details (Gegenstaende, Positionen, Personen, Licht, Farben), aber ohne Zahlen, Prozente oder Listen, in hoechstens vier Saetzen; sage ehrlich wenn es dunkel oder unklar ist, und erfinde nichts.]\nNutzer: " + text, 1) if "Nutzer: " + text in p else p + "\n[Sehsinn: " + sight + "]"
-        n = 4 if sight else 2                      # a seeing question gets a detailed answer (up to five sentences)
-        t = ask_model(p, strong=strong_first, sentences=n)
-        if not good_reply(t):                      # empty, timeout, a lone word or an empty-shell phrase: retry on the other tier with a clean history, then ask back instead of mumbling
-            p2 = build_prompt(text, speaker, []) if BAD_RE.search(t or "") else p
-            if p2 is not p and sight:
-                p2 = p2.replace("Nutzer: " + text, "[Sehsinn: " + sight + "]\nNutzer: " + text, 1)
-            t = ask_model(p2, strong=not strong_first, sentences=n)
-        return t if good_reply(t) else CLARIFY[brain_mod.lang_of(text, "de")]
-
     def fast(text, ctx):
-        return {"text": answer(text, False), "confidence": 0.8}
+        return {"text": ask_model(build_prompt(text, speaker, HISTORY)), "confidence": 0.8}
 
     def strong(text, ctx):
-        return {"text": answer(text, True), "confidence": 0.8}
+        return {"text": ask_model(build_prompt(text, speaker, HISTORY), strong=True), "confidence": 0.8}
 
-    threading.Thread(target=OKULUS.run, daemon=True).start()
     brain = brain_mod.Brain(fast, strong, lambda text: REFUSAL, opener=open_folder_for)
     gate = ActionGate()
 
