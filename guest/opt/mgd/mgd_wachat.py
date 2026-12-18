@@ -98,6 +98,9 @@ class State:
             stream.write(json.dumps(entry) + "\n")
 
 
+HEAL_AFTER = 300    # s in another chat before MG takes its WhatsApp tab back to the self chat
+
+
 class Watcher:
     def __init__(self, read_inbox, chat, now, state, poll_s=3, settle_polls=1,
                  max_replies_per_hour=60, max_reply_chars=600, native_send=None, heal=None,
@@ -110,7 +113,7 @@ class Watcher:
         self.max_replies_per_hour = max_replies_per_hour
         self.max_reply_chars = max_reply_chars
         self.native_send = native_send
-        self.heal, self.wrong_polls, self.last_heal = heal, 0, 0
+        self.heal, self.wrong_polls, self.last_heal, self.wrong_since = heal, 0, 0, None
         self.cancel = cancel
         self.read_inbox = read_inbox
         self.sender = sender
@@ -759,7 +762,11 @@ class Watcher:
             if result == "wrong-chat":
                 error = result
                 self.wrong_polls += 1
-                if self.heal and self.wrong_polls >= 3 and self.now() - self.last_heal >= 60:
+                if self.wrong_since is None:
+                    self.wrong_since = self.now()
+                # the user reads another chat: leave them alone; only pull the tab back after HEAL_AFTER s there, at most once per HEAL_AFTER
+                if (self.heal and self.wrong_polls >= 3 and self.now() - self.wrong_since >= HEAL_AFTER
+                        and self.now() - self.last_heal >= HEAL_AFTER):
                     self.last_heal = self.now()
                     if self.sender is None:
                         self._heal()
@@ -768,7 +775,7 @@ class Watcher:
             elif self.state.unconfirmed or result == "unconfirmed":
                 error = "unconfirmed delivery"
             if result != "wrong-chat":
-                self.wrong_polls = 0
+                self.wrong_polls, self.wrong_since = 0, None
         except Exception as exc:
             self.stable = 0
             error = type(exc).__name__
