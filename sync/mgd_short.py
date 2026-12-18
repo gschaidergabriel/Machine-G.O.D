@@ -134,7 +134,22 @@ def build(spec: dict) -> dict:
         except subprocess.TimeoutExpired:
             return {'ok': False, 'reason': 'Concat timed out'}
     
-        dur = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', str(output_path)], 
+        try:  # music bed from the free asset library (CC0), quiet under the voice
+            import random
+            mus = spec.get('music')
+            if not mus:
+                inv = json.loads((OUTBOX_ROOT / 'assets' / 'INVENTORY.json').read_text())
+                pool = [i['path'] for i in inv if i['kind'] == 'audio' and any(w in i['title'].lower() for w in ('ambient', 'drone', 'synth', 'dark', 'cinematic', 'tension', 'sci', 'future', 'loop'))]
+                mus = random.choice(pool) if pool else None
+            if mus and str(Path(mus).resolve()).startswith(str(OUTBOX_ROOT.resolve())):
+                mixed = tmpdir_path / 'mixed.mp4'
+                subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(output_path), '-stream_loop', '-1', '-i', mus, '-filter_complex',
+                                '[1:a]volume=0.14,afade=t=in:d=1.5[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]',
+                                '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-shortest', str(mixed)], check=True, timeout=300, capture_output=True, text=True)
+                __import__('shutil').move(str(mixed), str(output_path)) if mixed.stat().st_size > 10000 else None
+        except Exception:
+            pass  # music is a bonus
+        dur = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', str(output_path)],
                             capture_output=True, text=True, timeout=100)
         if dur.returncode != 0:
             return {'ok': False, 'reason': 'Failed to get video duration'}
