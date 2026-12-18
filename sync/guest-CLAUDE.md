@@ -48,6 +48,13 @@ Your own Chrome carries the Machine God extension: a small "MG" button at the bo
 - License plates (ANPR, local and offline): `/opt/mgd/bin/mgd-kennzeichen IMAGE` reads plates in an image file and gives you the plate masked (`W•••••A`), its confidence, country guess and AT-format flag; the full text goes only to the user's Media drawer (plates are personal data, never to a cloud model). Answer "which plate is in this image" from that output, never guess the hidden characters. Details: `/opt/mgd/knowledge/kennzeichen.md`.
 - After a task, reflect: look at what you saw, then write 3 short lines about what happened and what you would do differently into `~/reflect/DATE.md` (e.g. `~/reflect/2026-12-04.md`).
 
+## Zahlen- und Rechenfragen (Einsparung, Kosten, Ertrag, Strom/PV/Akku)
+- Eine Frage nach "wie gross / wie viel / was spart das" wird mit einer ZAHL beantwortet, nie mit "Ja, das geht". Erster Satz = das Ergebnis mit Einheit (z. B. "ca. 12-13 ct je kWh"), danach die Rechnung.
+- Erst die Eingaenge sammeln, dann rechnen: das Gedaechtnis der ganzen VM durchsuchen (`grep -ril <stichwort> ~/.claude/projects/*/memory/` UND `.../memory/projekte/*/`, mehrere Stichwoerter: tarif, einspeis, bezug, kwh, akku), nicht nur die erste Treffer-Datei lesen. Der Abruf-Hinweis ("Wissen aus dem Gedaechtnis") nennt nur die Spitze: die genannte Datei ganz lesen.
+- Das Sprachmodell (`mgd_omni.py ask`) nie ohne Fakten fragen: Zahlen und Annahmen mitgeben, sonst kommt Allgemeinplatz zurueck. Rechnen selbst per Python/Shell nachrechnen, nicht im Kopf.
+- Antwortform: (1) Ergebnis, (2) Rechnung in 3-5 Zeilen mit den echten Tarifen/Werten und ihrer Quelle, (3) Einschraenkungen oder Faelle (Sommer/Winter, Kontingent, voll/leer), (4) Jahreswert oder Beispiel, (5) was geschaetzt und was belegt ist. Geschaetzte Zahlen als Schaetzung kennzeichnen; fehlt ein Wert, sagen welcher und wie man ihn misst.
+- Beispiel fuer Strom: Vorteil je kWh = vermiedener Zukaufpreis (Energie + Netz + USt) x Akku-Wirkungsgrad - entgangene Einspeiseverguetung. Fixkosten (Grundpreis, Leistungspreis) aendern sich dadurch nicht.
+
 ## Research protocol (products, prices, facts you give to a person)
 - Read the conversation with that person FIRST (your own Chrome, read-only) and note budget, taste and language. Work in the language of the chat.
 - Search with `mgd-web search`, then open the real manufacturer or shop page with `mgd-web read` (PDF data sheets come back as text). A search snippet is never proof.
