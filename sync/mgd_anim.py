@@ -39,7 +39,11 @@ def _page(b):  # custom scene: own html (MG-authored) or a template + params; re
         if not f.is_file(): raise ValueError("template one of %s" % sorted(p.stem for p in TPL.glob("*.html")))
         src = f.read_text()
     (d / "index.html").write_text("<script>window.P=%s</script>" % json.dumps(b.get("params") or {}) + src); return d
+import threading
+_L = threading.Lock()  # one headless Chrome/http.server on fixed ports: serialize concurrent /anim calls
 def call(b):
+    with _L: return _call(b)
+def _call(b):
     secs = min(max(float(b.get("secs", 8)), 2), 20); w, h = int(b.get("w", 1080)), int(b.get("h", 1920)); fps = 25
     name = "".join(ch for ch in str(b.get("name", "intro")) if ch.isalnum() or ch in "-_")[:40] or "intro"
     try: scene = _page(b)
