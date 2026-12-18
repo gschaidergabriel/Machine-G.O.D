@@ -36,6 +36,8 @@ except ImportError:
 
 CONV = "tg-conv"
 LIMIT = 4096
+import mgd_tg_kontext as KX
+
 PROMPT = """The owner (Andreas) writes to you, Machine God, over Telegram. His message is an ORDER unless it is clearly
 a question: carry it out yourself with your tools (look, change, test), then report in his language in at most a few
 lines: what you did, what you verified, what failed. Do not stop at analysis or at "this would be possible": when he
@@ -447,6 +449,29 @@ FAST_PROMPT = ("Du bist FranKenstein, der Machine God: Andreas' KI auf seinem Re
                'Gib NUR JSON aus: {"reply": "<Antwort>", "needs_tools": false}\n\n')
 
 
+NO_ACCESS = re.compile(r"\b(?:kein(?:en)? (?:Web|Internet|Zugriff|Zugang)\w*|nicht in der Lage|kann (?:ich )?nicht (?:auf|im|ins))\b", re.I)
+
+
+def parse_fast(raw):
+    """(reply, needs_tools) from a fast-model answer: clean JSON, truncated JSON, or plain prose (models often drop the format)"""
+    match = re.search(r"\{.*\}", raw, re.DOTALL)
+    if match:
+        try:
+            obj = json.loads(match.group(0))
+            return str(obj.get("reply", "")).strip(), bool(obj.get("needs_tools"))
+        except (ValueError, AttributeError):
+            pass
+    cut = re.search(r'"reply"\s*:\s*"((?:[^"\\]|\\.)*)', raw, re.DOTALL)
+    if cut:
+        try:
+            return json.loads('"' + cut.group(1) + '"').strip(), bool(re.search(r'"needs_tools"\s*:\s*true', raw))
+        except ValueError:
+            return "", False
+    if raw.startswith(("{", "[", "```")) or "needs_tools" in raw:
+        return "", False
+    return raw.strip(), False
+
+
 def fast_chat(prompt, timeout=25):
     """one answer from a fast free model through the local omnipool (no tools, no memory); '' when it fails"""
     try:
@@ -455,7 +480,7 @@ def fast_chat(prompt, timeout=25):
         return ""
     for model in FAST_MODELS:
         try:
-            body = json.dumps({"model": model, "max_tokens": 400, "messages": [{"role": "user", "content": prompt}]}).encode()
+            body = json.dumps({"model": model, "max_tokens": 700, "messages": [{"role": "user", "content": prompt}]}).encode()
             request = Request(os.getenv("OMNIPOOL_URL", "http://127.0.0.1:8799") + "/v1/chat/completions", data=body,
                               headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
             with urlopen(request, timeout=timeout) as response:
@@ -540,10 +565,11 @@ class Bridge:
     def __init__(self, home, tg, chat=chat_call, cancel=cancel_job, sleep=time.sleep,
                  poll_every=2, timeout=900, photo=None, download=None, transcribe=transcribe_file, now=now_local,
                  tg_ids=None, camera_feedback=None, camera_db=None, ocr=None, describe=None, harmlos=None,
-                 notice_after=45, notice_every=120, tts=None, voice=None, fast=None):
+                 notice_after=45, notice_every=120, tts=None, voice=None, fast=None, kontext=None, web_stuck_s=75):
         self._spoken_now = False
         self.fast = fast      # fast(prompt) -> model text; None = off (tests). Plain chat is answered by it, anything needing tools goes to the full Machine God
-        self.fast_log = []    # [(question, answer)] given by the fast path, handed to the next full job so it knows
+        self.fast_log = []
+        self.kontext, self.web_stuck_s = kontext, web_stuck_s    # [(question, answer)] given by the fast path, handed to the next full job so it knows
         self.tts, self.voice = tts, voice     # spoken answers: tts(text, path) makes ogg/opus, voice(chat_id, path) uploads it; None = off (tests)
         self.notice_after, self.notice_every = notice_after, notice_every   # progress message to the owner during a long answer (s)
         self.queued_told = set()
@@ -934,24 +960,28 @@ class Bridge:
             pass
         return rows[-n:]
 
-    def fast_answer(self, chat_id, plain, update_id):
-        """True = answered by the fast path (text, plus voice when wanted). False = the full Machine God must take it."""
-        if self.fast is None or not plain or len(plain) > 400 or NEEDS_TOOLS.search(plain):
+    def fast_answer(self, chat_id, plain, update_id, data=""):
+        """True = answered by the fast path (text, plus voice when wanted). False = the full Machine God must take it.
+        The fast model answers only chit-chat, or an informational question WITH a block of real host data (never from thin air)."""
+        if self.fast is None or not plain or len(plain) > 400:
+            return False
+        if data:
+            if not KX.fast_allowed(plain, data):
+                return False
+        elif not KX.chit_chat(plain):
             return False
         started = time.monotonic()
         self.typing(chat_id)
-        prompt = FAST_PROMPT + "Bisheriges Gespräch:\n" + "\n".join(self.history_lines()) + f"\n\nNeue Nachricht von Andreas: {plain}"
+        prompt = FAST_PROMPT + (KX.FAST_DATA_RULES + "\n" + data[:6000] + "\n\n" if data else "") + "Bisheriges Gespräch:\n" + "\n".join(self.history_lines()) + f"\n\nNeue Nachricht von Andreas: {plain}"
         try:
             raw = (self.fast(prompt) or "").strip()
         except Exception:   # noqa: BLE001
             return False
-        match = re.search(r"\{.*\}", raw, re.DOTALL)
-        try:
-            data = json.loads(match.group(0)) if match else {}
-            reply, needs = str(data.get("reply", "")).strip(), bool(data.get("needs_tools"))
-        except (ValueError, AttributeError):
-            return False       # no clean JSON: the fast model did not follow the format, the full one answers
-        if needs or not reply or len(reply) > 900 or redact(reply) != reply or reply.startswith(("{", "MG:", "Error", "error")):
+        reply, needs = parse_fast(raw)
+        if needs or not reply or len(reply) > 900 or redact(reply) != reply or reply.startswith(("{", "MG:", "Error", "error")) or NO_ACCESS.search(reply):
+            return False
+        if data and not KX.grounded(reply, data, plain):
+            log(f"fast answer {update_id} dropped: figures not in the real-data block")
             return False
         self.send(chat_id, reply)
         self.speak(chat_id, reply, self._spoken_now)
@@ -991,9 +1021,17 @@ class Bridge:
         except RuntimeError as error:
             log("typing indicator failed:", error)
 
-    def ask(self, chat_id, text, update_id, context=None, camera=None, spoken=False, plain=None):
+    def ask(self, chat_id, text, update_id, context=None, camera=None, spoken=False, plain=None, _retry=False):
         self._spoken_now = spoken
-        if plain and not camera and (context is None or camera_alarm(context.get("text", "")) is None) and self.fast_answer(chat_id, plain, update_id):
+        data = ""
+        if self.kontext is not None and plain and not camera:       # real host data first: live providers, file index, web (all fail-open)
+            self.typing(chat_id)
+            try:
+                data = self.kontext.build(plain, force_web=_retry) or ""
+            except Exception:   # noqa: BLE001
+                data = ""
+        if (not _retry and plain and not camera and (context is None or camera_alarm(context.get("text", "")) is None)
+                and self.fast_answer(chat_id, plain, update_id, data)):
             return
         if self.fast_log:       # the fast path answered in between: the full Machine God learns what was said
             text = ("(Zwischendurch hat der schnelle Pfad ohne dich geantwortet: " + " | ".join(f"Andreas: {q} -> Antwort: {a}" for q, a in self.fast_log) + ")\n" + text)
@@ -1003,15 +1041,29 @@ class Bridge:
         started = typed = time.monotonic()
         told = started + self.notice_after - self.notice_every      # first progress note after notice_after s, then every notice_every s
         # mgd_chat accepts only 32 hex chars; digits are hex, so tag "7e1e" + padded update id stays idempotent
-        job = self.chat(CONV, PROMPT + WEB_HINT + self._lease() + self.compose(text, context, camera) + (SPOKEN_HINT if self.voice_wanted(spoken) else ''), request_id=f"7e1e{update_id:028d}")
+        job = self.chat(CONV, PROMPT + WEB_HINT + KX.DATEN_PROMPT + self._lease() + (data + "\n\n" if data else "") + self.compose(text, context, camera)
+                        + (SPOKEN_HINT if self.voice_wanted(spoken) else ''), request_id=f"{'7e2e' if _retry else '7e1e'}{update_id:028d}")
         if not job.get("job"):
             self._unlease()
             self.send(chat_id, f"Machine God did not accept the task: {job.get('error', 'no job id')}")
             return
         self.job = job["job"]
+        last_ev, last_change = None, time.monotonic()
         try:
             while True:
                 result = self.chat(CONV, job=self.job)
+                if isinstance(result, dict):        # a web tool that never answers wedges the whole VM chat: cancel it and fetch the page on the host
+                    ev = (result.get("events") or [{}])[-1].get("text", "") if result.get("events") else ""
+                    if ev != last_ev:
+                        last_ev, last_change = ev, time.monotonic()
+                    elif (not _retry and ev.startswith(("WebFetch", "WebSearch")) and time.monotonic() - last_change >= self.web_stuck_s
+                          and self.kontext is not None):
+                        self.cancel(self.job)
+                        self.send(chat_id, "Der Webzugriff in der VM hängt, ich hole die Daten über den Host und frage Machine God noch einmal.", kind="hinweis")
+                        log(f"web tool stuck for {self.web_stuck_s} s on {update_id}: retry with host web data")
+                        self.job = None
+                        self._unlease()
+                        return self.ask(chat_id, text, update_id, context, camera, spoken, plain or text, _retry=True)
                 if isinstance(result, str):
                     self.send(chat_id, redact(result) or "(empty answer)")
                     self.speak(chat_id, redact(result), spoken)
@@ -1065,7 +1117,7 @@ def main():
                     timeout=int(os.getenv("MGD_TG_TIMEOUT", "900")), photo=bot_photo(token), download=bot_download(token),
                     tg_ids=AN_ANDREAS_IDS, camera_feedback=KAMERAD_FEEDBACK, camera_db=KAMERAD_DB,
                     ocr=ocr_image, describe=describe_image, harmlos=harmlos_lernen,
-                    tts=synthesize_voice, voice=bot_voice(token), fast=fast_chat)
+                    tts=synthesize_voice, voice=bot_voice(token), fast=fast_chat, kontext=KX.default_kontext())
     while True:
         try:
             if bridge.step() == 0 and (bridge.home / "telegram.off").exists():
