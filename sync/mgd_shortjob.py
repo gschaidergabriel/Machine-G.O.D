@@ -45,11 +45,27 @@ def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
 def _reup(j, spec):
     try: _upload(j, spec)
     except Exception as e: j.update(step="upload failed", error=str(e)[:200])
+def _loop_clip(src, fx, wide, name):  # still image or .gif -> 8 s looping mp4 (ChatGPT cannot emit GIFs: MG asks it for images/sprite frames, the host animates them)
+    import subprocess
+    w, h = (1920, 1080) if wide else (1080, 1920); out = Path("/home/immortal369/mgd/outbox/youtube/anim") / (name + ".mp4"); out.parent.mkdir(parents=True, exist_ok=True)
+    base = "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d" % (w * 1.2, h * 1.2, w * 1.2, h * 1.2) if fx != "gif" else "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d" % (w, h, w, h)
+    F = {"shake": base + ",crop=%d:%d:'(iw-ow)/2+sin(t*23)*%d':'(ih-oh)/2+cos(t*31)*%d'" % (w, h, w * .02, h * .02),
+         "pulse": base + ",zoompan=z='1.0+0.06*abs(sin(on/12))':d=1:s=%dx%d:fps=25" % (w, h),
+         "pan": base + ",crop=%d:%d:'(iw-ow)*(0.5+0.5*sin(t*0.8))':'(ih-oh)/2'" % (w, h),
+         "glitch": base + ",crop=%d:%d:'(iw-ow)/2+if(lt(mod(t,1.3),0.12),%d*sin(t*90),0)':'(ih-oh)/2',rgbashift=rh=-8:bh=8:enable='lt(mod(t,1.3),0.12)',noise=alls=18:allf=t:enable='lt(mod(t,1.3),0.12)'" % (w, h, w * .03),
+         "gif": base}
+    vf = F.get(fx, F["pulse"]) + ",format=yuv420p"
+    cmd = ["ffmpeg", "-y", "-v", "error"] + (["-stream_loop", "-1"] if src.lower().endswith(".gif") else ["-loop", "1"]) + ["-i", src, "-t", "8", "-vf", vf, "-r", "25", "-c:v", "libx264", "-preset", "veryfast", "-an", str(out)]
+    subprocess.run(cmd, check=True, timeout=600, capture_output=True); return str(out)
 def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat:4600000:label:suffix" / "ticker:a|b|c" -> render the clip through /anim
     import mgd_anim
     wide = spec.get("format") == "wide"; cache = {}
     for i, l in enumerate(spec["lines"]):
         v = str(l.get("video") or "")
+        if v.lower().endswith(".gif") and v.startswith("/home/immortal369/mgd/outbox"): l["video"] = _loop_clip(v, "gif", wide, "%s-gif-%d" % (j["id"], i)); continue
+        if v.startswith("fx:"):
+            _, fx, src = v.split(":", 2); assert src.startswith("/home/immortal369/mgd/outbox"), "fx source must be under the outbox"
+            j["step"] = "fx clip %d" % (i + 1); l["video"] = _loop_clip(src, fx, wide, "%s-fx-%d" % (j["id"], i)); continue
         if not v or v.startswith("/") or ":" not in v: continue
         p = v.split(":"); tpl = p[0].split("-")[-1]
         tpl = tpl if tpl in ("headline", "stat", "ticker") else "headline"  # desk-intro:/intro:/scene: and unknown names -> headline card
