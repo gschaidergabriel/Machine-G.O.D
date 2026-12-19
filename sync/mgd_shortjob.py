@@ -47,6 +47,7 @@ def _reup(j, spec):
     except Exception as e: j.update(step="upload failed", error=str(e)[:200])
 def _loop_clip(src, fx, wide, name):  # still image or .gif -> 8 s looping mp4 (ChatGPT cannot emit GIFs: MG asks it for images/sprite frames, the host animates them)
     import subprocess
+    if not Path(src).is_file(): raise RuntimeError("fx source image does not exist: %s (use a real path returned by /image, see ~/mgd/outbox/youtube/short/)" % src)
     w, h = (1920, 1080) if wide else (1080, 1920); out = Path("/home/immortal369/mgd/outbox/youtube/anim") / (name + ".mp4"); out.parent.mkdir(parents=True, exist_ok=True)
     base = "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d" % (w * 1.2, h * 1.2, w * 1.2, h * 1.2) if fx != "gif" else "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d" % (w, h, w, h)
     F = {"shake": base + ",crop=%d:%d:'(iw-ow)/2+sin(t*23)*%d':'(ih-oh)/2+cos(t*31)*%d'" % (w, h, w * .02, h * .02),
