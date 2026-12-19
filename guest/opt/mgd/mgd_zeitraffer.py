@@ -421,12 +421,14 @@ def bauen(tag, ziel_sek):
         p = os.path.join(wd, "sprech_%s.wav" % key)
         d = sprecher(text, p)
         t0 = max(t0, last_end + 0.6)
+        if key != "outro" and t0 + d > gesamt - outro - 0.3:
+            continue
         if t0 + d > gesamt - 0.5:
             continue
         last_end = t0 + d
         wavs.append((p, t0, d))
         if key.startswith("b"):
-            capt.append((bt[int(key[1:])][1], t0, min(t0 + max(d, 2.8), t0 + 4.5)))
+            capt.append((bt[int(key[1:])][1], t0, min(t0 + max(d, 2.8), t0 + 4.5, gesamt - outro - 0.2)))
             sfx(mbuf, t0 - 0.05, "pling")
     mus = os.path.join(wd, "musik.wav")
     schreibe_wav(mbuf, mus, 0.7)
@@ -438,18 +440,28 @@ def bauen(tag, ziel_sek):
     fl.append("%samix=inputs=%d:normalize=0:dropout_transition=0,apad[nb]" % ("".join(labs), len(labs)))
     fl.append("[nb]asplit=2[nb1][nb2]")
     fl.append("[1:a]volume=0.45[m];[m][nb1]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=450[md]")
-    fl.append("[md][nb2]amix=inputs=2:normalize=0:duration=first:dropout_transition=0,alimiter=limit=0.95,loudnorm=I=-15.2:TP=-1.5:LRA=9[a]")
+    fl.append("[md][nb2]amix=inputs=2:normalize=0:duration=first:dropout_transition=0,alimiter=limit=0.95[a]")
+    mix = os.path.join(wd, "mix.wav")
+    ff(ins + ["-filter_complex", ";".join(fl), "-map", "[a]", "-t", "%.2f" % gesamt, "-ar", "44100", mix])
+    m = subprocess.run(["ffmpeg", "-hide_banner", "-i", mix, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
+    i0 = m.rindex("{")
+    mj = json.loads(m[i0:m.index("}", i0) + 1])
+    ln = ("loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true"
+          % (mj["input_i"], mj["input_tp"], mj["input_lra"], mj["input_thresh"], mj["target_offset"]))
+    norm = os.path.join(wd, "mix_norm.wav")
+    ff(["-i", mix, "-af", ln, "-ar", "44100", norm])
     fi = []
-    for i, (ein, a, b) in enumerate(capt):
+    for i, (ein, a_, b_) in enumerate(capt):
         tf = os.path.join(wd, "cap%d.txt" % i)
         open(tf, "w", encoding="utf-8").write(ein)
         fi.append("drawtext=fontfile=%s:textfile=%s:fontsize=62:fontcolor=white:x=(w-text_w)/2:y=h-190:box=1:boxcolor=0x101820@0.75:boxborderw=22:"
-                  "enable='between(t,%.2f,%.2f)'" % (FONT, tf, a, b))
+                  "enable='between(t,%.2f,%.2f)'" % (FONT, tf, a_, b_))
     fi.append("drawbox=x=0:y=1068:w=iw:h=12:color=0x303c4c:t=fill")
     vf = "[0:v]" + ",".join(fi) + "[vc];color=c=0xf5a623:s=1920x12:r=%d[bar];[vc][bar]overlay=x='-w+w*t/%.3f':y=1068:shortest=1[v]" % (FPS, gesamt)
+    stumm = os.path.join(wd, "stumm.mp4")
+    ff(["-i", video_roh, "-filter_complex", vf, "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-t", "%.2f" % gesamt, stumm])
     ziel = os.path.join(wd, "fertig.mp4")
-    ff(ins + ["-filter_complex", ";".join([vf] + fl), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
-              "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-movflags", "+faststart", "-t", "%.2f" % gesamt, ziel])
+    ff(["-i", stumm, "-i", norm, "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest", ziel])
     return ziel
 
 
@@ -476,6 +488,12 @@ def lauf(a):
     if os.path.exists(SPERRE):
         raise Abbruch("Sperrdatei vorhanden: " + open(SPERRE).read().strip())
     os.makedirs(os.path.join(ARBEIT, a.tag), exist_ok=True)
+    jetzt = time.strftime("%Y%m%d-%H%M%S")
+    for alt in ("ergebnis.json", "bau"):            # Reste frueherer Laeufe weglegen (nicht loeschen): dieses Ergebnis muss aus DIESEM Lauf stammen
+        pf = os.path.join(ARBEIT, a.tag, alt)
+        if os.path.exists(pf):
+            os.rename(pf, pf + ".vor-" + jetzt)
+    log("LAUF START", jetzt, "- Bilder frueherer Laeufe werden wiederverwendet, fehlende neu abgetastet")
     procs = []
     for k in ("garten", "tor"):                       # je Kamera ein Prozess (eigene SD-Sitzung je Kamera), fortsetzbar
         lg = open(os.path.join(ARBEIT, a.tag, "abtasten_%s.log" % k), "a")
