@@ -30,7 +30,7 @@ def _asr(path, spec):  # speech QC: transcribe the finished video, compare with 
     import subprocess
     sys_path = str(Path(__file__).resolve().parent)
     txt = " ".join(mgd_short._norm(l["text"]) for l in spec["lines"])
-    r = subprocess.run([str(Path.home() / "omega-voice/venv/bin/python"), sys_path + "/asr_check.py", path, txt], capture_output=True, text=True, timeout=900)
+    r = subprocess.run([str(Path.home() / "omega-voice/venv/bin/python"), sys_path + "/asr_check.py", path, txt], capture_output=True, text=True, timeout=2400)
     return json.loads(r.stdout.strip().splitlines()[-1])
 def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
     u, r = spec.get("upload"), j.get("result") or {}
@@ -45,8 +45,28 @@ def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
 def _reup(j, spec):
     try: _upload(j, spec)
     except Exception as e: j.update(step="upload failed", error=str(e)[:200])
+def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat:4600000:label:suffix" / "ticker:a|b|c" -> render the clip through /anim
+    import mgd_anim
+    wide = spec.get("format") == "wide"; cache = {}
+    for i, l in enumerate(spec["lines"]):
+        v = str(l.get("video") or "")
+        if not v or v.startswith("/") or ":" not in v: continue
+        p = v.split(":"); tpl = p[0].split("-")[-1]
+        tpl = tpl if tpl in ("headline", "stat", "ticker") else "headline"  # desk-intro:/intro:/scene: and unknown names -> headline card
+        if v in cache: l["video"] = cache[v]; continue
+        if tpl == "headline": prm = {"text": p[1][:60], "sub": ":".join(p[2:]).replace("|", " / ")[:80]}
+        elif tpl == "stat":
+            try: val = float(p[1].replace(",", ""))
+            except ValueError: val = 0
+            prm = {"value": val, "label": p[2] if len(p) > 2 else "", "suffix": p[3] if len(p) > 3 else ""}
+        else: prm = {"items": [x for x in ":".join(p[1:]).split("|") if x][:8]}
+        j["step"] = "inline clip %d" % (i + 1)
+        r = mgd_anim.call({"template": tpl, "params": prm, "secs": 8, "w": 1920 if wide else 1080, "h": 1080 if wide else 1920, "name": "%s-%s-%d" % (j["id"], tpl, i)})
+        if not r.get("ok"): raise RuntimeError("inline clip failed: %s" % r.get("reason"))
+        cache[v] = l["video"] = r["path"]
 def _run(j, spec):
     try:
+        _inline(spec, j)
         seen = {x["image_prompt"]: x["image"] for x in spec["lines"] if x.get("image") and x.get("image_prompt")}
         for i, l in enumerate(spec["lines"]):
             if l.get("video"): continue
@@ -89,7 +109,7 @@ def call(b):
     if b.get("id"): return JOBS.get(str(b["id"])) or {"ok": False, "reason": "unknown job"}
     if b.get("list"): return {"ok": True, "jobs": [{"id": k, "status": v.get("status"), "step": v.get("step")} for k, v in JOBS.items()]}
     ls = b.get("lines")
-    if not isinstance(ls, list) or not 1 <= len(ls) <= 45 or any(not (isinstance(l, dict) and l.get("text") and (l.get("image") or l.get("image_prompt") or l.get("video"))) for l in ls): return {"ok": False, "reason": "lines: 1-45 of {text, image_prompt}"}
+    if not isinstance(ls, list) or not 1 <= len(ls) <= 110 or any(not (isinstance(l, dict) and l.get("text") and (l.get("image") or l.get("image_prompt") or l.get("video"))) for l in ls): return {"ok": False, "reason": "lines: 1-110 of {text, image_prompt}"}
     ps = [l.get("image_prompt") for l in ls if l.get("image_prompt") and not l.get("image") and not l.get("video")]  # quality gate: no slideshow of 2-3 images over many lines (short12 had 5 images for 9 lines)
     if len(ps) > 4 and len(set(ps)) < len(ps) / 1.6: return {"ok": False, "reason": "quality gate: %d lines but only %d distinct image_prompts; use at least %d distinct prompts or animated 'video' lines so the visuals change every 4-6 seconds" % (len(ps), len(set(ps)), int(len(ps) / 1.6 + .99))}
     j = {"id": uuid.uuid4().hex[:10], "status": "running", "step": "start", "t0": int(time.time())}; JOBS[j["id"]] = j; _save(j, b); _start(j, b)

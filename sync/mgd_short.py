@@ -76,8 +76,8 @@ def build(spec: dict) -> dict:
     if not isinstance(spec, dict) or 'lines' not in spec or 'voice' not in spec or 'out' not in spec:
         return {'ok': False, 'reason': 'Invalid spec format'}
     lines = spec['lines']
-    if not isinstance(lines, list) or len(lines) < 1 or len(lines) > 45:
-        return {'ok': False, 'reason': 'Lines must be 1-45'}
+    if not isinstance(lines, list) or len(lines) < 1 or len(lines) > 110:
+        return {'ok': False, 'reason': 'Lines must be 1-110'}
     import base64, time
     for k, line in enumerate(lines):
         if isinstance(line, dict) and line.get('image_b64') and 'image' not in line:   # image uploaded from the VM
@@ -152,7 +152,7 @@ def build(spec: dict) -> dict:
             cmd = ['ffmpeg', '-y', '-v', 'error'] + (['-stream_loop', '-1', '-i', line['video']] if isv else ['-loop', '1', '-i', line['image']]) + [ '-i', str(wav), '-vf', vf, '-t', f'{dur:.2f}',
                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ar', '44100', '-shortest', str(clip)]
             try:
-                subprocess.run(cmd, check=True, timeout=600, capture_output=True, text=True)
+                subprocess.run(cmd, check=True, timeout=1800, capture_output=True, text=True)
                 clips.append(str(clip))
             except subprocess.CalledProcessError as e:
                 return {'ok': False, 'reason': f'FFmpeg failed for clip {i}: {e.stderr[-300:]}'}
@@ -181,7 +181,7 @@ def build(spec: dict) -> dict:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         cmd = ['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(tmpdir_path / 'concat.txt'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', str(output_path)]
         try:
-            subprocess.run(cmd, check=True, timeout=600)
+            subprocess.run(cmd, check=True, timeout=1800)
         except subprocess.CalledProcessError as e:
             return {'ok': False, 'reason': f'Concat failed: {str(e)}'}
         except subprocess.TimeoutExpired:
