@@ -67,6 +67,7 @@ def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat
         if v.startswith("fx:"):
             _, fx, src = v.split(":", 2); assert src.startswith("/home/immortal369/mgd/outbox"), "fx source must be under the outbox"
             j["step"] = "fx clip %d" % (i + 1); l["video"] = _loop_clip(src, fx, wide, "%s-fx-%d" % (j["id"], i)); continue
+        if v in ("headline", "stat", "ticker", "title", "card"): v = "headline:" + " ".join(str(l.get("text", "")).split()[:7]).rstrip(".,;:") + ":" + str(l.get("source") or "")  # bare template name -> headline card from the line's own words
         if not v or v.startswith("/") or ":" not in v: continue
         p = v.split(":"); tpl = p[0].split("-")[-1]
         tpl = tpl if tpl in ("headline", "stat", "ticker") else "headline"  # desk-intro:/intro:/scene: and unknown names -> headline card
