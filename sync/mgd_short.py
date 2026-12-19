@@ -126,7 +126,7 @@ def build(spec: dict) -> dict:
         
         try:
             result = subprocess.run(['/home/immortal369/mgd-video/sp2/vid/tts_venv/bin/python', '/home/immortal369/mgd-video/studio/tts_worker.py', str(tmpdir_path / 'job.json')], 
-                                  capture_output=True, text=True, timeout=300)
+                                  capture_output=True, text=True, timeout=1800)
             if result.returncode != 0:
                 return {'ok': False, 'reason': 'TTS failed: ' + '\n'.join(x for x in result.stderr.splitlines() if 'OOV word' not in x)[-600:]}
         except subprocess.TimeoutExpired:
