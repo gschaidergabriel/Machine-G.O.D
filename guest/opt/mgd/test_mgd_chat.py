@@ -175,3 +175,18 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
+
+
+def test_strom_vorab_appends_fresh_host_numbers_only_for_electricity_questions():
+    import mgd_chat as C
+    calls = []
+    run = lambda args: (calls.append(args), "ZAHLEN %s" % " ".join(args))[1]
+    assert C.strom_vorab("wie wird das Wetter morgen", run) == "" and calls == []
+    b = C.strom_vorab("Was zahl ich fuer Strom, und wieviel bekomme ich?", run)
+    assert "ECHTE DATEN" in b and "ZAHLEN tarif" in b and calls == [["tarif"]]
+    calls.clear()
+    b = C.strom_vorab("Mach den Ertragsvergleich mit der Kopie /home/andreas/mgd/daten/test/tage-testkopie.csv", run)
+    assert ["ertrag-vergleich"] in calls and ["ertrag-vergleich", "--csv", "/home/andreas/mgd/daten/test/tage-testkopie.csv"] in calls
+    calls.clear()
+    assert "ersparnis --tag gestern" in C.strom_vorab("und die Ersparnis gestern durch PV?", lambda a: " ".join(a))
+    assert len(C.strom_vorab_anhaengen("Was kostet der Strom je kWh?")) <= C.MAX_TEXT

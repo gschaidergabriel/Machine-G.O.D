@@ -942,7 +942,13 @@ def bruecke_aufruf(route, b):
             args += ["--live"]
         if b.get("tag") and re.fullmatch(r"heute|gestern|\d{4}-\d\d-\d\d", str(b["tag"])):
             args += ["--tag", str(b["tag"])]
+        t0 = time.time()
         r = subprocess.run(["nice", "-n", "10"] + args, capture_output=True, text=True, timeout=280)
+        try:                                                # Aufrufspur fuer die Pruefung: wer wann welchen Strom-Befehl abgerufen hat (kein Inhalt)
+            with open(os.path.expanduser("~/mgd/daten/strom-aufrufe.log"), "a") as lf:
+                lf.write("%s befehl=%s csv=%s tag=%s rc=%d secs=%.1f\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), befehl, "ja" if b.get("csv") else "nein", b.get("tag") or "-", r.returncode, time.time() - t0))
+        except OSError:
+            pass
         return dict(ok=r.returncode == 0, text=r.stdout[-20000:], fehler=r.stderr[-400:] if r.returncode else "")
     raise Fehler("Unbekannte Route %s" % route)
 

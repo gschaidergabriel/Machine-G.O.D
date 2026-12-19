@@ -813,3 +813,54 @@ def test_short_followup_after_failed_job_gets_the_original_order(tmp_path):
     b.step()
     prompt = chat.sends[0]["text"]
     assert "GESCHEITERT" in prompt and "gib keinen alarm mehr bei tieren" in prompt and "Fortsetzung" in prompt
+
+
+def test_prompt_stays_under_chat_limit_when_data_block_is_huge(tmp_path):
+    class Fat:
+        def build(self, text, force_web=False):
+            return "ECHTE DATEN\n" + "\n".join("zeile %d %s" % (i, "x" * 60) for i in range(200))
+    b, tg, chat = make2(tmp_path, [[tgmsg(5, "wie hoch ist die Akku-Reserve und was kostet der Strom")]], kontext=Fat())
+    b.step()
+    sent = chat.sends[0]["text"]
+    assert len(sent) <= mgd_telegram.CHAT_LIMIT and "wie hoch ist die Akku-Reserve" in sent and "Daten gekuerzt" in sent
+
+
+def test_transient_connection_error_on_send_is_retried_then_answered(tmp_path):
+    class Flaky(FakeChat):
+        def __init__(self, polls):
+            super().__init__(polls)
+            self.fails = 2
+        def __call__(self, conv, text=None, *, job=None, after=0, request_id=None):
+            if job is None and self.fails:
+                self.fails -= 1
+                raise OSError("connection refused")
+            return super().__call__(conv, text, job=job, after=after, request_id=request_id)
+    (tmp_path / "telegram").mkdir(exist_ok=True)
+    (tmp_path / "telegram" / "owner.json").write_text(json.dumps({"chat_id": 7}))
+    chat = Flaky(["Antwort nach Neustart"])
+    tg = FakeTG([[tgmsg(5, "wie wird das Wetter morgen in Graz")], []])
+    b = Bridge(tmp_path, tg, chat=chat, cancel=chat.cancel, sleep=lambda s: None, poll_every=0, timeout=60, now=lambda: NOW)
+    b.step()
+    b.step()
+    b.step()
+    assert tg.sent(7)[-1] == "Antwort nach Neustart" and not any("Gescheitert" in x for x in tg.sent(7))
+
+
+def test_poll_timeout_does_not_kill_running_job(tmp_path):
+    class SlowPoll(FakeChat):
+        def __init__(self):
+            super().__init__(["ok"])
+            self.n = 0
+        def __call__(self, conv, text=None, *, job=None, after=0, request_id=None):
+            if job is not None:
+                self.n += 1
+                if self.n <= 3:
+                    raise TimeoutError("timed out")
+            return super().__call__(conv, text, job=job, after=after, request_id=request_id)
+    (tmp_path / "telegram").mkdir(exist_ok=True)
+    (tmp_path / "telegram" / "owner.json").write_text(json.dumps({"chat_id": 7}))
+    chat = SlowPoll()
+    tg = FakeTG([[tgmsg(5, "wie wird das Wetter morgen in Graz")]])
+    b = Bridge(tmp_path, tg, chat=chat, cancel=chat.cancel, sleep=lambda s: None, poll_every=0, timeout=60, now=lambda: NOW)
+    b.step()
+    assert tg.sent(7)[-1] == "ok"

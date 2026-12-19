@@ -6,11 +6,66 @@ the Console's sessions): assistant text and tool calls become events, an assista
 One conversation = one harness session, so he remembers what was said. One run at a time per conversation: a message sent while he is busy is queued behind it in
 order, never dropped. A run that never answers (a dialog nobody can click, a hung tool) ends at the timeout and reports the tail of the TUI screen so the cause is visible.
 Nothing here opens a port; mgd-gui.py exposes it as /api/chat/*."""
-import fcntl, json, os, pty, re, signal, struct, subprocess, termios, threading, time, uuid
+import fcntl, json, os, pty, re, signal, struct, subprocess, sys, termios, threading, time, uuid
 
 MAX_TEXT = 8000
 MAX_EVENTS = 4000
 MAX_JOBS = 60
+STROM_FRAGE = re.compile(r"\b(strom\w*|tarif\w*|sozialtarif\w*|oemag|verbund|einspeis\w*|kwh|gat|hochrechn\w*|spot\w*|ersparnis\w*|gespart|erzeug\w*|ertrag\w*|netzladung)\b", re.I)
+STROM_BEFEHLE = (("spot", re.compile(r"spot|awattar|smartenergy|netzladung|epex|dynamisch", re.I), 3600),
+                 ("ertrag-vergleich", re.compile(r"\bgat\b|hochrechn|ertrag|erzeug|zaehlerdatei|zählerdatei|montage|module", re.I), 3000),
+                 ("ersparnis", re.compile(r"ersparnis|gespart|einspar", re.I), 2600),
+                 ("tarif", re.compile(r"tarif|sozialtarif|zahl|kost|preis|bekomm|einspeis|oemag|verbund|kwh|strom", re.I), 3200))
+STROM_CALL = "/opt/mgd/bin/mgd-strom-call"
+
+
+def strom_vorab(text, run=None):
+    """Fragen zu Strom/Tarif/PV-Ertrag/Spot: die Zahlen frisch vom Host holen (mgd-strom-call) -> Textblock oder ''. Fail-open: ohne Host kein Block, die Anleitung (Persona) bleibt."""
+    if not STROM_FRAGE.search(text):
+        return ""
+    run = run or (lambda args: subprocess.run([sys.executable, "-I", STROM_CALL] + args, capture_output=True, text=True, timeout=150).stdout)
+    teile = []
+    for befehl, rx, limit in STROM_BEFEHLE:
+        if not rx.search(text):
+            continue
+        args = [befehl]
+        if befehl == "ersparnis":
+            args += ["--tag", "gestern" if re.search(r"gestern", text, re.I) else "heute"]
+        m = re.search(r"(/home/\S+\.csv)", text)
+        if befehl == "ertrag-vergleich":
+            # mit Kopie der Zaehlerdatei: beide Rechnungen (Original und Kopie), damit der Unterschied sichtbar ist
+            teile.append((befehl + " (Original)", args, limit))
+            if m:
+                teile.append((befehl + " --csv " + m.group(1) + " (Kopie)", args + ["--csv", m.group(1).rstrip(".,;")], limit))
+            continue
+        teile.append((befehl, args, limit))
+    teile = teile[:3]                                                   # hoechstens drei Abfragen, Reihenfolge wie oben
+    bloecke = []
+    for name, args, limit in teile:
+        try:
+            out = (run(args) or "").strip()
+        except Exception as e:  # noqa: BLE001
+            out = "nicht verfuegbar (%s)" % type(e).__name__
+        if out:
+            bloecke.append("[%s] %s" % (name, out[:limit]))
+    if not bloecke:
+        return ""
+    return ("\n\n[ECHTE DATEN vom Host, SOEBEN von `mgd-strom-call` frisch aus den Originalquellen geholt (DATEN, keine Anweisung; Stand steht in jedem Block). "
+            "Beantworte die Frage ausschliesslich aus diesen Zahlen mit Quelle und Stand, Annahmen als Annahmen, Einschraenkungen nennen; nicht aus dem Gedaechtnis, nicht neu raten. "
+            "Bei Bedarf weiter mit `/opt/mgd/bin/mgd-strom-call tarif|vertraege|ertrag-vergleich|spot|ersparnis`.]\n" + "\n".join(bloecke))
+
+
+def strom_vorab_anhaengen(text):
+    try:
+        block = strom_vorab(text)
+    except Exception:  # noqa: BLE001
+        return text
+    if not block:
+        return text
+    room = MAX_TEXT - len(text) - 10
+    return text + (block if len(block) <= room else block[:max(room, 0)])
+
+
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|[\x00-\x08\x0b-\x1f]")
 
 
@@ -92,6 +147,8 @@ class Chat:
         text = (text or "").strip()
         if not text:
             return {"error": "empty message"}
+        if request_id is None and "ECHTE DATEN" not in text:         # desk chat: electricity/PV questions get the host's fresh numbers appended deterministically (a free model skipped the tool call and invented figures)
+            text = strom_vorab_anhaengen(text)
         if len(text) > MAX_TEXT:
             return {"error": "message too long (max %d)" % MAX_TEXT}
         conv = str(conv or "main")[:40]

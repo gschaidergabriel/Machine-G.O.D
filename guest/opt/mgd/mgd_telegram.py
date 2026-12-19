@@ -71,6 +71,8 @@ SPOKEN_HINT = ("\n\n(Deine Antwort wird zusätzlich als Sprachnachricht vorgeles
                "ohne Markdown, Tabellen, Aufzählungszeichen oder Links.)")
 
 FILE_LIMIT = 20 * 1024 * 1024            # Telegram's bot download limit; larger files are refused with a short answer
+RETRY_MAX, RETRY_WAIT = 4, 30             # transient failures: up to 4 more tries, 30 s apart, before the owner hears about it
+CHAT_LIMIT = 7900                       # mgd_chat.MAX_TEXT is 8000
 CONV_IDLE_S, CONV_MAX_JOBS = 45 * 60, 8   # a new harness session after 45 min idle or 8 jobs: a never-ending session got slower and lost the thread (19.12.)
 FAIL_TEXT = re.compile(r"^(Gescheitert|Auftrag fehlgeschlagen|Timed out|Machine God konnte diese Nachricht nicht)", re.I)
 CONTEXT_MINUTES = 30                     # a very short message without reply gets the last bot message of this window
@@ -593,6 +595,7 @@ class Bridge:
         self.state = self._read("state.json") or {}
         self.owner = (self._read("owner.json") or {}).get("chat_id")
         self.pending = []
+        self.retries = {}
         self.job = None
         if self.owner is None:
             code_file = self.dir / "pair_code"
@@ -787,9 +790,17 @@ class Bridge:
                 self.handle(update)
             except Exception as error:   # noqa: BLE001 - at-most-once: tell the owner instead of dropping silently
                 log("handle failed:", type(error).__name__, str(error)[:200])
+                uid = update.get("update_id")
+                tries = self.retries.get(uid, 0)
+                if isinstance(error, OSError) and tries < RETRY_MAX:      # VM restarting / chat channel briefly gone (11:01 on 19.12.): wait and try the same message again
+                    self.retries[uid] = tries + 1
+                    self.pending.append(update)
+                    log(f"retry {tries + 1}/{RETRY_MAX} for {uid} in {RETRY_WAIT} s")
+                    self.sleep(RETRY_WAIT)
+                    continue
                 if self.owner is not None:
                     try:
-                        self.send(self.owner, "Machine God konnte diese Nachricht nicht verarbeiten (Netzwerkfehler). Bitte nochmal senden.")
+                        self.send(self.owner, "Gescheitert: Machine God war nach %d Versuchen nicht erreichbar (Neustart oder Netzwerkfehler). Bitte nochmal senden." % (tries + 1))
                     except RuntimeError:
                         pass
         return len(updates)
@@ -1071,8 +1082,11 @@ class Bridge:
         told = started + self.notice_after - self.notice_every      # first progress note after notice_after s, then every notice_every s
         # mgd_chat accepts only 32 hex chars; digits are hex, so tag "7e1e" + padded update id stays idempotent
         conv = self.conv_name()
-        job = self.chat(conv, PROMPT + WEB_HINT + KX.DATEN_PROMPT + self._lease() + (data + "\n\n" if data else "") + self.compose(text, context, camera)
-                        + (SPOKEN_HINT if self.voice_wanted(spoken) else ''), request_id=f"{'7e2e' if _retry else '7e1e'}{update_id:028d}")
+        head, tail = PROMPT + WEB_HINT + KX.DATEN_PROMPT + self._lease(), self.compose(text, context, camera) + (SPOKEN_HINT if self.voice_wanted(spoken) else '')
+        room = CHAT_LIMIT - len(head) - len(tail) - 4         # the VM chat refuses > 8000 chars ("message too long"): the data block gives way, never the order
+        if data and len(data) > room:
+            data = (data[:max(room - 40, 0)].rsplit("\n", 1)[0] + "\n[... Daten gekuerzt: Platz]") if room > 400 else ""
+        job = self.chat(conv, head + (data + "\n\n" if data else "") + tail, request_id=f"{'7e2e' if _retry else '7e1e'}{update_id:028d}")
         if not job.get("job"):
             self._unlease()
             self.send(chat_id, f"Machine God did not accept the task: {job.get('error', 'no job id')}")
@@ -1080,8 +1094,17 @@ class Bridge:
         self.job = job["job"]
         last_ev, last_change = None, time.monotonic()
         try:
+            poll_fail = 0
             while True:
-                result = self.chat(conv, job=self.job)
+                try:
+                    result = self.chat(conv, job=self.job)
+                    poll_fail = 0
+                except OSError:          # one slow or refused poll (2 s timeout on a busy VM) must not end a job that is still running
+                    poll_fail += 1
+                    if poll_fail > 45:
+                        raise
+                    self.sleep(self.poll_every or 1)
+                    continue
                 if isinstance(result, dict):        # a web tool that never answers wedges the whole VM chat: cancel it and fetch the page on the host
                     ev = (result.get("events") or [{}])[-1].get("text", "") if result.get("events") else ""
                     if ev != last_ev:

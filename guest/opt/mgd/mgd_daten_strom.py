@@ -226,8 +226,34 @@ def gat_monate(pfad, jahr_kwh):
         import numpy as np
     except ImportError:
         return None, "PIL/numpy fehlen"
-    ordner = os.path.join(CACHE, "gat-bild")
-    os.makedirs(ordner, exist_ok=True)
+    os.makedirs(CACHE, exist_ok=True)
+    schluessel = os.path.join(CACHE, "gat_monate_%d_%d.json" % (int(os.path.getmtime(pfad)), os.path.getsize(pfad)))
+    if os.path.exists(schluessel):                                      # gleiche PDF -> gleiche Messung (parallele Aufrufe, Tempo)
+        try:
+            c = json.load(open(schluessel))
+            return c["werte"], c["methode"]
+        except (OSError, ValueError, KeyError):
+            pass
+    import tempfile
+    ordner = tempfile.mkdtemp(prefix="gatbild-", dir=CACHE)             # eigener Ordner je Aufruf: parallele Aufrufe stoeren sich nicht
+    try:
+        werte, methode = _gat_monate_messen(pfad, jahr_kwh, ordner)
+    finally:
+        import shutil
+        shutil.rmtree(ordner, ignore_errors=True)
+    if werte:
+        try:
+            tmp = schluessel + ".%d.tmp" % os.getpid()
+            json.dump({"werte": werte, "methode": methode}, open(tmp, "w"))
+            os.replace(tmp, schluessel)
+        except OSError:
+            pass
+    return werte, methode
+
+
+def _gat_monate_messen(pfad, jahr_kwh, ordner):
+    from PIL import Image
+    import numpy as np
     im = None
     for seite in (8, 7, 9, 6, 10):
         for f in glob.glob(ordner + "/*"):
@@ -515,10 +541,12 @@ def ertrag_vergleich(csv_pfad, live=False, ga=None):
             rad_ist = sum(S[t] for t in mit) / len(mit)
             rad_klima = statistics.mean(klima_mittel(K, t) for t in mit)
             w = rad_ist / rad_klima
-    skal = 22.0 / ga["module"]
+    rf = rechnung_foerder().get("rechnung", {})                         # gebaute Modulzahl aus der Rechnung (kWp / Wp je Modul), sonst 22 (Annahme)
+    gebaut = round(rf["kwp"] * 1000 / ga["modul_wp"]) if rf.get("kwp") and ga.get("modul_wp") else 22
+    skal = gebaut / ga["module"]
     out = {"csv": csv_pfad, "stand_csv": stand_zeit(csv_pfad), "von": a["datum"].isoformat(), "bis": b["datum"].isoformat(), "tage": len(tage), "zeilen": len(rows),
            "real_kwh": real, "real_pro_tag": real / len(tage), "gat_roh_kwh": gat_roh, "gat_roh_pro_tag": gat_roh / len(tage), "rad_ist": rad_ist, "rad_klima": rad_klima, "wetterfaktor": w,
-           "skal_22": skal, "gat_jahr": ga["jahr_kwh"], "live": fronius_jetzt() if live else None, "herk_wetter": herkS, "herk_klima": herkK, "quote_roh": real / gat_roh, "pv_start": a["pv_kwh"]}
+           "skal_22": skal, "gebaut": gebaut, "gat_jahr": ga["jahr_kwh"], "live": fronius_jetzt() if live else None, "herk_wetter": herkS, "herk_klima": herkK, "quote_roh": real / gat_roh, "pv_start": a["pv_kwh"]}
     if w:
         e21 = gat_roh * w
         out.update(gat_wetter_21=e21, gat_wetter_22=e21 * skal, quote_21=real / e21, quote_22=real / (e21 * skal), jahr_21=ga["jahr_kwh"] * real / e21, jahr_22=ga["jahr_kwh"] * skal * real / (e21 * skal))
@@ -544,8 +572,8 @@ def cmd_ertrag(opt):
         os.path.basename(ga["datei"]), ga["monate_methode"].split(";")[0], o["gat_roh_kwh"], o["gat_roh_pro_tag"], ga["kwp"], ga["module"]))
     if o["wetterfaktor"]:
         L.append("WETTER (Open-Meteo Archive, Graz %.2f/%.2f, Globalstrahlung; Zeitraum %s, Klima %s): Zeitraum %.2f MJ/m2/Tag, Klima 2011-2025 (gleiche Kalendertage +-7 Tage) %.2f -> Faktor %.3f. "
-                 "Wetterkorrigierte GAT-Erwartung: %.1f kWh bei 21 Modulen, %.1f kWh bei 22 Modulen (Skalierung 22/21 = %.3f; gebaut sind 22 Module = 10,34 kWp)." % (
-                     LAT, LON, o["herk_wetter"], o["herk_klima"], o["rad_ist"], o["rad_klima"], o["wetterfaktor"], o["gat_wetter_21"], o["gat_wetter_22"], o["skal_22"]))
+                 "Wetterkorrigierte GAT-Erwartung: %.1f kWh bei 21 Modulen, %.1f kWh bei %d Modulen (Skalierung %d/21 = %.3f; gebaut sind %d Module laut Rechnung)." % (
+                     LAT, LON, o["herk_wetter"], o["herk_klima"], o["rad_ist"], o["rad_klima"], o["wetterfaktor"], o["gat_wetter_21"], o["gat_wetter_22"], o["gebaut"], o["gebaut"], o["skal_22"], o["gebaut"]))
         L.append("QUOTE Echt/GAT: %.0f %% (gegen die 21-Module-Rechnung), %.0f %% (gegen 22 Module); ohne Wetterkorrektur %.0f %%." % (o["quote_21"] * 100, o["quote_22"] * 100, o["quote_roh"] * 100))
         L.append("HOCHRECHNUNG aufs Jahr ueber den GAT-MONATSVERLAUF (nicht Dezember x 12), Annahme: die Quote gilt ganzjaehrig: GAT-Jahr %.0f kWh (21 Module) x Quote %.0f %% = %.0f kWh/Jahr; "
                  "gleiche Rechnung fuer die gebaute Anlage mit 22 Modulen: GAT-Jahr x 22/21 = %.0f kWh x Quote %.0f %% = %.0f kWh/Jahr (beides dasselbe Ergebnis, weil sich die Skalierung aufhebt). "
@@ -558,6 +586,8 @@ def cmd_ertrag(opt):
                      "Hochrechnung aufs Jahr ca. %.0f kWh/Jahr gegen GAT-Prognose %.0f kWh (21 Module) bzw. %.0f kWh (22 Module) -- Annahme Quote ganzjaehrig, Stichprobe nur %d Tage im Winter (unsicher)." % (
                          o["real_kwh"], o["tage"], o["von"], o["bis"], o["real_pro_tag"], o["gat_wetter_21"], o["gat_wetter_22"], o["quote_21"] * 100, o["quote_22"] * 100,
                          o["jahr_22"], o["gat_jahr"], o["gat_jahr"] * o["skal_22"], o["tage"]))
+    if o["gebaut"] != 22:
+        L.append("HINWEIS: laut Rechnung sind %d Module gebaut (nicht 22): die Texte oben mit '22 Module' meinen diese gebaute Anlage (Skalierung %d/%d)." % (o["gebaut"], o["gebaut"], ga["module"]))
     L.append("EINSCHRAENKUNGEN (ehrlich): nur %d Tage Stichprobe mitten im Winter (Sonnenstand tief, Verschattung im Dezember groesser als der GAT-Jahresmittelwert %.0f %%, Schnee/Nebel moeglich), "
              "der Zaehler ist ein Mitschreiber, die Quote kann im Sommer ganz anders sein; Tagesgrenzen +-1 Tag, weil die Zeilen zu verschiedener Uhrzeit entstanden sein koennen. "
              "Zahlen aendern sich mit jedem neuen Tag in der Zaehlerdatei." % (o["tage"], ga["abschattung_pct"]))

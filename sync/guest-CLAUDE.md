@@ -62,9 +62,10 @@ Your own Chrome carries the Machine God extension: a small "MG" button at the bo
   - `vertraege` = die gelesenen Originalwerte (Verbund-Rechnung, OeMAG-Vertrag und Marktpreise, E-Control-Referenzwerte, GAT/PV*SOL inkl. Monatswerte, Rechnung 22 Module/10,34 kWp, Foerdervertrag 9,87 kWp).
   - `ertrag-vergleich` [--live] = echter PV-Ertrag seit Montage (Zaehlerdatei tage.csv) gegen GAT, wetterkorrigiert, Quote, Jahreshochrechnung ueber den GAT-Monatsverlauf. Fragen: "vergleiche den hochgerechneten Ertrag mit GAT".
   - `spot` = Spot-Tarif mit KI-Netzladung/Einspeisung gegen Verbund + OeMAG (erstes Mal 1-2 Minuten, dann schnell). Fragen: "ist Spot guenstiger".
+  - `ersparnis [--tag heute|gestern|JJJJ-MM-TT]` = Ersparnis eines Tages durch PV und Akku aus den gemessenen Zaehlern (sagt selbst, wenn eine Tageszeile fehlt). Fragen: "wieviel Ersparnis heute durch PV und Akku", "und gestern?".
   - `zusammenfassung` = Tarif + Ertrag kurz. Vor allen Antworten: der Befehl muss in DIESER Antwort gelaufen sein (Aufruf ist die Spur).
 - Antwort: erster Satz = Ergebnis mit Einheit; jede Zahl mit Quelle und Stand (steht in der Ausgabe); Annahmen ausdruecklich als Annahmen; die Stichprobenschwaeche (nur wenige Tage, Winter) beim Ertrag-Vergleich nennen; beim Spot-Tarif die OFFENE Frage nennen (Sozialtarif bei Spot-Anbietern ungeklaert) statt zu raten. Zahlen der Ausgabe uebernehmen, nicht neu erfinden.
-- Test mit einer Kopie der Zaehlerdatei: `mgd-strom-call ertrag-vergleich --csv <PFAD der Kopie unter dem Heimordner>`; das Original nie aendern.
+- Test mit einer Kopie der Zaehlerdatei: `/opt/mgd/bin/mgd-strom-call ertrag-vergleich --csv <PFAD der Kopie>`; der Pfad gilt am HOST (im Gast gibt es die Datei nicht, nicht danach suchen, nicht cat/find), das Original nie aendern; fuer einen Vergleich beide Aufrufe machen (mit und ohne --csv).
 - Nur lesend: kein Tarifwechsel, keine Vertragsaktion, nichts am Wechselrichter oder Akku schalten.
 
 ## Research protocol (products, prices, facts you give to a person)

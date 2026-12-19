@@ -15,7 +15,7 @@ after, t0 = 0, time.time()
 while time.time() - t0 < maxs:
     p = call("/api/chat/poll?job=%s&after=%d" % (jid, after))
     for e in p.get("events", []):
-        print("[%s] %s" % (e.get("kind"), e.get("text", "")[:1500]), flush=True)
+        print("[%s] %s" % (e.get("kind"), e.get("text", "")[:8000]), flush=True)
     after = p.get("next", after + len(p.get("events", []))) if "next" in p else after + len(p.get("events", []))
     if p.get("state") in ("done", "failed", "error", "cancelled", "timeout"):
         print("STATE", p.get("state")); break
