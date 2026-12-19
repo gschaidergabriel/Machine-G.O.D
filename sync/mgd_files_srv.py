@@ -304,11 +304,59 @@ class H(BaseHTTPRequestHandler):
             need_path(b["path"])
             return {"ok": True, "url": "http://127.0.0.1:%d/viewer?path=%s&t=%s" % (
                 self.server.server_port, __import__("urllib.parse").parse.quote(b["path"]), TOKEN)}
+        if r == "/zeitraffer/tts":
+            return zr_tts(b.get("text", ""), b.get("tempo"))
+        if r == "/zeitraffer/ablage":
+            return zr_ablage(b.get("name", ""), b.get("b64", ""))
         if r == "/chat/send":
             return chat_forward("POST", "/send", {"text": b.get("text", "")}, b.get("path"))
         if r == "/chat/cancel":
             return chat_forward("POST", "/cancel", {"job": b.get("job")})
         raise Fail("no such route %s" % r)
+
+
+# --- Zeitraffer-Hilfen fuer Machine God (nur Text hinein, nur Audio/fertige Datei heraus; nie Kamerabilder) ---
+ZR_VOICE = Path(os.environ.get("MGD_ZR_VOICE") or Path.home() / "entityos-stage/voice/models/piper-de_DE-thorsten-high/de_DE-thorsten-high.onnx")
+ZR_PIPER = os.environ.get("MGD_ZR_PIPER") or str(Path.home() / ".local/bin/piper")
+ZR_OUT = Path(os.environ.get("MGD_ZR_OUT") or Path.home() / "Videos" / "PV-Montage-MachineGod")
+
+
+def zr_tts(text, tempo=None):
+    """Sprecher (piper, lokal, deutsche Stimme): Text -> WAV (base64). Kurze Saetze, hoechstens 400 Zeichen."""
+    text = " ".join(str(text).split())
+    if not text or len(text) > 400:
+        raise Fail("text must be 1..400 characters")
+    if not ZR_VOICE.is_file():
+        raise Fail("voice model missing")
+    ls = float(tempo) if tempo else 1.0
+    ls = min(1.6, max(0.7, ls))
+    with tempfile.TemporaryDirectory(prefix="mgd-tts-") as td:
+        out = Path(td) / "t.wav"
+        r = subprocess.run([ZR_PIPER, "-m", str(ZR_VOICE), "--length-scale", "%.2f" % ls, "-f", str(out)],
+                           input=text.encode(), capture_output=True, timeout=120)
+        if r.returncode or not out.is_file():
+            raise Fail("piper failed")
+        return {"ok": True, "b64": base64.b64encode(out.read_bytes()).decode(), "bytes": out.stat().st_size}
+
+
+def zr_ablage(name, b64):
+    """Fertige Datei in ~/Videos/PV-Montage-MachineGod ablegen: nur neue Datei, nie ueberschreiben (hochzaehlen), nur mp4/jpg/txt/md."""
+    name = Path(str(name)).name
+    stem, ext = os.path.splitext(name)
+    if ext.lower() not in (".mp4", ".jpg", ".txt", ".md") or not stem or stem.startswith("."):
+        raise Fail("name/extension not allowed")
+    data = base64.b64decode(b64 or "")
+    if not data or len(data) > 300 * 1024 * 1024:
+        raise Fail("empty or too large")
+    if ext.lower() == ".mp4" and data[4:8] != b"ftyp":
+        raise Fail("not an mp4")
+    ZR_OUT.mkdir(parents=True, exist_ok=True)
+    dest, n = ZR_OUT / name, 1
+    while dest.exists():
+        n += 1
+        dest = ZR_OUT / ("%s_%d%s" % (stem, n, ext))
+    dest.write_bytes(data)
+    return {"ok": True, "path": str(dest), "bytes": len(data), "sha256": __import__("hashlib").sha256(data).hexdigest()}
 
 
 def serve(port):

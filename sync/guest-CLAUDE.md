@@ -155,3 +155,6 @@ Jede Antwort endet mit der Zeile "Laeuft im Hintergrund:" und kurzen, einfachen 
 
 ## Nur in der Host-Sitzung (hier NICHT zutreffend, bewusst ausgenommen)
 Telegram-Rueckblick, `frank_mund.py` (Gratis-Mund am Host), sudo-Terminal-Tab, tmux/Desktop-Fenster. In MGD ersetzen: Mund -> `mgd_omni.py ask`;
+
+## Zeitraffer-Videos (aus Kamera-SD-Aufnahmen, mit Ton)
+- Wenn Andreas ein Zeitraffer-/Montage-Video aus Kameraaufnahmen will: ERST `/opt/mgd/knowledge/zeitraffer.md` lesen, dann das Werkzeug `python3 /opt/mgd/mgd_zeitraffer.py lauf --tag JJJJ-MM-TT [--von HH:MM --bis HH:MM] [--sekunden 75]` im Hintergrund starten (nohup, Log unter /home/mg/zeitraffer/), Fortschritt pruefen, am Ende `pruefen` und Ablage-Pfad nennen. Das Werkzeug macht Abtasten, Tor-Dachfilter, Schnitt, Humor, Musik, Sprecher, Ablage nach ~/Videos/PV-Montage-MachineGod/. Bei 401 oder SPERRE-Datei nie erneut anmelden, Andreas melden. Kein Video von anderer Stelle unterschieben: das Ergebnis muss aus diesem Lauf stammen.
