@@ -17,7 +17,7 @@ import argparse, base64, datetime as dt, json, math, os, random, re, struct, sub
 
 HOME = os.environ.get("MGD_ZR_HOME") or os.path.expanduser("~")
 ZUGANG = os.environ.get("MGD_ZR_ZUGANG") or os.path.join(HOME, ".secret", "kamera.json")
-ARBEIT = os.environ.get("MGD_ZR_ARBEIT") or os.path.join(HOME, "zeitraffer")
+ARBEIT = os.environ.get("MGD_ZR_ARBEIT") or os.path.join(HOME, "workspace", "zeitraffer")
 SPERRE = os.path.join(ARBEIT, "SPERRE")
 BRUECKE = os.environ.get("MGD_ZR_BRUECKE") or "http://10.0.2.100:8870"
 REFS = os.environ.get("MGD_ZR_REFS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "zeitraffer", "dach_refs.json")
