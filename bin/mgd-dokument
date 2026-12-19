@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Machine God Dokument-Assistent (Host): Mail-Anhaenge, Netz-Dokumente, PDF ausfuellen/unterschreiben, auf Bildschirm oeffnen.
+#   mgd-dokument fuellen PDF --rolle Netzbenutzer [--probe | --unterschrift [--freigabe ID]] [--oeffne "rechts oben"]
+#   mgd-dokument freigeben ID --beleg "Andreas' Ja im Chat"     (NUR hier am Host: Freigabe der Unterschrift)
+#   mgd-dokument serve                                           (Bruecke 127.0.0.1:8876 fuer die VM)
+# Siehe docs/DOKUMENT.md. PyMuPDF liegt im eigenen venv ~/mgd/venv-dokument (nicht systemweit).
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+exec python3 -W ignore "$ROOT/guest/opt/mgd/mgd_dokument.py" "$@"

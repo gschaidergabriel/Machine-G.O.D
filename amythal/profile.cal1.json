@@ -1,0 +1,26 @@
+{
+ "kind_w": {
+  "immune.unit_down": 0.777,
+  "kanal.ausfall": 0.952,
+  "omni.backend": 0.854,
+  "okulus.inhalt": 0.626,
+  "okulus.urteil": 0.325,
+  "retina.percept": 0.598,
+  "kanal.zustand": 0.042,
+  "connector.changed": 0.135
+ },
+ "kind_w_default": 0.412,
+ "w_nov": 0.763,
+ "w_urg": 0.331,
+ "w_warm": 0.68,
+ "cat_w": {},
+ "t_note": 0.25,
+ "t_warn": 0.5,
+ "t_block": 0.75,
+ "sig_t_note": 0.598,
+ "sig_t_warn": 0.713,
+ "sig_t_block": 0.75,
+ "hab_step": 0.305,
+ "hab_tau_s": 1774.422,
+ "name": "cal1"
+}

@@ -9,7 +9,7 @@ Fixed acceptance checks were written first and committed; each failed with "miss
 `for f in tests/voice_*_check.py; do ~/omega-voice/venv/bin/python $f; done` (it has numpy, pyworld, faster-whisper, piper).
 
 | Unit | File | Check (cases) | State |
-|---|---|---|---|
+***REMOVED***
 | U1 core: VAD, segmenter, barge-in, block flag | `guest/opt/mgd/voice/core.py` | core 24 | PASS |
 | U2 speak: profiles, singing, shouting, visemes | none | speak | NOT BUILT (check fails: missing file) |
 | U3 brain: fast/strong routing, action gate | `voice/brain.py` | brain 38 | PASS |
@@ -144,9 +144,9 @@ factual questions could go to the strong tier.
 ## 6a. How to use it now (standalone, no GUI change needed)
 
 ```bash
-~/omega-voice/venv/bin/python guest/opt/mgd/voice/run_server.py     # port 8872, or MGD_VOICE_PORT=...
+~/omega-voice/venv/bin/python guest/opt/mgd/voice/run_server.py     # port 8886, or MGD_VOICE_PORT=...
 ```
-Open `http://127.0.0.1:8872`, click the big button once, talk. The block switch on the page and the file `~/mgd/voice_blocked` are the owner's switch
+Open `http://127.0.0.1:8886`, click the big button once, talk. The block switch on the page and the file `~/mgd/voice_blocked` are the owner's switch
 (the block flag was removed on the owner's chat order 2026-12-05). The server binds 127.0.0.1 only, has no CORS headers and rejects any Host header other than
 127.0.0.1/localhost (DNS-rebinding guard). Transcript lines go to `~/mgd/voice/transcript.jsonl`; set `MGD_VOICE_CHAT_URL` to also POST them to the GUI chat.
 The whisper model is `small` int8 from the local cache; `base` multilingual would be faster but needs a download (owner's OK).
@@ -177,7 +177,7 @@ Baseline (VAD end 700 ms, vocoder voice), 10 runs: ASR median 3.98 s (3.41-6.23)
 After this change (VAD end 500 ms, human voice, ASR language fixed to German), 10 runs:
 
 | # | heard | asr s | brain s | tts s | transfer s | first sound now s | first sound streamed (est.) s |
-|---|---|---|---|---|---|---|---|
+***REMOVED***---|---|---|
 | 1 | Wie spät ist es? | 10.85 | 3.97 | 0.47 | 0.02 | 15.81 | 15.79 |
 | 2 | Wie geht es dir? | 5.06 | 4.07 | 0.08 | 0.01 | 9.72 | 9.71 |
 | 3 | Erzähl mir einen Witz. | 4.08 | 10.92 | 0.60 | 0.01 | 16.11 | 15.73 |

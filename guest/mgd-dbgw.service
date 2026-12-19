@@ -1,6 +1,6 @@
 [Unit]
 Description=MGD DB Gateway (HTTP gateway to unified.db)
-After=mgd-net.service mgd-data.service mgd-relay.service
+After=mgd-net.service mgd-data.service mgd-omni.service
 Requires=mgd-data.service
 ConditionPathExists=/etc/mgd/dbgw.key
 

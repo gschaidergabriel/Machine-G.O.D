@@ -1,0 +1,686 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use crate::app::{
+    App, AppStatus, ChatMessage, MessageBlock, SurfaceMode, TerminalLifecycleState, WelcomeBlock,
+};
+use crate::ui::host_tips::HOST_TIPS;
+use crate::ui::machine_god_art;
+use crate::ui::theme;
+use crate::ui::welcome_cards;
+use crate::ui::wrap::{
+    StyledChunk, display_width, join_column_lines, wrap_styled_chunks,
+    wrap_styled_chunks_with_hanging_prefix,
+};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use std::time::{Duration, Instant};
+
+/// One pose of the welcome crab: four rows, each as wide as the rest pose's,
+/// so the overview text beside it never shifts.
+pub(crate) type FerrisFrame = [&'static str; 4];
+
+const SHELL: &str = r"    _~^~^~_     ";
+const EYES: &str = r"\) /  o o  \ (/ ";
+const EYES_LEFT: &str = r"\) / o o   \ (/ ";
+const EYES_RIGHT: &str = r"\) /   o o \ (/ ";
+const EYES_BLINK: &str = r"\) /  - -  \ (/ ";
+const MOUTH: &str = r"  '_   -   _'   ";
+const SMILE: &str = r"  '_   u   _'   ";
+const LEGS_A: &str = r"  / '-----' \   ";
+const LEGS_B: &str = r"  \ '-----' /   ";
+const WAVE_SHELL: &str = r"\)  _~^~^~_  (/ ";
+const WAVE_EYES: &str = r" \ /  o o  \ /  ";
+const WAVE_BLINK: &str = r" \ /  - -  \ /  ";
+
+pub(crate) const FERRIS_REST: FerrisFrame = [SHELL, EYES, MOUTH, LEGS_A];
+const FERRIS_REST_BLINK: FerrisFrame = [SHELL, EYES_BLINK, MOUTH, LEGS_A];
+const FERRIS_WAVE: FerrisFrame = [WAVE_SHELL, WAVE_EYES, SMILE, LEGS_A];
+const FERRIS_WAVE_BLINK: FerrisFrame = [WAVE_SHELL, WAVE_BLINK, SMILE, LEGS_A];
+
+/// Scuttles in place and looks around while the session connects.
+const CONNECTING_FRAMES: [FerrisFrame; 4] = [
+    [SHELL, EYES_LEFT, MOUTH, LEGS_A],
+    [SHELL, EYES, MOUTH, LEGS_B],
+    [SHELL, EYES_RIGHT, MOUTH, LEGS_A],
+    [SHELL, EYES, MOUTH, LEGS_B],
+];
+/// Spinner frames per connecting pose, like `PULSE_FRAME_DIVISOR` in
+/// `tab_title.rs`. The spinner advances once per two 16 ms loop ticks (about
+/// 32 ms), so a pose lasts about 192 ms.
+const CONNECTING_FRAME_DIVISOR: usize = 6;
+
+/// Played once, after the first session of the process connects. It ends on
+/// the rest pose, so the last frame drawn inside the window is already final.
+const HELLO_FRAMES: [FerrisFrame; 5] =
+    [FERRIS_WAVE, FERRIS_WAVE_BLINK, FERRIS_WAVE, FERRIS_REST_BLINK, FERRIS_REST];
+const HELLO_BEAT: Duration = Duration::from_millis(240);
+const HELLO_WINDOW: Duration = Duration::from_millis(1_200);
+
+/// What the welcome crab is doing at one instant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FerrisPhase {
+    Rest,
+    Connecting { spinner_frame: usize },
+    Hello { elapsed: Duration },
+}
+
+/// The crab's phase, derived from app state and the clock; the only stored
+/// input is the instant of the first connection. `width` is the width the
+/// welcome is rendered at.
+pub(crate) fn ferris_phase(
+    app: &App,
+    welcome: &WelcomeBlock,
+    width: u16,
+    now: Instant,
+) -> FerrisPhase {
+    if !motion_allowed(app) {
+        return FerrisPhase::Rest;
+    }
+    // A welcome whose values are loading is never commit-ready, so the loop
+    // can never be frozen into scrollback mid-step.
+    if app.status == AppStatus::Connecting && !welcome_values_ready(welcome) {
+        return FerrisPhase::Connecting { spinner_frame: app.spinner_frame };
+    }
+    hello_beat(app, width, now).map_or(FerrisPhase::Rest, |elapsed| FerrisPhase::Hello { elapsed })
+}
+
+/// Whether the frame loop must keep redrawing for the welcome hello: while
+/// its window holds the welcome back from scrollback and a chat surface shows
+/// it. The draw after the window closes is the one that commits the welcome,
+/// so the loop redraws through the window even before the motion preference
+/// is known and the wave cannot start yet. The connecting loop needs nothing
+/// here: the Connecting status already redraws.
+pub(crate) fn ferris_hello_live(app: &App, now: Instant) -> bool {
+    let chat_visible = matches!(
+        app.terminal_lifecycle,
+        TerminalLifecycleState::Running(SurfaceMode::Chat) | TerminalLifecycleState::Bootstrapping
+    );
+    chat_visible && hello_window(app, app.chat_render.terminal_size().width, now).is_some()
+}
+
+/// Whether the welcome rows may be committed to scrollback, where they can
+/// never be redrawn. They are held back while the hello window is open, so a
+/// committed welcome is always final and always at rest.
+pub(crate) fn welcome_commit_ready(
+    app: &App,
+    welcome: &WelcomeBlock,
+    width: u16,
+    now: Instant,
+) -> bool {
+    welcome_values_ready(welcome)
+        && hello_window(app, width, now).is_none()
+        && !banner_hold(app, width, now)
+}
+
+/// Whether the banner welcome stays live (uncommitted) at `width`: the
+/// welcome is still the whole transcript, motion is allowed, and the motion
+/// preference is known (or the first-connect grace window has not closed, as
+/// the preference arrives after the first connect). The banner loops until the
+/// first real transcript content arrives; the commit then shows frame 0.
+pub(crate) fn banner_hold(app: &App, width: u16, now: Instant) -> bool {
+    machine_god_art::banner_for_width(width).is_some()
+        && motion_allowed(app)
+        && welcome_is_whole_transcript(app)
+        && (app.config.snapshot.is_some()
+            || app
+                .startup
+                .first_connected_at()
+                .is_some_and(|at| now.saturating_duration_since(at) < HELLO_WINDOW))
+}
+
+/// The loop step of the live banner while the welcome is held; `None` once it
+/// may commit. Before the first connect the Connecting spinner drives it
+/// (about 30 ms per spinner frame, so three per banner frame); after it the
+/// clock does (`elapsed / frame_ms`).
+fn banner_step(app: &App, width: u16, now: Instant) -> Option<usize> {
+    let banner = machine_god_art::banner_for_width(width)?;
+    let frames = banner.frame_count().max(1);
+    let Some(connected_at) = app.startup.first_connected_at() else {
+        let live = motion_allowed(app) && welcome_is_whole_transcript(app);
+        let step = if app.startup.banner_paused() { 0 } else { app.spinner_frame / 3 % frames };
+        return live.then_some(step);
+    };
+    if !banner_hold(app, width, now) {
+        return None;
+    }
+    if app.startup.banner_paused() {
+        return Some(0);
+    }
+    let elapsed = now.saturating_duration_since(connected_at);
+    let step = usize::try_from(elapsed.as_millis() / u128::from(banner.frame_ms().max(1))).ok()?;
+    Some(step % frames)
+}
+
+/// The banner frame to draw while the welcome is live and looping; `None`
+/// means the still frame 0 (committed, motion off, or preference unknown
+/// after the first connect).
+pub(crate) fn banner_live_frame(app: &App, width: u16, now: Instant) -> Option<usize> {
+    if app.config.snapshot.is_none() && app.startup.first_connected_at().is_some() {
+        return None;
+    }
+    banner_step(app, width, now)
+}
+
+/// Whether the frame loop should keep requesting banner frames: a chat surface
+/// shows the live, looping banner.
+pub(crate) fn banner_live_frame_now(app: &App, now: Instant) -> Option<usize> {
+    let chat_visible = matches!(
+        app.terminal_lifecycle,
+        TerminalLifecycleState::Running(SurfaceMode::Chat) | TerminalLifecycleState::Bootstrapping
+    );
+    if !chat_visible {
+        return None;
+    }
+    banner_step(app, app.chat_render.terminal_size().width, now)
+}
+
+/// The time into the first-connect hello while it holds the welcome back:
+/// the crab is visible at `width`, the welcome is the whole transcript (a
+/// prompt, a notice or resumed history snaps the crab to rest) and the window
+/// since the first connection has not closed. Later connects of the process
+/// never reopen it.
+pub(crate) fn hello_window(app: &App, width: u16, now: Instant) -> Option<Duration> {
+    if !motion_allowed(app)
+        || machine_god_art::banner_for_width(width).is_some()
+        || !ferris_column_visible(usize::from(width))
+        || !welcome_is_whole_transcript(app)
+    {
+        return None;
+    }
+    let elapsed = now.saturating_duration_since(app.startup.first_connected_at()?);
+    (elapsed < HELLO_WINDOW).then_some(elapsed)
+}
+
+/// The time into the hello while the crab waves. The preference arrives with
+/// the settings snapshot, which is requested only after the first connect, so
+/// the wave starts partway through its window if the snapshot is late and is
+/// skipped if it comes after the window.
+fn hello_beat(app: &App, width: u16, now: Instant) -> Option<Duration> {
+    hello_window(app, width, now).filter(|_| app.config.snapshot.is_some())
+}
+
+/// The width the interactive welcome (cards, pause control) is drawn at, when
+/// it is on screen: a chat surface shows the stacked welcome, it is the whole
+/// transcript, motion is allowed and it is not yet committed to scrollback.
+/// This is the exact complement of the commit decision, so a committed welcome
+/// never carries cards.
+pub(crate) fn interactive_welcome_width(app: &App, now: Instant) -> Option<u16> {
+    let chat_visible = matches!(
+        app.terminal_lifecycle,
+        TerminalLifecycleState::Running(SurfaceMode::Chat) | TerminalLifecycleState::Bootstrapping
+    );
+    let width = app.chat_render.terminal_size().width;
+    let block = app.transcript.messages.first().and_then(welcome_block)?;
+    (chat_visible
+        && machine_god_art::banner_for_width(width).is_some()
+        && motion_allowed(app)
+        && welcome_is_whole_transcript(app)
+        && !welcome_commit_ready(app, block, width, now))
+    .then_some(width)
+}
+
+/// Whether the interactive welcome is shown at `width` for rendering.
+pub(crate) fn welcome_interactive(
+    app: &App,
+    block: &WelcomeBlock,
+    width: u16,
+    now: Instant,
+) -> Option<bool> {
+    (machine_god_art::banner_for_width(width).is_some()
+        && motion_allowed(app)
+        && welcome_is_whole_transcript(app)
+        && !welcome_commit_ready(app, block, width, now))
+    .then(|| app.startup.banner_paused())
+}
+
+/// Whether the transcript holds nothing but the welcome.
+pub(crate) fn welcome_is_whole_transcript(app: &App) -> bool {
+    matches!(app.transcript.messages.as_slice(), [message] if welcome_block(message).is_some())
+}
+
+fn motion_allowed(app: &App) -> bool {
+    !app.config.prefers_reduced_motion_effective()
+        && !app.shutdown_requested()
+        && app.show_session_overview
+}
+
+/// The pose for a phase.
+pub(crate) fn ferris_frame(phase: FerrisPhase) -> &'static FerrisFrame {
+    match phase {
+        FerrisPhase::Rest => &FERRIS_REST,
+        FerrisPhase::Connecting { spinner_frame } => {
+            let pose = spinner_frame / CONNECTING_FRAME_DIVISOR;
+            CONNECTING_FRAMES.get(pose % CONNECTING_FRAMES.len()).unwrap_or(&FERRIS_REST)
+        }
+        // Past the last beat the hello holds its final pose, which is rest.
+        FerrisPhase::Hello { elapsed } => {
+            HELLO_FRAMES.get(beat_index(elapsed, HELLO_BEAT)).unwrap_or(&FERRIS_REST)
+        }
+    }
+}
+
+fn beat_index(elapsed: Duration, interval: Duration) -> usize {
+    let beats = elapsed.as_millis() / interval.as_millis().max(1);
+    usize::try_from(beats).unwrap_or(usize::MAX)
+}
+
+pub(crate) fn welcome_block(message: &ChatMessage) -> Option<&WelcomeBlock> {
+    message.blocks.iter().find_map(|block| match block {
+        MessageBlock::Welcome(welcome) => Some(welcome),
+        MessageBlock::Text(_)
+        | MessageBlock::BtwExchange(_)
+        | MessageBlock::Notice(_)
+        | MessageBlock::ToolCall(_)
+        | MessageBlock::ToolResult { .. }
+        | MessageBlock::ImageAttachment(_)
+        | MessageBlock::UserDialog(_) => None,
+    })
+}
+
+fn welcome_values_ready(welcome: &WelcomeBlock) -> bool {
+    !welcome_value_missing(&welcome.subscription) && !welcome_value_missing(&welcome.session_id)
+}
+
+const FERRIS_LEFT_PADDING: &str = "  ";
+const FERRIS_TEXT_GAP: usize = 2;
+const MIN_INLINE_FIELD_VALUE_WIDTH: usize = 8;
+const WELCOME_FIELD_LABELS: &[&str] = &["Version", "Subscription", "Cwd", "Session ID", "Tips"];
+
+#[cfg(test)]
+pub(crate) fn overview_lines(
+    block: &WelcomeBlock,
+    loading_status: Option<&str>,
+    ferris: &FerrisFrame,
+    banner_frame: usize,
+    width: u16,
+) -> Vec<Line<'static>> {
+    overview_lines_interactive(block, loading_status, ferris, banner_frame, width, None)
+}
+
+/// Like [`overview_lines`]; `interactive` is `Some(paused)` while the welcome
+/// is live and adds the quick-action cards and the pause control (stacked
+/// layout only). A committed welcome passes `None`.
+pub(crate) fn overview_lines_interactive(
+    block: &WelcomeBlock,
+    loading_status: Option<&str>,
+    ferris: &FerrisFrame,
+    banner_frame: usize,
+    width: u16,
+    interactive: Option<bool>,
+) -> Vec<Line<'static>> {
+    let banner = machine_god_art::banner_for_width(width);
+    let width = usize::from(width);
+    if width == 0 {
+        return vec![Line::default()];
+    }
+
+    let loading = loading_status.unwrap_or("Loading");
+    let subscription_missing = welcome_value_missing(&block.subscription);
+    let session_missing = welcome_value_missing(&block.session_id);
+    let subscription_value =
+        if subscription_missing { loading.to_owned() } else { block.subscription.clone() };
+    let session_value = if session_missing { loading.to_owned() } else { block.session_id.clone() };
+    let subscription_style = if subscription_missing {
+        Style::default().fg(theme::DIM)
+    } else {
+        Style::default().fg(theme::ACCENT).add_modifier(Modifier::BOLD)
+    };
+
+    if let Some(banner) = banner {
+        let text_rows = overview_text_rows(
+            block,
+            &subscription_value,
+            subscription_style,
+            &session_value,
+            width,
+        );
+        return stacked_lines(banner, banner_frame, width, text_rows, interactive);
+    }
+
+    let motif = motif_size_for(width);
+    let motif_width = motif.map_or(0, motif_column_width);
+    let side_by_side = motif.is_some();
+    let text_width = if side_by_side {
+        width.saturating_sub(motif_width.saturating_add(FERRIS_TEXT_GAP))
+    } else {
+        width
+    };
+    let text_rows = overview_text_rows(
+        block,
+        &subscription_value,
+        subscription_style,
+        &session_value,
+        text_width,
+    );
+    let mut lines = Vec::new();
+    lines.extend(match motif {
+        Some(size) => join_column_lines(
+            motif_rows(size, motif_frame_for(ferris), theme::colors_enabled()),
+            text_rows,
+            motif_width,
+            FERRIS_TEXT_GAP,
+        ),
+        None => text_rows,
+    });
+    lines.push(Line::default());
+    lines
+}
+
+/// Banner on top (centred), headline, then the metadata rows at full width.
+fn stacked_lines(
+    banner: &machine_god_art::Banner,
+    banner_frame: usize,
+    width: usize,
+    text_rows: Vec<Line<'static>>,
+    interactive: Option<bool>,
+) -> Vec<Line<'static>> {
+    let geometry = interactive.map(|paused| {
+        let width_u16 = u16::try_from(width).unwrap_or(u16::MAX);
+        (welcome_cards::geometry(banner, width_u16, paused), paused)
+    });
+    let pad = " ".repeat(width.saturating_sub(usize::from(banner.cols())) / 2);
+    let mut lines: Vec<Line<'static>> = banner
+        .lines(banner_frame, theme::colors_enabled())
+        .into_iter()
+        .map(|mut row| {
+            if !pad.is_empty() {
+                row.spans.insert(0, Span::raw(pad.clone()));
+            }
+            row
+        })
+        .collect();
+    lines.push(match &geometry {
+        Some((geometry, paused)) => welcome_cards::control_line(geometry, *paused),
+        None => Line::default(),
+    });
+    lines.push(Line::from(Span::styled(
+        "What are we working on?",
+        Style::default().fg(Color::White).add_modifier(Modifier::BOLD),
+    )));
+    lines.push(Line::from(Span::styled(
+        "Understand code. Find bugs. Rethink systems.",
+        Style::default().fg(theme::DIM),
+    )));
+    lines.push(Line::default());
+    if let Some((geometry, _)) = &geometry {
+        lines.extend(welcome_cards::block_lines(geometry));
+    }
+    lines.extend(text_rows);
+    lines.push(Line::default());
+    lines
+}
+
+fn overview_text_rows(
+    block: &WelcomeBlock,
+    subscription_value: &str,
+    subscription_style: Style,
+    session_value: &str,
+    width: usize,
+) -> Vec<Line<'static>> {
+    let dim = Style::default().fg(theme::DIM);
+    let mut rows = Vec::new();
+    rows.extend(welcome_field_lines("Version", &block.version, dim, width));
+    rows.extend(welcome_field_lines("Subscription", subscription_value, subscription_style, width));
+    rows.extend(welcome_field_lines("Cwd", &block.cwd, dim, width));
+    rows.extend(welcome_field_lines("Session ID", session_value, dim, width));
+    rows.push(Line::default());
+    rows.extend(welcome_field_lines("Tips", selected_tip(block), dim, width));
+    rows
+}
+
+fn welcome_field_lines(
+    label: &str,
+    value: &str,
+    value_style: Style,
+    width: usize,
+) -> Vec<Line<'static>> {
+    let prefix =
+        vec![StyledChunk { text: format!("{label}: "), style: Style::default().fg(theme::DIM) }];
+    let body = vec![StyledChunk { text: value.to_owned(), style: value_style }];
+    let prefix_width = prefix.iter().map(|chunk| display_width(&chunk.text)).sum::<usize>();
+    if width.saturating_sub(prefix_width) < MIN_INLINE_FIELD_VALUE_WIDTH {
+        let mut rows = wrap_styled_chunks(&prefix, width);
+        rows.extend(wrap_styled_chunks(&body, width));
+        return rows;
+    }
+
+    wrap_styled_chunks_with_hanging_prefix(&prefix, &body, width, Style::default())
+}
+
+/// Machine God motif size (replaces Ferris): LARGE beside a roomy overview, SMALL beside a narrow one,
+/// none when even the small motif would squeeze the overview below its minimum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MotifSize {
+    Large,
+    Small,
+}
+
+const LARGE_MOTIF_MIN_OVERVIEW: usize = 60;
+
+pub(crate) fn motif_size_for(width: usize) -> Option<MotifSize> {
+    let room =
+        |size| width.saturating_sub(motif_column_width(size).saturating_add(FERRIS_TEXT_GAP));
+    if room(MotifSize::Large) >= LARGE_MOTIF_MIN_OVERVIEW {
+        Some(MotifSize::Large)
+    } else if room(MotifSize::Small) >= minimum_overview_width() {
+        Some(MotifSize::Small)
+    } else {
+        None
+    }
+}
+
+fn motif_column_width(size: MotifSize) -> usize {
+    let cols = match size {
+        MotifSize::Large => machine_god_art::LARGE_COLS,
+        MotifSize::Small => machine_god_art::SMALL_COLS,
+    };
+    display_width(FERRIS_LEFT_PADDING).saturating_add(cols)
+}
+
+/// Motif frame for the tick-driven Ferris pose: rest -> 0, every moving pose -> a pulse frame (`1..FRAME_COUNT`).
+fn motif_frame_for(ferris: &FerrisFrame) -> usize {
+    if *ferris == FERRIS_REST {
+        return 0;
+    }
+    CONNECTING_FRAMES
+        .iter()
+        .chain(HELLO_FRAMES.iter())
+        .position(|f| f == ferris)
+        .map_or(0, |i| 1 + i % machine_god_art::FRAME_COUNT.saturating_sub(1).max(1))
+}
+
+fn motif_color(class: char) -> Option<Color> {
+    match class {
+        'g' => Some(Color::Rgb(110, 110, 110)),
+        'w' => Some(Color::Rgb(205, 205, 205)),
+        'r' => Some(Color::Rgb(150, 30, 35)),
+        'R' => Some(Color::Rgb(255, 45, 45)),
+        _ => None,
+    }
+}
+
+pub(crate) fn motif_rows(size: MotifSize, frame: usize, color: bool) -> Vec<Line<'static>> {
+    let frame = frame % machine_god_art::FRAME_COUNT;
+    let (art, mask): (&[&str], &[&str]) = match size {
+        MotifSize::Large => {
+            (&machine_god_art::LARGE_ART[frame], &machine_god_art::LARGE_MASK[frame])
+        }
+        MotifSize::Small => {
+            (&machine_god_art::SMALL_ART[frame], &machine_god_art::SMALL_MASK[frame])
+        }
+    };
+    art.iter()
+        .zip(mask.iter())
+        .map(|(row, classes)| {
+            let mut spans = vec![Span::raw(FERRIS_LEFT_PADDING)];
+            let mut run = String::new();
+            let mut run_class = ' ';
+            for (ch, class) in row.chars().zip(classes.chars()) {
+                if class != run_class && !run.is_empty() {
+                    spans.push(motif_span(std::mem::take(&mut run), run_class, color));
+                }
+                run_class = class;
+                // U+2800 (blank braille) keeps every motif cell the same width in bytes and columns.
+                run.push(if ch == ' ' { '\u{2800}' } else { ch });
+            }
+            if !run.is_empty() {
+                spans.push(motif_span(run, run_class, color));
+            }
+            Line::from(spans)
+        })
+        .collect()
+}
+
+fn motif_span(text: String, class: char, color: bool) -> Span<'static> {
+    match motif_color(class).filter(|_| color) {
+        Some(fg) => Span::styled(text, Style::default().fg(fg)),
+        None => Span::raw(text),
+    }
+}
+
+pub(crate) fn ferris_column_width() -> usize {
+    display_width(FERRIS_LEFT_PADDING)
+        .saturating_add(FERRIS_REST.iter().map(|line| display_width(line)).max().unwrap_or(0))
+}
+
+/// Whether a row `width` columns wide shows the crab beside the overview; a
+/// narrower one shows the overview text alone.
+pub(crate) fn ferris_column_visible(width: usize) -> bool {
+    let overview_offset = ferris_column_width().saturating_add(FERRIS_TEXT_GAP);
+    width.saturating_sub(overview_offset) >= minimum_overview_width()
+}
+
+fn minimum_overview_width() -> usize {
+    WELCOME_FIELD_LABELS
+        .iter()
+        .map(|label| display_width(&format!("{label}: ")))
+        .max()
+        .unwrap_or(0)
+        .saturating_add(MIN_INLINE_FIELD_VALUE_WIDTH)
+}
+
+fn welcome_value_missing(value: &str) -> bool {
+    value.trim().is_empty() || value == "-"
+}
+
+pub(crate) fn selected_tip(block: &WelcomeBlock) -> &'static str {
+    let Some(first_tip) = HOST_TIPS.first().copied() else {
+        return "Enter sends, Shift+Enter inserts a newline, and Ctrl+C clears or quits";
+    };
+    let len_u64 = u64::try_from(HOST_TIPS.len()).unwrap_or(1);
+    let idx_u64 = block.tip_seed % len_u64;
+    let idx = usize::try_from(idx_u64).unwrap_or(0);
+    HOST_TIPS.get(idx).copied().unwrap_or(first_tip)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FERRIS_REST, HOST_TIPS, Line, overview_lines};
+    use crate::app::{ChatMessage, MessageBlock};
+    use crate::ui::wrap::line_display_width;
+
+    fn line_text(line: &Line<'_>) -> String {
+        line.spans.iter().map(|span| span.content.as_ref()).collect()
+    }
+
+    fn field_region(rows: &[String], label: &str) -> (usize, Vec<String>) {
+        let labels = ["Version:", "Subscription:", "Cwd:", "Session ID:", "Tips:"];
+        let start = rows.iter().position(|row| row.contains(label)).expect("field label");
+        let column = rows[start].find(label).unwrap();
+        let end = rows[start + 1..]
+            .iter()
+            .position(|row| labels.iter().any(|next| row.contains(next)))
+            .map_or(rows.len(), |offset| start + 1 + offset);
+        let mut region = vec![rows[start][column + label.len()..].to_owned()];
+        region.extend(
+            rows[start + 1..end].iter().map(|row| row.get(column..).unwrap_or_default().to_owned()),
+        );
+        (column, region)
+    }
+
+    fn assert_field_source(region: &[String], expected: &str) {
+        let expected = expected.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut remaining = expected.as_str();
+        for piece in region.iter().map(|row| row.trim()).filter(|row| !row.is_empty()) {
+            remaining = remaining.strip_prefix(' ').unwrap_or(remaining);
+            assert!(
+                remaining.starts_with(piece),
+                "field changed source text: {region:?}, expected {expected:?}"
+            );
+            remaining = &remaining[piece.len()..];
+        }
+        assert!(remaining.is_empty(), "field lost source text: {region:?}, missing {remaining:?}");
+    }
+
+    #[test]
+    fn overview_fields_keep_their_own_resolved_or_loading_values() {
+        for (subscription, session, cause, expected_subscription, expected_session) in [
+            (
+                "Enterprise fixture",
+                "session-saffron",
+                Some("WAIT_PROFILE"),
+                "Enterprise fixture",
+                "session-saffron",
+            ),
+            ("-", "session-saffron", Some("WAIT_PROFILE"), "WAIT_PROFILE", "session-saffron"),
+            (
+                "Enterprise fixture",
+                "  ",
+                Some("WAIT_SESSION"),
+                "Enterprise fixture",
+                "WAIT_SESSION",
+            ),
+            ("", "-", None, "Loading", "Loading"),
+        ] {
+            let message = ChatMessage::welcome("8.7.6", subscription, "/workspace/cedar", session);
+            let MessageBlock::Welcome(block) = &message.blocks[0] else { panic!("welcome block") };
+            let rows = overview_lines(block, cause, &FERRIS_REST, 0, 120)
+                .iter()
+                .map(line_text)
+                .collect::<Vec<_>>();
+            for (label, expected) in [
+                ("Version:", "8.7.6"),
+                ("Subscription:", expected_subscription),
+                ("Cwd:", "/workspace/cedar"),
+                ("Session ID:", expected_session),
+            ] {
+                let (_, region) = field_region(&rows, label);
+                if cause.is_none() && expected == "Loading" {
+                    assert!(region.iter().any(|row| row.contains("Loading")), "{label}: {rows:?}");
+                } else {
+                    assert_field_source(&region, expected);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn welcome_fields_preserve_unicode_content_and_relative_wrapping() {
+        let cwd =
+            "/workspace/雪 cedar/e\u{301}clair wide directory/amber cobalt saffron/final-file";
+        let session = "session-orchid-782";
+        let mut message = ChatMessage::welcome("8.7.6", "Enterprise fixture", cwd, session);
+        let MessageBlock::Welcome(block) = &mut message.blocks[0] else { panic!("welcome block") };
+        let (index, tip) = HOST_TIPS.iter().enumerate().max_by_key(|(_, tip)| tip.len()).unwrap();
+        block.tip_seed = u64::try_from(index).unwrap();
+        for width in [100, 46, 24, 14] {
+            let lines = overview_lines(block, None, &FERRIS_REST, 0, width);
+            assert!(lines.iter().all(|line| line_display_width(line) <= usize::from(width)));
+            let rows = lines.iter().map(line_text).collect::<Vec<_>>();
+            for (label, expected) in [("Cwd:", cwd), ("Session ID:", session), ("Tips:", *tip)] {
+                let (_, region) = field_region(&rows, label);
+                assert_field_source(&region, expected);
+                if !region[0].trim().is_empty() {
+                    let value_start = label.len() + region[0].len() - region[0].trim_start().len();
+                    for continuation in region.iter().skip(1).filter(|row| !row.trim().is_empty()) {
+                        let indent = continuation.len() - continuation.trim_start().len();
+                        assert_eq!(
+                            indent, value_start,
+                            "continuation escaped its field: {region:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,18 @@
+[book]
+title = "Machine God"
+authors = ["Simon Peter Rothgang"]
+description = "User and contributor documentation for Machine God."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/gschaidergabriel/machine-god-v1"
+edit-url-template = "https://github.com/gschaidergabriel/machine-god-v1/edit/main/docs/{path}"
+site-url = "/machine-god/"
+default-theme = "rust"
+preferred-dark-theme = "ayu"
+no-section-label = true

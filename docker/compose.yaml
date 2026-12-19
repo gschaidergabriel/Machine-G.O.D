@@ -1,0 +1,18 @@
+# docker compose -f docker/compose.yaml up -d     (Linux host with KVM)
+# Put at least one free model key into docker/keys.env first (see docker/keys.env.example).
+services:
+  machine-god:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: machine-god:latest
+    network_mode: host            # the app listens on 127.0.0.1 only: GUI 8861, Desk 8874, pool brain 8799
+    devices:
+      - /dev/kvm:/dev/kvm
+    volumes:
+      - mg-data:/data
+      - ./keys.env:/data/home/.last-resort/keys.env:ro
+    stop_grace_period: 60s
+    restart: unless-stopped
+volumes:
+  mg-data: {}

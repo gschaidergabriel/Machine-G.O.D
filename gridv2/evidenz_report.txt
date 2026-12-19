@@ -1,0 +1,266 @@
+evidenz.py Hash f65aeff042f369f0 | live_metric Hash 4e16492e0fcbb832 | synthetischer Bench-Hash siehe bench.py hash | VOLLLAUF
+====================================================================================================
+TEIL 1: echte Daten -- gepaarter stationaerer Block-Bootstrap, Cluster, McNemar
+base    S=8.511 R=0.919 (114/124) P=0.983 FA=2 alarme=174   [Zerlegung == live_metric.score: OK]
+v2x     S=6.396 R=0.968 (120/124) P=0.876 FA=17 alarme=172   [Zerlegung == live_metric.score: OK]
+v2xd    S=22.830 R=0.976 (121/124) P=1.000 FA=0 alarme=158   [Zerlegung == live_metric.score: OK]
+v2xd_t  S=19.231 R=0.976 (121/124) P=0.992 FA=1 alarme=159   [Zerlegung == live_metric.score: OK]
+
+Block-Bootstrap S_a/S_b (B=2000, stationaer, geometrische Blocklaenge L; zweiseitiges p auf log-Verhaeltnis; Holm ueber 3 Vergleiche bei L=64)
+Vergleich        L     Punkt    Median  CI95                 P(a>b) dErr CI95  p / Holm-p (nur Primaer-L)
+v2xd/base       16      2.68      2.89  [  1.03,   14.22]     0.978 [-0.148,-0.002]  
+v2xd/v2x        16      3.57      3.79  [  1.93,   18.74]     1.000 [-0.163,-0.063]  
+v2x/base        16      0.75      0.75  [  0.30,    1.35]     0.175 [-0.043, 0.119]  
+v2xd/base       32      2.68      2.87  [  0.94,   33.78]     0.968 [-0.150, 0.003]  
+v2xd/v2x        32      3.57      3.87  [  2.00,   75.89]     1.000 [-0.164,-0.065]  
+v2x/base        32      0.75      0.74  [  0.25,    1.35]     0.179 [-0.045, 0.128]  
+v2xd/base       64      2.68      2.81  [  0.81,   44.35]     0.956 [-0.151, 0.010]  p=0.0890  Holm-p=0.1779  -> NULL
+v2xd/v2x        64      3.57      3.77  [  2.07,  104.90]     1.000 [-0.165,-0.067]  p=0.0010  Holm-p=0.0030  -> WIN
+v2x/base        64      0.75      0.73  [  0.17,    1.33]     0.180 [-0.045, 0.144]  p=0.3608  Holm-p=0.3608  -> NULL
+v2xd/base      128      2.68      2.82  [  0.71,   55.95]     0.955 [-0.161, 0.011]  
+v2xd/v2x       128      3.57      3.80  [  2.06,  111.11]     1.000 [-0.159,-0.069]  
+v2x/base       128      0.75      0.73  [  0.15,    1.36]     0.190 [-0.050, 0.144]  
+v2xd/base      256      2.68      2.82  [  0.85,   55.39]     0.957 [-0.161, 0.007]  
+v2xd/v2x       256      3.57      3.72  [  2.19,  108.71]     1.000 [-0.156,-0.072]  
+v2x/base       256      0.75      0.73  [  0.16,    1.36]     0.211 [-0.053, 0.138]  
+
+Ereignis-Cluster (Onsets; Einzelverkettung: Abstand zum VORHERIGEN Onset <= Schwelle in s => gleicher Cluster)
+  Luecke    60 s: 124 Onsets -> 119 unabhaengige Cluster (Einzelereignisse 114, groesster Cluster 2)
+  Luecke   300 s: 124 Onsets -> 101 unabhaengige Cluster (Einzelereignisse 82, groesster Cluster 4)
+  Luecke   900 s: 124 Onsets ->  79 unabhaengige Cluster (Einzelereignisse 54, groesster Cluster 7)
+  Luecke  3600 s: 124 Onsets ->  46 unabhaengige Cluster (Einzelereignisse 23, groesster Cluster 17)
+
+Cluster-Ebene (Primaerluecke 900 s, 79 Cluster): 'treffer' = ALLE Onsets des Clusters getroffen; 'sauber' = treffer UND kein Fehlalarm im Fenster [Beginn-1, Ende+12 Zeilen]
+  base    treffer  71/79  sauber  70/79
+  v2x     treffer  75/79  sauber  62/79
+  v2xd    treffer  76/79  sauber  76/79
+  v2xd_t  treffer  76/79  sauber  75/79
+  McNemar exakt (gepaart je Cluster; Holm ueber 6 Tests); n_req = benoetigte Cluster fuer 80% Power bei alpha 0.05/2 (Connor-Naeherung mit dem beobachteten Diskordanzanteil/Effekt)
+   hit   v2xd   gegen base  : nur a  5, nur b  0, diskordant 0.06, Effekt +0.063, p=0.0625 Holm-p=0.2500, n_req=148 -> NULL
+   hit   v2xd   gegen v2x   : nur a  1, nur b  0, diskordant 0.01, Effekt +0.013, p=1.0000 Holm-p=1.0000, n_req=749 -> NULL
+   hit   v2x    gegen base  : nur a  5, nur b  1, diskordant 0.08, Effekt +0.051, p=0.2188 Holm-p=0.4375, n_req=279 -> NULL
+   clean v2xd   gegen base  : nur a  6, nur b  0, diskordant 0.08, Effekt +0.076, p=0.0312 Holm-p=0.1562, n_req=123 -> NULL
+   clean v2xd   gegen v2x   : nur a 14, nur b  0, diskordant 0.18, Effekt +0.177, p=0.0001 Holm-p=0.0007, n_req=51 -> WIN
+   clean v2x    gegen base  : nur a  5, nur b 13, diskordant 0.23, Effekt -0.101, p=0.0963 Holm-p=0.2888, n_req=None -> NULL
+
+====================================================================================================
+TEIL 2: semisynthetische Injektion realer Ereignisformen in reale ereignisfreie Rauschsegmente
+
+--- dev: Zeilen 0..2500 | 46 reale Formen (Dauer Median 1, Amplitude Median 1.00, Zelle G6: 45, G10: 1) | 2188 ereignisfreie Rauschzeilen in 30 Laeufen | 45 reale Luecken (Median 16 Zeilen) | 20 Seeds
+  base    S=  47.96 R=0.992 (622/627) P=0.990 FA=6 (0.00/h) alarme/h=0.72 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=0
+  v2x     S=   7.21 R=0.997 (625/627) P=0.864 FA=98 (0.07/h) alarme/h=0.66 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=1
+  v2xd    S= 300.99 R=1.000 (627/627) P=1.000 FA=0 (0.00/h) alarme/h=0.59 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=0
+  v2xd_t  S=  89.02 R=1.000 (627/627) P=0.992 FA=5 (0.00/h) alarme/h=0.60 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=0
+
+--- test: Zeilen 2500..5001 | 78 reale Formen (Dauer Median 1, Amplitude Median 1.00, Zelle G6: 74, G10: 4) | 1991 ereignisfreie Rauschzeilen in 52 Laeufen | 77 reale Luecken (Median 12 Zeilen) | 40 Seeds
+  base    S=  12.88 R=0.938 (1689/1800) P=0.999 FA=2 (0.00/h) alarme/h=0.90 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=1
+  v2x     S=   6.54 R=0.997 (1794/1800) P=0.870 FA=268 (0.11/h) alarme/h=1.02 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=3
+  v2xd    S=  46.87 R=0.999 (1798/1800) P=0.998 FA=4 (0.00/h) alarme/h=0.92 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=0
+  v2xd_t  S=  36.51 R=0.999 (1798/1800) P=0.992 FA=15 (0.01/h) alarme/h=0.92 latenz p50/p95=0.0/0.0 s, spaete Treffer (t0+2..5, nicht gewertet)=0
+
+--- Gepaarter Seed-Bootstrap (test = PRIMAER/konfirmatorisch; Holm ueber 9 Tests; S_ratio als log-Verhaeltnis, Punkt in Klammer = exp)
+  v2xd/base      S_ratio  Punkt     3.639 CI95 [   2.249,   7.657] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd/base      recall   Punkt     0.061 CI95 [   0.039,   0.085] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd/base      fa_per_h Punkt     0.001 CI95 [  -0.001,   0.003] p=0.5277 Holm-p=1.0000 -> NULL
+  v2xd/v2x       S_ratio  Punkt     7.167 CI95 [   4.703,  14.293] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd/v2x       recall   Punkt     0.002 CI95 [   0.000,   0.005] p=0.1199 Holm-p=0.3598 -> NULL
+  v2xd/v2x       fa_per_h Punkt    -0.104 CI95 [  -0.117,  -0.091] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd_t/v2xd    S_ratio  Punkt     0.779 CI95 [   0.583,   0.908] p=0.0010 Holm-p=0.0090 -> HARM
+  v2xd_t/v2xd    recall   Punkt     0.000 CI95 [   0.000,   0.000] p=1.0000 Holm-p=1.0000 -> NULL
+  v2xd_t/v2xd    fa_per_h Punkt     0.004 CI95 [   0.002,   0.008] p=0.0010 Holm-p=0.0090 -> HARM
+
+--- Gepaarter Seed-Bootstrap (dev = nur Entwicklung (v2xd-Parameter stammen aus der 1. Haelfte: nicht unabhaengig); Holm ueber 9 Tests; S_ratio als log-Verhaeltnis, Punkt in Klammer = exp)
+  v2xd/base      S_ratio  Punkt     6.276 CI95 [   2.422,  25.363] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd/base      recall   Punkt     0.008 CI95 [   0.000,   0.019] p=0.0790 Holm-p=0.2369 -> NULL
+  v2xd/base      fa_per_h Punkt    -0.004 CI95 [  -0.007,  -0.001] p=0.0040 Holm-p=0.0240 -> WIN
+  v2xd/v2x       S_ratio  Punkt    41.758 CI95 [  12.890, 152.942] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd/v2x       recall   Punkt     0.003 CI95 [   0.000,   0.008] p=0.2589 Holm-p=0.5177 -> NULL
+  v2xd/v2x       fa_per_h Punkt    -0.071 CI95 [  -0.082,  -0.059] p=0.0010 Holm-p=0.0090 -> WIN
+  v2xd_t/v2xd    S_ratio  Punkt     0.296 CI95 [   0.078,   0.685] p=0.0100 Holm-p=0.0500 -> HARM
+  v2xd_t/v2xd    recall   Punkt     0.000 CI95 [   0.000,   0.000] p=1.0000 Holm-p=1.0000 -> NULL
+  v2xd_t/v2xd    fa_per_h Punkt     0.004 CI95 [   0.001,   0.006] p=0.0100 Holm-p=0.0500 -> HARM
+
+====================================================================================================
+TEIL 3: synthetische Pflicht-Stresstests (Seeds 5001..5040, T=2000, dt0=180 s; Wahrheit = Ereigniszeiten in Sekunden; Trefferfenster Zeile t0..t0+1 wie live)
+  noise_ref              base R=- FA/1k=0.15 | v2x R=- FA/1k=0.04 | v2xd R=- FA/1k=0.04 | v2xd_t R=- FA/1k=0.04
+  noise_ref_events       base R=0.80(1019/1281) FA/1k=0.19 | v2x R=1.00(1277/1281) FA/1k=15.89 | v2xd R=1.00(1277/1281) FA/1k=11.05 | v2xd_t R=1.00(1277/1281) FA/1k=12.32
+  drift_lin_2e-4         base R=- FA/1k=0.17 | v2x R=- FA/1k=0.07 | v2xd R=- FA/1k=0.07 | v2xd_t R=- FA/1k=0.07
+  drift_lin_5e-4         base R=- FA/1k=0.09 | v2x R=- FA/1k=0.05 | v2xd R=- FA/1k=0.05 | v2xd_t R=- FA/1k=0.05
+  drift_lin_1e-3         base R=- FA/1k=0.15 | v2x R=- FA/1k=0.03 | v2xd R=- FA/1k=0.03 | v2xd_t R=- FA/1k=0.03
+  drift_lin_5e-4_events  base R=0.41(523/1281) FA/1k=0.16 | v2x R=0.59(755/1281) FA/1k=9.29 | v2xd R=0.59(755/1281) FA/1k=6.72 | v2xd_t R=0.59(755/1281) FA/1k=7.51
+  drift_sin              base R=- FA/1k=0.10 | v2x R=- FA/1k=0.16 | v2xd R=- FA/1k=0.16 | v2xd_t R=- FA/1k=0.16
+  step_perm              base R=0.54(679/1252) FA/1k=0.12 | v2x R=0.72(901/1252) FA/1k=0.35 | v2xd R=0.72(901/1252) FA/1k=0.34 | v2xd_t R=0.72(901/1252) FA/1k=0.34
+  step_transient         base R=0.78(1009/1288) FA/1k=0.16 | v2x R=1.00(1286/1288) FA/1k=15.97 | v2xd R=1.00(1286/1288) FA/1k=14.96 | v2xd_t R=1.00(1286/1288) FA/1k=15.49
+  common_2               base R=0.90(1160/1291) FA/1k=0.25 | v2x R=1.00(1291/1291) FA/1k=16.26 | v2xd R=1.00(1291/1291) FA/1k=12.01 | v2xd_t R=1.00(1291/1291) FA/1k=13.14
+  common_5               base R=0.97(1240/1283) FA/1k=0.25 | v2x R=1.00(1283/1283) FA/1k=16.40 | v2xd R=1.00(1283/1283) FA/1k=13.15 | v2xd_t R=1.00(1283/1283) FA/1k=13.93
+  common_10              base R=0.97(1259/1292) FA/1k=0.44 | v2x R=1.00(1292/1292) FA/1k=16.73 | v2xd R=1.00(1292/1292) FA/1k=14.82 | v2xd_t R=1.00(1292/1292) FA/1k=15.31
+  jitter_10              base R=0.79(1015/1282) FA/1k=0.19 | v2x R=1.00(1281/1282) FA/1k=16.00 | v2xd R=1.00(1281/1282) FA/1k=11.26 | v2xd_t R=1.00(1281/1282) FA/1k=12.90
+  jitter_30              base R=0.80(1039/1300) FA/1k=0.14 | v2x R=1.00(1297/1300) FA/1k=16.12 | v2xd R=1.00(1297/1300) FA/1k=11.35 | v2xd_t R=1.00(1297/1300) FA/1k=13.15
+  jitter_50              base R=0.79(1019/1298) FA/1k=0.29 | v2x R=1.00(1296/1298) FA/1k=16.02 | v2xd R=1.00(1296/1298) FA/1k=10.85 | v2xd_t R=1.00(1296/1298) FA/1k=12.79
+  jitter30_drop5         base R=0.78(1001/1287) FA/1k=0.14 | v2x R=1.00(1286/1287) FA/1k=16.74 | v2xd R=1.00(1286/1287) FA/1k=11.72 | v2xd_t R=1.00(1286/1287) FA/1k=13.98
+  jitter30_drop20        base R=0.79(1008/1276) FA/1k=0.16 | v2x R=0.99(1269/1276) FA/1k=19.29 | v2xd R=0.99(1269/1276) FA/1k=10.94 | v2xd_t R=0.99(1269/1276) FA/1k=15.28
+  jitter50_drop20        base R=0.80(1030/1286) FA/1k=0.20 | v2x R=1.00(1284/1286) FA/1k=19.44 | v2xd R=1.00(1284/1286) FA/1k=11.19 | v2xd_t R=1.00(1284/1286) FA/1k=15.87
+  return_01              base R=0.89(1145/1288) FA/1k=0.12 | v2x R=0.98(1261/1288) FA/1k=0.04 | v2xd R=0.98(1261/1288) FA/1k=0.04 | v2xd_t R=0.98(1261/1288) FA/1k=0.04
+  return_02              base R=0.79(1008/1279) FA/1k=0.11 | v2x R=1.00(1277/1279) FA/1k=15.72 | v2xd R=1.00(1277/1279) FA/1k=4.16 | v2xd_t R=1.00(1277/1279) FA/1k=4.16
+  return_03              base R=0.80(1032/1293) FA/1k=0.16 | v2x R=1.00(1291/1293) FA/1k=15.99 | v2xd R=1.00(1291/1293) FA/1k=3.99 | v2xd_t R=1.00(1291/1293) FA/1k=3.99
+  return_04              base R=0.79(1023/1291) FA/1k=0.14 | v2x R=1.00(1287/1291) FA/1k=15.86 | v2xd R=1.00(1287/1291) FA/1k=3.70 | v2xd_t R=1.00(1287/1291) FA/1k=3.70
+  return_05              base R=0.81(1053/1304) FA/1k=0.16 | v2x R=1.00(1303/1304) FA/1k=16.15 | v2xd R=1.00(1303/1304) FA/1k=3.91 | v2xd_t R=1.00(1303/1304) FA/1k=3.91
+  return_06              base R=0.80(1037/1291) FA/1k=0.33 | v2x R=1.00(1287/1291) FA/1k=15.82 | v2xd R=1.00(1287/1291) FA/1k=3.73 | v2xd_t R=1.00(1287/1291) FA/1k=15.82
+  return_07              base R=0.79(1019/1287) FA/1k=0.11 | v2x R=1.00(1285/1287) FA/1k=15.93 | v2xd R=1.00(1285/1287) FA/1k=15.91 | v2xd_t R=1.00(1285/1287) FA/1k=15.91
+  return_08              base R=0.77(987/1288) FA/1k=0.14 | v2x R=1.00(1288/1288) FA/1k=15.97 | v2xd R=1.00(1288/1288) FA/1k=15.97 | v2xd_t R=1.00(1288/1288) FA/1k=15.97
+  return_09              base R=0.80(1043/1298) FA/1k=0.19 | v2x R=1.00(1297/1298) FA/1k=16.24 | v2xd R=1.00(1297/1298) FA/1k=16.24 | v2xd_t R=1.00(1297/1298) FA/1k=16.24
+  return_10              base R=0.79(1026/1299) FA/1k=0.19 | v2x R=1.00(1296/1299) FA/1k=16.16 | v2xd R=1.00(1296/1299) FA/1k=16.16 | v2xd_t R=1.00(1296/1299) FA/1k=16.16
+  return_11              base R=0.80(1030/1284) FA/1k=0.19 | v2x R=1.00(1280/1284) FA/1k=15.97 | v2xd R=1.00(1280/1284) FA/1k=15.97 | v2xd_t R=1.00(1280/1284) FA/1k=15.97
+  return_12              base R=0.78(1012/1291) FA/1k=0.17 | v2x R=1.00(1289/1291) FA/1k=16.14 | v2xd R=1.00(1289/1291) FA/1k=16.14 | v2xd_t R=1.00(1289/1291) FA/1k=16.14
+  overlap_gap0           base R=0.51(1297/2562) FA/1k=0.14 | v2x R=0.54(1391/2562) FA/1k=28.48 | v2xd R=0.54(1388/2562) FA/1k=24.86 | v2xd_t R=0.54(1391/2562) FA/1k=28.48
+  overlap_gap1           base R=0.86(2215/2570) FA/1k=0.21 | v2x R=0.99(2542/2570) FA/1k=28.86 | v2xd R=0.99(2542/2570) FA/1k=25.21 | v2xd_t R=0.99(2542/2570) FA/1k=28.86
+  overlap_gap2           base R=0.87(2265/2594) FA/1k=0.14 | v2x R=1.00(2589/2594) FA/1k=29.69 | v2xd R=1.00(2589/2594) FA/1k=26.05 | v2xd_t R=1.00(2589/2594) FA/1k=29.69
+  overlap_gap3           base R=0.87(2242/2568) FA/1k=0.24 | v2x R=1.00(2566/2568) FA/1k=29.80 | v2xd R=1.00(2566/2568) FA/1k=26.31 | v2xd_t R=1.00(2566/2568) FA/1k=29.79
+  overlap_samecell_gap2  base R=0.78(2003/2584) FA/1k=0.21 | v2x R=0.90(2317/2584) FA/1k=20.91 | v2xd R=0.90(2318/2584) FA/1k=19.30 | v2xd_t R=0.90(2317/2584) FA/1k=20.04
+  varjump_x3             base R=- FA/1k=2.60 | v2x R=- FA/1k=7.11 | v2xd R=- FA/1k=6.84 | v2xd_t R=- FA/1k=6.85
+  varjump_x10            base R=- FA/1k=25.66 | v2x R=- FA/1k=36.90 | v2xd R=- FA/1k=36.85 | v2xd_t R=- FA/1k=36.73
+  varjump_x3_events      base R=0.70(895/1286) FA/1k=1.94 | v2x R=0.94(1204/1286) FA/1k=20.77 | v2xd R=0.94(1206/1286) FA/1k=16.16 | v2xd_t R=0.94(1206/1286) FA/1k=17.14
+  heavy_t3               base R=- FA/1k=7.21 | v2x R=- FA/1k=24.32 | v2xd R=- FA/1k=24.18 | v2xd_t R=- FA/1k=24.18
+  heavy_t25              base R=- FA/1k=11.19 | v2x R=- FA/1k=34.49 | v2xd R=- FA/1k=34.41 | v2xd_t R=- FA/1k=34.41
+  heavy_t3_events        base R=0.83(1054/1273) FA/1k=7.06 | v2x R=1.00(1272/1273) FA/1k=37.21 | v2xd R=1.00(1272/1273) FA/1k=32.96 | v2xd_t R=1.00(1272/1273) FA/1k=34.25
+  dauer_sigma0.1         base R=- FA/1k=1.28 | v2x R=- FA/1k=0.76 | v2xd R=- FA/1k=0.73 | v2xd_t R=- FA/1k=0.73
+  cold_noise60           base R=- FA/1k=4.17 | v2x R=- FA/1k=1.67 | v2xd R=- FA/1k=1.67 | v2xd_t R=- FA/1k=1.67
+  cold_events            base R=0.90(79/88) FA/1k=2.00 | v2x R=0.73(64/88) FA/1k=7.83 | v2xd R=0.74(65/88) FA/1k=5.83 | v2xd_t R=0.74(65/88) FA/1k=6.33
+  (Rechenzeit Teil 3: 125 s)
+
+Gepaarte Seed-Bootstrap-Tests (B=2000, Holm ueber ALLE 231 Tests dieser Familie). Nur Zeilen mit Verdikt WIN/HARM oder Rohwert p<0.05 sind einzeln gelistet; Rest = NULL (vollstaendig im JSON).
+  noise_ref              v2xd/base      fa_per_1k Punkt    -0.112 CI95 [  -0.188,  -0.038] p=0.0010 Holm-p=0.2309 -> NULL
+  noise_ref_events       v2xd/base      recall    Punkt    +0.201 CI95 [  +0.176,  +0.228] p=0.0010 Holm-p=0.2309 -> NULL
+  noise_ref_events       v2xd/base      fa_per_1k Punkt   +10.863 CI95 [ +10.375, +11.325] p=0.0010 Holm-p=0.2309 -> NULL
+  noise_ref_events       v2xd/v2x       fa_per_1k Punkt    -4.837 CI95 [  -5.250,  -4.425] p=0.0010 Holm-p=0.2309 -> NULL
+  noise_ref_events       v2xd_t/v2xd    fa_per_1k Punkt    +1.275 CI95 [  +1.050,  +1.513] p=0.0010 Holm-p=0.2309 -> NULL
+  drift_lin_1e-3         v2xd/base      fa_per_1k Punkt    -0.125 CI95 [  -0.212,  -0.038] p=0.0040 Holm-p=0.4558 -> NULL
+  drift_lin_5e-4_events  v2xd/base      recall    Punkt    +0.181 CI95 [  +0.160,  +0.203] p=0.0010 Holm-p=0.2309 -> NULL
+  drift_lin_5e-4_events  v2xd/base      fa_per_1k Punkt    +6.562 CI95 [  +6.188,  +6.988] p=0.0010 Holm-p=0.2309 -> NULL
+  drift_lin_5e-4_events  v2xd/v2x       fa_per_1k Punkt    -2.562 CI95 [  -2.838,  -2.287] p=0.0010 Holm-p=0.2309 -> NULL
+  drift_lin_5e-4_events  v2xd_t/v2xd    fa_per_1k Punkt    +0.788 CI95 [  +0.600,  +0.975] p=0.0010 Holm-p=0.2309 -> NULL
+  step_perm              v2xd/base      recall    Punkt    +0.177 CI95 [  +0.153,  +0.203] p=0.0010 Holm-p=0.2309 -> NULL
+  step_perm              v2xd/base      fa_per_1k Punkt    +0.213 CI95 [  +0.038,  +0.388] p=0.0140 Holm-p=1.0000 -> NULL
+  step_transient         v2xd/base      recall    Punkt    +0.215 CI95 [  +0.189,  +0.244] p=0.0010 Holm-p=0.2309 -> NULL
+  step_transient         v2xd/base      fa_per_1k Punkt   +14.800 CI95 [ +14.500, +15.100] p=0.0010 Holm-p=0.2309 -> NULL
+  step_transient         v2xd/v2x       fa_per_1k Punkt    -1.012 CI95 [  -1.212,  -0.812] p=0.0010 Holm-p=0.2309 -> NULL
+  step_transient         v2xd_t/v2xd    fa_per_1k Punkt    +0.525 CI95 [  +0.388,  +0.675] p=0.0010 Holm-p=0.2309 -> NULL
+  common_2               v2xd/base      recall    Punkt    +0.101 CI95 [  +0.087,  +0.118] p=0.0010 Holm-p=0.2309 -> NULL
+  common_2               v2xd/base      fa_per_1k Punkt   +11.762 CI95 [ +11.300, +12.213] p=0.0010 Holm-p=0.2309 -> NULL
+  common_2               v2xd/v2x       fa_per_1k Punkt    -4.250 CI95 [  -4.675,  -3.850] p=0.0010 Holm-p=0.2309 -> NULL
+  common_2               v2xd_t/v2xd    fa_per_1k Punkt    +1.125 CI95 [  +0.888,  +1.350] p=0.0010 Holm-p=0.2309 -> NULL
+  common_5               v2xd/base      recall    Punkt    +0.034 CI95 [  +0.023,  +0.044] p=0.0010 Holm-p=0.2309 -> NULL
+  common_5               v2xd/base      fa_per_1k Punkt   +12.900 CI95 [ +12.437, +13.375] p=0.0010 Holm-p=0.2309 -> NULL
+  common_5               v2xd/v2x       fa_per_1k Punkt    -3.250 CI95 [  -3.713,  -2.800] p=0.0010 Holm-p=0.2309 -> NULL
+  common_5               v2xd_t/v2xd    fa_per_1k Punkt    +0.775 CI95 [  +0.575,  +0.987] p=0.0010 Holm-p=0.2309 -> NULL
+  common_10              v2xd/base      recall    Punkt    +0.026 CI95 [  +0.013,  +0.039] p=0.0010 Holm-p=0.2309 -> NULL
+  common_10              v2xd/base      fa_per_1k Punkt   +14.387 CI95 [ +14.050, +14.713] p=0.0010 Holm-p=0.2309 -> NULL
+  common_10              v2xd/v2x       fa_per_1k Punkt    -1.900 CI95 [  -2.188,  -1.625] p=0.0010 Holm-p=0.2309 -> NULL
+  common_10              v2xd_t/v2xd    fa_per_1k Punkt    +0.488 CI95 [  +0.350,  +0.625] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_10              v2xd/base      recall    Punkt    +0.207 CI95 [  +0.185,  +0.232] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_10              v2xd/base      fa_per_1k Punkt   +11.075 CI95 [ +10.613, +11.550] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_10              v2xd/v2x       fa_per_1k Punkt    -4.738 CI95 [  -5.175,  -4.325] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_10              v2xd_t/v2xd    fa_per_1k Punkt    +1.638 CI95 [  +1.388,  +1.912] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_30              v2xd/base      recall    Punkt    +0.198 CI95 [  +0.167,  +0.229] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_30              v2xd/base      fa_per_1k Punkt   +11.213 CI95 [ +10.713, +11.725] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_30              v2xd/v2x       fa_per_1k Punkt    -4.775 CI95 [  -5.200,  -4.363] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_30              v2xd_t/v2xd    fa_per_1k Punkt    +1.800 CI95 [  +1.500,  +2.100] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_50              v2xd/base      recall    Punkt    +0.213 CI95 [  +0.186,  +0.239] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_50              v2xd/base      fa_per_1k Punkt   +10.562 CI95 [ +10.088, +11.013] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_50              v2xd/v2x       fa_per_1k Punkt    -5.175 CI95 [  -5.625,  -4.762] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter_50              v2xd_t/v2xd    fa_per_1k Punkt    +1.938 CI95 [  +1.600,  +2.250] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop5         v2xd/base      recall    Punkt    +0.221 CI95 [  +0.196,  +0.249] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop5         v2xd/base      fa_per_1k Punkt   +11.576 CI95 [ +11.113, +12.051] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop5         v2xd/v2x       fa_per_1k Punkt    -5.019 CI95 [  -5.412,  -4.595] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop5         v2xd_t/v2xd    fa_per_1k Punkt    +2.260 CI95 [  +1.957,  +2.585] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop20        v2xd/base      recall    Punkt    +0.205 CI95 [  +0.181,  +0.228] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop20        v2xd/base      fa_per_1k Punkt   +10.789 CI95 [ +10.229, +11.369] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop20        v2xd/v2x       fa_per_1k Punkt    -8.341 CI95 [  -8.897,  -7.831] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter30_drop20        v2xd_t/v2xd    fa_per_1k Punkt    +4.334 CI95 [  +3.927,  +4.734] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter50_drop20        v2xd/base      recall    Punkt    +0.198 CI95 [  +0.168,  +0.227] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter50_drop20        v2xd/base      fa_per_1k Punkt   +10.989 CI95 [ +10.389, +11.603] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter50_drop20        v2xd/v2x       fa_per_1k Punkt    -8.246 CI95 [  -8.853,  -7.646] p=0.0010 Holm-p=0.2309 -> NULL
+  jitter50_drop20        v2xd_t/v2xd    fa_per_1k Punkt    +4.676 CI95 [  +4.280,  +5.069] p=0.0010 Holm-p=0.2309 -> NULL
+  return_01              v2xd/base      recall    Punkt    +0.090 CI95 [  +0.073,  +0.108] p=0.0010 Holm-p=0.2309 -> NULL
+  return_01              v2xd/base      fa_per_1k Punkt    -0.087 CI95 [  -0.163,  -0.025] p=0.0040 Holm-p=0.4558 -> NULL
+  return_02              v2xd/base      recall    Punkt    +0.210 CI95 [  +0.182,  +0.239] p=0.0010 Holm-p=0.2309 -> NULL
+  return_02              v2xd/base      fa_per_1k Punkt    +4.050 CI95 [  +3.637,  +4.462] p=0.0010 Holm-p=0.2309 -> NULL
+  return_02              v2xd/v2x       fa_per_1k Punkt   -11.562 CI95 [ -11.987, -11.137] p=0.0010 Holm-p=0.2309 -> NULL
+  return_03              v2xd/base      recall    Punkt    +0.200 CI95 [  +0.173,  +0.228] p=0.0010 Holm-p=0.2309 -> NULL
+  return_03              v2xd/base      fa_per_1k Punkt    +3.825 CI95 [  +3.400,  +4.262] p=0.0010 Holm-p=0.2309 -> NULL
+  return_03              v2xd/v2x       fa_per_1k Punkt   -12.000 CI95 [ -12.413, -11.562] p=0.0010 Holm-p=0.2309 -> NULL
+  return_04              v2xd/base      recall    Punkt    +0.204 CI95 [  +0.177,  +0.231] p=0.0010 Holm-p=0.2309 -> NULL
+  return_04              v2xd/base      fa_per_1k Punkt    +3.562 CI95 [  +3.125,  +3.987] p=0.0010 Holm-p=0.2309 -> NULL
+  return_04              v2xd/v2x       fa_per_1k Punkt   -12.163 CI95 [ -12.637, -11.675] p=0.0010 Holm-p=0.2309 -> NULL
+  return_05              v2xd/base      recall    Punkt    +0.192 CI95 [  +0.164,  +0.222] p=0.0010 Holm-p=0.2309 -> NULL
+  return_05              v2xd/base      fa_per_1k Punkt    +3.750 CI95 [  +3.238,  +4.275] p=0.0010 Holm-p=0.2309 -> NULL
+  return_05              v2xd/v2x       fa_per_1k Punkt   -12.237 CI95 [ -12.775, -11.688] p=0.0010 Holm-p=0.2309 -> NULL
+  return_06              v2xd/base      recall    Punkt    +0.194 CI95 [  +0.163,  +0.224] p=0.0010 Holm-p=0.2309 -> NULL
+  return_06              v2xd/base      fa_per_1k Punkt    +3.400 CI95 [  +2.938,  +3.900] p=0.0010 Holm-p=0.2309 -> NULL
+  return_06              v2xd/v2x       fa_per_1k Punkt   -12.100 CI95 [ -12.688, -11.500] p=0.0010 Holm-p=0.2309 -> NULL
+  return_06              v2xd_t/v2xd    fa_per_1k Punkt   +12.100 CI95 [ +11.500, +12.688] p=0.0010 Holm-p=0.2309 -> NULL
+  return_07              v2xd/base      recall    Punkt    +0.207 CI95 [  +0.177,  +0.237] p=0.0010 Holm-p=0.2309 -> NULL
+  return_07              v2xd/base      fa_per_1k Punkt   +15.800 CI95 [ +15.600, +16.013] p=0.0010 Holm-p=0.2309 -> NULL
+  return_08              v2xd/base      recall    Punkt    +0.234 CI95 [  +0.204,  +0.264] p=0.0010 Holm-p=0.2309 -> NULL
+  return_08              v2xd/base      fa_per_1k Punkt   +15.838 CI95 [ +15.650, +16.013] p=0.0010 Holm-p=0.2309 -> NULL
+  return_09              v2xd/base      recall    Punkt    +0.196 CI95 [  +0.172,  +0.219] p=0.0010 Holm-p=0.2309 -> NULL
+  return_09              v2xd/base      fa_per_1k Punkt   +16.050 CI95 [ +15.875, +16.225] p=0.0010 Holm-p=0.2309 -> NULL
+  return_10              v2xd/base      recall    Punkt    +0.208 CI95 [  +0.178,  +0.240] p=0.0010 Holm-p=0.2309 -> NULL
+  return_10              v2xd/base      fa_per_1k Punkt   +15.975 CI95 [ +15.800, +16.150] p=0.0010 Holm-p=0.2309 -> NULL
+  return_11              v2xd/base      recall    Punkt    +0.195 CI95 [  +0.166,  +0.228] p=0.0010 Holm-p=0.2309 -> NULL
+  return_11              v2xd/base      fa_per_1k Punkt   +15.787 CI95 [ +15.512, +16.050] p=0.0010 Holm-p=0.2309 -> NULL
+  return_12              v2xd/base      recall    Punkt    +0.215 CI95 [  +0.185,  +0.242] p=0.0010 Holm-p=0.2309 -> NULL
+  return_12              v2xd/base      fa_per_1k Punkt   +15.962 CI95 [ +15.812, +16.125] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap0           v2xd/base      recall    Punkt    +0.036 CI95 [  +0.026,  +0.045] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap0           v2xd/base      fa_per_1k Punkt   +24.725 CI95 [ +24.250, +25.188] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap0           v2xd/v2x       fa_per_1k Punkt    -3.613 CI95 [  -3.975,  -3.238] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap0           v2xd_t/v2xd    fa_per_1k Punkt    +3.613 CI95 [  +3.238,  +3.975] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap1           v2xd/base      recall    Punkt    +0.127 CI95 [  +0.108,  +0.146] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap1           v2xd/base      fa_per_1k Punkt   +25.000 CI95 [ +24.487, +25.512] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap1           v2xd/v2x       fa_per_1k Punkt    -3.650 CI95 [  -4.100,  -3.213] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap1           v2xd_t/v2xd    fa_per_1k Punkt    +3.650 CI95 [  +3.213,  +4.100] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap2           v2xd/base      recall    Punkt    +0.125 CI95 [  +0.107,  +0.144] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap2           v2xd/base      fa_per_1k Punkt   +25.913 CI95 [ +25.275, +26.525] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap2           v2xd/v2x       fa_per_1k Punkt    -3.637 CI95 [  -4.113,  -3.200] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap2           v2xd_t/v2xd    fa_per_1k Punkt    +3.637 CI95 [  +3.200,  +4.113] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap3           v2xd/base      recall    Punkt    +0.126 CI95 [  +0.108,  +0.146] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap3           v2xd/base      fa_per_1k Punkt   +26.075 CI95 [ +25.513, +26.650] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap3           v2xd/v2x       fa_per_1k Punkt    -3.488 CI95 [  -3.900,  -3.100] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_gap3           v2xd_t/v2xd    fa_per_1k Punkt    +3.475 CI95 [  +3.087,  +3.900] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_samecell_gap2  v2xd/base      recall    Punkt    +0.122 CI95 [  +0.099,  +0.146] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_samecell_gap2  v2xd/base      fa_per_1k Punkt   +19.088 CI95 [ +18.562, +19.600] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_samecell_gap2  v2xd/v2x       fa_per_1k Punkt    -1.613 CI95 [  -2.050,  -1.138] p=0.0010 Holm-p=0.2309 -> NULL
+  overlap_samecell_gap2  v2xd_t/v2xd    fa_per_1k Punkt    +0.738 CI95 [  +0.425,  +1.050] p=0.0010 Holm-p=0.2309 -> NULL
+  varjump_x3             v2xd/base      fa_per_1k Punkt    +4.238 CI95 [  +3.750,  +4.737] p=0.0010 Holm-p=0.2309 -> NULL
+  varjump_x3             v2xd/v2x       fa_per_1k Punkt    -0.275 CI95 [  -0.487,  -0.087] p=0.0060 Holm-p=0.6717 -> NULL
+  varjump_x10            v2xd/base      fa_per_1k Punkt   +11.188 CI95 [ +10.337, +12.125] p=0.0010 Holm-p=0.2309 -> NULL
+  varjump_x3_events      v2xd/base      recall    Punkt    +0.242 CI95 [  +0.211,  +0.276] p=0.0010 Holm-p=0.2309 -> NULL
+  varjump_x3_events      v2xd/base      fa_per_1k Punkt   +14.225 CI95 [ +13.650, +14.862] p=0.0010 Holm-p=0.2309 -> NULL
+  varjump_x3_events      v2xd/v2x       fa_per_1k Punkt    -4.612 CI95 [  -5.100,  -4.125] p=0.0010 Holm-p=0.2309 -> NULL
+  varjump_x3_events      v2xd_t/v2xd    fa_per_1k Punkt    +0.975 CI95 [  +0.787,  +1.175] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t3               v2xd/base      fa_per_1k Punkt   +16.962 CI95 [ +15.900, +18.113] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t3               v2xd/v2x       fa_per_1k Punkt    -0.150 CI95 [  -0.262,  -0.062] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t25              v2xd/base      fa_per_1k Punkt   +23.225 CI95 [ +21.825, +24.637] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t25              v2xd/v2x       fa_per_1k Punkt    -0.075 CI95 [  -0.137,  -0.025] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t3_events        v2xd/base      recall    Punkt    +0.171 CI95 [  +0.147,  +0.198] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t3_events        v2xd/base      fa_per_1k Punkt   +25.900 CI95 [ +24.712, +27.125] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t3_events        v2xd/v2x       fa_per_1k Punkt    -4.250 CI95 [  -4.637,  -3.862] p=0.0010 Holm-p=0.2309 -> NULL
+  heavy_t3_events        v2xd_t/v2xd    fa_per_1k Punkt    +1.288 CI95 [  +1.062,  +1.525] p=0.0010 Holm-p=0.2309 -> NULL
+  dauer_sigma0.1         v2xd/base      fa_per_1k Punkt    -0.550 CI95 [  -0.610,  -0.490] p=0.0010 Holm-p=0.2309 -> NULL
+  cold_noise60           v2xd/base      fa_per_1k Punkt    -2.500 CI95 [  -4.583,  -0.417] p=0.0390 Holm-p=1.0000 -> NULL
+  cold_events            v2xd/base      recall    Punkt    -0.159 CI95 [  -0.268,  -0.056] p=0.0030 Holm-p=0.3448 -> NULL
+  cold_events            v2xd/base      fa_per_1k Punkt    +3.833 CI95 [  +2.167,  +5.500] p=0.0010 Holm-p=0.2309 -> NULL
+  cold_events            v2xd/v2x       fa_per_1k Punkt    -2.000 CI95 [  -3.167,  -1.000] p=0.0010 Holm-p=0.2309 -> NULL
+  Zaehlung (Vergleich, Verdikt): v2xd/base NULL=77, v2xd/v2x NULL=77, v2xd_t/v2xd NULL=77
+
+Latenz (Sekunden bis zum ersten richtigen Alarm, nur Treffer), p50/p95 ueber alle Seeds, ausgewaehlte Szenarien:
+  noise_ref_events   base 0.0/0.0 | v2x 0.0/0.0 | v2xd 0.0/0.0 | v2xd_t 0.0/0.0
+  jitter_50          base 88.38491525869176/215.855088370369 | v2x 90.04125098924123/225.4182065390596 | v2xd 90.04125098924123/225.4182065390596 | v2xd_t 90.04125098924123/225.4182065390596
+  jitter30_drop20    base 119.35469330965134/371.83152064143354 | v2x 120.45330226024817/387.00299530270263 | v2xd 120.45330226024817/387.00299530270263 | v2xd_t 120.45330226024817/387.00299530270263
+  common_5           base 0.0/0.0 | v2x 0.0/0.0 | v2xd 0.0/0.0 | v2xd_t 0.0/0.0
+  overlap_gap1       base 0.0/0.0 | v2x 0.0/180.0 | v2xd 0.0/180.0 | v2xd_t 0.0/180.0
+  step_perm          base 0.0/0.0 | v2x 0.0/180.0 | v2xd 0.0/180.0 | v2xd_t 0.0/180.0
+  heavy_t3_events    base 0.0/0.0 | v2x 0.0/0.0 | v2xd 0.0/0.0 | v2xd_t 0.0/0.0
+  cold_events        base 0.0/0.0 | v2x 0.0/180.0 | v2xd 0.0/180.0 | v2xd_t 0.0/180.0
+
+Gesamtzeit 130 s

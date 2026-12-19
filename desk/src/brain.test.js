@@ -1,0 +1,25 @@
+'use strict';
+var assert = require('assert'), fs = require('fs'), path = require('path');
+var B = require(path.join(__dirname, 'brain.js'));
+var f = B.feelings('Aerger/Wut         0.20 ####  (gestoerter Lauf)\nFreude             0.00   (guter Lauf)\nkeine Emotion ueber der Schwelle (0.35): ruhig');
+assert.deepStrictEqual(f, [{ name: 'Aerger/Wut', v: 0.2 }, { name: 'Freude', v: 0 }]);
+var t = B.traits('precision  Anker +0.500  Setpoint +0.477  Drift -0.023\nCharakter: noch am Anker');
+assert.deepStrictEqual(t, [{ name: 'precision', anchor: 0.5, set: 0.477, drift: -0.023 }]);
+var o = B.organs({ valence: { V: '-2001752548.05', delta: '1238035099.87', tonic_da: 0.459 }, narrative: { text: 'regime drifting' }, opinion: { haltung: 'x', sicherheit: 0.63 } });
+assert.strictEqual(o.length, 3);
+assert.ok(o[0].bad && /Dopamin 0\.46/.test(o[0].line), 'diverged valence is flagged');       // the measured 2026-12-15 laptop value
+assert.ok(!o[1].bad && o[1].line === 'regime drifting');
+assert.strictEqual(o[2].line, 'x (0.63)');
+assert.ok(!B.organs({ valence: { V: 0.4, delta: -0.1 } })[0].bad, 'sane valence not flagged');
+assert.deepStrictEqual(B.organs(null), []);
+var en = B.organs({ valence: { tonic_da: 0.5 }, time: { gap_class: 'short', dilation: 0.51 }, meta_grid: { confidence_self: 0.58, explore: 1 }, mirror: { kl: 1.08 }, world: { err: 0.25, skill: -1.05 }, agenda: { action: 'a', refused: [1] } }, 'en');
+assert.deepStrictEqual(en.map(function (x) { return x.line; }), ['Dopamine 0.50 · V ? · δ ?', 'short · dilation 0.51', 'self-confidence 0.58 · exploring', 'distance to user (KL) 1.08', 'error 0.25 · skill -1.05', 'a · refused 1'], 'English organ lines have no German words');
+assert.deepStrictEqual(Object.keys(B.STR.de).sort(), Object.keys(B.STR.en).sort());
+assert.ok(!/innerHTML|eval\(|document\.write/.test(fs.readFileSync(path.join(__dirname, 'brain.js'), 'utf8')), 'textContent only');
+var app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+assert.ok(app.indexOf("{ id: 'con', k: 'tab_con' }") < 0, 'no Konsole tab');
+assert.ok(!/kind: 'classic'/.test(app), 'no view opens the old console');
+assert.ok(app.indexOf("'ticks', 'ignitions'") < 0 && app.indexOf("'frames', 'focus'") > 0, 'loop header uses the fields the daemon really sends');
+var built = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+assert.ok(built.indexOf('MGBrain') > 0 && built.indexOf("native: 'files'") > 0, 'built into the desk');
+console.log('BRAIN_TESTS_OK 14');

@@ -1,0 +1,23 @@
+# VORSCHLAG, nicht installiert und nicht aktiviert (atlas-seite 2026-12-15).
+# Haelt die Atlas-Bruecke fuer die Desk-Seite "Atlas" (Port 8881, nur 127.0.0.1, NUR LESEN) am Leben, auch nach einem Absturz.
+# Einspielen nur auf Andreas' Wunsch:
+#   mkdir -p ~/.config/systemd/user && cp ~/entityos-mgd/sync/mgd-atlas.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now mgd-atlas.service
+# `mgd up` bleibt kompatibel: atlas_up prueft zuerst den Port und startet keine zweite Bruecke.
+# Hinweis: `mgd down` beendet die Bruecke ueber atlas.pid; die Unit startet sie nach 2 s wieder (gewollt, sie ist harmlos: liest nur).
+[Unit]
+Description=Machine God Atlas page bridge (127.0.0.1:8881, read only: people profiles, world model, chronicle)
+After=default.target
+
+[Service]
+Type=simple
+Environment=MGD_GUI_PORT=8861 MGD_DESK_PORT=8867
+ExecStart=/usr/bin/python3 -I %h/entityos-mgd/sync/mgd_atlas.py serve 8881
+Restart=always
+RestartSec=2
+Nice=10
+NoNewPrivileges=true
+MemoryMax=400M
+
+[Install]
+WantedBy=default.target

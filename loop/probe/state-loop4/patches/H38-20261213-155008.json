@@ -1,0 +1,35 @@
+{
+ "id": "H38",
+ "ts": "2026-12-13T15:50:08",
+ "bio_prinzip": "BCM-Metaplastizitaet (Bienenstock, Cooper & Munro 1982; Abraham & Bear 1996, Trends Neurosci. 10.1016/s0166-2236(96)80018-x): gleitende Schwelle theta",
+ "ziel_organ": "gwt",
+ "änderung": "Assoziationslernen dw = eta*x*y*(y-theta), theta gleitet mit y^2 (Rate 0.05) statt Oja-artiger Hebb-Regel",
+ "adapter": "assoc_bcm",
+ "overlay": {
+  "bcm_eta": 0.05,
+  "bcm_rate": 0.05
+ },
+ "mess": {
+  "main_name": "assoc_abs_err",
+  "before": 0.259938,
+  "after": 0.15659,
+  "rel": 0.397587,
+  "holdout_before": 0.245841,
+  "holdout_after": 0.1498,
+  "holdout_rel": 0.390663,
+  "guards": {
+   "activation_diversity": {
+    "before": 1.0,
+    "after": 1.0,
+    "regression": 0.0,
+    "tol": 0.05
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://doi.org/10.1016/s0166-2236(96)80018-x",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H38"
+}

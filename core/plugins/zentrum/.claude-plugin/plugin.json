@@ -1,0 +1,7 @@
+{
+  "name": "zentrum",
+  "version": "0.1.0",
+  "description": "Zentrum: live coordination of all agents and sessions inside Machine God. Every session gets a role and a smallH-style clay_ id, announces what it is doing, takes leases on files before editing and sees what the others do. Registry in SQLite via the mg-zentrum binary. Authority NONE: it records and warns, it never blocks.",
+  "author": { "name": "Gabriel Schaider" },
+  "license": "MIT"
+}

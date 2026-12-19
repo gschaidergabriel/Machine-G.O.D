@@ -15,7 +15,7 @@ Status legend: VERIFIED = read or measured here; UNVERIFIED = plan or claim from
 - frankenstein-v7 `hooks/gefuehl/emotionen.py` exists (VERIFIED, file listed); its content as emotion input is UNVERIFIED.
 - Existing here: popup (`mgd_popup.py`, `mgd_browser.py` port 8865), chat API `/api/chat/*` in `mgd-gui.py`, omnipool/smallH routing, Retina.
 - Today's `frank-voice` (`frank_voice_lite.py` header, VERIFIED): wake word without a trained model, speech output through the OpenAI TTS API ("not local, user wish"), so no local TTS/vocoder. The word "Vosk" is NOT found in `frank_voice_lite.py` or `voice_loop_core.py` (VERIFIED by grep): that earlier claim was wrong or refers to another file. Not reused except the wake idea.
-- digital-retina `face_emotion.py` (VERIFIED): FER+ 8-class ONNX (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt) on Haar face boxes, claims ~5 ms per face; its model file is expected under `/var/lib/digital-retina/models/vision/` and is NOT present on this machine (VERIFIED). Frontal faces only.
+- digital-retina `face_emotion.py` (VERIFIED): FER+ 8-class ONNX (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt) on Haar face boxes, claims ~5 ms per face; its model file is expected under `***REMOVED***/` and is NOT present on this machine (VERIFIED). Frontal faces only.
 
 ## 2. Architecture
 ```
@@ -146,7 +146,7 @@ Goal: link them into one person record so he recognises someone by face or voice
 
 ## 15. He starts contact himself (added 2026-12-05)
 Standing permission given by the owner in chat (2026-12-05): Machine God may start live voice mode himself, address people in the room, and write to, send voice notes to, or (once a call route works) call exactly these four people when he has a question, an idea, news, or simply wants to talk: Gabriel (owner), Lena, Immortal, Andreas. Nobody else: a new person is never contacted first.
-- Allow list: those four JIDs are put into `allow.json` by the owner's order (names resolved through `~/mgd/wa_contacts.json`, numbers confirmed once with the owner; the owner's own number is +43 676 4378932). UNVERIFIED: the other three numbers are not read yet.
+- Allow list: those four JIDs are put into `allow.json` by the owner's order (names resolved through `~/mgd/wa_contacts.json`, numbers confirmed once with the owner; the owner's own number is +43 600 0000000). UNVERIFIED: the other three numbers are not read yet.
 - Triggers: an open question that only a person can answer; a finished task worth telling; an idea from the reflection loop (section 9); a long silence with a friendly check-in; or "wants to talk" from his own state (mood/curiosity high). All go through one `initiative` decision with a short reason written to the log.
 - Channel choice: owner present in the room and looking at the screen -> speak (live mode switches itself on, with the plop sound and a visible banner, transcript in chat); owner away -> WhatsApp text; voice note only if the person usually answers by voice; call only when the call route is proven and the person is known to be free.
 - Manners (hard limits, default values, owner can change): at most 2 self-started contacts per person per day and 6 in total; none 22:00-08:00 local unless the owner marked it urgent; no repeat while an earlier message is unanswered (wait 24 h, then one gentle follow-up at most); an explicit "not now" or "stop" from a person pauses contacts to them for 7 days; the owner can pause everything (`~/mgd/initiative_off`).

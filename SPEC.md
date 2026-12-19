@@ -3,9 +3,10 @@
 Goal (Immortal, 2026-11-30): a desktop app. Opening it boots the EntityOS VM; inside the VM runs the already built
 Machine God harness (v0.1.3: `machine-god-core` TUI + the bundled `claude` agent CLI), rebuilt so it equals the
 Claude Code configuration of this laptop (hooks, skills, CLAUDE.md, memory, MCP/organs). Everything runs INSIDE the VM,
-except API-OMNI-BRAIN (omnipool), which is a separate application on the host and is only CONNECTED to the VM.
-NO local models anywhere (no llama/gguf/ollama/whisper/embedding servers, no 0.8B organ, no "herz"/Titan model calls).
-All language-model calls go to the omnipool.
+including API-OMNI-BRAIN (omnipool, `poolbrain/`, guest 127.0.0.1:8799; see docs/BRAIN-IN-VM.md). Only the host's own immune/self-repair smallH stays outside.
+No local model is bundled and no 0.8B organ / "herz" / Titan model call exists. Gabriel's order 2026-12-15 (supersedes the old "NO local models" rule): the in-VM
+brain can use local models of any kind (chat, embedding) that the user registers (OpenAI-compatible endpoint), with the modes pool | pool+lokal | lokal.
+All language-model calls go through the brain (omnipool and/or the registered local models).
 
 ## Fixed facts (measured 2026-11-30, do not re-derive)
 - Host: Ubuntu 26.04, x86_64, KVM works (`/dev/kvm` rw for the user), qemu-system-x86_64 + qemu-img + virtiofsd installed,

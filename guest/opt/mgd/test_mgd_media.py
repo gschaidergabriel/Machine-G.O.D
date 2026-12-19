@@ -21,3 +21,13 @@ def test_path_traversal_rejected():
         assert st in (403, 404)
         st, _, _ = m.handle("GET", "/api/media/..%2f..%2fetc%2fpasswd", {}, lambda: b"")
         assert st in (400, 404)
+
+
+def test_mp4_accepted_only_with_ftyp(tmp_path, monkeypatch):
+    monkeypatch.setattr(m, "INBOX_DIR", str(tmp_path)); monkeypatch.setattr(m, "INDEX_FILE", str(tmp_path / "index.jsonl"))
+    monkeypatch.setattr(m, "_WATCHED_CACHE_FILE", str(tmp_path / ".w.json"))
+    e = m.add(b"\0\0\0\x18ftypisom" + b"\0" * 64, "v.mp4", "clip")
+    assert e["mime"] == "video/mp4"
+    import pytest
+    with pytest.raises(ValueError):
+        m.add(b"not a movie at all" * 5, "v.mp4")

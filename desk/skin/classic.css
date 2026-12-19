@@ -35,3 +35,6 @@ html.mgmod.mgmod-android #p-android{padding:18px 22px}
 html.mgmod.mgmod-android .and-card,html.mgmod.mgmod-android .and-chat{border-radius:16px;border-color:var(--line);background:linear-gradient(135deg,rgba(255,77,94,.06),rgba(122,77,255,.1))}
 html.mgmod.mgmod-android .and-phone{border-radius:34px;border-color:#7a4dff;box-shadow:0 0 0 1px rgba(255,77,94,.35),0 18px 48px -12px rgba(122,77,255,.55)}
 html.mgmod.mgmod-android .and-msg.f{background:#241e3b}html.mgmod.mgmod-android .and-msg.u{background:linear-gradient(120deg,#7a4dff,#ff2e88);color:#fff}
+
+/* Lesbarkeit (Gabriel 2026-12-15: Schrift zu klein am Laptop und bei Andreas): klassische Ansichten 20% groesser */
+html{zoom:1.2}

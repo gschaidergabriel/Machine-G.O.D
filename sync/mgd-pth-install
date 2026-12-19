@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Installs / removes the user-site switch that sends every plain `python3` (with MGD_DB_BRIDGE_URL set) through the DB bridge. No sudo, nothing outside the user site.
+#   mgd-pth-install            install (backup of an existing different file as *.vor-72h), prints PTH_INSTALLED <dir>
+#   mgd-pth-install --remove   remove both files (the repo copies stay)
+#   mgd-pth-install --status   prints PTH_OK / PTH_MISSING
+set -eu
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+site="$(/usr/bin/python3 -c 'import site;print(site.getusersitepackages())')"
+case "${1:-}" in
+  --remove) rm -f "$site/mgd_db.pth" "$site/mgd_db_pth.py"; echo PTH_REMOVED "$site"; exit 0;;
+  --status) [ -f "$site/mgd_db.pth" ] && cmp -s "$here/mgd_db_pth.py" "$site/mgd_db_pth.py" && { echo PTH_OK "$site"; exit 0; }; echo PTH_MISSING "$site"; exit 1;;
+esac
+mkdir -p "$site"
+for f in mgd_db_pth.py mgd_db.pth; do
+  src="$here/$f"; dst="$site/$f"
+  [ -e "$dst" ] && ! cmp -s "$src" "$dst" && [ ! -e "$dst.vor-72h" ] && cp -p "$dst" "$dst.vor-72h"
+  cp "$src" "$dst"
+done
+echo PTH_INSTALLED "$site"

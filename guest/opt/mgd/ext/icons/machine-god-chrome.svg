@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>Machine God Chrome</title>
+<circle cx="256" cy="256" r="250" fill="#0b1f55"/>
+<path d="M256 256 L48.2 136.0 A240 240 0 0 1 463.8 136.0 Z" fill="#2457d6"/>
+<path d="M256 256 L463.8 136.0 A240 240 0 0 1 256.0 496.0 Z" fill="#4aa8ec"/>
+<path d="M256 256 L256.0 496.0 A240 240 0 0 1 48.2 136.0 Z" fill="#1b3f9e"/>
+<circle cx="256" cy="256" r="116" fill="#ffffff"/>
+<circle cx="256" cy="256" r="100" fill="#0b2a6f"/>
+<path d="M196 312 V200 H220 L256 252 L292 200 H316 V312 H290 V246 L262 286 H250 L222 246 V312 Z" fill="#ffffff"/>
+</svg>

@@ -75,6 +75,14 @@ def test_every_decision_event_and_frame_is_logged_append_only_and_replays_determ
     assert e.replay_ok() is True
 
 
+def test_replay_survives_a_restart_on_the_same_persistent_log():
+    e, d, posts, calls, clock = mk()
+    drive(e, d, clock, 20, pe=lambda i: 0.0 if i < 5 else 0.6)        # q climbs above 0
+    e2 = E.EEA(d, e.store.c.execute("PRAGMA database_list").fetchone()[2])   # GUI restart: new epoch, q starts at 0 again
+    drive(e2, d, clock, 10, pe=0.6)
+    assert len({r["epoch"] for r in e2.store.rows("state_frames")}) == 2
+    assert e2.replay_ok() is True
+
 def test_unstable_state_suspends_ignition():
     e, d, posts, calls, clock = mk(mode="hybrid")
     drive(e, d, clock, 5, pe=0.0)
@@ -139,6 +147,32 @@ def test_shadow_mode_broadcasts_nothing():
     e, d, posts, calls, clock = mk()
     drive(e, d, clock, 60, pe=lambda i: 0.0 if i < 20 else 0.8)
     assert e.store.rows("workspace_broadcasts") == [] and e.store.rows("organ_uptake") == [] and e.store.rows("reentry_edges") == []
+
+
+def test_replay_stays_exact_across_a_restart_of_the_layer():
+    """measured 2026-12-11 in the live VM: replay_ok was False after the first reboot because the numeric replay folded ALL stored frames from q0 as one run, but every start of the layer begins a new epoch at q0"""
+    path = os.path.join(tempfile.mkdtemp(), "eea.db")
+    d1, p1, c1, clock1 = T.mk()
+    e1 = E.EEA(d1, path, mode="shadow")
+    drive(e1, d1, clock1, 30, pe=0.2)
+    assert e1.replay_ok() is True
+    d2, p2, c2, clock2 = T.mk()
+    e2 = E.EEA(d2, path, mode="shadow")
+    drive(e2, d2, clock2, 30, pe=0.2)
+    rows = e2.store.rows("state_frames")
+    assert len(rows) == 60 and len({r["epoch"] for r in rows}) == 2, (len(rows), {r["epoch"] for r in rows})
+    assert e2.replay_ok() is True, "every epoch replays exactly from its own start"
+    assert e2.metrics()["replay_ok"] is True
+
+
+def test_replay_still_detects_a_frame_that_does_not_follow_from_its_inputs():
+    e, d, posts, calls, clock = mk()
+    drive(e, d, clock, 20, pe=0.2)
+    rows = e.store.rows("state_frames")
+    bad = [dict(r["body"]) for r in rows]
+    bad[10]["q"] += 0.25
+    import mgd_eea_store as S
+    assert [round(q, 12) for q in S.replay_q(bad, E.PARAMS)] != [round(r["q"], 12) for r in bad], "the replay compares against the recorded q: a doctored value must not match"
 
 
 def main():

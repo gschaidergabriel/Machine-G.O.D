@@ -1,0 +1,15 @@
+[package]
+name = "amythal"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Amygdala lexicon scan + thalamus gating hot paths for Machine God (std only, C-ABI for ctypes)"
+[lib]
+crate-type = ["cdylib", "rlib"]
+[dependencies]
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

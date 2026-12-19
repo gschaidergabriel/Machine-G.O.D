@@ -1,0 +1,21 @@
+# PROPOSAL, not installed, not enabled. Copy to ~/.config/systemd/user/mgd-chatgpt-runner.service only after the owner agrees.
+# It starts a headless Claude session (Claude tokens for the whole session, Chrome tools) ONLY when ChatGPT is logged in (ExecCondition = `mgd-chatgpt-runner check` must exit 0 = 'ja').
+# UNTESTED: whether `claude -p --chrome` can drive the extension without a visible window. Until measured, the runner is started by hand inside an interactive Claude session
+# (`mgd-chatgpt-runner prompt` prints the brief). Way B is only the FALLBACK behind Codex (way A); a permanent runner would burn Claude tokens while idle, so keep it off unless Codex is down.
+[Unit]
+Description=Machine God: ChatGPT runner (way B), only while ChatGPT is logged in
+After=network.target mgd-chatgpt-provider.service
+ConditionPathExists=%h/.local/state/mgd-chatgpt/token
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecCondition=%h/entityos-mgd/bin/mgd-chatgpt-runner check
+ExecStart=%h/entityos-mgd/bin/mgd-chatgpt-runner launch
+Restart=on-failure
+RestartSec=300
+Nice=10
+NoNewPrivileges=true
+
+# [Install]
+# WantedBy=default.target   (left commented on purpose: do not enable without the owner)

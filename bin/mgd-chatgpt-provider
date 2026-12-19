@@ -1,0 +1,770 @@
+#!/usr/bin/env python3
+"""mgd-chatgpt-provider: ChatGPT (Plus, flat fee) as one more FREE provider behind the omnipool (API-OMNI-BRAIN). Python 3 stdlib only.
+
+What it is: a local HTTP service on 127.0.0.1 (default port 18871) that speaks a subset of /v1/chat/completions (OpenAI) and /v1/messages (Anthropic) and
+answers from ChatGPT CHAT mode through a transport. The omnipool lists it as provider `chatgpt` (profile id `chatplus`, model `chat`, shown by the omnipool as `chatplus/chat`); nothing else in the system knows ChatGPT.
+What it is NOT: no Work mode, no Codex/agent, no tools, no images, no Retina/camera/mail raw text, no secrets, no accounts, no login, no cookies, no browser of its own.
+
+Transports (--transport):
+  spool  (default) a request file for a RUNNER: a Claude session that has the ChatGPT gate (skill `chatgpt`, Chrome profile 3) takes the job with `mgd-chatgpt-provider next`,
+         asks ChatGPT in CHAT mode (__fk.frag) and hands the text back with `mgd-chatgpt-provider answer <id>`. No live runner (heartbeat older than 90 s) = immediate 503, so the omnipool
+         moves on to the next provider (fail-open). The browser route exists only inside Claude's Chrome tools, so a runner costs Claude tokens per relayed call: see docs/umzug/chatgpt-bruecke.md.
+  chain  (default since 2026-12-10, Andreas: BOTH ways) per request first `spool` (way B, runner alive and an answer within primary_deadline_s=60), else automatically `codex` (way A);
+         both fail = 503 (fail-open). Circuit breaker per way (3 failures in a row = 10 min pause), counters per way in `status`.
+  codex  Codex CLI (same ChatGPT plan), TOOL-FREE chat question only (no shell, no files, read-only sandbox, empty work dir). OFF until the owner creates $MGD_CHATGPT_HOME/CODEX_OK, because Codex shares the quota of Work mode (gate rules).
+  fake   selftest only.
+
+Safety, all enforced here (tests: tests/chatgpt_provider_check.py): loopback bind only; Host header check; optional local token (file `token`, mode 600); kill switch file `AUS`;
+secrets are redacted BEFORE anything is written or sent; Retina/camera/mail/WhatsApp-shaped text (or an origin header naming them) is refused, never sent; any work-mode/agent hint is refused;
+budget per hour and per day persisted (default 20/h, 120/day, hard caps 60/h, 400/day), one request at a time, minimum gap between requests; audit log has hash and lengths only, never text.
+
+CLI: serve | init | status | off | on | next | answer ID | heartbeat | selftest.   Env: MGD_CHATGPT_HOME (default ~/.local/state/mgd-chatgpt), MGD_CHATGPT_PORT (default 18871)."""
+import argparse, hashlib, hmac, http.server, json, os, re, secrets, shutil, socketserver, subprocess, sys, tempfile, threading, time, uuid
+
+MODEL = "chatplus/chat"       # NOT chatgpt/*: the omnipool sends every chatgpt/* model to its Codex bridge (shared Work quota)
+MODEL_ALIASES = {"chat", "chatplus/chat", "chatplus"}
+DEFAULTS = {"per_hour": 20, "per_day": 120, "min_interval_s": 5, "max_prompt_chars": 12000, "timeout_s": 120, "max_answer_chars": 20000, "cache_ttl_s": 1800}
+HARD = {"per_hour": 60, "per_day": 400}
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+PURPOSES = {"research", "coding", "artefakt-test", "selbstverbesserung", "weltmodell", "gwt", "websuche", "bild", "text", "zweitmeinung", "lust", "sonstiges"}
+PRIVATE_ORIGINS = {"retina", "camera", "kamera", "mail", "email", "whatsapp", "okulus", "phone", "telefon", "telegram", "sms", "audio", "ton", "screen"}
+WORK_WORDS = re.compile(r"work|codex|think|agent|deep|research|operator|computer", re.I)
+MAX_BODY = 1 << 20
+
+
+class TransportDown(Exception):
+    pass
+
+
+class TransportTimeout(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- redaction / privacy
+_SECRET_RULES = (
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S), "[redacted-private-key]"),
+    (re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"), "[redacted-jwt]"),
+    (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}"), "Bearer [redacted]"),
+    (re.compile(r"\b(?:sk|pk|rk|gsk|nvapi|xai|hf|ghp|gho|ghs|github_pat|xox[abprs])[-_][A-Za-z0-9_-]{16,}"), "[redacted-key]"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}"), "[redacted-key]"),
+    (re.compile(r"(?i)\b(password|passwort|passwd|pwd|secret|token|api[_-]?key|apikey|authorization)(\s*[=:]\s*)(?!\[redacted)\S+"), r"\1\2[redacted]"),
+    (re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b"), "[redacted-iban]"),
+    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[redacted-email]"),
+)
+_OPAQUE = re.compile(r"[A-Za-z0-9+/_=-]{40,}")
+
+
+def _opaque(m):
+    s = m.group(0)
+    if s.count("/") >= 3 or not (re.search(r"\d", s) and re.search(r"[A-Za-z]", s)):
+        return s            # a path or a long plain word, not a secret
+    return "[redacted-opaque]"
+
+
+def redact(text):
+    """(text with secret shapes replaced, number of replacements)"""
+    n, out = 0, str(text or "")
+    for rx, rep in _SECRET_RULES:
+        out, k = rx.subn(rep, out)
+        n += k
+    cnt = [0]
+
+    def rep(m):
+        r = _opaque(m)
+        cnt[0] += r != m.group(0)
+        return r
+    return _OPAQUE.sub(rep, out), n + cnt[0]
+
+
+_PRIVATE = (
+    (re.compile(r"\[retina|retina[:_-](?:screen|frame|lesung|kamera|ton|sicht)|\bf2_(?:retina|sicht)|\bokulus[ _-]?(?:frame|clip|lesung|bild)", re.I), "retina"),
+    (re.compile(r"\bcam_id\b|\bkamera[ _-]?clip|\bcamera[ _-]?clip|\.(?:mp4|mkv|wav|jpe?g|png)\b.*\b(?:gast|person|kamera|camera)\b|\b(?:gast|person|kamera|camera)\b.*\.(?:mp4|mkv|wav)\b", re.I), "camera"),
+    (re.compile(r"whatsapp.{0,12}(?:chat|verlauf|export|nachricht)|\[\d{1,2}\.\d{1,2}\.(?:\d{2,4})?,? \d{1,2}:\d{2}(?::\d{2})?\]", re.I), "chat"),
+)
+_MAIL_HDR = re.compile(r"^(?:From|To|Cc|Bcc|Subject|Received|Message-ID|Date|Return-Path):", re.I | re.M)
+
+
+def private_reason(text, origin=None):
+    """None when the text may go out, else a short reason. Fail closed on anything shaped like Retina/camera/mail/chat raw material."""
+    if origin and str(origin).strip().lower() in PRIVATE_ORIGINS:
+        return "origin:" + str(origin).strip().lower()[:20]
+    t = str(text or "")
+    for rx, name in _PRIVATE:
+        if rx.search(t):
+            return name
+    if len(_MAIL_HDR.findall(t)) >= 2:
+        return "mail"
+    return None
+
+
+# ---------------------------------------------------------------- budget / audit
+def _write_json(path, obj):
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(obj, f)
+    os.replace(tmp, path)
+
+
+class Budget:
+    def __init__(self, path, per_hour, per_day, min_interval_s, clock):
+        self.path, self.per_hour, self.per_day, self.gap, self.clock = path, per_hour, per_day, min_interval_s, clock
+        self.lock = threading.Lock()
+
+    def _load(self):
+        try:
+            return [float(x) for x in json.load(open(self.path)) if isinstance(x, (int, float))]
+        except (OSError, ValueError):
+            return []
+
+    def left(self):
+        now = self.clock()
+        ts = [t for t in self._load() if now - t < 86400]
+        return {"hour": max(0, self.per_hour - sum(1 for t in ts if now - t < 3600)), "day": max(0, self.per_day - len(ts))}
+
+    def take(self):
+        """(ok, scope): scope is interval | hour | day when refused"""
+        with self.lock:
+            now = self.clock()
+            ts = [t for t in self._load() if now - t < 86400]
+            if ts and now - max(ts) < self.gap:
+                return False, "interval"
+            if sum(1 for t in ts if now - t < 3600) >= self.per_hour:
+                return False, "hour"
+            if len(ts) >= self.per_day:
+                return False, "day"
+            ts.append(now)
+            _write_json(self.path, ts)
+            return True, ""
+
+
+# ---------------------------------------------------------------- transports
+class FakeTransport:
+    name = "fake"
+
+    def __init__(self, fn):
+        self.fn = fn
+
+    def ask(self, prompt, timeout):
+        return self.fn(prompt, timeout)
+
+    def alive(self):
+        return True
+
+
+def _spool(home, *p):
+    d = os.path.join(home, "spool", *p)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return d
+
+
+def runner_heartbeat(home):
+    os.makedirs(os.path.join(home, "spool"), mode=0o700, exist_ok=True)
+    with open(os.path.join(home, "spool", "runner.alive"), "w") as f:
+        f.write(str(int(time.time())))
+
+
+def runner_next(home):
+    """claim the oldest waiting job exactly once (rename is atomic); touches the heartbeat; None when nothing waits"""
+    runner_heartbeat(home)
+    req, claimed = _spool(home, "req"), _spool(home, "claimed")
+    for d in (_spool(home, "resp"), claimed):               # answers nobody collected any more (the caller timed out)
+        for n in os.listdir(d):
+            try:
+                if time.time() - os.stat(os.path.join(d, n)).st_mtime > 900:
+                    os.remove(os.path.join(d, n))
+            except OSError:
+                pass
+    for name in sorted(os.listdir(req)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            os.rename(os.path.join(req, name), os.path.join(claimed, name))
+        except OSError:
+            continue
+        try:
+            return json.load(open(os.path.join(claimed, name)))
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def runner_answer(home, job_id, text):
+    if not re.fullmatch(r"[0-9a-f]{8,32}", str(job_id)):
+        raise ValueError("bad job id")
+    resp = _spool(home, "resp")
+    tmp = os.path.join(resp, "%s.tmp" % job_id)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump({"id": job_id, "text": str(text)}, f)
+    os.replace(tmp, os.path.join(resp, "%s.json" % job_id))
+    try:
+        os.remove(os.path.join(home, "spool", "claimed", "%s.json" % job_id))
+    except OSError:
+        pass
+
+
+class SpoolTransport:
+    name = "spool"
+
+    def __init__(self, home, clock=time.time, alive_s=90, poll_s=0.5, purpose="zweitmeinung"):
+        self.home, self.clock, self.alive_s, self.poll_s, self.purpose = home, clock, alive_s, poll_s, purpose
+
+    def alive(self):
+        try:
+            return time.time() - os.stat(os.path.join(self.home, "spool", "runner.alive")).st_mtime < self.alive_s
+        except OSError:
+            return False
+
+    def ask(self, prompt, timeout):
+        if not self.alive():
+            raise TransportDown("no live runner (heartbeat older than %ss)" % self.alive_s)
+        jid = uuid.uuid4().hex[:16]
+        req = _spool(self.home, "req")
+        _spool(self.home, "resp"), _spool(self.home, "claimed")
+        job = {"id": jid, "ts": int(time.time()), "mode": "chat", "purpose": self.purpose if self.purpose in PURPOSES else "sonstiges", "prompt": prompt}
+        tmp = os.path.join(req, "%s.tmp" % jid)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(job, f)
+        os.replace(tmp, os.path.join(req, "%s.json" % jid))
+        resp = os.path.join(self.home, "spool", "resp", "%s.json" % jid)
+        end = time.time() + timeout
+        try:
+            while time.time() < end:
+                if os.path.exists(resp):
+                    try:
+                        return str(json.load(open(resp)).get("text", ""))
+                    except (OSError, ValueError):
+                        pass
+                time.sleep(self.poll_s)
+            raise TransportTimeout("runner did not answer in %ss" % timeout)
+        finally:
+            for p in (os.path.join(req, "%s.json" % jid), os.path.join(self.home, "spool", "claimed", "%s.json" % jid), resp):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+
+
+# tool-free Codex: every capability that could touch the machine is switched off; the answer is also refused when the event stream shows anything but a plain message
+CODEX_PREFIX = ("Du beantwortest nur eine reine Textfrage im Chat-Modus. Benutze keine Werkzeuge, fuehre keine Befehle aus, lies und schreibe keine Dateien, "
+                "rufe nichts im Netz ab. Antworte direkt mit Text.\n\n")
+CODEX_DISABLE = ("shell_tool", "unified_exec", "view_image", "apps", "plugins", "browser_use", "computer_use", "image_generation", "memories")
+
+
+def codex_argv(binary="codex"):
+    argv = [binary, "exec", "--skip-git-repo-check", "--ephemeral", "--json", "--sandbox", "read-only", "--ignore-user-config", "--ignore-rules"]
+    for f in CODEX_DISABLE:
+        argv += ["--disable", f]
+    return argv + ["-c", 'web_search="disabled"', "-"]
+
+
+def codex_parse(out):
+    """(text or None, error or None); error when the stream contains a tool/command item or a failure"""
+    text, err = None, None
+    for line in str(out or "").splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(j, dict):
+            continue
+        t, it = j.get("type"), j.get("item") if isinstance(j.get("item"), dict) else {}
+        if t in ("item.started", "item.completed", "item.updated") and it.get("type") not in ("agent_message", "reasoning", None):
+            err = "tool item in stream: %s" % str(it.get("type"))[:30]
+        elif t == "item.completed" and it.get("type") == "agent_message":
+            text = str(it.get("text", ""))
+        elif t in ("error", "turn.failed"):
+            err = "codex error"
+    return (None, err) if err else (text, None)
+
+
+class CodexTransport:
+    name = "codex"
+
+    def __init__(self, home, cmd=None):
+        self.home, self.cmd = home, cmd
+
+    def alive(self):
+        return os.path.exists(os.path.join(self.home, "CODEX_OK")) and not os.path.exists(os.path.join(os.path.expanduser("~"), "omega", "state", "codex", "OFF"))
+
+    def ask(self, prompt, timeout):
+        if not self.alive():
+            raise TransportDown("codex transport is off: the owner has not created CODEX_OK (Codex shares the Work quota)")
+        custom = bool(self.cmd)
+        binary = None if custom else shutil.which("codex")
+        if not custom and not binary:
+            raise TransportDown("codex binary not found")
+        argv = list(self.cmd) if custom else codex_argv(binary)
+        env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "LC_ALL", "CODEX_HOME")}
+        wd = tempfile.mkdtemp(prefix="mgd-codex-")
+        try:
+            r = subprocess.run(argv, input=prompt if custom else CODEX_PREFIX + prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd=wd)
+        except FileNotFoundError:
+            raise TransportDown("codex binary not found")
+        except subprocess.TimeoutExpired:
+            raise TransportTimeout("codex timed out")
+        finally:
+            shutil.rmtree(wd, ignore_errors=True)
+        if r.returncode != 0:
+            raise TransportDown("codex rc=%s" % r.returncode)
+        if custom:
+            return r.stdout
+        text, err = codex_parse(r.stdout)
+        if err:
+            raise TransportDown(err)
+        return text or ""
+
+
+class ChainTransport:
+    """way B (spool/runner, priority) then way A (codex). Per way: circuit breaker (fails in a row -> pause) and counters. Both down = TransportDown (503, fail-open)."""
+    name = "chain"
+
+    def __init__(self, ways, clock=time.time, primary_deadline_s=60, fails=3, pause_s=600, min_fallback_s=30, caps=None, state_dir=None):
+        self.ways, self.clock, self.deadline, self.fails, self.pause, self.min_a = list(ways), clock, primary_deadline_s, fails, pause_s, min_fallback_s
+        self.caps, self.state_dir = dict(caps or {}), state_dir       # caps: hourly limit per way (A = codex is kept small to spare the Work quota)
+        self.st = {w.name: {"ok": 0, "fail": 0, "skipped": 0, "streak": 0, "open_until": 0.0, "last_error": ""} for w in self.ways}
+        self.last_via = None
+        self.lock = threading.Lock()
+
+    def _used(self, w):
+        try:
+            return [t for t in json.load(open(os.path.join(self.state_dir, "way-%s.json" % w.name))) if self.clock() - t < 3600]
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def _take(self, w):
+        ts = self._used(w)
+        ts.append(self.clock())
+        _write_json(os.path.join(self.state_dir, "way-%s.json" % w.name), ts)
+
+    def _broken(self, w):
+        return self.st[w.name]["open_until"] > self.clock()
+
+    def alive(self):
+        return any(w.alive() and not self._broken(w) for w in self.ways)
+
+    def info(self):
+        now = self.clock()
+        return {w.name: dict({"alive": bool(w.alive()), "breaker_s": max(0, int(self.st[w.name]["open_until"] - now)), "fallback_used": self.st[w.name]["ok"] if i else 0,
+                                                          "cap_per_hour": self.caps.get(w.name), "used_last_hour": len(self._used(w)) if (self.state_dir and w.name in self.caps) else None}, **{k: self.st[w.name][k] for k in ("ok", "fail", "skipped", "last_error")}) for i, w in enumerate(self.ways)}
+
+    def _fail(self, w, why):
+        with self.lock:
+            s = self.st[w.name]
+            s["fail"] += 1
+            s["streak"] += 1
+            s["last_error"] = why
+            if s["streak"] >= self.fails:
+                s["open_until"] = self.clock() + self.pause
+                s["streak"] = 0
+
+    def ask(self, prompt, timeout):
+        t0, self.last_via, errs = time.monotonic(), None, []
+        for i, w in enumerate(self.ways):
+            if not w.alive():
+                self.st[w.name]["skipped"] += 1
+                errs.append("%s: not available" % w.name)
+                continue
+            if self._broken(w):
+                self.st[w.name]["skipped"] += 1
+                errs.append("%s: breaker open" % w.name)
+                continue
+            if w.name in self.caps and self.state_dir and len(self._used(w)) >= self.caps[w.name]:
+                self.st[w.name]["skipped"] += 1
+                errs.append("%s: hourly cap" % w.name)
+                continue
+            left = timeout - (time.monotonic() - t0)
+            last = i == len(self.ways) - 1
+            budget = left if last else min(self.deadline, left)
+            if last:
+                budget = max(budget, min(self.min_a, timeout))
+            if w.name in self.caps and self.state_dir:
+                self._take(w)
+            try:
+                text = w.ask(prompt, budget)
+            except TransportTimeout:
+                self._fail(w, "timeout")
+                errs.append("%s: timeout" % w.name)
+                continue
+            except TransportDown as e:
+                self._fail(w, "down")
+                errs.append("%s: %s" % (w.name, str(e)[:50]))
+                continue
+            except Exception as e:                              # noqa: BLE001
+                self._fail(w, type(e).__name__)
+                errs.append("%s: %s" % (w.name, type(e).__name__))
+                continue
+            if not str(text or "").strip():
+                self._fail(w, "empty")
+                errs.append("%s: empty" % w.name)
+                continue
+            with self.lock:
+                self.st[w.name]["ok"] += 1
+                self.st[w.name]["streak"] = 0
+            self.last_via = w.name
+            return text
+        raise TransportDown("all ways failed (" + "; ".join(errs)[:150] + ")")
+
+
+# ---------------------------------------------------------------- request shapes
+class Stream:
+    def __init__(self, parts):
+        self.parts = parts
+
+    def chunks(self):
+        for p in self.parts:
+            yield p.encode()
+
+
+def _text_of(content, anth):
+    """text of a message content (string or list of blocks); (text, error type or None)"""
+    if isinstance(content, str):
+        return content, None
+    if not isinstance(content, list):
+        return "", "bad_request"
+    out = []
+    for b in content:
+        if isinstance(b, str):
+            out.append(b)
+        elif isinstance(b, dict) and b.get("type") in ("text", "input_text"):
+            out.append(str(b.get("text", "")))
+        elif isinstance(b, dict) and b.get("type") in ("tool_use", "tool_result", "function_call"):
+            return "", "tools_unsupported"
+        else:
+            return "", "unsupported_content"
+    return "\n".join(out), None
+
+
+def flatten(body, anth):
+    """(prompt text, error type or None). One user message: system + question; several: a labelled transcript."""
+    system, bad = "", None
+    s = body.get("system") if anth else None
+    if s:
+        system, bad = _text_of(s, True)
+        if bad:
+            return "", bad
+    msgs = []
+    for m in body.get("messages") or []:
+        if not isinstance(m, dict):
+            return "", "bad_request"
+        role = str(m.get("role", "user"))
+        txt, bad = _text_of(m.get("content", ""), anth)
+        if bad:
+            return "", bad
+        if role == "system":
+            system = (system + "\n" + txt).strip()
+        elif role in ("user", "assistant"):
+            msgs.append((role, txt))
+        else:
+            return "", "tools_unsupported"
+    if not msgs or not any(r == "user" and t.strip() for r, t in msgs):
+        return "", "bad_request"
+    if len(msgs) == 1:
+        return ((system + "\n\n") if system else "") + msgs[0][1], None
+    lines = [("Anweisung: " + system) if system else ""]
+    lines += ["[%s]\n%s" % ("Nutzer" if r == "user" else "Assistent", t) for r, t in msgs]
+    lines.append("Antworte als Assistent auf die letzte Nutzernachricht.")
+    return "\n\n".join(x for x in lines if x), None
+
+
+def _est(s):
+    return len(s) // 4 + 1
+
+
+# ---------------------------------------------------------------- provider core
+class Provider:
+    def __init__(self, home, transport, clock=time.time, cfg=None):
+        self.home, self.transport, self.clock = home, transport, clock
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        c = dict(DEFAULTS)
+        try:
+            c.update({k: v for k, v in json.load(open(os.path.join(home, "config.json"))).items() if k in DEFAULTS})
+        except (OSError, ValueError):
+            pass
+        c.update({k: v for k, v in (cfg or {}).items() if k in DEFAULTS})
+        for k, cap in HARD.items():
+            c[k] = max(1, min(int(c[k]), cap))
+        self.cfg = c
+        self.budget = Budget(os.path.join(home, "budget.json"), c["per_hour"], c["per_day"], float(c["min_interval_s"]), clock)
+        self.busy = threading.Lock()
+        self._cache = {}        # RAM only: short identical prompts (the omnipool's own health probes) are answered once per cache_ttl_s, so probing costs no ChatGPT call and no budget
+
+    # -- helpers
+    def _off(self):
+        return os.path.exists(os.path.join(self.home, "AUS"))
+
+    def _token(self):
+        try:
+            t = open(os.path.join(self.home, "token")).read().strip()
+            return t or None
+        except OSError:
+            return None
+
+    def _audit(self, ep, h, len_in, len_out, ok, why, ms, red=0):
+        try:
+            row = {"ts": int(self.clock()), "ep": ep, "h": h, "len_in": len_in, "len_out": len_out, "ok": ok, "why": why, "ms": ms, "redacted": red}
+            fd = os.open(os.path.join(self.home, "audit.jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a") as f:
+                f.write(json.dumps(row) + "\n")
+        except OSError:
+            pass
+
+    @staticmethod
+    def _err(status, typ, msg, anth, **extra):
+        e = dict({"type": typ, "message": msg}, **extra)
+        return status, ({"type": "error", "error": e} if anth else {"error": e})
+
+    def status(self):
+        left = self.budget.left()
+        return {"ok": True, "off": self._off(), "transport": self.transport.name, "runner_alive": bool(self.transport.alive()), "model": MODEL, "mode": "chat-only",
+                "primary": getattr(self.transport, "ways", [None])[0].name if hasattr(self.transport, "ways") else self.transport.name,
+                "fallback_used": sum(v["fallback_used"] for v in self.transport.info().values()) if hasattr(self.transport, "info") else 0,
+                "ways": (self.transport.info() if hasattr(self.transport, "info") else None), "budget_left": left, "limits": {k: self.cfg[k] for k in ("per_hour", "per_day", "min_interval_s", "max_prompt_chars")}, "token_required": self._token() is not None}
+
+    # -- entry
+    def handle(self, method, path, headers, body):
+        h = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+        host = h.get("host", "")
+        hn = host[1:host.index("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0] if ":" in host else host
+        if hn not in LOOPBACK:
+            return self._err(403, "bad_host", "loopback host names only", False)
+        path = path.split("?", 1)[0]
+        if path == "/health" and method == "GET":
+            return 200, self.status()
+        tok = self._token()
+        if tok:
+            given = h.get("x-api-key") or (h.get("authorization", "")[7:] if h.get("authorization", "").lower().startswith("bearer ") else "")
+            if not given or not hmac.compare_digest(given.encode(), tok.encode()):
+                return self._err(401, "unauthorized", "local token required", path == "/v1/messages")
+        if path == "/v1/models" and method == "GET":
+            return 200, {"object": "list", "data": [{"id": "chat", "object": "model", "owned_by": "chatgpt-plus-chat"}]}
+        if path in ("/v1/chat/completions", "/v1/messages") and method == "POST":
+            return self._chat(path, h, body)
+        return self._err(404, "not_found", "unknown path", False)
+
+    def _chat(self, path, h, body):
+        t0, anth = self.clock(), path == "/v1/messages"
+        ep = "messages" if anth else "chat"
+
+        def fail(status, typ, msg, prompt="", n_red=0, **extra):
+            self._audit(ep, hashlib.sha256(prompt.encode()).hexdigest()[:12], len(prompt), 0, False, typ, int((self.clock() - t0) * 1000), n_red)
+            return self._err(status, typ, msg, anth, **extra)
+        try:
+            req = json.loads(body.decode("utf-8") if body else "")
+            assert isinstance(req, dict)
+        except (ValueError, AssertionError, UnicodeDecodeError):
+            return self._err(400, "bad_request", "body is not a JSON object", anth)
+        if self._off():
+            return self._err(503, "provider_off", "kill switch AUS is set", anth)
+        meta = req.get("metadata") if isinstance(req.get("metadata"), dict) else {}
+        model = str(req.get("model", ""))
+        if (str(meta.get("mode", "")).lower() not in ("", "chat") or h.get("x-mgd-mode", "chat").lower() not in ("", "chat")
+                or meta.get("gate") or h.get("x-mgd-gate") or (model not in MODEL_ALIASES and WORK_WORDS.search(model))):
+            return fail(403, "work_requires_gate", "only CHAT mode is served here; Work/Codex/agent runs go through the human-run gate (chatgpt work-start), never through this adapter")
+        if model not in MODEL_ALIASES:
+            return self._err(404, "model_not_found", "only %s is served" % MODEL, anth)
+        if req.get("tools") or req.get("functions") or req.get("tool_choice") not in (None, "none", "auto"):
+            return fail(400, "tools_unsupported", "this provider is text only")
+        raw, bad = flatten(req, anth)
+        if bad:
+            return fail(400, bad, "unsupported or empty request")
+        origin = h.get("x-mgd-origin") or meta.get("origin")
+        why = private_reason(raw, origin)
+        if why:
+            return fail(403, "blocked_private", "private material is never sent to ChatGPT (%s)" % why, raw)
+        prompt, n_red = redact(raw)
+        if len(prompt) > self.cfg["max_prompt_chars"]:
+            return fail(413, "prompt_too_large", "prompt over %d characters" % self.cfg["max_prompt_chars"], prompt, n_red)
+        ck, text, cached = hashlib.sha256(prompt.encode()).hexdigest(), None, False
+        hit = self._cache.get(ck)
+        if hit and len(prompt) <= 200 and self.clock() - hit[0] < self.cfg["cache_ttl_s"]:
+            text, cached = hit[1], True
+        if text is None:
+            if not self.busy.acquire(blocking=False):
+                return fail(429, "rate_limited", "one request at a time", prompt, n_red, scope="busy")
+            try:
+                ok, scope = self.budget.take()
+                if not ok:
+                    return fail(429, "rate_limited", "chat budget used up (%s)" % scope, prompt, n_red, scope=scope)
+                try:
+                    text = self.transport.ask(prompt, self.cfg["timeout_s"])
+                except TransportTimeout:
+                    return fail(504, "provider_timeout", "no answer in time", prompt, n_red)
+                except TransportDown as e:
+                    return fail(503, "provider_unavailable", str(e)[:120], prompt, n_red)
+                except Exception as e:                          # noqa: BLE001  fail open: any bug is a clean 503
+                    return fail(503, "provider_unavailable", "transport error: " + type(e).__name__, prompt, n_red)
+            finally:
+                self.busy.release()
+        text = str(text or "").strip()[: self.cfg["max_answer_chars"]]
+        if not text:
+            return fail(502, "empty_answer", "ChatGPT returned nothing usable", prompt, n_red)
+        if len(prompt) <= 200 and not cached and self.cfg["cache_ttl_s"] > 0:
+            if len(self._cache) > 64:
+                self._cache.clear()
+            self._cache[ck] = (self.clock(), text)
+        via = "cache" if cached else getattr(self.transport, "last_via", None)
+        self._audit(ep, ck[:12], len(prompt), len(text), True, "cache" if cached else ("via:%s" % via if via else ""), int((self.clock() - t0) * 1000), n_red)
+        tin, tout = _est(prompt), _est(text)
+        if anth:
+            if req.get("stream"):
+                ev = lambda n, d: "event: %s\ndata: %s\n\n" % (n, json.dumps(d))     # noqa: E731
+                mid = "msg_" + uuid.uuid4().hex[:24]
+                return 200, Stream([ev("message_start", {"type": "message_start", "message": {"id": mid, "type": "message", "role": "assistant", "model": MODEL, "content": [], "usage": {"input_tokens": tin, "output_tokens": 0}}}),
+                                    ev("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+                                    ev("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}}),
+                                    ev("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                                    ev("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None}, "usage": {"output_tokens": tout}}),
+                                    ev("message_stop", {"type": "message_stop"})])
+            return 200, {"id": "msg_" + uuid.uuid4().hex[:24], "type": "message", "role": "assistant", "model": MODEL, "content": [{"type": "text", "text": text}],
+                         "stop_reason": "end_turn", "stop_sequence": None, "usage": {"input_tokens": tin, "output_tokens": tout}, "mgd_cached": cached, "mgd_via": via}
+        cid, now = "chatcmpl-" + uuid.uuid4().hex[:24], int(self.clock())
+        if req.get("stream"):
+            def ck(delta, fin):
+                return "data: %s\n\n" % json.dumps({"id": cid, "object": "chat.completion.chunk", "created": now, "model": MODEL, "choices": [{"index": 0, "delta": delta, "finish_reason": fin}]})
+            return 200, Stream([ck({"role": "assistant", "content": text}, None), ck({}, "stop"), "data: [DONE]\n\n"])
+        return 200, {"id": cid, "object": "chat.completion", "created": now, "model": MODEL,
+                     "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                     "usage": {"prompt_tokens": tin, "completion_tokens": tout, "total_tokens": tin + tout}, "mgd_cached": cached, "mgd_via": via}
+
+
+# ---------------------------------------------------------------- server
+def serve_check_bind(host):
+    """0.0.0.0, a LAN address or a name other than loopback is refused: there is no switch to open this adapter to the network"""
+    if host not in LOOPBACK:
+        raise ValueError("refusing to bind %r: this adapter listens on loopback only" % host)
+
+
+class _Srv(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def make_server(prov, host="127.0.0.1", port=0):
+    serve_check_bind(host)
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def _go(self, method):
+            try:
+                n = int(self.headers.get("content-length") or 0)
+            except ValueError:
+                n = 0
+            if n > MAX_BODY:
+                st, d = 413, {"error": {"type": "too_large", "message": "body too large"}}
+            else:
+                body = self.rfile.read(n) if n else b""
+                st, d = prov.handle(method, self.path, dict(self.headers.items()), body)
+            if isinstance(d, Stream):
+                self.send_response(st)
+                self.send_header("content-type", "text/event-stream")
+                self.send_header("cache-control", "no-store")
+                self.send_header("connection", "close")
+                self.end_headers()
+                for c in d.chunks():
+                    self.wfile.write(c)
+                self.close_connection = True
+                return
+            raw = json.dumps(d).encode()
+            self.send_response(st)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            self._go("GET")
+
+        def do_POST(self):
+            self._go("POST")
+    return _Srv((host, port), H)
+
+
+def init_home(home):
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    os.chmod(home, 0o700)
+    tok = os.path.join(home, "token")
+    if not os.path.exists(tok):
+        fd = os.open(tok, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_urlsafe(32) + "\n")
+    return home
+
+
+def _home():
+    return os.environ.get("MGD_CHATGPT_HOME") or os.path.expanduser("~/.local/state/mgd-chatgpt")
+
+
+def build(home, transport):
+    if transport == "chain":
+        return Provider(home, ChainTransport([CodexTransport(home), SpoolTransport(home)], state_dir=home))
+    if transport == "spool":
+        return Provider(home, SpoolTransport(home))
+    if transport == "codex":
+        return Provider(home, CodexTransport(home))
+    return Provider(home, FakeTransport(lambda p, t: "OK"))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="mgd-chatgpt-provider", description=__doc__.split("\n")[0])
+    ap.add_argument("cmd", choices=["serve", "init", "status", "off", "on", "next", "answer", "heartbeat", "selftest"])
+    ap.add_argument("arg", nargs="?")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("MGD_CHATGPT_PORT", "18871")))
+    ap.add_argument("--bind", default="127.0.0.1")
+    ap.add_argument("--transport", choices=["chain", "spool", "codex", "fake"], default="chain")
+    a = ap.parse_args(argv)
+    home = _home()
+    if a.cmd == "init":
+        init_home(home)
+        print("home ready:", home, "(token file created, never printed)")
+        return 0
+    if a.cmd in ("off", "on"):
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        p = os.path.join(home, "AUS")
+        if a.cmd == "off":
+            open(p, "w").close()
+        elif os.path.exists(p):
+            os.remove(p)
+        print("provider", a.cmd)
+        return 0
+    if a.cmd == "heartbeat":
+        runner_heartbeat(home)
+        return 0
+    if a.cmd == "next":
+        job = runner_next(home)
+        if not job:
+            return 1
+        print(json.dumps(job, ensure_ascii=False))
+        return 0
+    if a.cmd == "answer":
+        if not a.arg:
+            print("answer needs the job id", file=sys.stderr)
+            return 2
+        runner_answer(home, a.arg, sys.stdin.read())
+        return 0
+    if a.cmd == "status":
+        print(json.dumps(build(home, a.transport).status(), indent=1))
+        return 0
+    if a.cmd == "selftest":
+        prov = Provider(home if os.environ.get("MGD_CHATGPT_HOME") else os.path.join("/tmp", "mgd-chatgpt-selftest-%d" % os.getpid()), FakeTransport(lambda p, t: "OK"), cfg={"min_interval_s": 0})
+        st, d = prov.handle("POST", "/v1/chat/completions", {"host": "127.0.0.1"}, json.dumps({"model": MODEL, "messages": [{"role": "user", "content": "Antworte mit OK"}]}).encode())
+        print("SELFTEST_OK" if st == 200 and d["choices"][0]["message"]["content"] == "OK" else "SELFTEST_FAIL %s" % st)
+        return 0 if st == 200 else 1
+    init_home(home)
+    srv = make_server(build(home, a.transport), a.bind, a.port)
+    print("mgd-chatgpt-provider on http://%s:%d  transport=%s  home=%s" % (a.bind, srv.server_address[1], a.transport, home), file=sys.stderr, flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

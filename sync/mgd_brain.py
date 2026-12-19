@@ -28,7 +28,7 @@ FEHLER = [  # (id, art, muster, was, erkannt, vermieden, schwere, beleg)
      "Kill by pid taken from a pidfile, never by command-line pattern.", "mittel", "observed twice in the Machine God build"),
     ("boot-omni-localhost", "methode", "omnipool 403 local only | Host header not local",
      "The omnipool rejects requests whose Host header is not local (403 local only).", "403 body {\"error\":\"local only\"}",
-     "Reach the omnipool through the local relay at 127.0.0.1:8799, never by the host's LAN address.", "mittel", "measured in the VM"),
+     "Reach the omnipool (the in-VM brain) at 127.0.0.1:8799; it needs no relay and the VM has no other route to a model.", "mittel", "measured in the VM"),
     ("boot-no-local-llm", "methode", "ollama llama.cpp gguf local model | local llm",
      "A local language model was started or required inside the guest.", "process list or hook scan shows a model runtime",
      "All LLM calls go through the omnipool with free models. Only the speech layer and the RL2 e5 encoder may run locally (ordered by the owner).",
@@ -39,8 +39,8 @@ FEHLER_FIELDS = "(id, art, ausloeser_muster, was_passiert, wie_erkannt, wie_verm
 ARTICLES = [  # (id, title, text)
     ("arch:what-am-i", "What this system is",
     "I am Machine God (EntityOS): a Debian guest VM (KVM) that runs the Machine God harness v0.1.3 and the official Claude Code CLI. "
-     "Everything runs inside the VM except API-OMNI-BRAIN, the omnipool, a separate host application that the VM reaches through a local relay at "
-     "127.0.0.1:8799. All language-model calls go through the omnipool with free models. I am a worker with tools, hooks, skills and memory, "
+     "Everything runs inside the VM, including API-OMNI-BRAIN, the omnipool (service mgd-omni on 127.0.0.1:8799; provider keys stay in the VM and "
+     "its only way out is an allowlist HTTPS proxy). All language-model calls go through the omnipool with free models. I am a worker with tools, hooks, skills and memory, "
      "not a person; I report measured facts and say when something is unverified."),
     ("arch:layers", "Architecture: layers of the guest",
      "Layers: (1) harness and config synced from the host: hooks, skills, CLAUDE.md, memory notes; (2) immune system mgd-immune supervising the guest services; "
@@ -48,7 +48,7 @@ ARTICLES = [  # (id, title, text)
      "(5) Retina connector framework for devices, text only and approval based; (6) local speech mode (ASR and TTS) that talks to the GRID. "
      "Layers 1, 2 and 3 are built; the others are being built layer by layer."),
     ("arch:services", "Guest services and ports",
-     "systemd units: mgd-net (network), mgd-data (mounts data disk vdb on /home/mg), mgd-relay (omnipool relay 127.0.0.1:8799), mgd-gui (web GUI and terminals on guest port 8851, "
+     "systemd units: mgd-net (network), mgd-data (mounts data disk vdb on /home/mg), mgd-omni (the in-VM Omni brain API-OMNI-BRAIN on 127.0.0.1:8799), mgd-gui (web GUI and terminals on guest port 8851, "
      "host port 8861), mgd-immune (self-healing supervisor, runs as root). The GUI exposes /health, /api/selftest, /api/config, /api/immune."),
     ("arch:immune", "Neural immune system",
      "mgd-immune ports the FranKenstein immune system: a circuit breaker per service (5 failures open it, jittered backoff), restart waves by tier, pause markers, "
@@ -81,7 +81,7 @@ THEMEN = [  # (key, thema, status_text, stand)
 
 PAKETE = [  # (id, auftrag, womit, warum, stand, ergebnis, beleg)
     ("boot-pkt-immune", "Port the immune system into the guest", "mgd-immune.py", "Self-healing of the guest services", "fertig",
-     "Drill of mgd-relay produced a restart incident with erfolg=True and the omnibrain was reachable afterwards", "tests/t_immune.sh marker IMMUNE_OK"),
+     "Drill of mgd-omni produced a restart incident with erfolg=True and the omnibrain was reachable afterwards", "tests/t_immune.sh marker IMMUNE_OK"),
     ("boot-pkt-brain", "Create the empty unified.db with bootstrap rows and index it with RL2", "sync/mgd_brain.py", "Memory and retrieval for the guest", "laeuft",
      "", ""),
 ]
@@ -89,7 +89,7 @@ PAKETE = [  # (id, auftrag, womit, warum, stand, ergebnis, beleg)
 DM = [  # (kind, subject, dict)
     ("grundfakt", "identity", {"inhalt": "Machine God (EntityOS): Debian guest VM with the Machine God harness and the official Claude Code CLI; LLM only through the omnipool."}),
     ("grundfakt", "reverse-engineering", {"inhalt": "Reverse-engineering knowledge lives in /opt/mgd/knowledge/re (Awesome REA list: what AI agents reverse-engineered and rebuilt, tools like Ghidra/IDA MCP, morluto/rea). Analyse locally and read-only, build own tools in ~/tools, never install anything into the owner's browser or system without his click; login needed -> notify_user popup."}),
-    ("grundfakt", "omnipool", {"inhalt": "API-OMNI-BRAIN is a separate host application; the guest reaches it at 127.0.0.1:8799 through mgd-relay. Free models only, no local LLM."}),
+    ("grundfakt", "omnipool", {"inhalt": "API-OMNI-BRAIN runs INSIDE this VM as mgd-omni.service on 127.0.0.1:8799 (provider keys in /opt/mgd/secret, root only); the VM has no internet except an allowlist HTTPS proxy at 10.0.2.100:8870. Free models only, no local LLM."}),
     ("grundfakt", "exceptions", {"inhalt": "Only two things may run locally in the guest: the speech layer (ASR/TTS) and the RL2 e5 sentence encoder; both ordered by the owner."}),
     ("projekt", "machine-god", {"inhalt": "Goal: the guest equals the host Claude Code configuration (hooks, skills, memory, organs, retrieval), built layer by layer and measured, not claimed."}),
     ("lehre", "evidence", {"aussage": "Done means evidence: exit code, hash or test output. A free-pool rc=0 without a file on disk is a failure."}),
@@ -98,7 +98,11 @@ DM = [  # (kind, subject, dict)
 
 
 def schema_only(out):
-    src = sqlite3.connect("file:%s?mode=ro" % HOST_DB, uri=True)
+    if os.path.exists(HOST_DB):
+        src = sqlite3.connect("file:%s?mode=ro" % HOST_DB, uri=True)
+    else:  # fresh install without a host unified.db: use the shipped schema (private tables already dropped)
+        src = sqlite3.connect(":memory:")
+        src.executescript(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "brain_schema.sql")).read())
     rows = src.execute("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid").fetchall()
     dropped = {n for t, n, _, _ in rows if t == "table" and PRIVATE.match(n)}
     virtual = [n for t, n, _, s in rows if t == "table" and s.upper().startswith("CREATE VIRTUAL")]

@@ -1,0 +1,96 @@
+====================================================================================================
+A1: Stress-Tests aus den gespeicherten Seed-Zaehlern mit B=20000 (Holm ueber alle Tests); Daten/Seeds unveraendert
+231 Tests, kleinster moeglicher Holm-p = 0.012. Zaehlung (Vergleich, Metrik, Verdikt):
+   v2xd/base      fa_per_1k  HARM   35
+   v2xd/base      fa_per_1k  NULL    7
+   v2xd/base      fa_per_1k  WIN     2
+   v2xd/base      recall     NULL    1
+   v2xd/base      recall     WIN    32
+   v2xd/v2x       fa_per_1k  NULL   18
+   v2xd/v2x       fa_per_1k  WIN    26
+   v2xd/v2x       recall     NULL   33
+   v2xd_t/v2xd    fa_per_1k  HARM   20
+   v2xd_t/v2xd    fa_per_1k  NULL   24
+   v2xd_t/v2xd    recall     NULL   33
+Einzeln: alle HARM (v2xd gegen base / v2x, Recall oder Fehlalarme) und alle Recall-Verdikte von v2xd gegen v2x:
+   noise_ref_events       v2xd/base      fa_per_1k Punkt  +10.863 CI95 [ +10.400, +11.338] Holm-p=0.0231 -> HARM
+   drift_lin_5e-4_events  v2xd/base      fa_per_1k Punkt   +6.562 CI95 [  +6.162,  +6.987] Holm-p=0.0231 -> HARM
+   step_transient         v2xd/base      fa_per_1k Punkt  +14.800 CI95 [ +14.488, +15.088] Holm-p=0.0231 -> HARM
+   common_2               v2xd/base      fa_per_1k Punkt  +11.762 CI95 [ +11.312, +12.213] Holm-p=0.0231 -> HARM
+   common_5               v2xd/base      fa_per_1k Punkt  +12.900 CI95 [ +12.425, +13.363] Holm-p=0.0231 -> HARM
+   common_10              v2xd/base      fa_per_1k Punkt  +14.387 CI95 [ +14.050, +14.713] Holm-p=0.0231 -> HARM
+   jitter_10              v2xd/base      fa_per_1k Punkt  +11.075 CI95 [ +10.588, +11.550] Holm-p=0.0231 -> HARM
+   jitter_30              v2xd/base      fa_per_1k Punkt  +11.213 CI95 [ +10.725, +11.712] Holm-p=0.0231 -> HARM
+   jitter_50              v2xd/base      fa_per_1k Punkt  +10.562 CI95 [ +10.100, +11.025] Holm-p=0.0231 -> HARM
+   jitter30_drop5         v2xd/base      fa_per_1k Punkt  +11.576 CI95 [ +11.101, +12.039] Holm-p=0.0231 -> HARM
+   jitter30_drop20        v2xd/base      fa_per_1k Punkt  +10.789 CI95 [ +10.221, +11.346] Holm-p=0.0231 -> HARM
+   jitter50_drop20        v2xd/base      fa_per_1k Punkt  +10.989 CI95 [ +10.345, +11.616] Holm-p=0.0231 -> HARM
+   return_02              v2xd/base      fa_per_1k Punkt   +4.050 CI95 [  +3.625,  +4.475] Holm-p=0.0231 -> HARM
+   return_03              v2xd/base      fa_per_1k Punkt   +3.825 CI95 [  +3.400,  +4.275] Holm-p=0.0231 -> HARM
+   return_04              v2xd/base      fa_per_1k Punkt   +3.562 CI95 [  +3.138,  +3.975] Holm-p=0.0231 -> HARM
+   return_05              v2xd/base      fa_per_1k Punkt   +3.750 CI95 [  +3.250,  +4.287] Holm-p=0.0231 -> HARM
+   return_06              v2xd/base      fa_per_1k Punkt   +3.400 CI95 [  +2.938,  +3.912] Holm-p=0.0231 -> HARM
+   return_07              v2xd/base      fa_per_1k Punkt  +15.800 CI95 [ +15.575, +16.012] Holm-p=0.0231 -> HARM
+   return_08              v2xd/base      fa_per_1k Punkt  +15.838 CI95 [ +15.650, +16.025] Holm-p=0.0231 -> HARM
+   return_09              v2xd/base      fa_per_1k Punkt  +16.050 CI95 [ +15.875, +16.225] Holm-p=0.0231 -> HARM
+   return_10              v2xd/base      fa_per_1k Punkt  +15.975 CI95 [ +15.800, +16.162] Holm-p=0.0231 -> HARM
+   return_11              v2xd/base      fa_per_1k Punkt  +15.787 CI95 [ +15.525, +16.062] Holm-p=0.0231 -> HARM
+   return_12              v2xd/base      fa_per_1k Punkt  +15.962 CI95 [ +15.800, +16.125] Holm-p=0.0231 -> HARM
+   overlap_gap0           v2xd/base      fa_per_1k Punkt  +24.725 CI95 [ +24.250, +25.175] Holm-p=0.0231 -> HARM
+   overlap_gap1           v2xd/base      fa_per_1k Punkt  +25.000 CI95 [ +24.488, +25.525] Holm-p=0.0231 -> HARM
+   overlap_gap2           v2xd/base      fa_per_1k Punkt  +25.913 CI95 [ +25.288, +26.525] Holm-p=0.0231 -> HARM
+   overlap_gap3           v2xd/base      fa_per_1k Punkt  +26.075 CI95 [ +25.525, +26.638] Holm-p=0.0231 -> HARM
+   overlap_samecell_gap2  v2xd/base      fa_per_1k Punkt  +19.088 CI95 [ +18.562, +19.613] Holm-p=0.0231 -> HARM
+   varjump_x3             v2xd/base      fa_per_1k Punkt   +4.238 CI95 [  +3.737,  +4.738] Holm-p=0.0231 -> HARM
+   varjump_x10            v2xd/base      fa_per_1k Punkt  +11.188 CI95 [ +10.288, +12.075] Holm-p=0.0231 -> HARM
+   varjump_x3_events      v2xd/base      fa_per_1k Punkt  +14.225 CI95 [ +13.625, +14.888] Holm-p=0.0231 -> HARM
+   heavy_t3               v2xd/base      fa_per_1k Punkt  +16.962 CI95 [ +15.838, +18.138] Holm-p=0.0231 -> HARM
+   heavy_t25              v2xd/base      fa_per_1k Punkt  +23.225 CI95 [ +21.800, +24.675] Holm-p=0.0231 -> HARM
+   heavy_t3_events        v2xd/base      fa_per_1k Punkt  +25.900 CI95 [ +24.700, +27.162] Holm-p=0.0231 -> HARM
+   cold_events            v2xd/base      fa_per_1k Punkt   +3.833 CI95 [  +2.000,  +5.500] Holm-p=0.0236 -> HARM
+v2xd_t/v2xd (zeitbasiert gegen Schritte) HARM-Szenarien: noise_ref_events(fa_per_1k), drift_lin_5e-4_events(fa_per_1k), step_transient(fa_per_1k), common_2(fa_per_1k), common_5(fa_per_1k), common_10(fa_per_1k), jitter_10(fa_per_1k), jitter_30(fa_per_1k), jitter_50(fa_per_1k), jitter30_drop5(fa_per_1k), jitter30_drop20(fa_per_1k), jitter50_drop20(fa_per_1k), return_06(fa_per_1k), overlap_gap0(fa_per_1k), overlap_gap1(fa_per_1k), overlap_gap2(fa_per_1k), overlap_gap3(fa_per_1k), overlap_samecell_gap2(fa_per_1k), varjump_x3_events(fa_per_1k), heavy_t3_events(fa_per_1k)
+v2xd_t/v2xd WIN-Szenarien: 
+
+====================================================================================================
+A2-A4: deskriptive Diagnose (Seeds 5001-5040 wie Hauptlauf). Je Szenario R / FA je 1000 Schritte; FA mit registrierter Neutral-Regel (nur Zeile t1) / mit Neutral-Fenster t1..t1+2
+Spalten: base | v2x | v2xd | v2xd_t | v2xd_t810 | v2xd_r8 | v2xd_r12
+  noise_ref_events   R0.80 FA  0.2/  0.1 | R1.00 FA 15.9/  0.1 | R1.00 FA 11.1/  0.0 | R1.00 FA 12.3/  0.1 | R1.00 FA 12.3/  0.1 | R1.00 FA  6.1/  0.0 | R1.00 FA  3.6/  0.0
+  step_transient     R0.78 FA  0.2/  0.1 | R1.00 FA 16.0/  0.0 | R1.00 FA 15.0/  0.0 | R1.00 FA 15.5/  0.0 | R1.00 FA 15.5/  0.0 | R1.00 FA 13.4/  0.0 | R1.00 FA 11.6/  0.0
+  common_5           R0.97 FA  0.2/  0.1 | R1.00 FA 16.4/  0.3 | R1.00 FA 13.2/  0.2 | R1.00 FA 13.9/  0.2 | R1.00 FA 13.9/  0.2 | R1.00 FA 10.3/  0.2 | R1.00 FA  8.7/  0.1
+  jitter_10          R0.79 FA  0.2/  0.2 | R1.00 FA 16.0/  0.1 | R1.00 FA 11.3/  0.1 | R1.00 FA 12.9/  0.1 | R1.00 FA 12.3/  0.1 | R1.00 FA  6.3/  0.1 | R1.00 FA  4.2/  0.1
+  jitter_50          R0.79 FA  0.3/  0.2 | R1.00 FA 16.0/  0.1 | R1.00 FA 10.8/  0.0 | R1.00 FA 12.8/  0.0 | R1.00 FA 12.1/  0.0 | R1.00 FA  6.2/  0.0 | R1.00 FA  4.1/  0.0
+  jitter30_drop20    R0.79 FA  0.2/  0.1 | R0.99 FA 19.3/  0.0 | R0.99 FA 10.9/  0.0 | R0.99 FA 15.3/  0.0 | R0.99 FA 14.6/  0.0 | R0.99 FA  5.6/  0.0 | R0.99 FA  4.8/  0.0
+  return_01          R0.89 FA  0.1/  0.1 | R0.98 FA  0.0/  0.0 | R0.98 FA  0.0/  0.0 | R0.98 FA  0.0/  0.0 | R0.98 FA  0.0/  0.0 | R0.98 FA  0.0/  0.0 | R0.98 FA  0.0/  0.0
+  return_02          R0.79 FA  0.1/  0.1 | R1.00 FA 15.7/  0.0 | R1.00 FA  4.2/  0.0 | R1.00 FA  4.2/  0.0 | R1.00 FA  4.2/  0.0 | R1.00 FA  4.2/  0.0 | R1.00 FA  4.2/  0.0
+  return_03          R0.80 FA  0.2/  0.1 | R1.00 FA 16.0/  0.0 | R1.00 FA  4.0/  0.0 | R1.00 FA  4.0/  0.0 | R1.00 FA  4.0/  0.0 | R1.00 FA  4.0/  0.0 | R1.00 FA  4.0/  0.0
+  return_04          R0.79 FA  0.1/  0.1 | R1.00 FA 15.9/  0.0 | R1.00 FA  3.7/  0.0 | R1.00 FA  3.7/  0.0 | R1.00 FA  3.7/  0.0 | R1.00 FA  3.7/  0.0 | R1.00 FA  3.7/  0.0
+  return_05          R0.81 FA  0.2/  0.1 | R1.00 FA 16.1/  0.1 | R1.00 FA  3.9/  0.1 | R1.00 FA  3.9/  0.1 | R1.00 FA  3.9/  0.1 | R1.00 FA  3.9/  0.1 | R1.00 FA  3.9/  0.1
+  return_06          R0.80 FA  0.3/  0.2 | R1.00 FA 15.8/  0.1 | R1.00 FA  3.7/  0.0 | R1.00 FA 15.8/  0.1 | R1.00 FA 15.8/  0.1 | R1.00 FA  3.7/  0.0 | R1.00 FA  3.7/  0.0
+  return_07          R0.79 FA  0.1/  0.1 | R1.00 FA 15.9/  0.1 | R1.00 FA 15.9/  0.1 | R1.00 FA 15.9/  0.1 | R1.00 FA 15.9/  0.1 | R1.00 FA  4.0/  0.1 | R1.00 FA  4.0/  0.1
+  return_08          R0.77 FA  0.1/  0.1 | R1.00 FA 16.0/  0.0 | R1.00 FA 16.0/  0.0 | R1.00 FA 16.0/  0.0 | R1.00 FA 16.0/  0.0 | R1.00 FA  4.2/  0.0 | R1.00 FA  4.2/  0.0
+  return_09          R0.80 FA  0.2/  0.2 | R1.00 FA 16.2/  0.1 | R1.00 FA 16.2/  0.1 | R1.00 FA 16.2/  0.1 | R1.00 FA 16.2/  0.1 | R1.00 FA  3.8/  0.1 | R1.00 FA  3.8/  0.1
+  return_10          R0.79 FA  0.2/  0.2 | R1.00 FA 16.2/  0.1 | R1.00 FA 16.2/  0.1 | R1.00 FA 16.2/  0.1 | R1.00 FA 16.2/  0.1 | R1.00 FA  3.8/  0.1 | R1.00 FA  3.7/  0.1
+  return_11          R0.80 FA  0.2/  0.1 | R1.00 FA 16.0/  0.1 | R1.00 FA 16.0/  0.1 | R1.00 FA 16.0/  0.1 | R1.00 FA 16.0/  0.1 | R1.00 FA 16.0/  0.1 | R1.00 FA  3.7/  0.0
+  return_12          R0.78 FA  0.2/  0.1 | R1.00 FA 16.1/  0.1 | R1.00 FA 16.1/  0.1 | R1.00 FA 16.1/  0.1 | R1.00 FA 16.1/  0.1 | R1.00 FA 16.1/  0.1 | R1.00 FA  3.9/  0.1
+  overlap_gap1       R0.86 FA  0.2/  0.2 | R0.99 FA 28.9/  0.0 | R0.99 FA 25.2/  0.0 | R0.99 FA 28.9/  0.0 | R0.99 FA 28.9/  0.0 | R0.99 FA 11.2/  0.0 | R0.99 FA  4.1/  0.0
+  varjump_x3_events  R0.70 FA  1.9/  1.9 | R0.94 FA 20.8/  6.0 | R0.94 FA 16.2/  5.6 | R0.94 FA 17.1/  5.6 | R0.94 FA 17.1/  5.6 | R0.94 FA 11.8/  5.7 | R0.94 FA  9.8/  5.7
+  heavy_t3_events    R0.83 FA  7.1/  7.0 | R1.00 FA 37.2/ 21.5 | R1.00 FA 33.0/ 21.6 | R1.00 FA 34.2/ 21.6 | R1.00 FA 34.2/ 21.6 | R1.00 FA 28.1/ 21.9 | R1.00 FA 25.7/ 21.9
+  cold_events        R0.90 FA  2.0/  1.8 | R0.73 FA  7.8/  0.5 | R0.74 FA  5.8/  0.5 | R0.74 FA  6.3/  0.5 | R0.74 FA  6.3/  0.5 | R0.74 FA  3.8/  0.5 | R0.74 FA  2.5/  0.5
+
+Echte Zeilen (5001) deskriptiv: S / R / FA
+  base       S=   8.51 R=0.919 (114/124) FA=2
+  v2x        S=   6.40 R=0.968 (120/124) FA=17
+  v2xd       S=  22.83 R=0.976 (121/124) FA=0
+  v2xd_t     S=  19.23 R=0.976 (121/124) FA=1
+  v2xd_t810  S=  19.23 R=0.976 (121/124) FA=1
+  v2xd_r8    S=  22.83 R=0.976 (121/124) FA=0
+  v2xd_r12   S=  22.83 R=0.976 (121/124) FA=0
+Injektion TEST (40 Seeds) deskriptiv: gepoolte S / R / FA
+  base       S=  12.88 R=0.9383 (1689/1800) FA=2
+  v2x        S=   6.54 R=0.9967 (1794/1800) FA=268
+  v2xd       S=  46.87 R=0.9989 (1798/1800) FA=4
+  v2xd_t     S=  36.51 R=0.9989 (1798/1800) FA=15
+  v2xd_t810  S=  45.69 R=0.9989 (1798/1800) FA=5
+  v2xd_r8    S=  50.84 R=0.9989 (1798/1800) FA=1
+  v2xd_r12   S=  50.84 R=0.9989 (1798/1800) FA=1
+Gesamtzeit 111 s

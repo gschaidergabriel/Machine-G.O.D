@@ -1,0 +1,21 @@
+# Machine God Rust-UI (Paket F). Workspace: server (Phase 1 fertig), client (Phase 2, nach Prototyp-Entscheidung).
+# Prototypen liegen in proto/ und sind absichtlich NICHT im Workspace (eigene Lockfiles, eigene target-Ordner).
+[workspace]
+members = ["server", "client"]
+resolver = "2"
+exclude = ["proto"]
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 4
+panic = "unwind"   # Server faengt Panics je Anfrage ab (tokio JoinError); bei Panik-Sturm beendet er sich selbst und systemd startet neu
+strip = true
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

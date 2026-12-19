@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # CHECK consciousness daemon (functional): in the VM the daemon ticks every loop, commits a hash-chained frame, calls the omnipool for ONE idle reflection and posts cdaemon.* signals to the GWT router.
+# 72h rules: with MGD_TEST_KEEP_VM=1 (run against the live VM, no mgd down/up) this check is skipped: starts its own scratch VM (disk clone + mgd up). It then reports SKIP_LIVE and the run is PENDING_VM, not PASS.
+[ "${MGD_TEST_KEEP_VM:-}" = 1 ] && { echo "SKIP_LIVE: starts its own scratch VM (disk clone + mgd up)"; exit 0; }
 SRC="${MGD_HOME:-$HOME/mgd}"; SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/mgd-cd-XXXXXX"); trap 'rm -rf "$SCRATCH"' EXIT
 for f in "$SRC"/*; do case "$(basename "$f")" in brain.img|data.img|eos|brain.img.*) ;; *) ln -s "$f" "$SCRATCH/";; esac; done
 cp --sparse=always "$SRC/brain.img" "$SRC/data.img" "$SCRATCH/"

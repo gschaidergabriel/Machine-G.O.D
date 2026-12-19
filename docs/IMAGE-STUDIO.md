@@ -105,3 +105,23 @@ Safety, all enforced on the host (`mgd_cookies.py`), not in the GUI:
 - Machine God's Chrome is stopped for the copy; the old Cookies file is saved as `Cookies.bak-<time>` and the transfer merges.
 
 Not verified: copying real Chrome-encrypted (v11) cookies, which assumes both profiles share the same OS keyring key.
+
+## Multimedia: any resolution, video from frames
+
+The studio is now the **Multimedia studio**: the same viewer, plus an *Output size* picker, *Export size* and *Video*.
+
+![Export at Full HD](img/studio-5-export-size.png)
+
+*Export v0 at Full HD: no ChatGPT message, ffmpeg on the host resamples the version to exactly 1920x1080. The studio tells you when the result is larger than ChatGPT's native size ("upscaled: sharper edges, no new detail").*
+
+**Any resolution.** Pick a preset (HD, Full HD, 2K, 4K, square, portrait/story, banner) or a custom width and height, and choose *fill (crop edges)* or *fit (black bars)*. The size applies to everything: a new image or an edit (ChatGPT makes it at its native size, then the host resamples to exactly your size) and *Export size* on any existing version. Images are limited to 8192 px per side, sides are rounded to even numbers.
+
+![Video panel](img/studio-6-video-panel.png)
+
+*The Video panel: tick the versions to use as frames, set seconds per frame, fps and motion, then Make video. The size comes from Output size (Full HD if you left it on Native).*
+
+**Video.** There is no AI video generator in this stack, and the studio does not pretend there is. A video is built from still frames, which are your versions (made by ChatGPT or opened from disk), with a slow Ken Burns zoom and crossfades, encoded by ffmpeg on the host as H.264 MP4 at exactly the chosen size, up to 3840x2160, 12 frames, 60 s in total, 48 MB. The result lands in the Media drawer (which now plays video) and in a player inside the studio.
+
+How it runs: `POST /api/image/resize` and `/api/image/video` in the guest, which forward to the bridge (`mgd_imagehost.py`, same one-job-at-a-time slot and audit as image jobs) and run `mgd_mediahost.py` on the host. Neither sends a ChatGPT message.
+
+Measured here: exact sizes for 1500x500, 600x1000 and 4000x2000; a two-frame 480x270 clip is H.264 with the right size and duration; the MP4 plays in a real browser (1280x720, 4.6 s). Not measured: a 4K, 60 s job (it will be slow on a loaded host, the job timeout is 15 minutes), and a full run through the real VM and bridge, which needs a deploy.

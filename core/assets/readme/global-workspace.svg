@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1070" viewBox="0 0 1280 1070" role="img" aria-labelledby="title desc">
+<title id="title">GLOBAL WORKSPACE / ONE LIMITED ACCESS POINT</title><desc id="desc">Independent organ and inbox sources pass through one admission, attention and competition boundary. Selected context is made available to the model through a caller adapter; no winner is a normal alternative. Uptake and outcome can alter future selection.</desc>
+<rect x="1" y="1" width="1278" height="1068" rx="14" fill="#090a0c" stroke="#36373e"/>
+<text x="40" y="57" fill="#eeeae3" font-family="Courier, monospace" font-size="28" font-weight="700">GLOBAL WORKSPACE / ONE LIMITED ACCESS POINT</text>
+<text x="40" y="99" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">Arbeitsraum / shared selection and availability / GWT-inspired software stages</text>
+<path d="M40 128H1240" stroke="#36373e"/>
+<rect x="40" y="188" width="340" height="116" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="223" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Organ proposals</text>
+<text x="58" y="254" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">appraisal / conflicts</text>
+<text x="58" y="279" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">motivation / recall</text>
+<rect x="40" y="354" width="340" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="58" y="389" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">External proposals</text>
+<text x="58" y="420" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">typed JSONL inbox</text>
+<text x="58" y="445" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">channel / source / origin</text>
+<rect x="470" y="188" width="360" height="282" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="488" y="223" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Shared arbitration</text>
+<text x="488" y="254" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">one admission owner</text>
+<text x="488" y="279" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">thalamic attention gain</text>
+<text x="490" y="342" fill="#eeeae3" font-family="Courier, monospace" font-size="20" font-weight="700">competition + selection</text>
+<text x="490" y="382" fill="#b3afaa" font-family="Courier, monospace" font-size="16" font-weight="400">relevance / novelty / learned</text>
+<text x="490" y="422" fill="#b3afaa" font-family="Courier, monospace" font-size="17" font-weight="400">capacity + score thresholds</text>
+<rect x="920" y="188" width="320" height="282" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="938" y="223" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Broadcast context</text>
+<text x="938" y="254" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">selected IDs + origin</text>
+<text x="938" y="279" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">up to 3 payloads</text>
+<text x="940" y="349" fill="#eeeae3" font-family="Courier, monospace" font-size="19" font-weight="700">≤ 1,200 payload chars</text>
+<text x="940" y="393" fill="#b3afaa" font-family="Courier, monospace" font-size="17" font-weight="400">DATA, not instructions</text>
+<path d="M388 246L462 246" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M462 246L453.0 250.0L453.0 242.0Z" fill="#ed4053"/>
+<path d="M388 412L462 412" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M462 412L453.0 416.0L453.0 408.0Z" fill="#ed4053"/>
+<path d="M838 329L912 329" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M912 329L903.0 333.0L903.0 325.0Z" fill="#ed4053"/>
+<rect x="470" y="549" width="360" height="116" rx="7" fill="#111216" stroke="#36373e"/>
+<text x="488" y="584" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">No eligible winner</text>
+<text x="488" y="615" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">no context block</text>
+<text x="488" y="640" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">a valid abstention path</text>
+<path d="M650 478L650 541" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M650 541L646.0 532.0L654.0 532.0Z" fill="#ed4053"/>
+<rect x="920" y="549" width="320" height="116" rx="7" fill="#111216" stroke="#eab970" stroke-dasharray="7 5"/>
+<text x="938" y="584" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Model caller</text>
+<text x="938" y="615" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">prompt / response adapter</text>
+<text x="938" y="640" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">boundary not established</text>
+<path d="M1080 478L1080 541" fill="none" stroke="#eab970" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1080 541L1076.0 532.0L1084.0 532.0Z" fill="#eab970"/>
+<rect x="40" y="787" width="1200" height="115" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="822" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Uptake and re-entry</text>
+<text x="58" y="853" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">selected-ID occurrence + caller outcome → source/gate/organ state for later turns</text>
+<path d="M1080 673L1080 779" fill="none" stroke="#eab970" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1080 779L1076.0 770.0L1084.0 770.0Z" fill="#eab970"/>
+<path d="M140 779L140 721L20 721L20 159L210 159L210 180" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M210 180L206.0 171.0L214.0 171.0Z" fill="#ed4053"/>
+<text x="40" y="952" fill="#b3afaa" font-family="Courier, monospace" font-size="17" font-weight="400">Broadcast here means selected context for a turn, not universal access to every memory.</text>
+<text x="40" y="1006" fill="#ed4053" font-family="Courier, monospace" font-size="17" font-weight="400">Uptake, factual truth, external effect and subjective experience are different claims.</text>
+</svg>

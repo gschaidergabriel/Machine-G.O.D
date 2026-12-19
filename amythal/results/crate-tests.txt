@@ -1,0 +1,14 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test a_endgain_gleich_original_referenzwerten ... ok
+test e_rueckkanal_hebt_genannten_senkt_ungenannten ... ok
+test relay_schwelle_ist_original ... ok
+test b_erholung_nach_drei_tau_unter_halb ... ok
+test d_burst_anteil_im_korridor ... ok
+test c_kein_fixpunkt_keine_zwei_haufen ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test hostile_is_hostile ... ok
+test negation_flips ... ok
+test signal_lexicon_knows_outage ... ok
+test odd_input_never_panics ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

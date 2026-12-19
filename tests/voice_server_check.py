@@ -83,6 +83,12 @@ check("page_has_no_external_urls", b"http://" not in body.replace(b"http://127.0
 st, body, _ = req("/state")
 check("state_ok", st == 200 and js(body) == {"blocked": False, "ready": True, "turns": 0}, str(js(body)))
 check("unknown_route_404", req("/nope")[0] == 404)
+_st, _, _hd = req("/state", headers={"Origin": "http://127.0.0.1:8874"})
+check("cors_local_origin", _hd.get("Access-Control-Allow-Origin") == "http://127.0.0.1:8874", str(_hd))
+_st, _, _hd = req("/state", headers={"Origin": "https://evil.example"})
+check("cors_foreign_origin_refused", "Access-Control-Allow-Origin" not in _hd, str(_hd))
+_st, _, _hd = req("/text", method="OPTIONS", headers={"Origin": "http://localhost:8874"})
+check("cors_preflight", _st == 204 and "X-Actor" in _hd.get("Access-Control-Allow-Headers", ""), str(_st))
 
 pcm = b"\x10\x00" * 16000
 st, body, _ = req("/turn", pcm, {"X-Sample-Rate": "16000"}, "POST")

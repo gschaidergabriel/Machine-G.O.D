@@ -29,7 +29,7 @@ Owner orders (verbatim sense): (1) build a neural network, train it long on CPU,
 - **Whisper WER/CER over all 48 test sentences** (faster-whisper small int8, forced language, oracle features from the real recording; tool `guest/opt/mgd/voice/lab/wer_eval.py`, run script outside the repo `~/voice-research/cognitive-vocoder/run_wer.sh`):
 
 | language | reference recording | fixed-interpolation baseline | trained model |
-|---|---|---|---|
+***REMOVED***
 | German (Thorsten) WER / CER | 5.5 % / 3.4 % | 33.1 % / 15.7 % | **19.8 %** / 8.9 % |
 | English (LJ Speech) WER / CER | 3.3 % / 3.1 % | 5.2 % / 4.6 % | **4.1 %** / 3.6 % |
 

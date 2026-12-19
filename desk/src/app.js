@@ -11,46 +11,56 @@
   /* ---------- i18n: German default, English table, t(key) ---------- */
   var I18N = {
     de: {
-      tagline: 'Deine KI-Werkbank auf diesem Rechner', t_banner: 'Banner ein-/ausklappen', t_palette: 'Suchen und Befehle (Strg+K)', t_theme: 'Design wechseln (Dunkel/Dämmerung)', t_drawer: 'Seitenfenster (Strg+J)', nav_menu: 'Menü', nav_label: 'Navigation',
+      tagline: 'Deine KI-Werkbank auf diesem Rechner', t_banner: 'Banner ein-/ausklappen', t_palette: 'Suchen und Befehle (Strg+K)', t_voice: 'Live-Sprachmodus', tab_voice: 'Stimme', v_ph: 'Tippen statt sprechen …', v_you: 'Du', v_mic_on: 'Mikrofon an', v_mic_off: 'Mikrofon aus', v_lang: 'Sprache', v_run: 'Ausführen', v_cancel: 'Abbrechen', v_down: 'Live-Stimme nicht erreichbar (Dienst mgd-live-voice).', v_s_off: 'Offline', v_s_idle: 'Bereit', v_s_listening: 'Ich höre zu …', v_s_thinking: 'Denkt nach …', v_s_speaking: 'Spricht …', t_theme: 'Design wechseln (Dunkel/Dämmerung)', t_drawer: 'Seitenfenster (Strg+J)', nav_menu: 'Menü', nav_label: 'Navigation',
       sessions: 'Sitzungen', new_sess: 'Neue Sitzung', search_ph: 'Sitzungen durchsuchen', pin: 'Leiste fixieren', t_pin: 'Leiste fixieren (Strg+B)', t_rename: 'Zum Umbenennen klicken', chat_log: 'Chatverlauf',
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Datei anhängen (oder Strg+V / hineinziehen)', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: 'Machine Gods Chrome geöffnet (eigenes Fenster)', chrome_fail: 'Chrome-Start fehlgeschlagen (Setup-Brücke 8879 aus?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_pool: 'Pool-Gehirn', nav_dev: 'Geräte', nav_wartung: 'Wartung', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
       working: 'Arbeitet …', retry: 'Nochmal', idle: 'bereit', work: 'arbeitet', queued: 'wartet', send: 'Senden', stop: 'Stopp',
+      loop_dreams: 'Träume', dr_all: 'Alle', dr_day: 'Tagträume', dr_night: 'Nachtträume', dr_day1: 'Tagtraum', dr_night1: 'Nachttraum', dr_refl1: 'Reflexion',
+      dr_none: 'Noch keine Träume. Tagträume kommen etwa alle 25 Minuten, Nachtträume im Schlaf.', dr_asleep: 'Schläft, wacht um {0}', dr_awake: 'Wach, schläft um {0}', dr_sleepoff: 'Schlaf ist aus',
+      dr_now: 'Tagtraum jetzt', dr_cycle: 'Zyklus {0}', dr_respond: 'Eingehen', dr_open: 'Als Sitzung öffnen', dr_ph: 'Deine Antwort …', dr_unavail: 'Träume nicht erreichbar: ', dr_not_installed: 'Träume sind in dieser VM-Version noch nicht installiert.',
+      dr_lead: 'Ich gehe auf diesen Gedanken von dir ein:', dr_counts: '{0} Tag · ', set_sleep: 'Schlaf', set_bed: 'Schläft um', set_wake: 'Wacht um', set_dd: 'Tagträume', on: 'An', off: 'Aus', saved: 'Gespeichert',
+      sl_title: 'Wann gehst du schlafen?', sl_body: 'Wenn du schläfst, schläft Machine God auch und träumt: lange Nachtträume im Schlaf, kurze Tagträume tagsüber. Jederzeit änderbar unter Einstellungen.', sl_save: 'Speichern', sl_later: 'Später',
       tab_act: 'Aktivität', tab_org: 'Gehirn', tab_loop: 'Loop', loop_refl: 'Reflexionen', loop_log: 'Protokoll', loop_none: 'Noch keine Reflexionen: der Daemon reflektiert alle drei Minuten einmal.', loop_unavail: 'Loop nicht erreichbar: ', loop_copy: 'Kopieren', loop_copied: 'Kopiert', loop_more: 'Mehr', loop_less: 'Weniger', loop_beat: 'Takt', tab_con: 'Konsole', tab_set: 'Einstellungen', no_tools: 'In dieser Sitzung gab es noch keine Werkzeug-Aufrufe.', org_unavail: 'Gehirn-Status nicht verfügbar: ', no_console: 'Die klassische Ansicht ist hier nicht verfügbar.', classic_view: 'Klassische Ansicht: {0}',
       deleted: 'Sitzung gelöscht', undo: 'Rückgängig', restored: 'Sitzung wiederhergestellt', copy: 'Kopieren', copied: 'Kopiert', copy_fail: 'Kopieren fehlgeschlagen', model_set: 'Modell: {0}', model_na: 'Modell nicht verfügbar', omni_down: 'Omni Brain ist aus: Antworten schlagen fehl',
-      busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?',
+      busy_stop: 'In dieser Sitzung läuft schon etwas. Erst stoppen.', lost: 'Lauf verloren: ', run_failed: 'Der Lauf ist fehlgeschlagen', run_timeout: 'Der Lauf hat das Zeitlimit erreicht (15 Min.).', run_stopped: 'Lauf gestoppt.', no_job: 'Der Server hat keine Job-Nummer geliefert.', net_error: 'Machine God ist nicht erreichbar (Netzwerk). Läuft die VM?', filebridge_missing: 'Dateibrücke in der VM nicht verfügbar (Endpunkt fehlt). Bitte Machine God aktualisieren.', filebridge_down: 'Dateibrücke läuft nicht (Port 8868).',
       del_all_confirm: 'Alle in diesem Browser gespeicherten Sitzungen löschen? (Machine God behält sein eigenes Gedächtnis.)', all_deleted: 'Alle lokalen Sitzungen gelöscht',
       set_theme: 'Design', dusk: 'Dämmerung', dark: 'Dunkel', set_lang: 'Sprache', set_banner: 'Banner', banner_show: 'Anzeigen', set_classic: 'Klassische Konsole', open: 'Öffnen', set_clear: 'Lokale Sitzungen', clear: 'Alle löschen',
       pal_title: 'Befehlspalette', pal_ph: 'Suchen oder Befehl eingeben …', pal_empty: 'Nichts gefunden', pal_recent: 'Zuletzt', pal_foot: '↑↓ wählen · Enter ausführen · Esc schließen', g_sess: 'Sitzung', g_view: 'Ansicht', g_act: 'Aktion',
       a_new: 'Neuer Chat', a_theme: 'Design wechseln (Dunkel/Dämmerung)', a_drawer: 'Seitenfenster ein/aus', a_stop: 'Lauf stoppen', a_export: 'Sitzung exportieren (Markdown)', a_keys: 'Tastenkürzel anzeigen', a_lang: 'Sprache wechseln (Deutsch/English)', a_banner: 'Banner ein/aus', a_pin: 'Seitenleiste fixieren', a_delete: 'Aktuelle Sitzung löschen', a_focus: 'Zum Eingabefeld springen',
-      exported: 'Exportiert', k_palette: 'Befehlspalette', k_focus: 'Eingabefeld fokussieren', k_send: 'Senden', k_nl: 'Neue Zeile', k_new: 'Neue Sitzung', k_rail: 'Ansicht 1 bis 9 (Chat, Dateien, Bildstudio, Omnisearchy, EntityTube, Android-Werkbank, Geräte, Gehirn, Loop)', k_pin: 'Seitenleiste fixieren', k_drawer: 'Seitenfenster ein/aus', k_stop: 'Schließen / Lauf stoppen', k_keys: 'Diese Übersicht',
+      exported: 'Exportiert', k_palette: 'Befehlspalette', k_focus: 'Eingabefeld fokussieren', k_send: 'Senden', k_nl: 'Neue Zeile', k_new: 'Neue Sitzung', k_rail: 'Ansicht 1 bis 7 (Chat, Dateien, Bildstudio, Omnisearchy, EntityTube, Browser, Telegram)', k_pin: 'Seitenleiste fixieren', k_drawer: 'Seitenfenster ein/aus', k_stop: 'Schließen / Lauf stoppen', k_keys: 'Diese Übersicht',
       nm_title: 'Name und Identität', nm_origin: 'Herkunft', nm_meaning: 'Bedeutung', nm_self: 'So sieht er sich selbst', nm_id: 'Entitäts-ID', nm_copy_id: 'ID kopieren', nm_alias: 'Hört auf', nm_since: 'Gewählt seit', nm_badge: 'Name von Machine God', nm_lang: 'Sprache der Bedeutung',
       tab_enc: 'Begegnungen', enc_last: 'zuletzt gesehen', enc_msgs: 'Nachrichten', enc_back: 'Zurück', enc_events: 'Verlauf', enc_first: 'erstmals', enc_err: 'Profil nicht verfügbar: ', a_name: 'Name anzeigen', a_enc: 'Begegnungen'
     },
     en: {
-      tagline: 'Your AI workbench on this machine', t_banner: 'Expand/collapse banner', t_palette: 'Search and commands (Ctrl+K)', t_theme: 'Switch theme (dark/dusk)', t_drawer: 'Side panel (Ctrl+J)', nav_menu: 'Menu', nav_label: 'Navigation',
+      tagline: 'Your AI workbench on this machine', t_banner: 'Expand/collapse banner', t_palette: 'Search and commands (Ctrl+K)', t_voice: 'Live speech mode', tab_voice: 'Voice', v_ph: 'Type instead of speaking …', v_you: 'You', v_mic_on: 'Mic on', v_mic_off: 'Mic off', v_lang: 'Language', v_run: 'Run', v_cancel: 'Cancel', v_down: 'Live voice not reachable (service mgd-live-voice).', v_s_off: 'Offline', v_s_idle: 'Ready', v_s_listening: 'Listening …', v_s_thinking: 'Thinking …', v_s_speaking: 'Speaking …', t_theme: 'Switch theme (dark/dusk)', t_drawer: 'Side panel (Ctrl+J)', nav_menu: 'Menu', nav_label: 'Navigation',
       sessions: 'Sessions', new_sess: 'New session', search_ph: 'Search sessions', pin: 'Pin sidebar', t_pin: 'Pin sidebar (Ctrl+B)', t_rename: 'Click to rename', chat_log: 'Conversation',
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attach file (or Ctrl+V / drag in)', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_opened: "Machine God's Chrome opened (own window)", chrome_fail: 'Could not start Chrome (setup bridge 8879 down?)', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_pool: 'Pool Brain', nav_dev: 'Devices', nav_wartung: 'Maintenance', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
       working: 'Working …', retry: 'Retry', idle: 'idle', work: 'working', queued: 'queued', send: 'Send', stop: 'Stop',
+      loop_dreams: 'Dreams', dr_all: 'All', dr_day: 'Day-dreams', dr_night: 'Night-dreams', dr_day1: 'Day-dream', dr_night1: 'Night-dream', dr_refl1: 'Reflection',
+      dr_none: 'No dreams yet. Day-dreams come about every 25 minutes, night-dreams during sleep.', dr_asleep: 'Asleep, wakes at {0}', dr_awake: 'Awake, sleeps at {0}', dr_sleepoff: 'Sleep is off',
+      dr_now: 'Day-dream now', dr_cycle: 'Cycle {0}', dr_respond: 'Respond', dr_open: 'Open as session', dr_ph: 'Your answer …', dr_unavail: 'Dreams unavailable: ', dr_not_installed: 'Dreams are not installed in this VM version yet.',
+      dr_lead: 'I am responding to this thought of yours:', dr_counts: '{0} day · ', set_sleep: 'Sleep', set_bed: 'Sleeps at', set_wake: 'Wakes at', set_dd: 'Day-dreams', on: 'On', off: 'Off', saved: 'Saved',
+      sl_title: 'When do you go to sleep?', sl_body: 'When you sleep, Machine God sleeps too and dreams: long night-dreams while asleep, short day-dreams during the day. Changeable any time in Settings.', sl_save: 'Save', sl_later: 'Later',
       tab_act: 'Activity', tab_org: 'Brain', tab_loop: 'Loop', loop_refl: 'Reflections', loop_log: 'Log', loop_none: 'No reflections yet: the daemon reflects once every three minutes.', loop_unavail: 'Loop unavailable: ', loop_copy: 'Copy', loop_copied: 'Copied', loop_more: 'More', loop_less: 'Less', loop_beat: 'Beat', tab_con: 'Console', tab_set: 'Settings', no_tools: 'No tool calls in this session yet.', org_unavail: 'Brain status unavailable: ', no_console: 'The classic view is not available here.', classic_view: 'Classic view: {0}',
       deleted: 'Session deleted', undo: 'Undo', restored: 'Session restored', copy: 'Copy', copied: 'Copied', copy_fail: 'Copy failed', model_set: 'Model: {0}', model_na: 'model unavailable', omni_down: 'Omni Brain is down: answers will fail',
-      busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?',
+      busy_stop: 'A run is active in this session. Stop it first.', lost: 'Lost the run: ', run_failed: 'The run failed', run_timeout: 'The run hit the time limit (15 min).', run_stopped: 'Run stopped.', no_job: 'The server did not return a job id.', net_error: 'Machine God is not reachable (network). Is the VM running?', filebridge_missing: 'File bridge in VM not available (endpoint missing). Please update Machine God.', filebridge_down: 'File bridge is not running (port 8868).',
       del_all_confirm: 'Delete all sessions stored in this browser? (Machine God keeps its own memory.)', all_deleted: 'All local sessions deleted',
       set_theme: 'Theme', dusk: 'Dusk', dark: 'Dark', set_lang: 'Language', set_banner: 'Banner', banner_show: 'Show', set_classic: 'Classic console', open: 'Open', set_clear: 'Local sessions', clear: 'Delete all',
       pal_title: 'Command palette', pal_ph: 'Search or type a command …', pal_empty: 'Nothing found', pal_recent: 'Recent', pal_foot: '↑↓ select · Enter run · Esc close', g_sess: 'Session', g_view: 'View', g_act: 'Action',
       a_new: 'New chat', a_theme: 'Toggle theme (dark/dusk)', a_drawer: 'Toggle side panel', a_stop: 'Stop run', a_export: 'Export session (Markdown)', a_keys: 'Show keyboard shortcuts', a_lang: 'Switch language (Deutsch/English)', a_banner: 'Toggle banner', a_pin: 'Pin sidebar', a_delete: 'Delete current session', a_focus: 'Focus the composer',
-      exported: 'Exported', k_palette: 'Command palette', k_focus: 'Focus the composer', k_send: 'Send', k_nl: 'New line', k_new: 'New session', k_rail: 'View 1 to 9 (Chat, Files, Image Studio, Omnisearchy, EntityTube, Android Workbench, Devices, Brain, Loop)', k_pin: 'Pin sidebar', k_drawer: 'Toggle side panel', k_stop: 'Close / stop run', k_keys: 'This overview',
+      exported: 'Exported', k_palette: 'Command palette', k_focus: 'Focus the composer', k_send: 'Send', k_nl: 'New line', k_new: 'New session', k_rail: 'View 1 to 7 (Chat, Files, Image Studio, Omnisearchy, EntityTube, Browser, Telegram)', k_pin: 'Pin sidebar', k_drawer: 'Toggle side panel', k_stop: 'Close / stop run', k_keys: 'This overview',
       nm_title: 'Name and identity', nm_origin: 'Origin', nm_meaning: 'Meaning', nm_self: 'How he sees himself', nm_id: 'Entity id', nm_copy_id: 'Copy id', nm_alias: 'Answers to', nm_since: 'Chosen since', nm_badge: 'Name of Machine God', nm_lang: 'Language of the meaning',
       tab_enc: 'Encounters', enc_last: 'last seen', enc_msgs: 'messages', enc_back: 'Back', enc_events: 'Timeline', enc_first: 'first seen', enc_err: 'Profile unavailable: ', a_name: 'Show name', a_enc: 'Encounters'
     }
@@ -90,7 +100,9 @@
     loop: '<path class="f" d="M5.2 12a6.8 6.8 0 0 1 11.6-4.8L19 9.4"/><path d="M19.2 5.4v4h-4"/><path class="f" d="M18.8 12a6.8 6.8 0 0 1-11.6 4.8L5 14.6"/><path d="M4.8 18.6v-4h4"/><circle class="a a-pulse" cx="12" cy="12" r="1.7"/>',
     brain: '<path class="f" d="M12 5.3c-1.2-1.3-3.6-1.2-4.6.3-1.9.2-3 2-2.4 3.7-1.3 1-1.4 3-.3 4.2-.5 1.8.7 3.6 2.6 3.7.8 1.6 3.3 2 4.7.6z"/><path class="f" d="M12 5.3c1.2-1.3 3.6-1.2 4.6.3 1.9.2 3 2 2.4 3.7 1.3 1 1.4 3 .3 4.2.5 1.8-.7 3.6-2.6 3.7-.8 1.6-3.3 2-4.7.6z"/><path class="a a-pulse" stroke-width="1.5" d="M8.4 10.2c1 .2 1.7.9 1.8 1.9M15.6 10.2c-1 .2-1.7.9-1.8 1.9M8.9 14.9c.8-.1 1.4-.6 1.6-1.3M15.1 14.9c-.8-.1-1.4-.6-1.6-1.3"/>',
     terminal: '<rect class="f" x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7 10.2l3 2.4-3 2.4"/><path class="a a-blink" d="M12.5 15H17"/>',
+    wartung: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     settings: '<path d="M4 7h7.8M18.2 7H20M4 17h1.8M12.2 17H20"/><circle class="f a a-slide" style="--dx:-2.5px" cx="15" cy="7" r="2.6"/><circle class="f a a-slide" style="--dx:2.5px" cx="9" cy="17" r="2.6"/>',
+    mic: '<rect class="f" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
     search: '<circle class="f" cx="11" cy="11" r="6.2"/><path stroke-width="2.2" d="M20 20l-4.3-4.3"/><path class="a a-pulse" stroke-width="1.5" d="M8.2 10.4a3 3 0 0 1 2.2-2.2"/>',
     chrome: '<circle class="f" cx="12" cy="12" r="8.6"/><circle class="a a-pulse" cx="12" cy="12" r="3.4"/><path class="a" d="M12 8.6h8M8.7 14.4 4.7 7.5M15.3 14.4 11.3 21"/>',
     telegram: '<path class="f" d="M21 4 3 11.2l5.6 2.1L10.5 20l3.1-4.2 4.6 3.4z"/><path class="a a-pulse" d="M8.6 13.3 21 4"/>',
@@ -101,11 +113,12 @@
     theme: '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     drawer: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12h9.4l.8-12"/>', pen: '<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/>',
+    pool: '<circle cx="6" cy="6" r="2.3"/><circle cx="18" cy="6" r="2.3"/><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><circle class="f" cx="12" cy="12" r="3.4"/><path d="M7.7 7.7 9.6 9.6M16.3 7.7l-1.9 1.9M7.7 16.3l1.9-1.9M16.3 16.3l-1.9-1.9"/>',
     pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', attach: '<path d="M20 11l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10 16.5a1.7 1.7 0 0 1-2.4-2.4L15 6.7"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], pool: ['#5dffb0', '#3ddcff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], mic: ['#ff4d5e', '#ffc94d'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'], wartung: ['#5cf0a0', '#ffc94d'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -188,19 +201,20 @@
   /* ---------- rail ---------- */
   var VIEWS = [
     { id: 'chat', icon: 'chat', k: 'nav_chat', kind: 'chat', kw: 'chat gespräch unterhaltung' },
-    { id: 'files', icon: 'files', k: 'nav_files', kind: 'classic', kw: 'files dateien ordner' },
+    { id: 'files', icon: 'files', k: 'nav_files', kind: 'mod', kw: 'files dateien ordner', native: 'files' },
     { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'mod', kw: 'image studio bild photoshop ki bearbeiten', src: function () { return '/classic/#mod=studio'; } },
     { id: 'search', icon: 'search', k: 'nav_search', kind: 'mod', kw: 'omnisearchy suche search google web', native: true },
     { id: 'tube', icon: 'tube', k: 'nav_tube', kind: 'mod', kw: 'entitytube video tube youtube', src: function () { return location.protocol + '//' + location.hostname + ':8872/'; } },
-    { id: 'chrome', icon: 'chrome', k: 'nav_chrome', kind: 'mod', kw: 'browser chrome internet web seite cookies', src: function () { return '/classic/#mod=chrome'; } },
+    { id: 'chrome', icon: 'chrome', k: 'nav_chrome', kind: 'launch', kw: 'browser chrome internet web seite cookies' },   // own app window on the desktop, not inside the VM GUI
     { id: 'telegram', icon: 'telegram', k: 'nav_tg', kind: 'mod', kw: 'telegram bot bridge botfather einrichten setup', native: 'tg' },
     { id: 'whatsapp', icon: 'whatsapp', k: 'nav_wa', kind: 'mod', kw: 'whatsapp verknuepfen link qr einrichten setup', native: 'wa' },
     { id: 'android', icon: 'android', k: 'nav_android', kind: 'mod', kw: 'android werkbank workbench phone handy app entwickler', src: function () { return '/classic/#mod=android'; } },
-    { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'classic', kw: 'devices geräte handy' },
+    { id: 'pool', icon: 'pool', k: 'nav_pool', kind: 'mod', kw: 'pool brain pool-gehirn omnipool omni brain api keys schluessel modelle models free', src: function () { return location.protocol + '//' + location.hostname + ':8799/'; } },
+    { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'mod', kw: 'devices geräte handy kamera mikrofon retina freigeben', native: 'dev' },
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
-    { id: 'term', icon: 'terminal', k: 'nav_term', kind: 'classic', kw: 'terminal konsole shell' },
     { id: 'set', icon: 'settings', k: 'nav_set', kind: 'tab', tab: 'set', kw: 'settings einstellungen' },
+    { id: 'wartung', icon: 'wartung', k: 'nav_wartung', kind: 'mod', kw: 'wartung maintenance aufraeumen aufräumen cleanup clean cache platte disk speicher swap ram pflege health gesundheit', native: 'wartung' },
     { id: 'chromeset', icon: 'chrome', k: 'nav_chromeset', kind: 'mod', hidden: true, kw: 'browser cookies importieren standardbrowser desktop icon einrichten setup', native: 'chrome' }   // last on purpose: Alt+N indices of the rail stay
   ];
   var conLabel = '';
@@ -211,7 +225,7 @@
       var b = el('button', 'rn fx'); b.type = 'button'; b.setAttribute('data-view', v.id);
       var ric = el('span', 'ric mag'), ig = icon(v.icon, 24); ric.appendChild(ig); b.appendChild(ric); b.style.setProperty('--g1', ig.style.getPropertyValue('--g1')); b.style.setProperty('--g2', ig.style.getPropertyValue('--g2'));
       b.appendChild(el('span', 'rl', t(v.k))); if (i < 9) b.appendChild(el('kbd', null, 'Alt ' + (i + 1)));
-      b.title = t(v.k) + (i < 9 ? ' (Alt+' + (i + 1) + ')' : ''); b.setAttribute('aria-label', t(v.k));
+      b.title = t(v.k) + (i < 7 ? ' (Alt+' + (i + 1) + ')' : ''); b.setAttribute('aria-label', t(v.k));   // palette.js maps Alt+1..7 only
       b.onclick = function () { openView(v.id); };
       nav.appendChild(b);
     });
@@ -228,6 +242,11 @@
     if (id === 'chrome' && !chromeAsked) {   // first start of the browser: set it up first (default browser? import cookies?), once
       chromeAsked = true;
       fetch(location.protocol + '//' + location.hostname + ':8879/setup/chrome/state', { headers: { 'X-MGD': '1' } }).then(function (r) { return r.json(); }).then(function (s) { if (s && s.first_run_done === false) openView('chromeset'); }).catch(function () { /* bridge off: just open the browser */ });
+    }
+    if (v.kind === 'launch') {   // Machine God's Chrome is its own app (blue frame, red pointer): start or raise it, the desk stays where it is
+      fetch(location.protocol + '//' + location.hostname + ':8879/setup/chrome/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function (r) { toast(t(r.ok ? 'chrome_opened' : 'chrome_fail')); }).catch(function () { toast(t('chrome_fail')); });
+      return;
     }
     view = id;
     if (v.kind === 'mod') { closeDrawerQuiet(); openMod(v); markRail(); return; }
@@ -248,7 +267,10 @@
     var out = $('#wkOut'); var u = v.src ? v.src() : ''; out.href = u || '#'; out.style.display = u ? '' : 'none';
     if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
     var node;
-    if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
+    if (v.native === 'files') { node = filesPage(); }
+    else if (v.native === 'wartung' && window.MGWartung) { node = el('div', 'wk-native'); window.MGWartung.mount(node, { lang: LANG }); }
+    else if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
+    else if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
     else if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: LANG, theme: 'dark', api: '/api/search' }); }
     else if (v.src) { node = document.createElement('iframe'); node.src = v.src(); node.title = t(v.k); node.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; fullscreen'); }
     else { node = el('div', 'wk-native note', t('none')); }
@@ -323,6 +345,29 @@
     if (!navigator.clipboard) { toast(t('copy_fail')); return; }
     navigator.clipboard.writeText(txt).then(function () { if (btn && btn.hasAttribute('data-copy')) { btn.textContent = t('copied'); setTimeout(function () { btn.textContent = t('copy'); }, 1400); } else toast(t('copied')); }, function () { toast(t('copy_fail')); });
   }
+  var fcCache = {};   // message key -> true (already asked) ; one /api/filecards request per message
+  function fcSize(n) { n = +n || 0; return n <= 0 ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function fcKey(m) { var s = m.text || '', h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return curId + ':' + (m.ts || 0) + ':' + h; }
+  function fcCardEl(c) {
+    var d = el('div', 'fcard'), im = el('img', 'fc-th'); im.alt = ''; im.onerror = function () { im.style.display = 'none'; };
+    im.src = '/api/filecards/thumb?path=' + encodeURIComponent(c.path);
+    var nm = el('span', 'fc-n', c.name || String(c.path).split('/').pop()), sz = el('span', 'fc-s', [c.kind, fcSize(c.size != null ? c.size : c.bytes)].filter(Boolean).join(' · ')), msg = el('span', 'fc-m');
+    var b = el('button', 'b sm', LANG !== 'en' ? 'Öffnen' : 'Open'); b.type = 'button';
+    b.onclick = function () { msg.textContent = '…'; fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: c.path }) }).then(function (r) { return r.text().then(function (tx) { var j; try { j = JSON.parse(tx); } catch (e) { j = null; } if (r.ok && j && j.url) { window.open(j.url, '_blank', 'noopener'); msg.textContent = ''; } else msg.textContent = (j && j.reason && /not reachable|refused/i.test(j.reason)) ? t('filebridge_down') : (j && j.reason) || t('filebridge_missing'); }); }).catch(function () { msg.textContent = t('filebridge_missing'); }); };
+    [im, nm, sz, b, msg].forEach(function (x) { d.appendChild(x); }); return d;
+  }
+  function fcAttach(w, m) {   // cards for files that really exist (the guest asks the host files bridge); silent on any error
+    if (m.role === 'user' || !m.text || m.text.length < 3) return;
+    var k = fcKey(m), hit = fcCache[k];
+    if (hit === 'pending') return;
+    if (hit) { if (hit.length) { var bx = el('div', 'fcards'); hit.forEach(function (c) { bx.appendChild(fcCardEl(c)); }); w.appendChild(bx); } return; }   // re-render: cards from cache, no request
+    fcCache[k] = 'pending';
+    fetch('/api/filecards', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ text: m.text }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { var cs = ((j && j.cards) || []).filter(function (c) { return c && c.path; }).slice(0, 6); fcCache[k] = cs.length ? cs : [];
+        if (!cs.length) return; var box = el('div', 'fcards'); cs.forEach(function (c) { box.appendChild(fcCardEl(c)); }); w.appendChild(box); })
+      .catch(function () { delete fcCache[k]; });
+  }
   function bubble(m, streaming) {
     var w, d;
     if (m.role === 'user') { w = el('div', 'msg user'); d = el('div', 'b', m.text); w.appendChild(d); return w; }
@@ -333,6 +378,7 @@
     w.appendChild(av); w.appendChild(d);
     var acts = el('div', 'macts'), cb = el('button', 'ib sm fx'); cb.type = 'button'; cb.title = t('copy'); cb.setAttribute('aria-label', t('copy')); cb.appendChild(icon('copy', 16, true));
     cb.onclick = function () { copyText(m.text, null); }; acts.appendChild(cb); w.appendChild(acts);
+    if (!streaming) fcAttach(w, m);
     return w;
   }
   function skeleton() {
@@ -405,16 +451,23 @@
   }
   setInterval(function () { tickElapsed(); renderListTimes(); }, 1000);
   var lastListT = 0;
-  function renderListTimes() { if (Date.now() - lastListT > 30000) { lastListT = Date.now(); renderList(); } }
+  function renderListTimes() {
+    if (Date.now() - lastListT > 30000 && !document.hidden && !document.querySelector('.ttl-in')) {
+      lastListT = Date.now();
+      renderList();
+    }
+  }
+  window.addEventListener('focus', function () { if (!document.hidden) renderList(); });
 
   /* ---------- header / composer state ---------- */
   function pollFails() { var m = 0; Object.keys(runs).forEach(function (k) { m = Math.max(m, runs[k].fails || 0); }); return m; }
+  var stKind = 'online';
   function renderStatus() {
     var kind = P.statusKind({ auth: authState, busy: Object.keys(runs).length > 0 || Object.keys(pendingSend).length > 0, fails: pollFails() });
     var a = authState, st = $('#status'), m = $('#stLab').getAttribute('data-model') || '';
     var omniDown = a && !a.error && a.effective === 'omni' && a.omnibrain_ok === false;
     var txt = { conn: t('st_conn'), online: t('st_online'), think: t('st_think'), offline: omniDown ? t('st_off_omni') : t('st_off') }[kind];
-    st.className = 'status ' + kind; $('#stLab').textContent = txt;
+    stKind = kind; st.className = 'status ' + kind; $('#stLab').textContent = txt;
     var det = a && !a.error ? (a.effective === 'omni' ? 'Omni Brain' : 'Subscription') + (m ? ' · ' + m : '') : (a && a.error ? a.error : '');
     st.title = det; $('#hint').textContent = omniDown ? t('omni_down') : '';
   }
@@ -568,9 +621,9 @@
   /* ---------- right drawer ---------- */
   var encOk = false;     // /api/name/peers answered with a non-empty list
   function tabList() {
-    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }, { id: 'con', k: 'tab_con' }];
+    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }];   // Konsole removed (Gabriel 2026-12-15: the old black UI is history)
     if (encOk) l.push({ id: 'enc', k: 'tab_enc' });
-    l.push({ id: 'set', k: 'tab_set' }); return l;
+    l.push({ id: 'voice', k: 'tab_voice' }); l.push({ id: 'set', k: 'tab_set' }); return l;
   }
   var curTab = 'act';
   function buildTabs() {
@@ -588,7 +641,8 @@
     if (!tools.length) { p.appendChild(el('div', 'note', t('no_tools'))); return; }
     tools.forEach(function (m) {
       var tp = toolParts(m.text), a = el('div', 'act'), h = el('div', 'h');
-      h.appendChild(el('span', 'n', tp.name)); h.appendChild(el('span', null, new Date(m.ts).toLocaleTimeString()));
+      var loc = LANG === 'de' ? 'de-AT' : undefined;
+      h.appendChild(el('span', 'n', tp.name)); h.appendChild(el('span', null, new Date(m.ts).toLocaleTimeString(loc)));
       a.appendChild(h); a.appendChild(el('div', 'd', tp.sum)); p.appendChild(a);
     });
   }
@@ -601,36 +655,147 @@
   }
   function loadOrgans() {
     if (!drawerOpen() || !$('#p-org').classList.contains('on')) return;
+    if (window.MGBrain) { window.MGBrain.render($('#p-org'), api, LANG); return; }
     api('/api/gwt/status').then(function (d) {
       var p = $('#p-org'); p.textContent = '';
       if (d.error) { p.appendChild(el('div', 'note', t('org_unavail') + d.error)); return; }
       var g = el('div', 'kv'); kvRows(g, d, ''); p.appendChild(g);
     });
   }
+  function filesPage() {   // no old console: open a file by path; new files from Machine God arrive as cards in the chat
+    var de = LANG !== 'en', w = el('div', 'wk-native'), b = el('div', 'dv'), i = el('div', 'dv-in'), row = el('div', 'dv-row'), inp = el('input'), go = el('button', 'b pri', de ? 'Öffnen' : 'Open'), msg = el('div', 'dv-msg');
+    i.appendChild(el('h2', null, de ? 'Dateien' : 'Files')); i.appendChild(el('p', 'dv-sub', de ? 'Sag Machine God im Chat, welche Datei er anlegen oder umwandeln soll; fertige Dateien erscheinen dort als Karte. Hier öffnest du eine Datei direkt über ihren Pfad.' : 'Ask Machine God in the chat to create or convert a file; finished files appear there as a card. Here you open a file directly by its path.'));
+    inp.placeholder = '~/Schreibtisch/datei.pdf'; go.type = 'button';
+    go.onclick = function () {
+      var v = inp.value.trim(); if (!v) return; msg.textContent = '…';
+      fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: v }) })
+        .then(function (r) {
+          return r.text().then(function (tx) {
+            var d; try { d = JSON.parse(tx); } catch (e) { d = null; }
+            if (!r.ok) {
+              if (d && d.reason) {
+                var re = String(d.reason).toLowerCase();
+                if (re.includes('not reachable') || re.includes('refused')) {
+                  msg.className = 'dv-msg err'; msg.textContent = t('filebridge_down');
+                } else {
+                  msg.className = 'dv-msg err'; msg.textContent = d.reason;
+                }
+                return;
+              }
+              if (r.status === 404 || !d) { msg.className = 'dv-msg err'; msg.textContent = t('filebridge_missing'); return; }
+              msg.className = 'dv-msg err'; msg.textContent = d && d.error ? d.error : ('HTTP ' + r.status);
+              return;
+            }
+            if (d && d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; }
+            else { msg.className = 'dv-msg err'; msg.textContent = d && (d.reason || d.error) ? (d.reason || d.error) : '?'; }
+          });
+        })
+        .catch(function (e) {
+          msg.className = 'dv-msg err'; msg.textContent = t('filebridge_missing');
+        });
+    };
+    inp.onkeydown = function (e) { if (e.key === 'Enter') go.onclick(); };
+    row.appendChild(inp); row.appendChild(go); i.appendChild(row); i.appendChild(msg); b.appendChild(i); w.appendChild(b);
+    if (window.MGDevices) window.MGDevices.css(document);
+    return w;
+  }
   /* ---------- Loop: Reflexionen + Protokoll des Daemons (/api/cdaemon, /api/cdaemon/stream) ---------- */
   var loopKind = 'reflection', loopSig = '', loopOpen = {};
-  function ago(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
+  function agoS(ts) { var d = Math.max(0, Date.now() / 1000 - ts); return d < 60 ? Math.round(d) + ' s' : d < 3600 ? Math.round(d / 60) + ' min' : d < 86400 ? Math.round(d / 3600) + ' h' : Math.round(d / 86400) + ' d'; }
   function renderLoop() {
     var p = $('#p-loop'); if (!drawerOpen() || !p.classList.contains('on')) return;
+    if (replyBusy(p)) return;                         // an answer is being typed: do not rebuild under the cursor
+    if (loopKind === 'dreams') return renderDreams(p);
     var q = '/api/cdaemon/stream?' + (loopKind === 'reflection' ? 'kind=reflection&' : '') + 'limit=60';
     Promise.all([api('/api/cdaemon'), api(q)]).then(function (r) {
       var st = r[0] || {}, d = r[1] || {}, items = d.items || [], sig = loopKind + ':' + (d.last || 0) + ':' + items.length + ':' + (st.error ? 'e' : 'o') + LANG;
       if (sig === loopSig) return; loopSig = sig; p.textContent = '';
       if (st.error && d.error) { p.appendChild(el('div', 'note', t('loop_unavail') + (d.error || st.error))); return; }
       var head = el('div', 'loophead'), chips = el('div', 'loopchips');
-      [['reflection', t('loop_refl')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; renderLoop(); }; chips.appendChild(b); });
-      head.appendChild(chips);
-      var stat = []; ['state', 'phase', 'paused', 'ticks', 'ignitions', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(k + ' ' + st[k]); });
+      head.appendChild(loopChips());
+      var stat = [], LB = LANG === 'en' ? { frames: 'frames', focus: 'focus', mood: 'mood', pred_err: 'prediction error', llm_calls: 'LLM calls', stale: 'stalled' } : { frames: 'Takte', focus: 'Fokus', mood: 'Stimmung', pred_err: 'Vorhersagefehler', llm_calls: 'LLM-Aufrufe', stale: 'steht' };
+      ['frames', 'focus', 'mood', 'pred_err', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(LB[k] + ' ' + st[k]); });
+      if (st.loops) Object.keys(st.loops).forEach(function (k) { var a = Date.now() / 1000 - st.loops[k]; if (a > 900) stat.push(LB.stale + ': ' + k + ' ' + agoS(st.loops[k])); });
       if (stat.length) head.appendChild(el('div', 'loopstat', stat.join(' · ')));
       p.appendChild(head);
       if (!items.length) { p.appendChild(el('div', 'note', t('loop_none'))); return; }
       items.slice().reverse().forEach(function (it) {
         var line = el('div', 'loopline' + (it.kind === 'reflection' ? '' : ' dim')), h = el('div', 'h'), tx = el('div', 'tx' + (loopOpen[it.id] ? '' : ' clip'), String(it.text || ''));
-        h.appendChild(el('span', 'kd', String(it.kind || ''))); h.appendChild(el('span', null, ago(it.ts)));
+        h.appendChild(el('span', 'kd', String(it.kind || ''))); h.appendChild(el('span', null, agoS(it.ts)));
         var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { try { navigator.clipboard.writeText(String(it.text || '')); cp.textContent = t('loop_copied'); } catch (e) { /* kein Zugriff */ } };
         var mo = el('button', 'fx mini', loopOpen[it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen[it.id] = !loopOpen[it.id]; loopSig = ''; renderLoop(); };
         h.appendChild(cp); if (String(it.text || '').length > 160) h.appendChild(mo);
-        line.appendChild(h); line.appendChild(tx); p.appendChild(line);
+        line.appendChild(h); line.appendChild(tx);
+        if (it.kind === 'reflection') dreamActions(line, 'refl:' + it.id, MGDreams.quote({ kind: 'refl', ts: it.ts, text: it.text }, LANG));
+        p.appendChild(line);
+      });
+    });
+  }
+  function loopChips() {
+    var chips = el('div', 'loopchips');
+    [['reflection', t('loop_refl')], ['dreams', t('loop_dreams')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; replyOpen = {}; renderLoop(); }; chips.appendChild(b); });
+    return chips;
+  }
+  /* ---------- Träume: Tag (Bernstein) / Nacht (Indigo); eingehen oder als neue Sitzung öffnen ---------- */
+  var dreamKind = 'all', replyOpen = {};
+  function replyBusy(p) { var a = p.querySelector('.drreply textarea'); return !!(a && (a.value || document.activeElement === a)); }
+  function dreamActions(box, key, quote) {
+    var row = el('div', 'dract');
+    var rb = el('button', 'fx mini', t('dr_respond')); rb.type = 'button'; rb.onclick = function () { replyOpen[key] = !replyOpen[key]; loopSig = ''; renderLoop(); };
+    var ob = el('button', 'fx mini', t('dr_open')); ob.type = 'button'; ob.onclick = function () { openQuoteSession(quote, false); };
+    row.appendChild(rb); row.appendChild(ob); box.appendChild(row);
+    if (!replyOpen[key]) return;
+    var f = el('div', 'drreply'), ta = document.createElement('textarea'), sb = el('button', 'btn pri fx', t('send'));
+    ta.rows = 2; ta.placeholder = t('dr_ph'); sb.type = 'button';
+    function go() { var a = ta.value.trim(); if (!a) { ta.focus(); return; } replyOpen[key] = false; openQuoteSession(quote + '\n\n' + t('dr_lead') + ' ' + a, true); }
+    sb.onclick = go; ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } };
+    f.appendChild(ta); f.appendChild(sb); box.appendChild(f); setTimeout(function () { ta.focus(); }, 0);
+  }
+  function openQuoteSession(text, send) {
+    var s = store.create(); curId = s.id; store.setActive(curId); stick = true;
+    openView('chat'); renderAll(true, true);
+    if (send) { sendText(text, s.id); return; }
+    var inp = $('#inp'); inp.value = text + '\n\n'; autosize(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+  function renderDreams(p) {
+    var q = '/api/dream/list?limit=60' + (dreamKind === 'all' ? '' : '&kind=' + dreamKind);
+    Promise.all([api('/api/dream'), api(q)]).then(function (r) {
+      var st = r[0] || {}, items = (r[1] || {}).items || [], err = st.error || (r[1] || {}).error;
+      var sig = 'd:' + dreamKind + ':' + items.map(function (x) { return x.id; }).join(',') + ':' + (st.asleep ? 1 : 0) + ':' + JSON.stringify(replyOpen) + LANG + (err ? 'e' : '');
+      if (sig === loopSig || replyBusy(p)) return; loopSig = sig; p.textContent = '';
+      var head = el('div', 'loophead'); head.appendChild(loopChips());
+      var sub = el('div', 'loopchips drsub');
+      [['all', t('dr_all')], ['day', t('dr_day')], ['night', t('dr_night')]].forEach(function (c) { var b = el('button', 'fx chip ' + c[0] + (c[0] === dreamKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { dreamKind = c[0]; loopSig = ''; renderLoop(); }; sub.appendChild(b); });
+      head.appendChild(sub);
+      if (!err) {
+        var line = el('div', 'loopstat drstat' + (st.asleep ? ' asleep' : ''), MGDreams.statusLine(st, t));
+        if (!st.asleep) { var nb = el('button', 'fx mini', t('dr_now')); nb.type = 'button'; nb.onclick = function () { nb.disabled = true; api('/api/dream/now', { post: true, body: { kind: 'day' } }).then(function (d) { if (d.error) toast(d.error); loopSig = ''; renderLoop(); }); }; line.appendChild(nb); }
+        head.appendChild(line);
+      }
+      p.appendChild(head);
+      if (err) { if (err && err.toLowerCase().includes('not found')) {
+        p.appendChild(el('div', 'note', t('dr_not_installed')));
+      } else {
+        p.appendChild(el('div', 'note', t('dr_unavail') + (err || '')));
+      } return; }
+      if (!items.length) { p.appendChild(el('div', 'note', t('dr_none'))); return; }
+      items.forEach(function (it) {
+        var night = it.kind === 'night', card = el('div', 'dream ' + (night ? 'night' : 'day')), h = el('div', 'h');
+        h.appendChild(el('span', 'kd', (night ? '\u263E ' : '\u2600 ') + t(night ? 'dr_night1' : 'dr_day1')));
+        if (it.title) h.appendChild(el('span', 'ttl', String(it.title)));
+        if (night && it.cycle) h.appendChild(el('span', null, t('dr_cycle', it.cycle)));
+        h.appendChild(el('span', null, agoS(it.ts)));
+        var cp = el('button', 'fx mini', t('loop_copy')); cp.type = 'button'; cp.onclick = function () { copyText(String(it.text || ''), cp); }; h.appendChild(cp);
+        card.appendChild(h);
+        if (it.topic && !night) card.appendChild(el('div', 'topic', String(it.topic)));
+        var tx = el('div', 'tx' + (loopOpen['d' + it.id] || !night ? '' : ' clip'), String(it.text || '')); card.appendChild(tx);
+        var refl = night && it.phases && Array.isArray(it.phases.reflections) ? it.phases.reflections : [];
+        if (night && (refl.length || String(it.text || '').length > 160)) {
+          var mo = el('button', 'fx mini more', loopOpen['d' + it.id] ? t('loop_less') : t('loop_more')); mo.type = 'button'; mo.onclick = function () { loopOpen['d' + it.id] = !loopOpen['d' + it.id]; loopSig = ''; renderLoop(); }; card.appendChild(mo);
+        }
+        if (refl.length && loopOpen['d' + it.id]) { var ul = el('ul', 'drref'); refl.forEach(function (x) { ul.appendChild(el('li', null, String(x))); }); card.appendChild(ul); }
+        dreamActions(card, 'dream:' + it.id, MGDreams.quote(it, LANG));
+        p.appendChild(card);
       });
     });
   }
@@ -651,8 +816,41 @@
     row(t('set_lang'), seg([['de', 'Deutsch'], ['en', 'English']], LANG, setLang));
     var bb = el('button', 'btn fx', t('banner_show')); bb.type = 'button'; bb.onclick = function () { if (banner_.state() === 'collapsed') banner_.toggle(); }; row(t('set_banner'), bb);
     var bs = el('button', 'btn fx', t('nav_chromeset')); bs.type = 'button'; bs.onclick = function () { openView('chromeset'); }; row(t('set_browser'), bs);
-    var cl = el('a', 'btn fx', t('open')); cl.href = consoleUrl() || '#'; cl.target = '_blank'; cl.rel = 'noopener'; row(t('set_classic'), cl);
+    // Gabriel 2026-12-15: no way back to the old console/terminal (Settings link removed, Terminal rail entry removed)
     var rs = el('button', 'btn dng fx', t('clear')); rs.type = 'button'; rs.onclick = clearAll; row(t('set_clear'), rs);
+    var sl = el('div', 'slbox'); p.appendChild(sl);
+    api('/api/dream/settings').then(function (d) {
+      if (d.error) { sl.appendChild(el('div', 'note', t('dr_unavail') + d.error)); return; }
+      function save(patch) { api('/api/dream/settings', { post: true, body: MGDreams.payload(patch) }).then(function (r) { toast(r.error ? r.error : t('saved')); if (!r.error) { sl.textContent = ''; renderSettings(); } }); }
+      var tm = el('div', 'sltimes');
+      [['bedtime', 'set_bed'], ['wake', 'set_wake']].forEach(function (x) {
+        var lb = el('label', null, t(x[1])), inp = document.createElement('input'); inp.type = 'time'; inp.value = d[x[0]] || ''; inp.className = 'tin';
+        inp.onchange = function () { if (/^\d\d:\d\d$/.test(inp.value)) { var o = {}; o[x[0]] = inp.value; save(o); } };
+        lb.appendChild(inp); tm.appendChild(lb);
+      });
+      var r1 = el('div', 'setrow'); r1.appendChild(el('span', null, t('set_sleep'))); r1.appendChild(seg([['1', t('on')], ['0', t('off')]], d.sleep ? '1' : '0', function (v) { save({ sleep: v === '1' }); })); sl.appendChild(r1);
+      var r2 = el('div', 'setrow'); r2.appendChild(el('span', null, '')); r2.appendChild(tm); sl.appendChild(r2);
+      var r3 = el('div', 'setrow'); r3.appendChild(el('span', null, t('set_dd'))); r3.appendChild(seg([['1', t('on')], ['0', t('off')]], d.daydreams ? '1' : '0', function (v) { save({ daydreams: v === '1' }); })); sl.appendChild(r3);
+    });
+  }
+  /* ---------- erstes Einrichten: Schlafenszeit einmal fragen (danach unter Einstellungen) ---------- */
+  function askSleepOnce() {
+    if (sessionStorage.getItem('mgdesk.sleepLater')) return;
+    api('/api/dream/settings').then(function (d) {
+      if (!d || d.error || d.asked) return;
+      var ov = $('#sleepOv'), sh = $('#slcard'); sh.textContent = '';
+      var h2 = el('h2', null, t('sl_title')); h2.id = 'slh'; sh.appendChild(h2); sh.appendChild(el('p', 'note', t('sl_body')));
+      var tm = el('div', 'sltimes'), ins = {};
+      [['bedtime', 'set_bed'], ['wake', 'set_wake']].forEach(function (x) { var lb = el('label', null, t(x[1])), inp = document.createElement('input'); inp.type = 'time'; inp.className = 'tin'; inp.value = d[x[0]] || ''; ins[x[0]] = inp; lb.appendChild(inp); tm.appendChild(lb); });
+      sh.appendChild(tm);
+      var bar = el('div', 'slbar'), later = el('button', 'btn fx', t('sl_later')), ok = el('button', 'btn pri fx', t('sl_save'));
+      later.type = ok.type = 'button';
+      function close() { ov.classList.remove('show'); ov.hidden = true; }
+      later.onclick = function () { sessionStorage.setItem('mgdesk.sleepLater', '1'); close(); };
+      ok.onclick = function () { api('/api/dream/settings', { post: true, body: MGDreams.payload({ bedtime: ins.bedtime.value || d.bedtime, wake: ins.wake.value || d.wake, asked: true }) }).then(function (r) { if (r.error) { toast(r.error); return; } close(); toast(t('saved')); }); };
+      bar.appendChild(later); bar.appendChild(ok); sh.appendChild(bar);
+      ov.hidden = false; requestAnimationFrame(function () { ov.classList.add('show'); }); ins.bedtime.focus();
+    });
   }
   function clearAll() {
     if (!confirm(t('del_all_confirm'))) return;
@@ -671,7 +869,7 @@
   function openTabNow(tab) {
     curTab = tab;
     document.querySelectorAll('#dtabs button').forEach(function (b) { var on = b.getAttribute('data-t') === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    ['act', 'org', 'loop', 'con', 'enc', 'set'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === tab); });
+    ['act', 'org', 'loop', 'con', 'enc', 'voice', 'set'].forEach(function (x) { $('#p-' + x).classList.toggle('on', x === tab); });
     if (tab === 'act') renderActivity();
     if (tab === 'org') loadOrgans();
     if (tab === 'loop') { loopSig = ''; renderLoop(); }
@@ -954,6 +1152,13 @@
   $('#bTheme').onclick = toggleTheme;
   $('#emblem').onclick = function () { banner_.toggle(); };
   var att = window.MGAttach ? window.MGAttach.mount({ inp: $('#inp'), btn: $('#bAttach'), cmpw: $('#cmpw'), before: $('#pill'), toast: toast, onChange: autosize }) : null;  // Strg+V / Drag&Drop / Knopf -> /api/upload
+  var voiceBar = null;   // Live-Sprachmodus: Reiter "Stimme" im rechten Seitenfenster, Knopf neben dem Status schaltet ihn ein/aus
+  if (window.MGSprache) {
+    $('#bVoice').appendChild(icon('mic', 20));
+    window.MGSprache.mount({ btn: $('#bVoice'), toast: toast, msg: function (k) { return SM[LANG][k]; } });
+    if (window.MGAvatar) window.MGAvatar.mount({ btn: $('#bVoice') });  // Avatar erscheint/verschwindet mit dem Sprachmodus
+  }
+  if (window.MGShot) window.MGShot.mount({ att: att, toast: toast, inp: $('#inp') });  // Strg+Z tippen = Bildschirm, halten = Bereich frei waehlen
   $('#bSend').onclick = onSend;
   $('#q').oninput = renderList;
   $('#ttl').onclick = function () {
@@ -1071,6 +1276,7 @@
     });
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startIntro); else startIntro();
+  setTimeout(askSleepOnce, 11000);   // after the intro (<= 10 s)
   if (window.requestIdleCallback) requestIdleCallback(probeAssets); else setTimeout(probeAssets, 1200);
   window.addEventListener('beforeunload', function () { /* runs live on the server; nothing to flush */ });
 })();

@@ -1,0 +1,16 @@
+{
+ "name": "fasgwt-vergleich-v2-kalibrierung",
+ "registered": "2026-12-11, AFTER v1 (result.json: KEEP_OLD_GWT_FAS_STAYS_SHADOW) and BEFORE the first run of vergleich_v2.py; hashes frozen in docs/72h/FAS-GWT.md",
+ "why": "v1 showed (a) quiet-frame evidence floods the coupled FAS with broadcasts (35 per 100 observations, b_rate .31), (b) the cell/feature->concept mapping was untuned. The task asks for a calibrated mapping. This v2 calibrates on the FIRST chronological half and is judged ONLY on the second half.",
+ "split": "T_mid = median ts of all turns; half A (calibration) ts < T_mid, half B (evaluation) ts >= T_mid; bins, salient bins and labels are computed within each half",
+ "budget": "N_OBS = 1000 per FAS condition per half (C2: first 1000 of turns[i%2==0]; C3/C4: first 500 of turns[i%4==0] + first 500 of frames[i%4==0]; C1: first 1000 of frames[i%2==0])",
+ "variants": {
+  "V0": "as v1 (abstain frames -> quiet evidence; turn candidates by feature percentile)",
+  "V1": "abstain frames contribute NO evidence (time passes, nothing observed)",
+  "V2": "turn candidates by class only (ereignis -> observation, article -> memory)",
+  "V3": "V1 and V2 together"
+ },
+ "selection_rule": "on half A choose the variant with the highest mean paired precision difference (C3 - C4) among variants whose C3 broadcast-bin rate b_rate <= 0.15; if none qualifies choose V0. The selection is made by the script, once, before half B is run.",
+ "judgement": "the chosen variant is run on half B with the SAME gates G1..G5 as prereg.json (v1) and the same metrics; verdict KEEP_OLD_GWT_FAS_STAYS_SHADOW or FAS_PROMOTION_REVIEW_OK. Other variants on B are reported descriptively after the verdict is written.",
+ "seeds": {"shuffle": 20261211, "bootstrap": 7, "permutation": 11}
+}

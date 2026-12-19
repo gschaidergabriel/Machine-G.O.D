@@ -1,0 +1,17 @@
+{
+  "mode": "read-only",
+  "why": "ChatGPT may LOOK at FranKenstein's memory and state, never write, send, decide or spend. Everything else the connector offers stays off (see denied). Applied only by the connector patch docs/umzug/chatgpt-connector-readonly.patch via env FBC_TOOLSET=readonly, which the owner sets.",
+  "allowed": ["recall", "recall_item", "frank_fast", "brain_state", "epq", "self_architecture", "organs"],
+  "denied": ["frank_turn", "merken", "programmierauftrag_vorbereiten", "programmierauftrag_bestaetigen", "auftrag_status", "okulus", "verbindung_testen"],
+  "denied_reasons": {
+    "frank_turn": "runs a GRID10 turn and logs a session into unified.db (a write)",
+    "merken": "writes a memory note",
+    "programmierauftrag_vorbereiten": "creates a coding order (leads to code changes)",
+    "programmierauftrag_bestaetigen": "confirms a coding order",
+    "auftrag_status": "reads orders, but only meaningful with the two order tools; off with them",
+    "okulus": "state of the senses (Retina rule: nothing of it leaves the machine)",
+    "verbindung_testen": "writes a test row"
+  },
+  "write_or_send_words": ["merken", "frank_turn", "programmierauftrag_vorbereiten", "programmierauftrag_bestaetigen", "verbindung_testen"],
+  "never": ["no write tools", "no send tools", "no money tools", "no Retina/camera/mail/chat raw text", "no Tailscale Funnel switch here (owner decision)"]
+}

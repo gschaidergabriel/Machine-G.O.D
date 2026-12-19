@@ -1,0 +1,35 @@
+{
+ "id": "H27",
+ "ts": "2026-12-12T02:47:51",
+ "bio_prinzip": "Predictive Coding mit Praezisionsgewicht (Bastos 2012)",
+ "ziel_organ": "eea",
+ "änderung": "pc_rate 0.3 und pc_floor 0.1: Residuum nur wenn Praezision (1/Varianz) ueber Boden",
+ "adapter": "eea_pc",
+ "overlay": {
+  "pc_rate": 0.3,
+  "pc_floor": 0.1
+ },
+ "mess": {
+  "main_name": "ignition_f1",
+  "before": 0.084444,
+  "after": 0.379394,
+  "rel": 2.9495,
+  "holdout_before": 0.0,
+  "holdout_after": 0.226667,
+  "holdout_rel": 2.26667,
+  "guards": {
+   "recall": {
+    "before": 0.066667,
+    "after": 0.4,
+    "regression": -0.333333,
+    "tol": 0.05
+   }
+  }
+ },
+ "schwelle": {
+  "main_rel": 0.03
+ },
+ "quelle_url": "https://doi.org/10.1016/j.neuron.2012.10.038",
+ "hinweis": "Parameter-Overlay aus dem Schatten-Bench; Live-Uebernahme nur durch die Aufsicht (`mgd_loop.py apply ID`: Settle-Check + Rollback). Mechanismen mit Code (H03,H05-H08,H12-H13) brauchen eine Code-Aenderung im Organ.",
+ "rollback": "mgd_loop.py rollback H27"
+}

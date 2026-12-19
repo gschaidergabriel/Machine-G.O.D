@@ -1,0 +1,21 @@
+# PROPOSAL, not installed. Copy to ~/.config/systemd/user/mgd-chatgpt-provider.service and `systemctl --user enable --now mgd-chatgpt-provider` only after the owner agrees.
+[Unit]
+Description=Machine God: ChatGPT (Plus, chat mode) as a free provider behind the omnipool, loopback only
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/entityos-mgd/bin/mgd-chatgpt-provider serve --transport spool --bind 127.0.0.1 --port 18871
+Restart=on-failure
+RestartSec=10
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/.local/state/mgd-chatgpt
+# no network access beyond loopback is needed: the adapter never connects anywhere, it only serves 127.0.0.1
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=default.target

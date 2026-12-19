@@ -6,7 +6,7 @@ Everything is SHADOW by default. Nothing is deployed to the live VM, nothing is 
 ## 1. Result in one table (pre-registered verdicts, full bench run, fixed seeds)
 
 | Bench | Mechanism | Verdict | Numbers | Caveat |
-|---|---|---|---|---|
+***REMOVED***
 | B1 | Ignition (evidence integration, adaptation, lockout) | PASS | accuracy 0.970 vs 0.662 (per-turn argmax); flicker 1.23 vs 13.07 | Exploratory only: a plain EMA baseline reaches 0.892 / 3.27, so most of the gain is "integrate over turns", not the ignition nonlinearity. Synthetic streams. Parameters were found by random search against my own unit tests. |
 | B2 | Habituation, pre-registered a=0.35 | NULL | ambient share 0.853 -> 0.853 | A habituated value of 0.10 still passes the 0.08 floor, so nothing changes. |
 | B2b | Habituation, a=0.6 (labelled confirmatory re-run, new seeds) | PASS | ambient share 0.851 -> 0.022; rare hit 0.897 -> 0.915; critical hit 1.00 -> 0.99 | The value a=0.6 was chosen after seeing B2 (post hoc). Treat as "works when strong enough", not as an independent confirmation. |
@@ -30,7 +30,7 @@ Honest reading: the only mechanisms with a measured engineering benefit are evid
 "REAL-MECHANISM" in the earlier inventory means computationally real, not biologically faithful.
 
 | Area | Old Machine God code | Class | After this work |
-|---|---|---|---|
+***REMOVED***
 | Workspace competition | `compete()`: 4 hurdles (floor 0.08, relative 0.5, echo 0.30, cap 3), memoryless per turn | PARTIAL (competition real, ignition label-only) | `Ignition` module: leaky integration, recurrent self-excitation, sigmoid threshold, adaptation, dwell. Shadow. |
 | Novelty / habituation | `1/(1+0.6 n)` over a 50-count window | PARTIAL (decrement + specificity only) | `Habituation` with time recovery, strength dependence, dishabituation (Rankin 2009 rules). Shadow, enters the `prior` seam. |
 | Learning-rate control | fixed alpha_up 0.30, alpha_down 0.15 | LABEL-ONLY | `Neuromod`: RPE, ACh (expected uncertainty), NE (unexpected uncertainty) scale alpha and gain. Shadow. |
@@ -66,7 +66,7 @@ Rollback: nothing is deployed; to drop the work, delete the branch/worktree. In 
 Toy dynamics (`bio_bench.py::b6`): A += 0.3*(2.5*drive - A); fire when armed and A >= 1.0; refractory 3; hysteresis re-arm at A <= 0.25.
 
 | Variant | fires on a persistent failure in 100 steps | latency to a fire including a 2nd failure | noisy-TV fires |
-|---|---|---|---|
+***REMOVED***
 | V0 hysteresis only (= the live latch) | 1 | never | 7.9 |
 | V1 decaying post-fire threshold penalty (spike-frequency-adaptation-like) | 7 | 14 | 6.0 |
 | V2 habituation of the repeated channel | 1 | never (1 at re-arm 0.3; the 0.25 asymptote is a toy artifact) | 7.9 (9.4 at 0.3) |

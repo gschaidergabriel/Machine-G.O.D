@@ -30,14 +30,24 @@ from urllib.parse import parse_qs, urlparse
 MGD_HOME = os.environ.get("MGD_HOME", os.path.expanduser("~/mgd"))
 CONSENT = os.path.join(MGD_HOME, "browser_consent.json")
 AUDIT = os.path.join(MGD_HOME, "eos", "run", "browser-audit.jsonl")
-READ_TOOLS = {"read_page", "get_page_text", "find", "read_console_messages"}
-WRITE_TOOLS = {"form_input"}
+READ_TOOLS = {"read_page", "get_page_text", "find", "read_console_messages", "read_network_requests"}
+WRITE_TOOLS = {"form_input", "resize_window"}   # javascript_tool stays OFF the list on purpose (owner policy, test_write_host_types_but_no_screenshot_or_js): mgd_chrome.js_tool exists, the bridge refuses it
 READ_ACTIONS = {"scroll", "scroll_to", "wait", "hover"}
-WRITE_ACTIONS = {"left_click", "double_click", "triple_click", "type", "key"}
+WRITE_ACTIONS = {"left_click", "right_click", "left_click_drag", "double_click", "triple_click", "type", "key"}
 tabs = {}   # tabId -> host, filled only by this bridge's own navigate / tabs_create calls
 
 
+GUEST_MARK = os.environ.get("MGD_GUEST_MARK", "/opt/mgd/mgd-gui.py")
+
+
+def in_guest():
+    """true inside the VM: consent for host-browser access is Andreas' decision on the HOST (~/mgd/browser_consent.json). A file written in the guest (by the guest agent itself) never counts (bug 12.12.: MGD wrote its own consent files)."""
+    return os.path.exists(GUEST_MARK) and not os.environ.get("MGD_CONSENT_HOST")
+
+
 def consent():
+    if in_guest():
+        return {}
     try:
         return json.load(open(CONSENT)).get("hosts", {})
     except (OSError, ValueError):
@@ -275,7 +285,7 @@ POPUP_SPEAK = os.path.join(MGD_HOME, "popup_speak")          # setting: speak th
 def _voice_up():
     import socket
     try:
-        with socket.create_connection(("127.0.0.1", 8872), timeout=1):
+        with socket.create_connection(("127.0.0.1", 8886), timeout=1):
             return True
     except OSError:
         return False
@@ -341,8 +351,26 @@ def popup_chat(aid, token, text, forward=None):
         return 502, {"error": "chat failed: " + str(e)[:120]}
 
 
+def handle_batch(actions):
+    """Chrome-style browser_batch: [{name, input}] run one after the other, stop at the first error; EACH item goes through handle_call, so consent and audit apply per item.
+    Nesting is refused. -> (200, {"results": [[code, result], ...]})"""
+    results = []
+    for it in (actions if isinstance(actions, list) else [])[:50]:
+        name = (it or {}).get("name", "") if isinstance(it, dict) else ""
+        if name == "browser_batch":
+            results.append([400, {"error": "browser_batch cannot be nested"}])
+            break
+        code, r = handle_call({"tool": name, "args": (it.get("input") or {}) if isinstance(it, dict) else {}})
+        results.append([code, r])
+        if code != 200 or (isinstance(r, dict) and "error" in r):
+            break
+    return 200, {"results": results}
+
+
 def handle_call(body):
     tool, args = body.get("tool", ""), dict(body.get("args") or {})
+    if tool == "browser_batch":
+        return handle_batch(args.get("actions"))
     if tool == "notify_user":
         return notify_user(args.get("message", ""))
     if tool == "ask_user":
@@ -381,12 +409,19 @@ def handle_call(body):
         audit(tool="see_screen", host="", args=short)
         return 200, _handle_see_screen()
     pace_wait(tool, host)
-    r = ext_call(tool, args)
+    AGENT["busy"] += 1
+    try:
+        r = ext_call(tool, args)
+    finally:
+        AGENT["busy"] -= 1
+        AGENT["last"] = AGENT["now"]()
     audit(tool=tool, host=host, args=short, ok="error" not in r)
     if tool in ("navigate", "tabs_create_mcp") and host and "error" not in r:
         ids = {str(args.get("tabId", ""))} | set(re.findall(r"[Tt]ab\s?(?:[Ii][Dd])?\D{0,6}(\d{3,})", json.dumps(r)))
         for tid in ids - {""}:
             tabs[tid] = host
+            agent_touch(tool, {"tabId": tid})
+    agent_touch(tool, args)
     return 200, r
 
 
@@ -443,19 +478,60 @@ def _run_tesseract(png_bytes):
 
 
 GUI_PORT = int(os.environ.get("MGD_GUI_PORT", "8861"))
+DESK_PORT = int(os.environ.get("MGD_DESK_PORT", "8867"))   # the Desk page (mgd-desk.service) embeds the same Chrome view
 
 
 class H(BaseHTTPRequestHandler):
     def gui(self):
         """The GUI page (the only web origin allowed to see/drive the Chrome view)."""
-        return self.headers.get("Origin") in ("http://127.0.0.1:%d" % GUI_PORT, "http://localhost:%d" % GUI_PORT)
+        return self.headers.get("Origin") in tuple("http://%s:%d" % (h, port) for port in (GUI_PORT, DESK_PORT) for h in ("127.0.0.1", "localhost"))
 
     def cors(self):
         self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
         self.send_header("Vary", "Origin")
 
+    def ext_ok(self):
+        """the Machine God extension (chrome-extension://<its id>): a web page cannot forge this origin"""
+        o = self.headers.get("Origin", "")
+        eid = mgd_chrome.ext_id()
+        return o == "chrome-extension://" + eid
+
+    def agent_ok(self):
+        """/agent/*: custom header X-MGD (a web page cannot send it without a preflight that is refused) and no foreign origin"""
+        o = self.headers.get("Origin")
+        return self.headers.get("X-MGD") == "1" and (not o or self.gui() or self.ext_ok())
+
+    def agent(self, method, path):
+        if not self.agent_ok():
+            return self._send(403, {"error": "forbidden"})
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}") if method == "POST" else {}
+        except ValueError:
+            return self._send(400, {"error": "bad json"})
+        if method == "GET" and path == "/agent/state":
+            code, r = 200, agent_state()
+        elif method == "POST" and path == "/agent/stop":
+            code, r = 200, agent_stop()
+        elif method == "POST" and path == "/agent/resume":
+            code, r = 200, agent_resume()
+        elif method == "GET" and path in ("/agent/setup/state", "/agent/setup/browsers"):
+            code, r = setup_proxy("/setup/chrome/" + path.rsplit("/", 1)[1])
+        elif method == "POST" and path == "/agent/setup/import":
+            code, r = setup_proxy("/setup/chrome/import", {"nonce": body.get("nonce"), "selection": body.get("selection")})
+        else:
+            code, r = 404, {"error": "not found"}
+        b = json.dumps(r).encode()
+        self.send_response(code)
+        if self.headers.get("Origin"):
+            self.cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
     def do_OPTIONS(self):
-        if not self.gui():
+        if not (self.gui() or (urlparse(self.path).path.startswith("/agent/") and self.ext_ok())):
             return self._send(403, {"error": "forbidden"})
         self.send_response(204)
         self.cors()
@@ -495,51 +571,10 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def _image_post(self, kind):
-        """AI image studio / research (mgd_imagehost): guest asks, the host CLIs run; audited; one job at a time."""
-        import mgd_imagehost
-        try:
-            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 30 * 1024 * 1024)) or b"{}")
-        except ValueError:
-            return self._send(400, {"error": "bad json"})
-        self._send(*mgd_imagehost.start(kind, body if isinstance(body, dict) else {}, audit))
-
-    def _image_get(self, u):
-        import mgd_imagehost
-        if u.path == "/image/status":
-            return self._send(200, mgd_imagehost.status())
-        self._send(*mgd_imagehost.job(parse_qs(u.query).get("id", [""])[0]))
-
-    def _cookies(self, method):
-        """Owner moves his own Chrome logins into MGD's Chrome (mgd_cookies). The copy itself needs a YES on a native desktop dialog."""
-        import mgd_cookies
-        import mgd_chrome
-        u = urlparse(self.path)
-        if method == "GET" and u.path == "/cookies/profiles":
-            return self._send(200, {"profiles": mgd_cookies.profiles(), "presets": mgd_cookies.PRESETS})
-        if method == "GET" and u.path == "/cookies/sites":
-            try:
-                return self._send(200, {"sites": mgd_cookies.sites(parse_qs(u.query).get("profile", [""])[0])})
-            except (ValueError, OSError, __import__("sqlite3").Error) as e:
-                return self._send(400, {"error": str(e)[:160]})
-        if method == "POST" and u.path == "/cookies/transfer":
-            try:
-                b = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 100000)) or b"{}")
-            except ValueError:
-                return self._send(400, {"error": "bad json"})
-            return self._send(*mgd_cookies.transfer(str(b.get("profile", "")), b.get("domains") or [], audit=audit, start=mgd_chrome.ensure))
-        if method == "POST" and u.path == "/cookies/setup":
-            r = mgd_cookies.setup()
-            audit(tool="cookies_setup", chatgpt=r.get("chatgpt"), chrome=r.get("chrome"))
-            return self._send(200, r)
-        self._send(404, {"error": "not found"})
-
     def do_GET(self):
-        if urlparse(self.path).path in ("/cookies/profiles", "/cookies/sites") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
-            return self._cookies("GET")
-        if urlparse(self.path).path in ("/image/job", "/image/status") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
-            return self._image_get(urlparse(self.path))
         path0 = urlparse(self.path).path
+        if path0.startswith("/agent/"):
+            return self.agent("GET", path0)
         if path0 in ("/view/tabs", "/view/stream") and self.gui():
             return self.view_get(path0, parse_qs(urlparse(self.path).query))
         if path0 == "/voice/state" and self.gui():
@@ -612,7 +647,7 @@ class H(BaseHTTPRequestHandler):
         elif path in ("/voice/block", "/voice/popup-speak"):
             code, r = voice_set(path.rsplit("/", 1)[1], bool((body or {}).get("on")))
         else:   # /voice/live
-            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (200, {"url": "http://127.0.0.1:8872"}) if _voice_up() else (501, {"error": "live voice backend not ready"})
+            code, r = (403, {"error": "voice is blocked by the owner switch"}) if os.path.exists(VOICE_BLOCKED) else (200, {"url": "http://127.0.0.1:8886"}) if _voice_up() else (501, {"error": "live voice backend not ready"})
         b = json.dumps(r).encode()
         self.send_response(code)
         self.cors()
@@ -638,11 +673,19 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if urlparse(self.path).path in ("/cookies/transfer", "/cookies/setup") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
             return self._cookies("POST")
-        if urlparse(self.path).path in ("/image/generate", "/image/edit", "/research") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
+        if urlparse(self.path).path in ("/image/generate", "/image/edit", "/research", "/image/resize", "/image/video") and not self.headers.get("Origin") and self.headers.get("X-MGD") == "1":
             return self._image_post(urlparse(self.path).path.strip("/").split("/")[-1])
         if urlparse(self.path).path == "/view/input" and self.gui() and self.headers.get("X-MGD") == "1":
             try:
-                r = mgd_chromeview.do_input(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}"))
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
+                if body.get("type") == "open":   # a link clicked in the Desk: open it in Machine God's Chrome (the tab the Browser view shows), never in the Desk's own Chrome
+                    url = str(body.get("url", ""))
+                    if not re.match(r"https?://", url):
+                        raise ValueError("only http/https links")
+                    t = mgd_chromeview.tabs()
+                    r = mgd_chromeview.do_input({"type": "nav", "url": url, "id": t[0]["id"]}) if t else {"tab": mgd_chrome.new_tab(url)}
+                else:
+                    r = mgd_chromeview.do_input(body)
             except Exception as e:
                 r = {"error": str(e)[:200]}
             b = json.dumps(r).encode()
@@ -694,6 +737,9 @@ def main(argv):
     if cmd == "serve":
         PORT[0] = int(argv[1]) if len(argv) > 1 else 8865
         ThreadingHTTPServer(("127.0.0.1", PORT[0]), H).serve_forever()
+    elif cmd in ("allow", "deny") and in_guest():
+        print("refused: consent is given by Andreas on the host only")
+        return 3
     elif cmd == "allow" and len(argv) == 3 and argv[2] in ("read", "write"):
         save_consent(dict(consent(), **{argv[1].lower(): argv[2]}))
         print("allowed", argv[1], argv[2])
@@ -705,4 +751,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]) or 0)

@@ -2,6 +2,7 @@
 import base64
 import importlib.util
 import json
+import re
 import os
 import sys
 import threading
@@ -63,6 +64,28 @@ class VoiceHandler(BaseHTTPRequestHandler):
 
     def _check_blocked(self):
         return os.path.exists(self._flag_path)
+
+    _LOCAL_ORIGIN = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$")
+
+    def end_headers(self):
+        """The Desk panel (another local port) talks to this server: CORS only for a localhost origin, never for a foreign page."""
+        o = self.headers.get("Origin", "") if self.headers else ""
+        if o and self._LOCAL_ORIGIN.match(o):
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Vary", "Origin")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        o = self.headers.get("Origin", "")
+        if not self._LOCAL_ORIGIN.match(o):
+            self.send_response(403)
+            self.end_headers()
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Actor, X-Sample-Rate")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _send_json(self, status, data):
         self.send_response(status)

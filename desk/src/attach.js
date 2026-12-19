@@ -119,6 +119,7 @@
     });
 
     return {
+      add: function (file) { add(file); },   // e.g. a Ctrl+Z screenshot (shot.js)
       has: function () { return items.some(function (a) { return a.state === 'ok'; }); },
       busy: function () { return items.some(function (a) { return a.state === 'up'; }); },
       // -> final text and clears the chips; call only when !busy()

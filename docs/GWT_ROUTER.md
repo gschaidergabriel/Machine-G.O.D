@@ -8,7 +8,7 @@ Goal (Immortal, 2026-11-30): all systems converge in the GWT and exchange, but n
 - **Signal** `{system, kind, key, text, severity 0..1, value}` posted by a system. `sig = base(kind) * (0.4 + 0.6 * severity)`.
 - **Kind registry** (fail closed, reuses `mgd_gwt.Registry`): non-competing kinds (class state/event, lanes state/veto) go through `register_kind`; competing kinds (class candidate, lane percept) register their system as a publisher.
   | kind | system | class/lane | base | ttl s | min interval s |
-  |---|---|---|---|---|---|
+  ***REMOVED***---|
   | `immune.unit_down` | immune | event/veto | .9 | 600 | 20 |
   | `omni.backend` | omnipool | state/state | .8 | 300 | 10 |
   | `connector.changed` | connectors | state/state | .4 | 600 | 5 |
@@ -42,3 +42,6 @@ Test status: `test_mgd_gwt_router.py` 16 checks, `tests/t_gwt.sh` covers the end
 
 ## Collectors: EPQ mood and Retina percept (`mgd_collectors.py`)
 Two kinds were registered but nobody posted them. `gwt_collectors_loop` (every 60 s after a 90 s boot wait; `MGD_COLLECTORS=0` turns it off) reads the guest's EPQ status (no probe, so the personality state is not touched) and its OWN Retina (text only) and posts one signal each: `epq.mood` (key `mood`, value = the mood word) and `retina.percept` (key `screen`, value = the content hash, text cut to 160 chars and scrubbed). Severity 0.5, because the router treats a first post below 0.5 as a silent baseline. The router does the rest: an unchanged value is dropped, the per-kind rate limit applies, text is redacted. `POST /api/gwt/collectors/tick` runs one round, `GET /api/gwt/collectors` shows the last result. Not duplicated with the EPQ build of another session: this only transports the existing `/api/epq` state into the router.
+
+## Amygdala and ACC in the router (2026-12-11, docs/AMYGDALA.md)
+Two systems read the router and condense it. New kinds: `amygdala.alarm` (event / veto lane, base .9, ttl 600 s, min interval 10 s: the condensed alarm, severity >= .8 interrupts the main layer), `amygdala.prio` (candidate / percept, base .6, ttl 300 s), `acc.conflict` (candidate / percept, base .5, ttl 300 s, min interval 60 s). New pull consumer `amygdala` (every kind except `amygdala.*` and `acc.*`: no loop). New method `Router.absorb(ids, by)`: pending items another system has condensed into its own signal are not delivered to the main layer a second time; the ledger says `dropped / absorbed:<by>`. `mgd_amygdala` calls it only after its own post was accepted, so a failing amygdala leaves the originals untouched (fail open). Tests: `test_mgd_gwt_router.py` unchanged (19 checks), the new checks are in `test_mgd_amygdala.py` and `test_mgd_acc.py`.
