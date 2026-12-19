@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><style>*{margin:0;box-sizing:border-box}html,body{width:100%;height:100%;background:#07040d;overflow:hidden;font-family:"DejaVu Sans",sans-serif;color:#e8e0ff}canvas{position:fixed;inset:0;width:100%;height:100%}</style><canvas id=c></canvas><script>
+const P=Object.assign({text:'BREAKING',sub:'',color:'#ff2d6f'},window.P||{}),cv=document.getElementById('c'),g=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight,T0=performance.now();
+function bg(t){const q=g.createLinearGradient(0,0,0,H);q.addColorStop(0,'#4a22a8');q.addColorStop(1,'#1c0f55');g.fillStyle=q;g.fillRect(0,0,W,H);g.strokeStyle='rgba(170,130,255,.25)';for(let x=-((t*40)%80);x<W;x+=80){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
+function scan(t){g.fillStyle='rgba(0,0,0,.18)';for(let y=0;y<H;y+=4)g.fillRect(0,y,W,1);if(Math.sin(t*9)>.97){g.fillStyle='rgba(255,255,255,.06)';g.fillRect(0,(t*700)%H,W,60)}}
+function loop(){const t=(performance.now()-T0)/1000;bg(t);draw(t);scan(t);requestAnimationFrame(loop)}
+function draw(t){const k=Math.min(t/.5,1);let s=Math.floor(Math.min(W,H*.56)/ (P.text.length*.62)*1.1);g.font='bold '+s+'px DejaVu Sans';while(s>14&&g.measureText(P.text).width>W*.86){s-=2;g.font='bold '+s+'px DejaVu Sans'}g.textAlign='center';const x=W/2+(t<1.2||Math.sin(t*23)>.93?(Math.random()-.5)*28*(1-Math.min(t/2,1)*.7):0),y=H/2;
+g.globalAlpha=k;g.fillStyle='rgba(0,255,255,.8)';g.fillText(P.text,x-6,y+4);g.fillStyle='rgba(255,0,80,.8)';g.fillText(P.text,x+6,y-4);g.fillStyle='#fff';g.fillText(P.text,x,y);g.globalAlpha=1;
+g.fillStyle=P.color;g.fillRect(W*.1,y+s*.35,W*.8*Math.min(Math.max(t-.4,0)/.6,1),10);g.font='bold '+Math.floor(s*.34)+'px DejaVu Sans';g.fillStyle='#e8e0ff';g.globalAlpha=Math.min(Math.max(t-1,0),1);g.fillText(P.sub,W/2,y+s*.9);g.globalAlpha=1}
+loop()</script>

@@ -412,6 +412,10 @@ def _send(page, text, now, sleep, timeout, name=None):
             if len(paragraph) > 160:
                 sleep(random.uniform(0.15, 0.45))    # a person does not paste a whole paragraph in one instant
     if page.ev(COMPOSER_JS).split() != text.split():
+        for kind in ("keyDown", "keyUp"):    # never leave the half-typed draft standing in the owner's chat
+            page.call("Input.dispatchKeyEvent", {"type": kind, "key": "a", "code": "KeyA", "modifiers": 2, "commands": ["selectAll"]})
+        for kind in ("keyDown", "keyUp"):
+            page.call("Input.dispatchKeyEvent", {"type": kind, "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8})
         return {"ok": False, "error": "draft mismatch"}
     if name is not None and page.ev(HEADER_JS) != name:
         return {"ok": False, "error": "chat not open"}
@@ -434,7 +438,8 @@ class _Page(mgd_chrome.WS):
 
 
 def open_self(page, now, sleep, timeout=20):
-    """Bring the WhatsApp tab back to the self chat: click the self row, else open /send?phone=<own number>."""
+    """Bring the WhatsApp tab back to the self chat by clicking its row. Never navigates: a navigate reloads WhatsApp Web
+    (the user saw the page load anew every minute or two while reading another chat)."""
     def wait(secs):
         end = now() + secs
         while now() < end:
@@ -446,11 +451,7 @@ def open_self(page, now, sleep, timeout=20):
         return {"ok": True}
     if not page.ev(f"{CHAT_CLICK_JS}(null)") and wait(4):
         return {"ok": True}
-    wid = page.ev("(localStorage.getItem('last-wid-md')||'').split(/[:@]/)[0].replace(/\\D/g,'')")
-    if not wid:
-        return {"ok": False, "error": "own number unknown"}
-    page.call("Page.navigate", {"url": "https://web.whatsapp.com/send?phone=" + wid})
-    return {"ok": True} if wait(timeout) else {"ok": False, "error": "self chat not open"}
+    return {"ok": False, "error": "self chat row not visible"}
 
 
 def open_self_whatsapp():

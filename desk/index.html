@@ -1754,16 +1754,16 @@ if (typeof module !== "undefined") module.exports = { createStore };
     if (styleInjected) return;
     var css = ".mgd-face {\n  width: 100%;\n  height: 100%;\n  display: block;\n  background: transparent;\n}\n\n.mgd-face-shape {\n  transition: fill 0.3s ease;\n}\n\n.mgd-eye {\n  transition: transform 0.2s ease;\n}\n\n.mgd-pupil {\n  transition: cx 0.1s linear, cy 0.1s linear;\n}\n\n.mgd-lid {\n  transition: transform 0.15s ease;\n}\n\n.mgd-lid.blink {\n  transform: translate(0, 0) !important;\n}\n\n.mgd-mouth {\n  transition: transform 0.1s ease;\n}\n\n.mgd-mouth-path {\n  transition: d 0.08s ease-out;\n  vector-effect: non-scaling-stroke;\n}\n\n.mgd-teeth {\n  transition: opacity 0.1s ease;\n}\n\n.mgd-teeth rect {\n  transition: fill 0.2s ease;\n}\n\n.mgd-tongue {\n  transition: opacity 0.1s ease, transform 0.1s ease;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .mgd-face-shape,\n  .mgd-eye,\n  .mgd-pupil,\n  .mgd-lid,\n  .mgd-mouth,\n  .mgd-mouth-path,\n  .mgd-teeth,\n  .mgd-teeth rect,\n  .mgd-tongue {\n    transition: none !important;\n    animation: none !important;\n  }\n\n  .mgd-lid.blink {\n    transition: none !important;\n  }\n}" +
       '#mgdAv{position:fixed;right:26px;bottom:104px;width:230px;height:290px;z-index:60;pointer-events:none;display:none;border-radius:18px;}' +
-      '#mgdAv.show{display:block;}' +
+      '#mgdAv.show,#mgdAv.out{display:block;}' +
       '#mgdAv .avbox{width:100%;height:100%;border-radius:18px;border:2px solid #ff3b0a;box-shadow:0 0 24px #ff3b0a, inset 0 0 24px rgba(255,59,10,0.3);background:radial-gradient(ellipse at center,rgba(30,10,5,0.95) 0%,rgba(10,2,1,0.98) 100%);overflow:hidden;transform-origin:center;}' +
       '#mgdAv .avgrid{position:absolute;top:0;left:0;width:100%;height:100%;background-image:linear-gradient(rgba(255,59,10,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,59,10,0.06) 1px,transparent 1px);background-size:12px 12px;pointer-events:none;}' +
-      '#mgdAv .avface{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:140px;height:140px;}' +
+      '#mgdAv .avface{position:absolute;top:48px;left:25px;width:180px;height:200px;}' +
       '#mgdAv .avscan{position:absolute;top:0;left:0;width:100%;height:4px;background:linear-gradient(90deg,transparent,#ff8c00,#ff3b00,#ff8c00,transparent);opacity:0;pointer-events:none;}' +
       '#mgdAv .avtag{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-family:monospace;font-size:11px;color:#ff8c00;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;}' +
       '#mgdAv .avtag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff0000;margin-right:6px;animation:blink 1s infinite;vertical-align:middle;}' +
       '@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}' +
       '@keyframes materialiseBox{0%{transform:scale(.55,.04);filter:brightness(3)}60%{transform:scale(1.02,1.02);filter:brightness(1.2)}100%{transform:scale(1);filter:brightness(1)}}' +
-      '@keyframes faceIn{0%{opacity:0;filter:blur(8px) hue-rotate(120deg);transform:translate(-50%,-50%) translateX(-4px)}20%{transform:translate(-50%,-50%) translateX(4px)}40%{transform:translate(-50%,-50%) translateX(-2px)}60%{transform:translate(-50%,-50%) translateX(2px)}100%{opacity:1;filter:blur(0) hue-rotate(0);transform:translate(-50%,-50%)}}' +
+      '@keyframes faceIn{0%{opacity:0;filter:blur(8px) hue-rotate(120deg);transform:translateX(-4px)}20%{transform:translateX(4px)}40%{transform:translateX(-2px)}60%{transform:translateX(2px)}100%{opacity:1;filter:blur(0) hue-rotate(0);transform:none}}' +
       '@keyframes scanSweep{0%{top:0;opacity:1}100%{top:100%;opacity:0}}' +
       '@keyframes powerDownBox{0%{transform:scale(1);filter:brightness(1)}30%{transform:scale(1.02,.06);filter:brightness(4)}100%{transform:scale(.55,0);filter:brightness(1);opacity:0}}' +
       '@keyframes faceOut{0%{opacity:1;filter:blur(0)}40%{opacity:.6;filter:blur(4px) hue-rotate(60deg)}100%{opacity:0;filter:blur(12px) hue-rotate(180deg)}}' +
@@ -1774,7 +1774,7 @@ if (typeof module !== "undefined") module.exports = { createStore };
       '#mgdAv.out .avface{animation:faceOut .5s ease-in forwards;}' +
       '#mgdAv.out .avscan{display:none;}' +
       '@media (prefers-reduced-motion:reduce){#mgdAv .avbox,#mgdAv .avface,#mgdAv .avscan{animation:none!important;transition:opacity .3s!important}#mgdAv .avscan,#mgdAv .avtag::before{display:none!important}#mgdAv.show .avbox,#mgdAv.show .avface{opacity:1}#mgdAv.out .avbox,#mgdAv.out .avface{opacity:0}}' +
-      '@media (max-width:900px){#mgdAv{right:12px;bottom:130px;width:150px;height:190px}#mgdAv .avface{width:90px;height:90px}}';
+      '@media (max-width:900px){#mgdAv{right:12px;bottom:130px;width:150px;height:190px}#mgdAv .avface{width:110px;height:120px;left:20px;top:34px}}';
 
     var style = document.createElement('style');
     style.textContent = css;

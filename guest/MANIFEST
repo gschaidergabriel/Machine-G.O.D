@@ -411,3 +411,5 @@ opt/mgd/theme/images/frame.png	/opt/mgd/theme/images/frame.png	0644
 opt/mgd/theme/images/frame_inactive.png	/opt/mgd/theme/images/frame_inactive.png	0644
 opt/mgd/theme/images/toolbar.png	/opt/mgd/theme/images/toolbar.png	0644
 opt/mgd/koerper_zwilling/kopf_bruecke.py	/opt/mgd/koerper_zwilling/kopf_bruecke.py	0644
+opt/mgd/bin/mgd-short	/opt/mgd/bin/mgd-short	0755
+opt/mgd/bin/mgd-videostudio	/opt/mgd/bin/mgd-videostudio	0755

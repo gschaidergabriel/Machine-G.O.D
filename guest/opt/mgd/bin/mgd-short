@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""mgd-short SPEC.json: build a 9:16 (1080x1920) short mp4 on the host (voice-over + captions + slow zoom). English text only.
+SPEC = {"voice":"am_michael","out":"my-short.mp4","lines":[{"text":"one spoken sentence (<=300 chars)","image":"/path/img.png"}, ...]} (1-12 lines).
+Images: make them with `mgd-image generate "..." --size short`, then use the printed path (copy to /tmp/x.png first if it has no extension).
+Result JSON {"ok":true,"path":...,"duration":...}. Takes minutes; run once, never loop."""
+import json, os, sys, urllib.request
+import base64
+d = json.load(open(sys.argv[1]))
+for l in d.get("lines", []):
+    if l.get("image") and os.path.isfile(l["image"]):
+        l["image_b64"] = base64.b64encode(open(l.pop("image"), "rb").read()).decode()
+r = urllib.request.Request(os.environ.get("MGD_VIDEO_URL", "http://10.0.2.100:8868") + "/short", json.dumps(d).encode(), {"Content-Type": "application/json", "X-MGD": "1"})
+print(urllib.request.urlopen(r, timeout=900).read().decode())

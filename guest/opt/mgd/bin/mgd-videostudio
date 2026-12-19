@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""mgd-video: control the host video studio from Machine God.
+
+Usage:
+  mgd-video list
+  mgd-video status
+  mgd-video new "prompt" [--style STYLE] [--seconds N] [--voice VOICE]
+  mgd-video show ID
+  mgd-video approve ID
+
+Flow:
+  1. new -> returns a job id (status "planned")
+  2. approve ID -> starts rendering (takes minutes, runs detached)
+  3. show ID -> poll until status "done", then returns path, bytes, sha256, duration
+
+Prints ONE JSON line with the result.
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.request
+import urllib.error
+
+URL = os.environ.get("MGD_VIDEO_URL", "http://10.0.2.100:8868")
+
+
+def call(route, body, timeout=300):
+    req = urllib.request.Request(URL + route, data=json.dumps(body).encode(),
+                                 headers={"X-MGD": "1", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.load(e)
+        except Exception:
+            return {"ok": False, "reason": "bridge error HTTP %s" % e.code}
+    except Exception as e:
+        return {"ok": False, "reason": "video bridge unreachable (%s)" % e}
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="mgd-video")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("list")
+    sub.add_parser("status")
+
+    p_new = sub.add_parser("new")
+    p_new.add_argument("prompt")
+    p_new.add_argument("--style", required=True, choices=["interdimensional", "explainer", "noir", "trailer"])
+    p_new.add_argument("--seconds", type=int, required=True)
+    p_new.add_argument("--voice")
+
+    for name in ("show", "approve"):
+        p = sub.add_parser(name)
+        p.add_argument("id")
+
+    a = ap.parse_args()
+
+    if a.cmd == "list":
+        body = {"cmd": "list"}
+    elif a.cmd == "status":
+        body = {"cmd": "status"}
+    elif a.cmd == "new":
+        body = {"cmd": "new", "prompt": a.prompt, "style": a.style, "seconds": a.seconds}
+        if a.voice:
+            body["voice"] = a.voice
+    elif a.cmd == "show":
+        body = {"cmd": "show", "id": a.id}
+    elif a.cmd == "approve":
+        body = {"cmd": "approve", "id": a.id}
+    else:
+        print(json.dumps({"ok": False, "reason": "unknown command"}))
+        return 1
+
+    r = call("/video", body)
+    print(json.dumps(r))
+    return 0 if r.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

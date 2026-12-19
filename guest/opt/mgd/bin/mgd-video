@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """mgd-video URL [--title T]  |  mgd-video --list
-Add a video URL to the index, or list all videos. Prints 'shown: ID URL'."""
+Add a video URL to the index, or list all videos. Prints 'shown: ID URL'.
+Studio verbs (list|status|new|show|approve) go to mgd-videostudio (host video studio): mgd-video new "prompt" ..."""
 import argparse
 import os
 import sys
@@ -8,6 +9,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import mgd_video as V
+
+if len(sys.argv) > 1 and sys.argv[1] in ("list", "status", "new", "show", "approve"):   # host video studio CLI (was mgd-video on the video-pipeline branch)
+    studio = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mgd-videostudio")
+    os.execv(sys.executable, [sys.executable, studio] + sys.argv[1:])
 
 
 def main():
