@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""mgd-strom-call: Strom-/PV-Analysen von Andreas' Host holen (Bruecke 10.0.2.100:8876, nur lesend, immer frisch aus den Originalquellen). Nur Standardbibliothek.
+
+  mgd-strom-call vertraege          Verbund-Rechnung, OeMAG-Vertrag + Marktpreise, E-Control-Referenzwerte, GAT/PV*SOL-Berechnung, Rechnung, Foerdervertrag
+  mgd-strom-call tarif              Was zahle ich je kWh / was bekomme ich (brutto), Sozialtarif-Regel, Jahreskosten ohne/mit PV
+  mgd-strom-call ertrag-vergleich   echter PV-Ertrag (Zaehlerdatei) gegen GAT, wetterkorrigiert, Jahreshochrechnung      [--csv PFAD] [--live]
+  mgd-strom-call spot               Spot-Tarif + KI-Netzladung/Einspeisung gegen Verbund + OeMAG (dauert beim ersten Mal 1-2 Minuten)
+  mgd-strom-call ersparnis [--tag heute|gestern|JJJJ-MM-TT]   Ersparnis eines Tages durch PV und Akku aus den gemessenen Zaehlern
+  mgd-strom-call zusammenfassung    Tarif + Ertrag kurz
+
+Die Ausgabe ist die Antwortgrundlage: Zahlen mit Quelle und Stand uebernehmen, Annahmen als Annahmen nennen, nichts dazuerfinden, nichts aus dem Gedaechtnis rechnen.
+--csv nur mit einer Kopie der Zaehlerdatei unter dem Heimordner (Test). Es gibt keine schreibende Aktion."""
+import json
+import sys
+import urllib.error
+import urllib.request
+
+URL = "http://10.0.2.100:8876/strom"
+
+
+def main(argv):
+    if not argv or argv[0] not in ("vertraege", "tarif", "ertrag-vergleich", "spot", "ersparnis", "zusammenfassung"):
+        print(__doc__)
+        return 2
+    body = {"befehl": argv[0]}
+    it = iter(argv[1:])
+    for a in it:
+        if a == "--csv":
+            body["csv"] = next(it, "")
+        elif a == "--live":
+            body["live"] = True
+        elif a == "--tag":
+            body["tag"] = next(it, "heute")
+    req = urllib.request.Request(URL, json.dumps(body).encode(), {"X-MGD": "1", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=330) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        d = {"ok": False, "fehler": "Bruecke HTTP %s" % e.code}
+    except OSError as e:
+        d = {"ok": False, "fehler": "Bruecke nicht erreichbar (%s): laeuft mgd-dokument am Host?" % e}
+    if d.get("text"):
+        print(d["text"])
+    if not d.get("ok"):
+        print("FEHLER: %s" % (d.get("fehler") or d.get("grund") or d))
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

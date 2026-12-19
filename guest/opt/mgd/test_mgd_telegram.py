@@ -789,3 +789,27 @@ def test_ocr_image_uses_tesseract_niced_with_limit(monkeypatch):
         assert "Zeitüberschreitung" in str(e)
     else:
         raise AssertionError
+
+
+# ---- 19.12.2026 (Sitzung mgd-strom-analyse): Sitzungswechsel + Auftrag davor bei Folgenachrichten
+def test_conversation_rotates_after_max_jobs_and_idle(tmp_path):
+    b, tg, chat = make2(tmp_path, [[tgmsg(1, "wie wird das Wetter morgen in Graz")]])
+    names = [b.conv_name() for _ in range(mgd_telegram.CONV_MAX_JOBS + 1)]
+    assert names[:mgd_telegram.CONV_MAX_JOBS] == ["tg-conv"] * mgd_telegram.CONV_MAX_JOBS and names[-1] == "tg-conv-1"
+    st = json.loads((tmp_path / "telegram" / "conv.json").read_text())
+    st["last"] -= mgd_telegram.CONV_IDLE_S + 60
+    (tmp_path / "telegram" / "conv.json").write_text(json.dumps(st))
+    assert b.conv_name() == "tg-conv-2"
+
+
+def test_short_followup_after_failed_job_gets_the_original_order(tmp_path):
+    b, tg, chat = make2(tmp_path, [[tgmsg(5, "und jetzt?")]])
+    (tmp_path / "telegram").mkdir(exist_ok=True)
+    t1 = (NOW - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%S")
+    t2 = (NOW - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S")
+    (tmp_path / "telegram" / "verlauf.jsonl").write_text(
+        json.dumps({"ts": t1, "richtung": "ein", "art": "text", "text": "gib keinen alarm mehr bei tieren"}) + "\n"
+        + json.dumps({"ts": t2, "richtung": "aus", "art": "antwort", "text": "Auftrag fehlgeschlagen. Es liegt kein bestaetigtes Ergebnis vor."}) + "\n")
+    b.step()
+    prompt = chat.sends[0]["text"]
+    assert "GESCHEITERT" in prompt and "gib keinen alarm mehr bei tieren" in prompt and "Fortsetzung" in prompt

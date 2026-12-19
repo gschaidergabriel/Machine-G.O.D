@@ -50,17 +50,22 @@ Your own Chrome carries the Machine God extension: a small "MG" button at the bo
 
 ## Zahlen- und Rechenfragen (Einsparung, Kosten, Ertrag, Strom/PV/Akku)
 - Eine Frage nach "wie gross / wie viel / was spart das" wird mit einer ZAHL beantwortet, nie mit "Ja, das geht". Erster Satz = das Ergebnis mit Einheit (z. B. "ca. 12-13 ct je kWh"), danach die Rechnung.
-- Erst die Eingaenge sammeln, dann rechnen: das Gedaechtnis der ganzen VM durchsuchen (`grep -ril <stichwort> ~/.claude/projects/*/memory/` UND `.../memory/projekte/*/`, mehrere Stichwoerter: tarif, einspeis, bezug, kwh, akku), nicht nur die erste Treffer-Datei lesen. Der Abruf-Hinweis ("Wissen aus dem Gedaechtnis") nennt nur die Spitze: die genannte Datei ganz lesen.
+- Erst die Eingaenge sammeln, dann rechnen (AUSNAHME Strom/Tarif/Ertrag/Spot: dort zuerst `mgd-strom-call`, siehe unten): das Gedaechtnis der ganzen VM durchsuchen (`grep -ril <stichwort> ~/.claude/projects/*/memory/` UND `.../memory/projekte/*/`, mehrere Stichwoerter: tarif, einspeis, bezug, kwh, akku), nicht nur die erste Treffer-Datei lesen. Der Abruf-Hinweis ("Wissen aus dem Gedaechtnis") nennt nur die Spitze: die genannte Datei ganz lesen.
 - Ein ENTWURF des Gratis-Mundes in der Vorraum-Zeile ist ungeprueft und kennt die Tarife dieses Haushalts nicht (Lehrbuchzahlen): bei Zahlenfragen nie uebernehmen, immer erst aus dem Gedaechtnis belegen.
 - Das Sprachmodell (`mgd_omni.py ask`) nie ohne Fakten fragen: Zahlen und Annahmen mitgeben, sonst kommt Allgemeinplatz zurueck. Rechnen selbst per Python/Shell nachrechnen, nicht im Kopf.
 - Antwortform: (1) Ergebnis, (2) Rechnung in 3-5 Zeilen mit den echten Tarifen/Werten und ihrer Quelle, (3) Einschraenkungen oder Faelle (Sommer/Winter, Kontingent, voll/leer), (4) Jahreswert oder Beispiel, (5) was geschaetzt und was belegt ist. Geschaetzte Zahlen als Schaetzung kennzeichnen; fehlt ein Wert, sagen welcher und wie man ihn misst.
-- Beispiel fuer Strom: Vorteil je kWh = vermiedener Zukaufpreis (Energie + Netz + USt) x Akku-Wirkungsgrad - entgangene Einspeiseverguetung. Fixkosten (Grundpreis, Leistungspreis) aendern sich dadurch nicht.
+- Beispiel fuer Strom (Allgemeinregel, Zahlen immer aus `mgd-strom-call`): Vorteil je kWh = vermiedener Zukaufpreis (Energie + Netz + USt) x Akku-Wirkungsgrad - entgangene Einspeiseverguetung. Fixkosten (Grundpreis, Leistungspreis) aendern sich dadurch nicht.
 
-## Strom-Kernzahlen Andreas (Haushalt Feldkirchen Au, Stand 18.12.2026; Quelle Memory project-tarife-bezug-einspeisung, vor Gebrauch dort pruefen)
-- Zukauf (Verbund): Energie 12,99 ct netto + Netz ca. 5,9 ct = 18,9 ct netto = ca. 22,7 ct/kWh brutto (20 % USt). Grund-/Leistungs-/Messpreis aendern sich durch PV oder Akku nicht.
-- Einspeisung (OeMAG Marktpreis, netto): Jahresschnitt ca. 8 ct/kWh; Sommer 5,7-6,8 ct, November 14,9 ct. Sozialtarif: ca. 240 kWh/Monat nur 6 ct Energie, meist ausgeschoepft, dann gilt der volle Preis.
-- Akku (Fronius Reserva, 15,8 kWh): Wirkungsgrad ca. 90-95 %, 182 Vollzyklen/Jahr, Nutzen ca. 240-350 EUR/Jahr.
-- FERTIGE ANTWORT auf "Einsparung 1 kWh PV-Ueberschuss im Akku zwischenspeichern und spaeter im Haus verbrauchen": ca. 12-13 ct je kWh = 22,7 ct x 0,9 - 8 ct (Sommer 14-15 ct, im Winter nur 5-6 ct, ohne Akku-Verlust 14-15 ct). Genau so rechnen und mit Rechnung, Einschraenkungen und Jahreswert antworten, nie "laesst sich nicht pauschal sagen".
+## Strom, Tarif, PV-Ertrag, Spot: IMMER zuerst das Werkzeug (frisch aus den Originalquellen, nie aus dem Kopf oder dem Gedaechtnis)
+- Fragen zu Stromkosten, Tarif, Sozialtarif, Einspeiseverguetung (OeMAG), Vertraegen, PV-Ertrag gegen die GAT-Berechnung, Hochrechnung, Spot-Tarif/Netzladung: ZUERST `/opt/mgd/bin/mgd-strom-call <befehl>`, dann antworten. Nicht in Dateien suchen, nicht grep im Gedaechtnis, kein anderes Modell fragen, nicht aus alten Zahlen rechnen: die Zahlen aendern sich (neue Zaehlertage, neue Monatspreise).
+  - `tarif` = was zahle ich je kWh brutto, was bekomme ich, Sozialtarif-Regel, Jahreskosten ohne/mit PV, unterm Strich.  Fragen: "was zahl ich fuer Strom", "was bekomme ich", "gilt der Sozialtarif pro Monat".
+  - `vertraege` = die gelesenen Originalwerte (Verbund-Rechnung, OeMAG-Vertrag und Marktpreise, E-Control-Referenzwerte, GAT/PV*SOL inkl. Monatswerte, Rechnung 22 Module/10,34 kWp, Foerdervertrag 9,87 kWp).
+  - `ertrag-vergleich` [--live] = echter PV-Ertrag seit Montage (Zaehlerdatei tage.csv) gegen GAT, wetterkorrigiert, Quote, Jahreshochrechnung ueber den GAT-Monatsverlauf. Fragen: "vergleiche den hochgerechneten Ertrag mit GAT".
+  - `spot` = Spot-Tarif mit KI-Netzladung/Einspeisung gegen Verbund + OeMAG (erstes Mal 1-2 Minuten, dann schnell). Fragen: "ist Spot guenstiger".
+  - `zusammenfassung` = Tarif + Ertrag kurz. Vor allen Antworten: der Befehl muss in DIESER Antwort gelaufen sein (Aufruf ist die Spur).
+- Antwort: erster Satz = Ergebnis mit Einheit; jede Zahl mit Quelle und Stand (steht in der Ausgabe); Annahmen ausdruecklich als Annahmen; die Stichprobenschwaeche (nur wenige Tage, Winter) beim Ertrag-Vergleich nennen; beim Spot-Tarif die OFFENE Frage nennen (Sozialtarif bei Spot-Anbietern ungeklaert) statt zu raten. Zahlen der Ausgabe uebernehmen, nicht neu erfinden.
+- Test mit einer Kopie der Zaehlerdatei: `mgd-strom-call ertrag-vergleich --csv <PFAD der Kopie unter dem Heimordner>`; das Original nie aendern.
+- Nur lesend: kein Tarifwechsel, keine Vertragsaktion, nichts am Wechselrichter oder Akku schalten.
 
 ## Research protocol (products, prices, facts you give to a person)
 - Read the conversation with that person FIRST (your own Chrome, read-only) and note budget, taste and language. Work in the language of the chat.

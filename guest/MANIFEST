@@ -303,3 +303,4 @@ opt/mgd/mgd_zeitraffer.py	/opt/mgd/mgd_zeitraffer.py	0755
 opt/mgd/zeitraffer/dach_refs.json	/opt/mgd/zeitraffer/dach_refs.json	0644
 opt/mgd/test_mgd_zeitraffer.py	/opt/mgd/test_mgd_zeitraffer.py	0755
 opt/mgd/knowledge/zeitraffer.md	/opt/mgd/knowledge/zeitraffer.md	0644
+opt/mgd/bin/mgd-strom-call	/opt/mgd/bin/mgd-strom-call	0755

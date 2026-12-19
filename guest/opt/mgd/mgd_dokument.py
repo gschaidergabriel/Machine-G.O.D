@@ -928,6 +928,22 @@ def bruecke_aufruf(route, b):
         return oeffnen(b["pdf"], b["bildschirm"])
     if route == "/dokument/freigaben":
         return dict(ok=True, freigaben=freigaben_liste())
+    if route == "/strom":                                  # Strom-/PV-Analysen (nur lesend, Rechnen auf dem Host): {"befehl": vertraege|tarif|ertrag-vergleich|spot|zusammenfassung, "csv": optional}
+        befehl = str(b.get("befehl", ""))
+        if befehl not in ("vertraege", "tarif", "ertrag-vergleich", "spot", "ersparnis", "zusammenfassung"):
+            raise Fehler("Unbekannter Strom-Befehl %s" % befehl)
+        args = [sys.executable, "-I", str(Path(__file__).with_name("mgd_daten_strom.py")), befehl]
+        if b.get("csv"):
+            cp = os.path.realpath(os.path.expanduser(str(b["csv"])))
+            if not cp.endswith(".csv") or not cp.startswith(os.path.expanduser("~") + os.sep) or not os.path.isfile(cp):
+                raise Fehler("csv muss eine vorhandene .csv-Datei unter dem Heimordner sein")
+            args += ["--csv", cp]
+        if b.get("live"):
+            args += ["--live"]
+        if b.get("tag") and re.fullmatch(r"heute|gestern|\d{4}-\d\d-\d\d", str(b["tag"])):
+            args += ["--tag", str(b["tag"])]
+        r = subprocess.run(["nice", "-n", "10"] + args, capture_output=True, text=True, timeout=280)
+        return dict(ok=r.returncode == 0, text=r.stdout[-20000:], fehler=r.stderr[-400:] if r.returncode else "")
     raise Fehler("Unbekannte Route %s" % route)
 
 
