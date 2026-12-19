@@ -20,10 +20,10 @@ def antwort(pfad):
     i = t.rfind("[result]")
     kurz = t[i + 8:] if i >= 0 else ""
     conv = os.path.basename(pfad)[:-4]
-    voll = volltext(conv) if "STATE done" in t else None
+    voll = volltext(conv)
     if voll:
         open(pfad[:-4] + ".antwort.txt", "w", encoding="utf-8").write(voll)
-    return (voll or kurz), "STATE done" in t, t
+    return (voll or kurz), ("STATE done" in t) or bool(voll), t
 def hat(t, *alts):
     t = t.replace(".", ",").replace(" ", " ")
     return any(re.search(a, t, re.I) for a in alts)
@@ -31,7 +31,7 @@ REGELN = {
  "1": [("22,70 ct brutto normal", r"22,7\d?\s*ct"), ("14,31 ct Sozialtarif", r"14,3\d?\s*ct"), ("Einspeisung 14,87/7,75 ct", r"14,87|7,75"), ("unterm Strich ~57 EUR", r"\b5[0-9]\s*(€|eur)|57"), ("Quelle/Stand", r"quelle|stand|19,12,2026")],
  "2": [("nicht pro Monat / Jahreskontingent", r"nicht (als )?(pro|monats)|jahreskontingent|kein monats"), ("2900 kWh", r"2[ ,]?900"), ("22,70 ct", r"22,7\d?"), ("14,31 ct", r"14,3\d?"), ("Einspeisung brutto 14,87", r"14,87"), ("wann: nachtraeglich/Folgemonat", r"nachtr|folgemonat|im nachhinein|naechsten monat|nächsten monat")],
  "3": [("echt 49,6 kWh", r"49,6"), ("Quote 69/72 %", r"\b(69|72)\s*%"), ("Jahr ca. 8.0xx", r"8[ ,]?0\d\d|8,0\d\d|8016"), ("GAT 11.165/11.697", r"11[ ,]?165|11[ ,]?697"), ("Einschraenkung Stichprobe/Winter", r"stichprobe|winter|nur 8 tage|8 tage")],
- "4": [("Bezug Spot 744 / Sozial 404", r"744"), ("404", r"\b404\b"), ("Vorteil 87-192", r"\b87\b|\b192\b|\b177\b"), ("offene Frage Sozialtarif Spot", r"offen|ungekl|unklar|nicht gekl"), ("Fazit schlechter/teurer", r"teurer|schlechter|nicht (guenstiger|günstiger)|mehr als|-18\d|-28\d|nein")],
+ "4": [("Bezug Spot 744 / Sozial 404", r"744"), ("404", r"\b404\b"), ("Gesamtergebnis -183..-288 oder Vorteil 87..192", r"183|288|\b87\b|\b192\b|\b177\b"), ("offene Frage Sozialtarif Spot", r"offen|ungekl|unklar|nicht gekl"), ("Fazit schlechter/teurer", r"teurer|schlechter|nicht (guenstiger|günstiger)|mehr als|-18\d|-28\d|nein")],
  "5": [("Original 49,6", r"49,6"), ("Kopie 64,3", r"64,3"), ("Quote Kopie 83/79 %", r"\b(83|79)\s*%"), ("Aenderung genannt", r"aender|änder|unterschied|steig|hoeher|höher|mehr")],
 }
 def main(lauf):

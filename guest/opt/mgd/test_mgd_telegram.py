@@ -864,3 +864,20 @@ def test_poll_timeout_does_not_kill_running_job(tmp_path):
     b = Bridge(tmp_path, tg, chat=chat, cancel=chat.cancel, sleep=lambda s: None, poll_every=0, timeout=60, now=lambda: NOW)
     b.step()
     assert tg.sent(7)[-1] == "ok"
+
+
+def test_short_followup_data_lookup_uses_the_previous_question(tmp_path):
+    asked = []
+    class K:
+        def build(self, text, force_web=False):
+            asked.append(text)
+            return ""
+    t1 = (NOW - timedelta(minutes=8)).strftime("%Y-%m-%dT%H:%M:%S")
+    t2 = (NOW - timedelta(minutes=7)).strftime("%Y-%m-%dT%H:%M:%S")
+    (tmp_path / "telegram").mkdir(exist_ok=True)
+    (tmp_path / "telegram" / "verlauf.jsonl").write_text(
+        json.dumps({"ts": t1, "richtung": "ein", "art": "text", "text": "wieviel Ersparnis heute durch pv und akku"}) + "\n"
+        + json.dumps({"ts": t2, "richtung": "aus", "art": "antwort", "text": "Heute 2,33 bis 3,66 Euro."}) + "\n")
+    b, tg, chat = make2(tmp_path, [[tgmsg(5, "und gestern?")]], kontext=K())
+    b.step()
+    assert asked and "und gestern?" in asked[0] and "Ersparnis heute" in asked[0]

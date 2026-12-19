@@ -848,7 +848,10 @@ def tages_diff(rows, tag, live=None):
     d = {c: ende[c] - start[c] for c in COLS}
     d.update(von=start["datum"], bis=tag, tage=luecke, teil=(ende is live))
     d["haus_kwh"] = d["pv_kwh"] + d["netzbezug_kwh"] + d["akku_entladen_kwh"] - d["einspeisung_kwh"] - d["akku_geladen_kwh"]
-    return d, ("Luecke: Vortagszeile fehlt, Differenz gilt fuer %d Tage (%s bis %s)" % (luecke, start["datum"], tag)) if luecke > 1 else ""
+    wt = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+    fehlt = [start["datum"] + dt.timedelta(days=i) for i in range(1, luecke)]
+    return d, ("Luecke: fuer %s fehlt die Zeile in der Zaehlerdatei, die Differenz gilt deshalb fuer %d Tage (%s bis %s)" % (
+        ", ".join("%s %s" % (wt[x.weekday()], x) for x in fehlt), luecke, start["datum"], tag)) if luecke > 1 else ""
 
 
 def cmd_ersparnis(opt):

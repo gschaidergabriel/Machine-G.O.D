@@ -1067,7 +1067,10 @@ class Bridge:
         if self.kontext is not None and plain and not camera:       # real host data first: live providers, file index, web (all fail-open)
             self.typing(chat_id)
             try:
-                data = self.kontext.build(plain, force_web=_retry) or ""
+                question = plain
+                if context and context.get("davor") and self.is_short(plain):       # "und gestern?": the data providers need the topic of the question before
+                    question = plain + " (vorher gefragt: " + context["davor"] + ")"
+                data = self.kontext.build(question, force_web=_retry) or ""
             except Exception:   # noqa: BLE001
                 data = ""
         if (not _retry and plain and not camera and (context is None or camera_alarm(context.get("text", "")) is None)
