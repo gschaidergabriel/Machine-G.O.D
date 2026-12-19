@@ -2,7 +2,7 @@
 """mgd_zeitraffer: Zeitraffer-Video aus den SD-Aufnahmen der Kameras (Machine God, Gast; nur Python-Standardbibliothek + ffmpeg).
 
 Aufruf (alles in einem):  python3 /opt/mgd/mgd_zeitraffer.py lauf --tag 2026-12-10 [--von 07:30 --bis 15:45]
-Einzelschritte:           abtasten <kamera> --tag T | klassifizieren --tag T | bauen --tag T | pruefen <datei> | ablegen <datei> --name N
+Einzelschritte:           abtasten <kamera> --tag T | klassifizieren --tag T | bauen --tag T | pruefen <datei>   (Ablage nur innerhalb von `lauf`)
 Siehe /opt/mgd/knowledge/zeitraffer.md (Anleitung fuer Machine God).
 
 Regeln im Code:
@@ -526,7 +526,6 @@ def main(argv):
         s.add_argument("--schritt", type=int, default=30)
         s.add_argument("--sekunden", type=int, default=75)
     s = sp.add_parser("pruefen"); s.add_argument("datei")
-    s = sp.add_parser("ablegen"); s.add_argument("datei"); s.add_argument("--name", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "lauf":
         lauf(a)
@@ -538,8 +537,6 @@ def main(argv):
         print(bauen(a.tag, a.sekunden))
     elif a.cmd == "pruefen":
         print(json.dumps(pruefe(a.datei), indent=1))
-    elif a.cmd == "ablegen":
-        print(json.dumps(ablegen(a.datei, a.name)))
 
 
 if __name__ == "__main__":

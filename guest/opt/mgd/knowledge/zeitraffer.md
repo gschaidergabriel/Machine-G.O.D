@@ -10,7 +10,7 @@ Was `lauf` tut:
 1. `abtasten`: je Kamera (Garten = kamera-31, Tor = kamera-112) alle 30 s ein Einzelbild von der SD-Karte (RTSP-Wiedergabe ueber das Relay, Zugang aus /home/mg/.secret/kamera.json). Genau EIN Anmeldeversuch: bei 401 legt das Werkzeug `/home/mg/workspace/zeitraffer/SPERRE` an und bricht ab. Dann NICHT erneut versuchen, kein Passwort raten; Andreas Bescheid geben.
 2. `klassifizieren`: Tor-Bilder gegen Referenz-Signaturen (`/opt/mgd/zeitraffer/dach_refs.json`) pruefen; nur "Dach sichtbar" kommt ins Video (sonst Garten gross). Bilder verlassen den Gast nie.
 3. `bauen`: variables Tempo (Bewegungsmass), Intro/Outro, Einblendungen mit Humor, selbst synthetisierte Musik und Effekte, Sprecher (piper ueber die Dateibruecke 10.0.2.100:8870, nur Text geht hinaus), Pegel -16 LUFS.
-4. `ablegen`: fertiges mp4 ueber die Dateibruecke nach ~/Videos/PV-Montage-MachineGod/ (nie ueberschreibend).
+4. Ablage (automatisch am Ende von `lauf`, kein eigener Befehl): fertiges mp4 ueber die Dateibruecke nach ~/Videos/PV-Montage-MachineGod/ (nie ueberschreibend).
 Danach `python3 /opt/mgd/mgd_zeitraffer.py pruefen <datei>` (Dauer, Codec, Pegel) und Andreas Pfad + Kennzahlen nennen.
 
 Regeln: nie schwenken (PTZ), nie Ton/Licht an der Kamera, keine Gesichter hervorheben, keine Kennzeichen lesbar, keine Personennamen im Video (die Monteure sind "das GAT-Team"), keine fremde Musik, keine Kamerabilder in Cloud-Modelle. Kamera-Passwoerter nie in Chat/Log/Bericht.
