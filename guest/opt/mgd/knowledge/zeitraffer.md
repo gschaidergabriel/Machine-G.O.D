@@ -2,9 +2,9 @@
 
 Werkzeug: `python3 /opt/mgd/mgd_zeitraffer.py` (nur ffmpeg + Python, keine Cloud). Ein Aufruf macht alles:
 
-    nohup python3 /opt/mgd/mgd_zeitraffer.py lauf --tag 2026-12-10 --von 07:30 --bis 15:45 > /home/mg/workspace/zeitraffer/lauf-2026-12-10.log 2>&1 &
+    python3 /opt/mgd/mgd_zeitraffer.py starten --tag 2026-12-10 --von 07:30 --bis 15:45 --sekunden 75
 
-(Arbeitsordner ist /home/mg/workspace/zeitraffer (nur dort darfst du schreiben; `mkdir -p` zuerst; keine Umgebungsvariablen noetig); im Hintergrund starten, das Abtasten dauert je nach Last 20-60 Minuten; Fortschritt = `tail` der Logdatei und `/home/mg/workspace/zeitraffer/<tag>/abtasten_garten.log`. Lauf ist fortsetzbar: derselbe Befehl nochmal setzt dort fort, wo er war.)
+(`starten` startet den Lauf abgeloest im Hintergrund und gibt sofort PID und Logpfad aus (kein nohup noetig; direkt danach `ps aux | grep [m]gd_zeitraffer` pruefen, das MUSS einen Prozess zeigen, sonst ist es nicht gestartet). Arbeitsordner ist /home/mg/workspace/zeitraffer (nur dort darfst du schreiben; `mkdir -p` zuerst; keine Umgebungsvariablen noetig); im Hintergrund starten, das Abtasten dauert je nach Last 20-60 Minuten; Fortschritt = `tail` der Logdatei und `/home/mg/workspace/zeitraffer/<tag>/abtasten_garten.log`. Lauf ist fortsetzbar: derselbe Befehl nochmal setzt dort fort, wo er war.)
 
 Was `lauf` tut:
 1. `abtasten`: je Kamera (Garten = kamera-31, Tor = kamera-112) alle 30 s ein Einzelbild von der SD-Karte (RTSP-Wiedergabe ueber das Relay, Zugang aus /home/mg/.secret/kamera.json). Genau EIN Anmeldeversuch: bei 401 legt das Werkzeug `/home/mg/workspace/zeitraffer/SPERRE` an und bricht ab. Dann NICHT erneut versuchen, kein Passwort raten; Andreas Bescheid geben.

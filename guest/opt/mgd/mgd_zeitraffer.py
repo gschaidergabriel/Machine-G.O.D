@@ -513,10 +513,20 @@ def lauf(a):
     json.dump({"pruefung": p, "ablage": r}, open(os.path.join(ARBEIT, a.tag, "ergebnis.json"), "w"), indent=1)
 
 
+def starten(a):
+    """startet `lauf` voellig abgeloest (eigene Sitzung, Log-Datei), kehrt sofort zurueck -> druckt PID und Logpfad"""
+    os.makedirs(os.path.join(ARBEIT, a.tag), exist_ok=True)
+    logp = os.path.join(ARBEIT, "lauf-%s-%s.log" % (a.tag, time.strftime("%H%M%S")))
+    lg = open(logp, "a")
+    p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "lauf", "--tag", a.tag, "--von", a.von, "--bis", a.bis, "--schritt", str(a.schritt),
+                          "--sekunden", str(a.sekunden)], stdin=subprocess.DEVNULL, stdout=lg, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+    print("GESTARTET pid=%d log=%s" % (p.pid, logp), flush=True)
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("lauf", "abtasten", "klassifizieren", "bauen"):
+    for c in ("lauf", "starten", "abtasten", "klassifizieren", "bauen"):
         s = sp.add_parser(c)
         if c == "abtasten":
             s.add_argument("kamera")
@@ -529,6 +539,8 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.cmd == "lauf":
         lauf(a)
+    elif a.cmd == "starten":
+        starten(a)
     elif a.cmd == "abtasten":
         abtasten(a.kamera, a.tag, a.von, a.bis, a.schritt)
     elif a.cmd == "klassifizieren":
