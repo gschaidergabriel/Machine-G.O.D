@@ -1,0 +1,181 @@
+{
+ "monate": {
+  "1": {
+   "monat": "Jan",
+   "pv_kwh_mod": 617,
+   "last_kwh": 1139,
+   "akku_kwh_entladen": 293,
+   "mit_sozialtarif": {
+    "pv_eur": 87.98,
+    "akku_eur": 37.81
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 87.98,
+    "akku_eur": 37.81
+   }
+  },
+  "2": {
+   "monat": "Feb",
+   "pv_kwh_mod": 826,
+   "last_kwh": 957,
+   "akku_kwh_entladen": 354,
+   "mit_sozialtarif": {
+    "pv_eur": 106.99,
+    "akku_eur": 47.16
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 106.99,
+    "akku_eur": 47.16
+   }
+  },
+  "3": {
+   "monat": "Mär",
+   "pv_kwh_mod": 975,
+   "last_kwh": 819,
+   "akku_kwh_entladen": 361,
+   "mit_sozialtarif": {
+    "pv_eur": 101.56,
+    "akku_eur": 53.8
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 101.56,
+    "akku_eur": 58.57
+   }
+  },
+  "4": {
+   "monat": "Apr",
+   "pv_kwh_mod": 1431,
+   "last_kwh": 568,
+   "akku_kwh_entladen": 307,
+   "mit_sozialtarif": {
+    "pv_eur": 124.63,
+    "akku_eur": 23.38
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 137.19,
+    "akku_eur": 46.45
+   }
+  },
+  "5": {
+   "monat": "Mai",
+   "pv_kwh_mod": 1179,
+   "last_kwh": 379,
+   "akku_kwh_entladen": 177,
+   "mit_sozialtarif": {
+    "pv_eur": 99.66,
+    "akku_eur": 11.89
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 112.07,
+    "akku_eur": 26.71
+   }
+  },
+  "6": {
+   "monat": "Jun",
+   "pv_kwh_mod": 1098,
+   "last_kwh": 328,
+   "akku_kwh_entladen": 142,
+   "mit_sozialtarif": {
+    "pv_eur": 91.45,
+    "akku_eur": 9.56
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 103.95,
+    "akku_eur": 21.47
+   }
+  },
+  "7": {
+   "monat": "Jul",
+   "pv_kwh_mod": 1363,
+   "last_kwh": 339,
+   "akku_kwh_entladen": 145,
+   "mit_sozialtarif": {
+    "pv_eur": 104.28,
+    "akku_eur": 10.93
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 115.85,
+    "akku_eur": 23.11
+   }
+  },
+  "8": {
+   "monat": "Aug",
+   "pv_kwh_mod": 1203,
+   "last_kwh": 339,
+   "akku_kwh_entladen": 166,
+   "mit_sozialtarif": {
+    "pv_eur": 122.08,
+    "akku_eur": 7.35
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 131.89,
+    "akku_eur": 21.28
+   }
+  },
+  "9": {
+   "monat": "Sep",
+   "pv_kwh_mod": 1095,
+   "last_kwh": 368,
+   "akku_kwh_entladen": 210,
+   "mit_sozialtarif": {
+    "pv_eur": 124.41,
+    "akku_eur": 6.42
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 131.1,
+    "akku_eur": 24.06
+   }
+  },
+  "10": {
+   "monat": "Okt",
+   "pv_kwh_mod": 683,
+   "last_kwh": 619,
+   "akku_kwh_entladen": 303,
+   "mit_sozialtarif": {
+    "pv_eur": 116.22,
+    "akku_eur": 9.54
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 116.22,
+    "akku_eur": 19.4
+   }
+  },
+  "11": {
+   "monat": "Nov",
+   "pv_kwh_mod": 466,
+   "last_kwh": 928,
+   "akku_kwh_entladen": 213,
+   "mit_sozialtarif": {
+    "pv_eur": 82.82,
+    "akku_eur": 13.84
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 82.82,
+    "akku_eur": 13.84
+   }
+  },
+  "12": {
+   "monat": "Dez",
+   "pv_kwh_mod": 229,
+   "last_kwh": 1219,
+   "akku_kwh_entladen": 63,
+   "mit_sozialtarif": {
+    "pv_eur": 44.02,
+    "akku_eur": 6.34
+   },
+   "ohne_sozialtarif": {
+    "pv_eur": 44.02,
+    "akku_eur": 6.34
+   }
+  }
+ },
+ "annahmen": "MODELL (keine Messung): PVGIS-Jahr, PV 11.165 kWh/a, Haushalt 8.000 kWh/a (Heizung 4.000 nach Heizgradtagen angenommen), Akku Reserva 15 kWh nutzbar, ~90 % Rundlauf; Bezug Verbund 12,99 ct + Netz 5,93 ct, +20 % USt (brutto); Sozialtarif § 36 ElWG 6 ct für ~240 kWh/Monat anteilig; Einspeisung OeMAG-Monatspreise 2026 (Dez. geschätzt 12 ct), netto; Fixkosten (Grundpreis, Leistung, Messung) bleiben gleich und sind nicht enthalten.",
+ "jahr_mit_sozialtarif": {
+  "pv_eur": 1206.1,
+  "akku_eur": 238.02
+ },
+ "jahr_ohne_sozialtarif": {
+  "pv_eur": 1271.64,
+  "akku_eur": 346.2
+ }
+}

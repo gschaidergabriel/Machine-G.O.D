@@ -83,7 +83,7 @@ def suche_dateien(frage, docs):
     return res[:MAX_TREFFER]
 
 
-def suche_db(frage):
+def suche_db(frage, nur_f1=False):
     q = [w for w in dict.fromkeys(toks(frage)) if w not in STOP and len(w) > 4][:6]
     if not q or not os.path.exists(DB):
         return []
@@ -92,7 +92,7 @@ def suche_db(frage):
         c.execute("PRAGMA query_only=ON")
         w = " OR ".join("(subject LIKE ? OR value LIKE ?)" for _ in q)
         par = [x for t in q for x in ("%" + t + "%",) * 2]
-        rows = c.execute("SELECT subject, substr(value,1,240), kind FROM durable_memory WHERE " + w + " ORDER BY ts DESC LIMIT 40", par).fetchall()
+        rows = c.execute("SELECT subject, substr(value,1,240), kind FROM durable_memory WHERE (" + w + ")" + (" AND memory_id LIKE 'f1-%'" if nur_f1 else "") + " ORDER BY ts DESC LIMIT 40", par).fetchall()
         c.close()
     except Exception:
         return []
@@ -136,7 +136,7 @@ def main():
         frage = " ".join(prompt.split())
         frage = frage if len(frage) <= 500 else frage[:250] + " " + frage[-250:]
         tr = suche_dateien(frage, dateien())
-        db = [] if tr else suche_db(frage)
+        db = suche_db(frage, nur_f1=True) if tr else suche_db(frage)   # host-curated f1-* answers also when memory files matched
         text = block(tr, db)
         if text:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}, ensure_ascii=False))
