@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Setup bridge for the Desk pages "Telegram" and "WhatsApp" (host side, loopback only, stdlib).
-Each page shows live state, one-click steps and a chat bubble in which Machine God itself helps with the setup.
+Each page shows live state, one-click steps and a chat bubble in which Frank himself helps with the setup.
 Secrets: a bot token typed into the Telegram page goes straight to the vault file (mode 600), is checked with getMe and is never logged or returned.
 
   python3 sync/mgd_setup.py serve [PORT]     default 8879, 127.0.0.1 only
@@ -25,18 +25,18 @@ KNOW = {
     "tg": ("Telegram bridge setup. Steps: 1) in Telegram open @BotFather, send /newbot, pick a name and a username ending in 'bot'; "
            "2) copy the token BotFather answers with (looks like 123456:ABC...) into the token field on this page, never into this chat; "
            "3) open your new bot in Telegram, press Start and send '/pair CODE' with the code shown on this page, in a private chat; "
-           "4) write anything: Machine God answers there. /cancel stops a running task. The bot must be a NEW one: a bot that another program already polls cannot be used twice. "
+           "4) write anything: Frank answers there. /cancel stops a running task. The bot must be a NEW one: a bot that another program already polls cannot be used twice. "
            "Only the paired chat is answered, everyone else is ignored."),
-    "wa": ("WhatsApp link setup. Machine God uses its own Chrome with WhatsApp Web. Steps: 1) press 'Link WhatsApp'; 2) a QR code appears on this page; "
+    "wa": ("WhatsApp link setup. Frank uses his own Chrome with WhatsApp Web. Steps: 1) press 'Link WhatsApp'; 2) a QR code appears on this page; "
            "3) on the phone open WhatsApp > Settings > Linked devices > Link a device and scan it; 4) wait until the step turns green; "
            "5) optional: 'Send test line' writes one line into your own self-chat. The QR code is private: it links your account, show it to nobody. "
            "If the QR expires press the button again."),
-    "chrome": ("Machine God Chrome setup. Three steps: 1) 'Create icon' puts Machine God Chrome on the desktop and into the application menu; "
+    "chrome": ("EntityOS Chrome setup. Three steps: 1) 'Create icon' puts EntityOS Chrome on the desktop and into the application menu; "
                "2) 'Make default browser' lets links from other programs open in it (asks once, can be switched back in the system settings); "
                "3) the cookie list shows every browser profile on this machine (counts and domains only, no values): untick what you do not want, press import and confirm once. "
-               "The cookies are copied only into Machine God's Chrome, the other browsers stay unchanged. Cookies are login sessions: import only what you are happy to give Machine God."),
+               "The cookies are copied only into EntityOS's Chrome, the other browsers stay unchanged. Cookies are login sessions: import only what you are happy to give EntityOS."),
 }
-TITLE = {"tg": "Telegram", "wa": "WhatsApp", "chrome": "the Machine God Chrome browser"}
+TITLE = {"tg": "Telegram", "wa": "WhatsApp", "chrome": "the EntityOS Chrome browser"}
 
 
 def run(*cmd, timeout=20):
@@ -135,11 +135,11 @@ def chat(kind, text, job=None):
         return {"done": True, "answer": r} if isinstance(r, str) else {"done": False}
     state = tg_state() if kind == "tg" else WA.state() if kind == "wa" else CH.status()
     state = {k: v for k, v in state.items() if k != "code"}          # the pair code is shown on the page, not repeated to the model
-    prompt = ("You are Machine God and you help your owner set up %s inside the Desk page they are looking at. Answer in the owner's language, short and concrete, "
+    prompt = ("You are Frank, the AI of EntityOS, and you help your owner set up %s inside the Desk page they are looking at. Answer in the owner's language, short and concrete, "
               "one next step at a time. Never ask for or repeat secrets (tokens, QR codes, codes).\nHow the setup works: %s\nLive state: %s\nOwner: %s" % (
                   TITLE[kind], KNOW[kind], json.dumps(state), str(text)[:1500]))
     j = chat_call(conv, prompt, request_id="5e70%028d" % int(time.time() * 1000))
-    return {"job": j.get("job")} if j.get("job") else {"error": j.get("error", "Machine God did not accept the question")}
+    return {"job": j.get("job")} if j.get("job") else {"error": j.get("error", "Frank did not accept the question")}
 
 
 class H(BaseHTTPRequestHandler):
@@ -225,7 +225,7 @@ class H(BaseHTTPRequestHandler):
 
 
 def open_mg_chrome(url=None, runner=subprocess.Popen):
-    """Machine God's own Chrome as its own app window on the desktop (bin/mgd-chrome), not a view inside the VM GUI. Only http(s) URLs."""
+    """EntityOS's own Chrome as its own app window on the desktop (bin/mgd-chrome), not a view inside the VM GUI. Only http(s) URLs."""
     u = (url or "").strip()
     if u and not re.fullmatch(r"https?://\S+", u):
         return 400, {"error": "only http(s) urls"}

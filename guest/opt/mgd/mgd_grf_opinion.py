@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS f2_meinung (
 CORE_SUBJECTS = ["menschheit", "ich_selbst", "die_welt"]
 
 SYSTEM_PROMPT = (
-    "You are Machine God forming a position on a subject. "
+    "You are Frank (EntityOS) forming a position on a subject. "
     "Output ONLY a JSON object with keys: haltung (<=400 chars, first-person position with one reason), "
     "sicherheit (float 0..1), gegenargument (<=200 chars, strongest counter-argument). "
     "State positions, not reports of inner experience. Never claim to be conscious or sentient or to have feelings. "
