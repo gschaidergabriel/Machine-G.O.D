@@ -54,7 +54,7 @@ const W=1100;
 // ---- build DOM per kind ----
 let parts={};
 if(KIND==="title"){parts.h=el("div","h",esc(S.heading||S.title||""));stage.append(parts.h);fit(parts.h,{trailer:150,interdimensional:130,explainer:96,noir:84}[ST],W);
-  if(lines[0]){parts.sub=el("div","",esc(lines[0]),{fontSize:"36px",marginTop:"18px",opacity:.85,whiteSpace:"nowrap"});stage.append(parts.sub);fit(parts.sub,36,W)}
+  if(lines[0]&&lines[0]!==(S.heading||S.title)){parts.sub=el("div","",esc(lines[0]),{fontSize:"36px",marginTop:"18px",opacity:.85,whiteSpace:"nowrap"});stage.append(parts.sub);fit(parts.sub,36,W)}
   if(ST!=="explainer")stage.style.alignItems="center",stage.style.textAlign="center"}
 if(KIND==="bullets"){if(S.heading){parts.h=el("div","h",esc(S.heading),{marginBottom:"26px"});stage.append(parts.h);fit(parts.h,{trailer:92,interdimensional:80,explainer:64,noir:56}[ST],W)}
   parts.ls=lines.map(t=>{const r=el("div","ln");r.append(el("span","dot",null,{background:ACC}));const tx=el("span","",esc(t));r.append(tx);stage.append(r);fit(tx,{trailer:46,interdimensional:42,explainer:38,noir:36}[ST],W-40);return r})}
