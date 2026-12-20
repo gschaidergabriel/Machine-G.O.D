@@ -23,6 +23,13 @@ def target_words(style, seconds): return int(seconds * wps(style) * 0.92)  # 8% 
 class PlanError(RuntimeError):
     """the free pool gave no usable storyboard; raised instead of silently swapping in a junk fallback"""
 
+import hashlib
+STAT_RE = re.compile(r"[$€£]?\d[\d.,]*\s?(%|[KMBTkmb]|bn|x|×)?")
+
+def intro_seed(title, prompt):
+    """every film gets its own opening: seed % 8 picks the reveal, (seed // 8) % 360 the accent hue"""
+    return int(hashlib.sha256((str(title) + "\0" + str(prompt)).encode()).hexdigest(), 16) % 2880
+
 def pool_prompt(prompt, style, seconds, feedback=None, old=None, extra=""):
     st = STYLES[style]; words = target_words(style, seconds)
     p = (f"You plan short narrated videos. Style: {style} ({st['tone']}).\n"
@@ -31,7 +38,9 @@ def pool_prompt(prompt, style, seconds, feedback=None, old=None, extra=""):
          '{"title": str, "logline": str, "beats": [{"vo": str (narration, may be empty for a pure glitch beat), '
          '"kind": one of "title"|"bullets"|"stat"|"quote"|"glitch", "heading": str (max 6 words; the real on-screen text the viewer reads, never a label like hook, title card, intro, outro, CTA), '
          '"lines": [up to 4 short strings], "stat": str (only for kind stat, e.g. "42%"), '
-         '"cut": "hard"|"glitch"|"fade", "sfx": "none"|"whoosh"|"hit"|"glitch"|"riser"|"impact"|"boom"|"braam"|"swell"|"stinger"|"subdrop"|"reverse_cymbal"|"tick"|"heartbeat"|"glass", "ambience": "none"|"rain"|"wind"|"city"|"space"|"forest"|"ocean"|"fire"|"cave"|"crowd"|"desert"|"tension" (background sound bed for the scene, like a film: pick what fits the place and mood, keep it across related beats), "why": str (one line: what this beat does for the viewer)}]}\n'
+         '"cut": "hard"|"glitch"|"fade", "sfx": "none"|"whoosh"|"hit"|"glitch"|"riser"|"impact"|"boom"|"braam"|"swell"|"stinger"|"subdrop"|"reverse_cymbal"|"tick"|"heartbeat"|"glass", "picture": str (what the viewer SEES behind this beat, 12 to 30 words: a concrete, photographic or illustrated scene with subject, place, light and mood; no text, no letters, no logos, no faces of real people; empty string only for a pure glitch beat), '
+         '"ambience": "none"|"rain"|"wind"|"city"|"space"|"forest"|"ocean"|"fire"|"cave"|"crowd"|"desert"|"tension" (background sound bed for the scene, like a film: pick what fits the place and mood, keep it across related beats), "why": str (one line: what this beat does for the viewer)}]}\n'
+         "The FIRST beat is a cold open that belongs only to THIS film: its heading is a striking 2 to 6 word hook taken from the topic itself (a surprising fact, a question or an image), never a greeting, never 'Welcome', never a channel name, never just the topic name; its picture is the single most striking image of the film. "
          "Rules: put a cinematic stinger (impact, boom, braam, stinger) only on the 1 to 3 biggest moments; "
          "4 to 12 beats; first beat is a hook; last beat a payoff or call to action; every factual claim must come from the user's prompt "
          "(do not invent numbers); write numbers and acronyms the way they should be spoken.\n"
@@ -41,7 +50,7 @@ def pool_prompt(prompt, style, seconds, feedback=None, old=None, extra=""):
         p += f"\nPrevious plan:\n{json.dumps(old)[:6000]}\nChange it according to this feedback, keep what was not criticised:\n{feedback}\n"
     return p
 
-def ask_pool(text, tier="-s", timeout=150):
+def ask_pool(text, tier="-s", timeout=240):
     env = dict(os.environ, SMALLH="off")
     r = subprocess.run(["bash", os.environ.get("STUDIO_ASK") or os.path.expanduser("~/.config/frank_vault/ask.sh"), tier, text], capture_output=True, text=True, timeout=timeout, env=env)
     return r.stdout, r.stderr
@@ -58,11 +67,14 @@ def normalize(d, style, voice, maxb=14):
         if not isinstance(b, dict): continue
         kind = b.get("kind") if b.get("kind") in KINDS else "bullets"
         nb = dict(vo=clip(b.get("vo"), 400), kind=kind, heading=clip(b.get("heading"), 60),
-                  lines=[clip(x, 70) for x in (b.get("lines") or []) if str(x).strip()][:4], stat=clip(b.get("stat"), 14),
+                  lines=[clip(x, 70) for x in (b.get("lines") or []) if str(x).strip()][:4], stat=clip(b.get("stat"), 14), picture=clip(b.get("picture"), 240),
                   cut=b.get("cut") if b.get("cut") in ("hard", "glitch", "fade") else "hard",
                   sfx=b.get("sfx") if b.get("sfx") in SFX_KINDS else "none",
                   ambience=b.get("ambience") if b.get("ambience") in AMBIENCE_KINDS else "none",
                   why=clip(b.get("why"), 140))
+        if nb["kind"] == "stat" and not STAT_RE.fullmatch(nb["stat"]):  # a stat slide holds ONE number; packed "157B|Anthropic" renders as garbage
+            if nb["stat"]: nb["lines"] = [nb["stat"]] + nb["lines"][:3]
+            nb["kind"], nb["stat"] = "bullets", ""
         if re.fullmatch(r"(the )?(hook|title card|intro|outro|cta|call to action|payoff|opening|closing)( beat)?", nb["heading"].lower()):
             nb["heading"] = clip(" ".join(nb["vo"].split()[:5]).rstrip(".,!?"), 60)  # planner wrote a beat label, not screen text
         if nb["vo"] or kind == "glitch": beats.append(nb)
@@ -108,7 +120,7 @@ def make_plan(job, prompt, style, seconds, voice, feedback=None, old=None, extra
             raise PlanError("the free pool gave no usable storyboard after 3 attempts; try again in a minute (set STUDIO_ALLOW_FALLBACK=1 for the sentence-per-beat fallback)")
         plan = fallback_plan(prompt, style, voice); src = "fallback (pool gave no usable plan)"
     if old is not None: plan["voice"] = old.get("voice", plan["voice"])
-    plan["source"] = src; plan["prompt"] = prompt; plan["seconds"] = seconds
+    plan["source"] = src; plan["prompt"] = prompt; plan["seconds"] = seconds; plan["intro_seed"] = intro_seed(plan["title"], prompt)
     for b in plan["beats"]:  # let the storyboard appear beat by beat
         E("plan_beat", beat=b); time.sleep(0.25)
     plan["est"] = est_seconds(plan)
@@ -136,7 +148,7 @@ def make_long_plan(job, prompt, style, seconds, voice, feedback=None, old=None, 
                 job.emit("plan_log", msg=f"chapter {i+1} failed, retrying ({attempt+2}/3)"); time.sleep(20)
         titles.append(cp["title"]); srcs.append(cp["source"]); beats += cp["beats"]
     for i, b in enumerate(beats): b["id"] = f"b{i+1:02d}"
-    plan = dict(cp, title=titles[0], beats=beats, seconds=seconds, source="long-form: " + ", ".join(dict.fromkeys(srcs)), chapters=chs, chapter_titles=titles)
+    plan = dict(cp, title=titles[0], beats=beats, seconds=seconds, intro_seed=intro_seed(titles[0], prompt), source="long-form: " + ", ".join(dict.fromkeys(srcs)), chapters=chs, chapter_titles=titles)
     plan["est"] = est_seconds(plan); return plan
 
 # ---------------- build helpers ----------------
@@ -219,7 +231,8 @@ async def capture(job, plan, jd):
         for i, b in enumerate(plan["beats"]):
             scene = dict(style=plan["style"], kind=b["kind"], heading=b["heading"], lines=b["lines"], stat=b.get("stat", ""),
                          len=b["len"], phrases=json.load(open(os.path.join(jd, "voice", b["id"] + ".json"))) if b["voice_sec"] else [],
-                         index=i, total=len(plan["beats"]), channel=i + 1, title=plan["title"], cut=b["cut"])
+                         index=i, total=len(plan["beats"]), channel=i + 1, title=plan["title"], cut=b["cut"],
+                         image=("file://" + b["image"]) if b.get("image") else "", intro=plan.get("intro_seed", 0) % 8, hue=(plan.get("intro_seed", 0) // 8) % 360)
             if ident: await call("Page.removeScriptToEvaluateOnNewDocument", identifier=ident)
             ident = (await call("Page.addScriptToEvaluateOnNewDocument", source="window.SCENE=" + json.dumps(scene) + ";"))["identifier"]
             await call("Page.navigate", url="file://" + os.path.join(ROOT, "scene.html")); await asyncio.sleep(0.8)
@@ -354,11 +367,42 @@ def verify(jd):
     return dict(video=round(s.get("video", 0), 2), audio=round(s.get("audio", 0), 2), mb=round(os.path.getsize(o) / 1e6, 2),
                 sync_ok=abs(s.get("video", 0) - s.get("audio", 0)) < 0.15)
 
+PIC_MAX = int(os.environ.get("STUDIO_PIC_MAX", "14")); PIC_PAR = int(os.environ.get("STUDIO_PIC_PAR", "3")); PIC_MIN = float(os.environ.get("STUDIO_PIC_MIN", "25"))
+
+def start_pictures(job, plan, jd):
+    """generate the beats' pictures (ChatGPT first, FLUX fallback) in the background while the voice is synthesized"""
+    import imagegen
+    os.makedirs(os.path.join(jd, "pics"), exist_ok=True)
+    todo = [b for b in plan["beats"] if b.get("picture")][:PIC_MAX]; res = {}
+    if not todo: return res, None
+    job.emit("stage", stage="pictures", state="run", msg=f"{len(todo)} pictures (ChatGPT, FLUX fallback)")
+    from concurrent.futures import ThreadPoolExecutor
+    ex = ThreadPoolExecutor(PIC_PAR); t0 = time.time()
+    def one(b):
+        out = os.path.join(jd, "pics", b["id"] + ".jpg")
+        src = imagegen.generate(b["picture"], out, ("chatgpt", "flux") if time.time() - t0 < PIC_MIN * 60 else ("flux",))
+        res[b["id"]] = out if src else None; job.emit("plan_log", msg=f"picture {b['id']}: {src or 'failed'}")
+    return res, [ex.submit(one, b) for b in todo] + [ex]
+
+def finish_pictures(job, plan, pics):
+    res, futs = pics
+    if futs:
+        ex = futs[-1]
+        for f in futs[:-1]: f.result()
+        ex.shutdown()
+        job.emit("stage", stage="pictures", state="ok", msg=f"{sum(1 for v in res.values() if v)}/{len(futs)-1} pictures ready")
+    last = None  # a beat without its own picture keeps the previous one, so the film never flips between picture and flat colour
+    for b in plan["beats"]:
+        if res.get(b["id"]): last = res[b["id"]]
+        b["image"] = last if (last and b["kind"] != "glitch") else ""
+
 def build(job, plan, jd):
     E = job.emit
     with BUILD_LOCK:
         os.makedirs(os.path.join(jd, "beats"), exist_ok=True)
+        pics = start_pictures(job, plan, jd)
         run_voice(job, plan, jd)
+        finish_pictures(job, plan, pics)
         beat_lengths(plan, jd); json.dump(plan, open(os.path.join(jd, "plan.json"), "w"), indent=1)
         E("timeline", beats=[dict(id=b["id"], len=b["len"], kind=b["kind"]) for b in plan["beats"]])
         E("stage", stage="scenes", state="run", msg="starting headless Chrome")

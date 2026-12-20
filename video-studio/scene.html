@@ -26,6 +26,24 @@ const S = window.SCENE || {style:"interdimensional",kind:"bullets",heading:"Demo
 const ST = ["interdimensional","explainer","noir","trailer"].includes(S.style) ? S.style : "interdimensional";
 const KIND = ["title","bullets","stat","quote","glitch"].includes(S.kind) ? S.kind : "bullets";
 const ACC = {interdimensional:"#39ff88",explainer:"#2f6bff",noir:"#ffffff",trailer:"#ff2a2a"}[ST];
+const bgEl=document.getElementById("bg");
+if(S.image){const veil=(ST==="explainer")?"rgba(250,252,255,.62),rgba(245,248,252,.78)":"rgba(0,0,0,.38),rgba(0,0,0,.72)";
+  bgEl.style.cssText+=`;inset:-8%;background:linear-gradient(${veil}),url("${S.image}") center/cover no-repeat`}
+let hueBar=null;if(S.index===0){hueBar=document.createElement("div");const uiEl=document.getElementById("ui");hueBar.style.cssText=`position:absolute;left:90px;bottom:112px;height:5px;width:0;border-radius:3px;background:hsl(${S.hue||0} 95% 58%);box-shadow:0 0 18px hsl(${S.hue||0} 95% 58%)`;uiEl.appendChild(hueBar)}
+// every film opens its own way: S.intro (0-7) picks the reveal, S.hue the accent colour (both seeded from the film's title + prompt)
+function introFx(t){const p=ease(clamp(t/1.1,0,1)), q=1-p;
+  if(hueBar)hueBar.style.width=(560*ease(clamp((t-0.3)/0.9,0,1)))+"px";
+  if(p>=1)return;
+  switch(S.intro|0){
+    case 0:bgEl.style.clipPath=`circle(${p*80}% at 50% 50%)`;break;
+    case 1:bgEl.style.clipPath=`inset(0 ${q*50}% 0 ${q*50}%)`;break;
+    case 2:bgEl.style.clipPath=`inset(${q*50}% 0 ${q*50}% 0)`;break;
+    case 3:bgEl.style.clipPath=`inset(0 ${q*100}% 0 0)`;break;
+    case 4:bgEl.style.transform+=` scale(${1+q*0.9})`;root.style.filter=`brightness(${1+q*2.2})`;break;
+    case 5:stage.style.filter=`blur(${q*16}px)`;bgEl.style.clipPath=`circle(${40+p*60}% at 50% 60%)`;break;
+    case 6:bgEl.style.clipPath=`polygon(0 0,${p*150}% 0,${p*150-50}% 100%,0 100%)`;break;
+    default:stage.style.transform+=` perspective(900px) rotateX(${q*70}deg)`;bgEl.style.clipPath=`inset(${q*100}% 0 0 0)`}
+}
 const root=document.getElementById("root"), stage=document.getElementById("stage"), ui=document.getElementById("ui"), fx=document.getElementById("fx"), g=fx.getContext("2d");
 root.className=ST; const L=+S.len||4, lines=(S.lines||[]).filter(Boolean), ph=S.phrases||[];
 function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -64,7 +82,9 @@ const lineT=i=>ph.length>=lines.length&&ph[i]?ph[i][0]:0.25+i*(L*0.7/Math.max(1,
 function noise(fr,alpha,mono){const r=rng(fr*9973+7),img=g.createImageData(640,360),d=img.data;
   for(let i=0;i<d.length;i+=4){const v=r()*255;d[i]=mono?v:v*r();d[i+1]=v;d[i+2]=mono?v:255*r();d[i+3]=alpha*r()}g.putImageData(img,0,0)}
 window.seek=function(t){
-  const fr=Math.round(t*24), r=rng(fr+101); g.clearRect(0,0,640,360); root.style.filter="";stage.style.transform="";
+  const fr=Math.round(t*24), r=rng(fr+101); g.clearRect(0,0,640,360); root.style.filter="";stage.style.transform="";stage.style.filter="";bgEl.style.clipPath="";bgEl.style.transform="";
+  if(S.image){const kb=t/L;bgEl.style.transform=`scale(${1.04+0.07*kb}) translate(${(S.index%2?-1:1)*kb*1.6}%,${-kb*1.2}%)`}
+  if(S.index===0)introFx(t);
   const into=ease(t/0.45);
   // per-kind motion
   if(parts.h&&KIND!=="glitch"){parts.h.style.opacity=into;parts.h.style.transform=`translateY(${(1-into)*24}px)`}
