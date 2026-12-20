@@ -1,0 +1,8 @@
+jobs/
+run/
+scratch/
+venv-clone/
+fonts
+__pycache__/
+refs/
+styles_custom.json

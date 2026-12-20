@@ -1,0 +1,170 @@
+<!doctype html><html><head><meta charset="utf-8"><title>FranKenstein · Multimedia Studio</title>
+<style>
+@font-face{font-family:Anton;src:url(fonts/Anton-Regular.ttf)}@font-face{font-family:Inter;src:url("fonts/Inter[opsz,wght].ttf")}@font-face{font-family:JB;src:url("fonts/JetBrainsMono[wght].ttf")}
+:root{--bg:#0b0d10;--pn:#12161b;--ln:#222a33;--tx:#e6edf3;--mu:#8b98a5;--ac:#39ff88;--wa:#ffb020;--er:#ff4d5e;--bl:#4da3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--ln)}
+header h1{font:28px Anton,Impact,sans-serif;letter-spacing:.5px;margin:0}header h1 b{color:var(--ac);font-weight:400}
+header .sub{color:var(--mu);font:12px JB,monospace}header select{margin-left:auto}
+main{display:grid;grid-template-columns:330px minmax(420px,1fr) 560px;gap:12px;padding:12px;height:calc(100vh - 58px)}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+h2{font:13px JB,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--mu);margin:0}h2 i{color:var(--ac);font-style:normal}
+textarea,input,select{background:#0d1116;color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:7px;font:inherit;width:100%}
+textarea{resize:vertical}label{font-size:12px;color:var(--mu);display:block;margin-bottom:3px}
+button{background:#1b232c;color:var(--tx);border:1px solid var(--ln);border-radius:7px;padding:8px 12px;font-weight:600;cursor:pointer}
+button.go{background:var(--ac);color:#04130a;border:0}button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#plog,#blog{font:12px JB,monospace;color:var(--mu);background:#0a0d11;border-radius:6px;padding:8px;min-height:60px;max-height:170px;overflow:auto;white-space:pre-wrap}
+#plog .n{color:var(--tx)}.blink::after{content:"▋";animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+.beat{border:1px solid var(--ln);border-left:4px solid var(--bl);border-radius:8px;padding:8px;display:grid;gap:6px;animation:in .35s ease}
+.beat.k-glitch{border-left-color:var(--er)}.beat.k-stat{border-left-color:var(--wa)}.beat.k-title{border-left-color:var(--ac)}
+.beat .hd{display:flex;gap:8px;align-items:center;font:12px JB,monospace;color:var(--mu)}.beat .hd b{color:var(--tx)}
+.beat .why{font-size:12px;color:var(--mu);font-style:italic}.beat.lock textarea,.beat.lock input,.beat.lock select{pointer-events:none;opacity:.75}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+#meta{font:12px JB,monospace;color:var(--mu)}.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#1b232c;font:11px JB,monospace}
+.stages{display:flex;gap:6px}.st{flex:1;text-align:center;padding:6px 0;border-radius:6px;background:#0d1116;border:1px solid var(--ln);font:11px JB,monospace;color:var(--mu)}
+.st.run{border-color:var(--wa);color:var(--wa)}.st.ok{border-color:var(--ac);color:var(--ac)}.st.warn,.st.err{border-color:var(--er);color:var(--er)}
+#pv{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--ln)}
+#pv img,#pv video{width:100%;height:100%;object-fit:contain;display:block}#pv .ov{position:absolute;left:8px;top:8px;font:11px JB,monospace;background:#000a;padding:2px 6px;border-radius:4px}
+#bar{height:6px;background:#0d1116;border-radius:3px;overflow:hidden}#bar div{height:100%;width:0;background:var(--ac);transition:width .2s}
+#tl{display:flex;height:22px;gap:2px}#tl div{background:#1b232c;border-radius:3px;font:10px JB,monospace;color:var(--mu);overflow:hidden;padding:3px;white-space:nowrap}
+#tl div.on{background:#24402f;color:var(--ac)}#tl div.done{background:#1a2b22}
+.clone{border:1px dashed var(--ln);border-radius:8px;padding:8px;display:grid;gap:6px}.clone small{color:var(--mu)}
+.err{color:var(--er)}
+.seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;background:#0d1116;color:var(--mu)}.seg button.on{background:var(--ac);color:#04130a}
+#drop{border:2px dashed var(--ln);border-radius:10px;padding:10px;text-align:center;color:var(--mu);font-size:12px;transition:.15s}#drop.over{border-color:var(--ac);color:var(--ac);background:#0f1f16}
+.ref{display:grid;grid-template-columns:72px 1fr auto;gap:8px;border:1px solid var(--ln);border-radius:8px;padding:6px;font-size:12px;align-items:start}
+.ref img{width:72px;height:48px;object-fit:cover;border-radius:4px;background:#000}.ref .s{font:11px JB,monospace;color:var(--wa)}.ref .s.ready{color:var(--ac)}.ref .s.failed{color:var(--er)}
+.ref .rd{color:var(--tx)}.ref .mu{color:var(--mu)}.ref button{padding:1px 7px}
+#chat{border:1px solid var(--ln);border-radius:8px;padding:8px;display:none;flex-direction:column;gap:6px}#chat .msgs{max-height:220px;overflow:auto;display:grid;gap:5px;font-size:12px}
+.msg{padding:6px 8px;border-radius:8px;background:#1b232c}.msg.u{background:#16301f;justify-self:end}.card{border:1px solid var(--ac);border-radius:8px;padding:6px;font-size:12px}
+.img{border:1px solid var(--ln);border-left:4px solid var(--wa);border-radius:8px;padding:8px;display:grid;gap:6px;animation:in .35s ease}
+#gal{display:grid;grid-template-columns:1fr 1fr;gap:8px}#gal figure{margin:0;background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--ln)}#gal img{width:100%;display:block;cursor:zoom-in}
+#gal figcaption{font:11px JB,monospace;color:var(--mu);padding:4px 6px}#gal .ph{aspect-ratio:16/9;display:grid;place-items:center;color:var(--mu);font:11px JB,monospace}
+body.photo .vonly,body.video .ponly{display:none!important}
+</style></head><body>
+<header><h1>FranKenstein <b>Multimedia Studio</b></h1><div class="seg" style="width:220px"><button id="m-photo">📷 Photos</button><button id="m-video" class="on">🎬 Video</button></div><span class="sub">plan → review with you → build live</span>
+<select id="jobs" style="width:300px"><option value="">recent jobs …</option></select></header>
+<main>
+<section><h2><i>1</i> · Prompt</h2>
+<div><label class="vonly">What should the video say? Facts only from here: the planner may not invent numbers.</label><label class="ponly">What should the pictures show?</label>
+<textarea id="prompt" rows="7" placeholder="e.g. A 60 second promo for my app …"></textarea></div>
+<div><label>Style</label><select id="style"></select></div>
+<div id="chat"><b style="font-size:12px">Style chat: describe the look you want, or drop references below</b><div class="msgs" id="msgs"></div>
+ <div class="row"><input id="chatin" placeholder="e.g. like an old Polaroid, but with neon colours"><button id="chatsend" style="flex:0 0 auto">Send</button></div></div>
+<div class="row vonly"><div style="max-width:90px"><label>Seconds</label><input id="secs" type="number" value="60" min="10" max="600"></div><div><label>Voice (Kokoro, local)</label><select id="voice"></select></div></div>
+<div class="row ponly"><div><label>Images</label><select id="nimg"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div><div><label>Aspect</label><select id="aspect"></select></div></div>
+<div id="drop">Drop images, videos or a YouTube link here<br><small>FranKenstein looks at them with the Retina (locally) to understand what you want</small>
+ <div class="row" style="margin-top:6px"><input id="yt" placeholder="…or paste a YouTube link"><button id="ytadd" style="flex:0 0 auto">Add</button></div><input type="file" id="pick" multiple accept="image/*,video/*" style="margin-top:6px"></div>
+<div id="refs" style="display:grid;gap:6px"></div>
+<button class="go" id="planbtn">Plan it</button>
+<div id="meta"></div>
+<h2 style="margin-top:8px">Rules this studio follows</h2>
+<div style="font-size:12px;color:var(--mu)">References are read by the local Retina (scene, colours, OCR, CLIP style match; no image leaves the machine) · photos: FLUX.2 klein on NVIDIA (free tier) · video: voice first, picture follows · sentence-level TTS · deterministic scenes (seek t) · captions never cropped · loudnorm −15 LUFS · video = audio length is checked · nothing builds before you approve.</div>
+</section>
+<section><h2><i>2</i> · Plan <span id="pstate" class="pill">idle</span></h2>
+<div id="plog">Write a prompt and press “Plan it”. The storyboard appears here live.</div>
+<div id="beats" style="display:grid;gap:8px"></div><div id="imgs" style="display:grid;gap:8px"></div>
+<div id="review" style="display:none;gap:8px;flex-direction:column">
+ <div id="est" style="font:12px JB,monospace;color:var(--mu)"></div>
+ <div class="row"><input id="fb" placeholder="Ask for changes: “shorter, more jokes, end with a call to action” …"><button id="replan" style="flex:0 0 auto">Re-plan</button></div>
+ <div class="clone vonly"><b>Voice cloning (optional)</b><small>Chatterbox (MIT, outputs watermarked). Installed only the first time you use it (several GB). Upload 5–30 s of clean speech.</small>
+  <input type="file" id="ref" accept="audio/*"><label style="display:flex;gap:6px;align-items:flex-start;color:var(--tx)"><input type="checkbox" id="consent" style="width:auto;margin-top:3px"><span id="ctext"></span></label>
+  <button id="clonebtn">Use this voice</button><small id="clonest"></small></div>
+ <div class="row"><button id="save">Save edits</button><button class="go" id="approve">Approve &amp; build ▶</button></div>
+</div></section>
+<section><h2><i>3</i> · Build <span id="bstate" class="pill">waiting for approval</span></h2>
+<div class="stages" id="stages"></div><div id="gal" class="ponly"></div>
+<div id="pv" class="vonly"><img id="frame" alt=""><span class="ov" id="ov">no frames yet</span></div>
+<div id="bar"><div></div></div><div id="tl" class="vonly"></div>
+<div id="blog"></div><div id="result" style="font:12px JB,monospace"></div>
+</section></main>
+<script>
+const $=s=>document.querySelector(s),api=(p,o)=>fetch(p,o).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j});
+let STG=["plan","voice","scenes","captions","mix","encode"];let META,JOB=null,ES=null,PLAN=null,STATUS="",MODE="video",REFS=[],CHAT=[];
+function setStages(){STG=MODE=="photo"?["plan","render"]:["plan","voice","scenes","captions","mix","encode"];$("#stages").innerHTML=STG.map(s=>`<div class="st" id="st-${s}">${s}</div>`).join("")}
+function fillStyles(keep){const m=META,o=MODE=="photo"?m.photo_styles:m.styles;let h=Object.entries(o).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
+ const c=Object.entries(m.custom||{});if(c.length)h+=`<optgroup label="Your styles">${c.map(([k,v])=>`<option value="${k}" title="${esc(v.look)}">★ ${esc(v.name)}</option>`).join("")}</optgroup>`;
+ if(REFS.length)h+=`<option value="auto">⧉ Match my references (Retina)</option>`;h+=`<option value="__chat">✎ None fits: describe a new style (chat)</option>`;
+ const cur=keep||$("#style").value;$("#style").innerHTML=h;if([...$("#style").options].some(x=>x.value==cur))$("#style").value=cur;$("#chat").style.display=$("#style").value=="__chat"?"flex":"none"}
+function setMode(m){MODE=m;document.body.className=m;$("#m-photo").classList.toggle("on",m=="photo");$("#m-video").classList.toggle("on",m=="video");setStages();if(META)fillStyles();
+ $("#prompt").placeholder=m=="photo"?"e.g. A mini PC on a desk at night, the screen shows a glowing brain …":"e.g. A 60 second promo for my app …";$("#planbtn").textContent=m=="photo"?"Plan the pictures":"Plan the video"}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function plog(m,cls=""){const d=$("#plog");if(d.dataset.fresh!=="1"){d.textContent="";d.dataset.fresh="1"}d.insertAdjacentHTML("beforeend",`<div class="${cls}">› ${esc(m)}</div>`);d.scrollTop=1e9}
+function blog(m,cls=""){const d=$("#blog");d.insertAdjacentHTML("beforeend",`<div class="${cls}">${new Date().toLocaleTimeString()} ${esc(m)}</div>`);d.scrollTop=1e9}
+function beatCard(b,editable){const k=["title","bullets","stat","quote","glitch"].map(x=>`<option ${x==b.kind?"selected":""}>${x}</option>`).join("");
+ const cut=["hard","glitch","fade"].map(x=>`<option ${x==b.cut?"selected":""}>${x}</option>`).join(""),sfx=["none","whoosh","hit","glitch","riser"].map(x=>`<option ${x==b.sfx?"selected":""}>${x}</option>`).join("");
+ return `<div class="beat k-${b.kind} ${editable?"":"lock"}" data-id="${b.id}"><div class="hd"><b>${b.id}</b><select data-f="kind" style="width:auto">${k}</select>cut<select data-f="cut" style="width:auto">${cut}</select>sfx<select data-f="sfx" style="width:auto">${sfx}</select>${editable?'<button data-del style="margin-left:auto;padding:2px 8px">✕</button>':""}</div>
+ <textarea data-f="vo" rows="2" placeholder="narration">${esc(b.vo)}</textarea><div class="row"><input data-f="heading" value="${esc(b.heading)}" placeholder="on-screen heading"><input data-f="stat" value="${esc(b.stat)}" placeholder="stat" style="max-width:90px"></div>
+ <textarea data-f="lines" rows="2" placeholder="on-screen lines, one per row">${esc((b.lines||[]).join("\n"))}</textarea>${b.why?`<div class="why">${esc(b.why)}</div>`:""}</div>`}
+function renderPlan(p,editable){PLAN=p;$("#beats").innerHTML=p.beats.map(b=>beatCard(b,editable)).join("");
+ $("#review").style.display=editable?"flex":"none";$("#est").textContent=`“${p.title}” · ${p.beats.length} beats · about ${p.est}s · voice ${p.voice.clone?"CLONED ("+p.voice.ref_sec+"s ref, consent "+p.voice.consent_at+")":p.voice.name} · plan by ${p.source}`;
+ document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>b.closest(".beat").remove())}
+function readPlan(){const beats=[...document.querySelectorAll(".beat")].map(c=>{const g=f=>c.querySelector(`[data-f=${f}]`).value;return{vo:g("vo"),kind:g("kind"),cut:g("cut"),sfx:g("sfx"),heading:g("heading"),stat:g("stat"),lines:g("lines").split("\n").filter(x=>x.trim()),why:(PLAN.beats.find(b=>b.id==c.dataset.id)||{}).why}});
+ return{title:PLAN.title,logline:PLAN.logline,beats,voice:{name:$("#voice").value}}}
+function imgCard(x,editable){return `<div class="img ${editable?"":"lock"}" data-id="${x.id}"><div class="hd" style="display:flex;gap:8px;font:12px JB,monospace;color:var(--mu)"><b style="color:var(--tx)">${x.id}</b><input data-f="caption" value="${esc(x.caption)}" placeholder="caption">${editable?'<button data-del style="padding:2px 8px">✕</button>':""}</div>
+ <textarea data-f="prompt" rows="3" placeholder="image prompt">${esc(x.prompt)}</textarea><input data-f="negative" value="${esc(x.negative)}" placeholder="avoid (optional)">${x.why?`<div class="why" style="font-size:12px;color:var(--mu);font-style:italic">${esc(x.why)}</div>`:""}</div>`}
+function renderPhoto(p,editable){PLAN=p;$("#beats").innerHTML="";$("#imgs").innerHTML=p.images.map(x=>imgCard(x,editable)).join("");$("#review").style.display=editable?"flex":"none";
+ $("#est").textContent=`“${p.title}” · ${p.images.length} image(s) · ${p.aspect} · style: ${p.style_suffix} · plan by ${p.source}`;document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>b.closest(".img").remove())}
+function readPhoto(){return{title:PLAN.title,images:[...document.querySelectorAll(".img")].map(c=>{const g=f=>c.querySelector(`[data-f=${f}]`).value;return{prompt:g("prompt"),negative:g("negative"),caption:g("caption"),why:(PLAN.images.find(x=>x.id==c.dataset.id)||{}).why}})}}
+function readAny(){return MODE=="photo"?readPhoto():readPlan()}
+function stage(s,st,msg){const e=$("#st-"+s);if(e){e.className="st "+st;e.title=msg||""}if(s!=="plan"&&msg)blog(`${s}: ${msg}`,st=="warn"?"err":"")}
+function setStatus(s){STATUS=s;$("#pstate").textContent=s;$("#bstate").textContent={building:"building live",done:"done",failed:"failed"}[s]||"waiting for approval";
+ $("#planbtn").disabled=s=="planning"||s=="building";$("#approve").disabled=$("#replan").disabled=$("#save").disabled=s!="planned"}
+function onEv(e){const d=JSON.parse(e.data);switch(d.type){
+ case"status":setStatus(d.status);if(d.status=="failed")blog("failed: "+(d.error||""),"err");break;
+ case"stage":stage(d.stage,d.state,d.msg);if(d.stage=="plan")plog(d.msg,"n");break;
+ case"plan_log":plog(d.msg);break;
+ case"plan_beat":if(!$("#beats").dataset.live){$("#beats").innerHTML="";$("#beats").dataset.live=1}$("#beats").insertAdjacentHTML("beforeend",beatCard(d.beat,false));break;
+ case"plan_image":if(!$("#imgs").dataset.live){$("#imgs").innerHTML="";$("#imgs").dataset.live=1}$("#imgs").insertAdjacentHTML("beforeend",imgCard(d.image,false));break;
+ case"image":{const f=$("#g-"+d.id);const h=`<a href="${d.url}" target="_blank"><img src="${d.url}"></a><figcaption>${d.id} · ${esc(d.caption||"")} · ${d.sec}s</figcaption>`;if(f)f.innerHTML=h;else $("#gal").insertAdjacentHTML("beforeend",`<figure id="g-${d.id}">${h}</figure>`);$("#bar div").style.width=(100*d.done/d.total)+"%";blog(`${d.id} rendered in ${d.sec}s (${d.done}/${d.total})`);break}
+ case"plan":delete $("#beats").dataset.live;delete $("#imgs").dataset.live;(d.plan.mode=="photo"?renderPhoto:renderPlan)(d.plan,STATUS!="building"&&STATUS!="done");if(d.edited)plog("edits saved");break;
+ case"approved":plog("approved by you, build starts","n");if(MODE=="photo"){renderPhoto(PLAN,false);$("#gal").innerHTML=PLAN.images.map(x=>`<figure id="g-${x.id}"><div class="ph">${x.id} waiting …</div></figure>`).join("")}else renderPlan(PLAN,false);break;
+ case"voice_line":blog(`voice ${d.id}: ${d.sec}s (${d.done}/${d.total})`);break;
+ case"timeline":$("#tl").innerHTML=d.beats.map(b=>`<div id="tl-${b.id}" style="flex:${b.len}">${b.id} ${b.kind}</div>`).join("");break;
+ case"frame":$("#frame").src=`/api/jobs/${JOB}/latest.jpg?${d.done}`;$("#ov").textContent=`${d.beat} · frame ${d.k+1}/${d.n} · total ${d.done}/${d.total}`;
+  $("#bar div").style.width=(100*d.done/d.total)+"%";document.querySelectorAll("#tl div").forEach(x=>x.classList.toggle("on",x.id=="tl-"+d.beat));if(d.k+1==d.n){const t=$("#tl-"+d.beat);t&&t.classList.add("done")}break;
+ case"log":blog(d.msg);break;case"error":blog(d.msg,"err");plog(d.msg,"err");break;
+ case"done":if(d.mode=="photo"){$("#result").textContent=`${d.result.images}/${d.result.wanted} images · ${d.result.size} · click one to open full size`;break}$("#pv").innerHTML=`<video src="${d.url}" controls autoplay></video>`;$("#result").innerHTML=`video ${d.result.video}s · audio ${d.result.audio}s · ${d.result.mb} MB · sync ${d.result.sync_ok?"ok":"OFF"} · <a style="color:var(--ac)" href="${d.url}" download>download</a>`;break}}
+function open_(id){JOB=id;ES&&ES.close();$("#plog").dataset.fresh="";$("#blog").textContent="";$("#beats").innerHTML="";$("#imgs").innerHTML="";$("#gal").innerHTML="";$("#result").textContent="";$("#tl").innerHTML="";
+ $("#pv").innerHTML='<img id="frame" alt=""><span class="ov" id="ov">no frames yet</span>';$("#bar div").style.width=0;STG.forEach(s=>$("#st-"+s).className="st");
+ api(`/api/jobs/${id}`).then(j=>{setMode(j.meta.mode||"video");STG.forEach(s=>$("#st-"+s).className="st");REFS=j.meta.refs||[];renderRefs();fillStyles(j.meta.style);$("#prompt").value=j.meta.prompt;$("#secs").value=j.meta.seconds;setStatus(j.meta.status);
+  ES=new EventSource(`/api/jobs/${id}/events?from=0`);ES.onmessage=onEv});history.replaceState(0,"","#"+id)}
+async function loadJobs(){const l=await api("/api/jobs");$("#jobs").innerHTML='<option value="">recent jobs …</option>'+l.map(j=>`<option value="${j.id}">${j.mode=="photo"?"📷":"🎬"} ${j.id} · ${j.status} · ${esc((j.prompt||"").slice(0,40))}</option>`).join("")}
+$("#jobs").onchange=e=>e.target.value&&open_(e.target.value);
+$("#style").onchange=()=>{const v=$("#style").value;$("#chat").style.display=v=="__chat"?"flex":"none";if(META.default_voice[v])$("#voice").value=META.default_voice[v];if(v=="__chat"&&!CHAT.length)say("bot","Tell me the look you want: colours, mood, era, references. Drop images or a YouTube link below and I'll read them with the Retina.")};
+$("#m-photo").onclick=()=>setMode("photo");$("#m-video").onclick=()=>setMode("video");
+// ---- references ----
+function renderRefs(){$("#refs").innerHTML=REFS.map(r=>`<div class="ref" id="ref-${r}"><img alt=""><div><div class="s">…</div><div class="mu t"></div><div class="rd"></div></div><button data-rm="${r}">✕</button></div>`).join("");
+ document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{REFS=REFS.filter(x=>x!=b.dataset.rm);renderRefs();fillStyles()});REFS.forEach(pollRef)}
+async function pollRef(id){const e=$("#ref-"+id);if(!e)return;let r;try{r=await api("/api/refs/"+id)}catch(x){e.querySelector(".s").textContent=x.message;return}
+ const st=r.status;e.querySelector(".s").className="s "+st;e.querySelector(".s").textContent=`${r.kind} · ${st}`+(st=="analysing"||st=="new"?" · "+((r.log||[]).slice(-1)[0]||""):"");
+ e.querySelector(".t").textContent=r.title||r.source;if(st=="ready"||st=="failed"){if(st=="ready")e.querySelector("img").src=`/api/refs/${id}/thumb.jpg`;
+  const rd=r.reading||{};e.querySelector(".rd").innerHTML=st=="failed"?`<span class="err">${esc(r.error)}</span>`:`<b>FranKenstein sees:</b> ${esc(rd.look)}<br><span class="mu">wants: ${esc(rd.wants)} · Retina: ${esc((r.styles||[]).slice(0,2).map(x=>x[0]).join(", "))} · presets ${rd.video_preset}/${rd.photo_preset}</span>`;
+  if(st=="ready"&&$("#style").value!="__chat"&&!$("#style").dataset.touched){fillStyles("auto")}return}setTimeout(()=>pollRef(id),2000)}
+async function addFile(f){try{const r=await api("/api/refs",{method:"POST",headers:{"X-Filename":encodeURIComponent(f.name)},body:f});REFS.push(r.id);renderRefs();fillStyles()}catch(e){plog(`${f.name}: ${e.message}`,"err")}}
+async function addYT(u){try{const r=await api("/api/refs/youtube",{method:"POST",body:JSON.stringify({url:u})});REFS.push(r.id);renderRefs();fillStyles();$("#yt").value=""}catch(e){plog(`${u}: ${e.message}`,"err")}}
+const dz=$("#drop");["dragenter","dragover"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add("over")}));dz.addEventListener("dragleave",()=>dz.classList.remove("over"));
+dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("over");const fs=[...e.dataTransfer.files];if(fs.length){fs.forEach(addFile);return}
+ const t=(e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain")||"").split("\n")[0].trim();if(t)addYT(t)});
+$("#pick").onchange=e=>{[...e.target.files].forEach(addFile);e.target.value=""};$("#ytadd").onclick=()=>$("#yt").value.trim()&&addYT($("#yt").value.trim());
+$("#style").addEventListener("mousedown",()=>$("#style").dataset.touched=1);
+// ---- style chat ----
+function say(who,t,card){const d=document.createElement("div");d.className="msg "+(who=="user"?"u":"");d.textContent=t;$("#msgs").append(d);
+ if(card){const c=document.createElement("div");c.className="card";c.innerHTML=`<b>★ ${esc(card.name)}</b><br>${esc(card.look)}<br><span style="color:var(--mu)">tone: ${esc(card.tone)} · renders as ${card.video_preset} / ${card.photo_preset}</span><br><button class="go" style="margin-top:5px">Use this style</button>`;
+  c.querySelector("button").onclick=async()=>{const r=await api("/api/styles",{method:"POST",body:JSON.stringify({card})});META=await api("/api/meta");fillStyles(r.id);$("#chat").style.display="none";plog(`style “${card.name}” saved and selected`,"n")};$("#msgs").append(c)}
+ $("#msgs").scrollTop=1e9}
+$("#chatsend").onclick=async()=>{const t=$("#chatin").value.trim();if(!t)return;$("#chatin").value="";CHAT.push({role:"user",text:t});say("user",t);$("#chatsend").disabled=true;
+ try{const r=await api("/api/stylechat",{method:"POST",body:JSON.stringify({messages:CHAT,mode:MODE,refs:REFS})});CHAT.push({role:"bot",text:r.reply});say("bot",r.reply,r.card)}catch(e){say("bot","error: "+e.message)}$("#chatsend").disabled=false};
+$("#chatin").onkeydown=e=>{if(e.key=="Enter")$("#chatsend").click()};
+$("#planbtn").onclick=async()=>{const p=$("#prompt").value.trim();if(!p)return;if($("#style").value=="__chat"){plog("finish the style chat first (press “Use this style”) or pick a style","err");return}
+ try{const r=await api("/api/jobs",{method:"POST",body:JSON.stringify({prompt:p,mode:MODE,style:$("#style").value,seconds:+$("#secs").value,voice:$("#voice").value,n:+$("#nimg").value,aspect:$("#aspect").value,refs:REFS})});await loadJobs();open_(r.id)}catch(e){plog(e.message,"err")}};
+$("#save").onclick=()=>api(`/api/jobs/${JOB}/plan`,{method:"POST",body:JSON.stringify(readAny())}).catch(e=>plog(e.message,"err"));
+$("#replan").onclick=async()=>{await api(`/api/jobs/${JOB}/plan`,{method:"POST",body:JSON.stringify(readAny())});await api(`/api/jobs/${JOB}/replan`,{method:"POST",body:JSON.stringify({feedback:$("#fb").value})}).catch(e=>plog(e.message,"err"))};
+$("#approve").onclick=async()=>{await api(`/api/jobs/${JOB}/plan`,{method:"POST",body:JSON.stringify(readAny())});await api(`/api/jobs/${JOB}/approve`,{method:"POST"}).catch(e=>plog(e.message,"err"))};
+$("#clonebtn").onclick=async()=>{const f=$("#ref").files[0];if(!f||!$("#consent").checked){$("#clonest").textContent="pick a file and tick the consent box";return}
+ try{const r=await api(`/api/jobs/${JOB}/clone`,{method:"POST",headers:{"X-Consent":META.consent},body:f});$("#clonest").textContent=`reference ok (${r.sec.toFixed(1)} s)`}catch(e){$("#clonest").textContent=e.message}};
+api("/api/meta").then(m=>{META=m;setMode("video");$("#aspect").innerHTML=m.aspects.map(a=>`<option>${a}</option>`).join("");
+ $("#voice").innerHTML=m.voices.map(v=>`<option>${v}</option>`).join("");$("#voice").value=m.default_voice[$("#style").value];$("#ctext").textContent=m.consent+(m.clone_installed?" (cloning installed)":" (first use installs it)");
+ loadJobs();if(location.hash.length>1)open_(location.hash.slice(1))});
+</script></body></html>
