@@ -129,14 +129,22 @@ def make_long_plan(job, prompt, style, seconds, voice, feedback=None, old=None, 
               + ("This is the final chapter: end with the payoff. " if i == len(chs) - 1 else "Do not wrap up the film yet. ")
               + (f"Viewer feedback on the whole film: {feedback}" if feedback else ""))
         job.emit("plan_log", msg=f"chapter {i+1}/{len(chs)}")
-        cp = make_plan(job, prompt, style, ln, voice, extra=ex)
+        for attempt in range(3):  # a flaky pool must not throw away finished chapters
+            try: cp = make_plan(job, prompt, style, ln, voice, extra=ex); break
+            except PlanError:
+                if attempt == 2: raise
+                job.emit("plan_log", msg=f"chapter {i+1} failed, retrying ({attempt+2}/3)"); time.sleep(20)
         titles.append(cp["title"]); srcs.append(cp["source"]); beats += cp["beats"]
     for i, b in enumerate(beats): b["id"] = f"b{i+1:02d}"
     plan = dict(cp, title=titles[0], beats=beats, seconds=seconds, source="long-form: " + ", ".join(dict.fromkeys(srcs)), chapters=chs, chapter_titles=titles)
     plan["est"] = est_seconds(plan); return plan
 
 # ---------------- build helpers ----------------
-def ff(*a): subprocess.run(["ffmpeg", "-y", "-v", "error", *a], check=True)
+FF_TIMEOUT = int(os.environ.get("STUDIO_FF_TIMEOUT", "900"))  # an ffmpeg that runs 15 min is hung (one sat 26 min at 95% cpu and blocked the build queue)
+
+def ff(*a):
+    try: subprocess.run(["ffmpeg", "-y", "-v", "error", *a], check=True, timeout=FF_TIMEOUT)
+    except subprocess.TimeoutExpired: raise RuntimeError("ffmpeg hung (>%d s): %s" % (FF_TIMEOUT, " ".join(map(str, a))[:200]))
 def dur(p): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip() or 0)
 
 def ensure_clone_venv(E):
@@ -286,7 +294,7 @@ def make_ambience(plan, jd, total):
     if not n:
         ff("-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=r=44100:cl=mono", out); return
     tail = f"amix=inputs={n}:normalize=0,apad,atrim=0:{total:.3f}" + (f",volume=enable='{'+'.join(dips)}':volume=0.1" if dips else "")
-    ff(*args, "-filter_complex", ";".join(fl) + ";" + "".join(f"[m{i}]" for i in range(n)) + tail + "[o]", "-map", "[o]", out)
+    ff(*args, "-filter_complex", ";".join(fl) + ";" + "".join(f"[m{i}]" for i in range(n)) + tail + "[o]", "-map", "[o]", "-t", f"{total:.3f}", out)
 
 def make_audio(plan, jd):
     st = STYLES[plan["style"]]; total = sum(b["len"] for b in plan["beats"]); args, fl, labels = [], [], []
@@ -320,7 +328,7 @@ def make_audio(plan, jd):
         t0 += b["len"]
     if k:
         fl.append("".join(f"[s{i}]" for i in range(k)) + f"amix=inputs={k}:normalize=0,apad,atrim=0:{total:.3f}[out]")
-        ff(*args, "-filter_complex", ";".join(fl), "-map", "[out]", os.path.join(jd, "sfx.wav"))
+        ff(*args, "-filter_complex", ";".join(fl), "-map", "[out]", "-t", f"{total:.3f}", os.path.join(jd, "sfx.wav"))
     else:
         ff("-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=r=44100:cl=mono", os.path.join(jd, "sfx.wav"))
     make_ambience(plan, jd, total)

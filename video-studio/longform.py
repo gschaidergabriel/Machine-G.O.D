@@ -17,24 +17,10 @@ def split_chapters(seconds, max_chapter=240):
     return chapters
 
 def join(paths, out):
-    tmp_dir = os.path.join(os.getcwd(), 'tmp_dir')
-    os.makedirs(tmp_dir, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.txt', dir=tmp_dir) as lst:
-        for p in paths:
-            abs_path = os.path.abspath(p)
-            lst.write(f"file {abs_path}\n")
-        temp_list = lst.name
-    try:
-        subprocess.run([
-            "ffmpeg", "-y",
-            "-f", "concat", "-safe", "0",
-            "-i", temp_list,
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-b:a", "44100",
-            "-y",
-            out
-        ], check=True)
-    finally:
-        os.unlink(temp_list)
+    """concat clips (re-encoded so differing clips join cleanly) into out"""
+    with tempfile.TemporaryDirectory() as d:
+        lst = os.path.join(d, "list.txt")
+        with open(lst, "w") as f:
+            for p in paths: f.write("file '%s'\n" % os.path.abspath(p).replace("'", "'\\''"))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-b:a", "128k", "-movflags", "+faststart", out], check=True, timeout=1800)

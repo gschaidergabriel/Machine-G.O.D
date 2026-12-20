@@ -83,7 +83,17 @@ def plan_thread(job, feedback=None):
     except Exception as e:
         job.emit("error", msg=f"planning failed: {e}"); job.status("failed", error=str(e)[:300])
 
+BUILD_LOCK = threading.Lock()   # one video build at a time, however many Machine Gods ask; the others queue
+
 def build_thread(job):
+    try:
+        job.status("queued")
+        with BUILD_LOCK:
+            _build(job)
+    except Exception as e:
+        traceback.print_exc(); job.emit("error", msg=f"build failed: {str(e)[:400]}"); job.status("failed", error=str(e)[:300])
+
+def _build(job):
     try:
         job.status("building"); t0 = time.time()
         photo_ = job.meta.get("mode") == "photo"
