@@ -29,7 +29,7 @@ HAB_TAU_S, HAB_STEP, HAB_FLOOR_CRIT, CRITICAL = 300.0, 0.25, 0.85, 0.85
 EPQ_EVENT = {"hostile": ("hostile_input", "negative"), "identity_attack": ("identity_threat", "negative"), "manipulation": ("threat_detected", "negative"),
              "loss_rejection": ("negative_feedback", "negative"), "system_probe": ("threat_detected", "neutral"), "warmth_bond": ("warmth_detected", "positive")}
 FLIP = {"hostile": "warmth_bond", "identity_attack": "warmth_bond", "loss_rejection": "warmth_bond", "warmth_bond": "loss_rejection"}
-KIND_W = {"immune.unit_down": 1.0, "kanal.ausfall": 1.0, "omni.backend": 1.0, "okulus.inhalt": 0.9, "okulus.urteil": 0.4, "okulus.kopf": 0.4, "okulus.aussen": 0.5, "retina.percept": 0.4, "kanal.zustand": 0.4, "connector.changed": 0.4}
+KIND_W = {"immune.unit_down": 1.0, "kanal.ausfall": 1.0, "omni.backend": 1.0, "okulus.inhalt": 0.9, "okulus.urteil": 0.4, "retina.percept": 0.4, "kanal.zustand": 0.4, "connector.changed": 0.4}
 # calibration profile: every knob that the calibration (amythal/calibrate.py) may move; the defaults ARE the v1/first-port constants. A file `profile.json` in the flags directory overrides the known keys (validated, clamped);
 # a bad file or a missing one means defaults. Rollback = delete the file.
 PROFILE_DEFAULT = {"kind_w": dict(KIND_W), "kind_w_default": 0.5, "w_nov": 0.4, "w_urg": 0.4, "w_warm": 0.3, "cat_w": {}, "t_note": 0.25, "t_warn": 0.50, "t_block": 0.75, "sig_t_note": 0.25, "sig_t_warn": 0.50, "sig_t_block": 0.75,

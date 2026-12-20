@@ -18,7 +18,7 @@ def test_click_glides_then_presses_and_uses_only_devtools():
     kinds = [p["type"] for m, p in w.calls if m == "Input.dispatchMouseEvent"]
     assert kinds[:4] == ["mouseMoved"] * 4 and kinds[-2:] == ["mousePressed", "mouseReleased"]
     assert all(m in ("Input.dispatchMouseEvent", "Runtime.evaluate") for m, _ in w.calls)
-    assert any(m == "Runtime.evaluate" and "__mgd_overlay" in str(p) for m, p in w.calls)
+    assert any(m == "Runtime.evaluate" and "__mgd_cursor" in str(p) for m, p in w.calls)
 
 
 def test_hover_moves_without_pressing():

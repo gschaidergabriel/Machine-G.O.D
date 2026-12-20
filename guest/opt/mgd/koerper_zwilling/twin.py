@@ -61,15 +61,6 @@ def build(inv):
             add("usb." + u["path"], "usb", "machine", id=u["id"], product=u["product"], manufacturer=u["manufacturer"])
     for p in inv["pci"]:
         add("pci." + p["slot"], "pci", "machine", id=p["id"], cls=p["class"], driver=p["driver"], name=p["name"])
-    h = inv.get("head")
-    if h:
-        add("head", "head", "machine", ptz=h["ptz"], ip_camera_service=h["ip_camera_service"], eyes=len(h["eyes"]),
-            gaze_control=("ptz" if (h["ptz"].get("status") == "ja") else ("external_intent_service" if h.get("steering", {}).get("present")
-                          else ("avatar_only" if h["avatar"].get("present") else "none"))),
-            steering=h.get("steering", {}).get("service", "none"))
-        for e in h["eyes"]:
-            add("head.eye." + e["node"], "camera", "head", name=e["name"])
-        add("head.avatar", "avatar", "head", **h["avatar"])
     for s in inv["power"]["supplies"]:
         add("power." + s["name"], "power", "machine", **{k: v for k, v in s.items() if k != "name"})
     # sensor attachment by driver name

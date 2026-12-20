@@ -2,7 +2,6 @@
 arecord (ALSA/PipeWire default source) -> time-based energy VAD -> utterances as 16 kHz mono int16 PCM. Off by default; the server starts it only on the owner's click.
 The same VAD constants as page.html: 600 ms noise calibration, threshold max(0.003, 2.2 x floor) to start and 1.5 x floor to stay inside (this laptop mic has a noisy floor, about 0.03), 120 ms of speech starts, 500 ms of silence ends, >= 400 ms kept, 300 ms pre-roll.
 """
-import os, re
 import subprocess
 import threading
 import time
@@ -11,15 +10,6 @@ import numpy as np
 
 RATE = 16000
 CHUNK = 640  # bytes = 320 samples = 20 ms
-def _mic_device():
-    """The microphone chosen in the Desk page Geraete ($MGD_HOME/voice_mic, e.g. plughw:1,0); the system default if none."""
-    try:
-        d = open(os.path.join(os.environ.get("MGD_HOME", os.path.expanduser("~/mgd")), "voice_mic")).read().strip()
-        return d if re.match(r"^plughw:\d+,\d+$", d) else "default"
-    except OSError:
-        return "default"
-
-
 ARECORD = ["arecord", "-q", "-D", "default", "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw"]
 
 
@@ -42,7 +32,7 @@ class Segmenter:
         if self.calib < 600:
             self.floor, self.calib = 0.5 * self.floor + 0.5 * rms, self.calib + ms
             return None
-        speech = rms > max(0.0015, (1.5 if self.inside else 2.2) * self.floor)   # hysteresis: easier to stay in speech than to start it
+        speech = rms > max(0.003, (1.5 if self.inside else 2.2) * self.floor)   # hysteresis: easier to stay in speech than to start it
         if not self.inside:
             self.pre.append(pcm)
             self.pre_ms += ms
@@ -67,7 +57,7 @@ class Segmenter:
 
 class ServerMic:
     def __init__(self, on_utterance, cmd=None):
-        self.on_utterance, self.cmd = on_utterance, cmd or [(_mic_device() if a == 'default' and ARECORD[i - 1] == '-D' else a) for i, a in enumerate(ARECORD)]
+        self.on_utterance, self.cmd = on_utterance, cmd or ARECORD
         self.running, self.mute_until, self.proc, self.thread = False, 0.0, None, None
 
     def mute(self, seconds):

@@ -43,7 +43,7 @@ def main():
     ap.add_argument("--raw", nargs="+", required=True)
     a = ap.parse_args()
     rows = [run(a.port, a.log, f, a.vad_end_ms) for f in a.raw]
-    print("| # | heard | asr s | brain s | tts s | transfer s | first sound now s | first sound streamed (est.) s |\n***REMOVED***---|---|---|")
+    print("| # | heard | asr s | brain s | tts s | transfer s | first sound now s | first sound streamed (est.) s |\n|---|---|---|---|---|---|---|---|")
     for i, r in enumerate(rows):
         print("| %d | %s | %.2f | %.2f | %.2f | %.2f | %.2f | %.2f |" % (i + 1, r["heard"][:40], r["asr"], r["brain"], r["tts"], r["transfer"], r["now"], r["streamed"]))
     med = lambda k: statistics.median(r[k] for r in rows)

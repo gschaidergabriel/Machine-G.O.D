@@ -107,7 +107,7 @@ def bedeutsam(prev, cur):
 
 # ---------------------------------------------------------------- router producer
 class Produzent:
-    def __init__(self, router, lines, clock=time.time, on_ausfall=None, quellen=("Kanal Mail", "Kanal WhatsApp", "Kanal Handy", "host-sehen"), stumm_s=360.0, entprell_s=60.0, alt_s=3600.0, reassert_s=1200.0):
+    def __init__(self, router, lines, clock=time.time, on_ausfall=None, quellen=("host-sehen",), stumm_s=360.0, entprell_s=60.0, alt_s=3600.0, reassert_s=1200.0):
         """lines() -> newest-first [{age_s,name,line}] (mgd_retina.Retina.recent); only devices named in `quellen` may speak for the channels"""
         self.router, self.lines, self.clock, self.on_ausfall = router, lines, clock, on_ausfall
         self.quellen, self.stumm_s, self.entprell_s, self.alt_s, self.reassert_s = tuple(quellen), stumm_s, entprell_s, alt_s, reassert_s

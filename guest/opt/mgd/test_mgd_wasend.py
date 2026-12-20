@@ -173,7 +173,7 @@ def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_miss
     now, sleep = (lambda: t[0]), (lambda s: t.__setitem__(0, t[0] + s))
 
     class P:
-        def __init__(self, in_self, row_found, wid="4360000000000"):
+        def __init__(self, in_self, row_found, wid="436764378932"):
             self.in_self, self.row_found, self.wid, self.nav = in_self, row_found, wid, []
 
         def ev(self, expr):
@@ -190,7 +190,7 @@ def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_miss
             return {}
     assert ws.open_self(P(True, False), now, sleep) == {"ok": True}
     p = P(False, False)
-    assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=4360000000000"]
+    assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=436764378932"]
     p = P(False, False, wid="")
     assert ws.open_self(p, now, sleep) == {"ok": False, "error": "own number unknown"} and not p.nav
 
@@ -204,7 +204,7 @@ def test_header_js_skips_the_avatar_initial():
         return subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
     assert name("L\nLena\nBusiness Account") == "Lena"
     assert name("Andreas\nBusiness Account") == "Andreas"
-    assert name("+43 600 0000000\n(You)\nMessage yourself") == "+43 600 0000000"
+    assert name("+43 676 4378932\n(You)\nMessage yourself") == "+43 676 4378932"
 
 
 def test_send_lock_excludes_independent_file_holder(tmp_path, monkeypatch):

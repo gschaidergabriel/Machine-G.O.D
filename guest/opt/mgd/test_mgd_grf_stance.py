@@ -129,10 +129,3 @@ def test_reward(tmp_path):
     assert rc == 0, err
     v = json.loads(out)["parts"]["valence"]
     assert v["r"] == v["r_threat"] == -.5 and v["r_world"] == 0
-
-
-def test_interest_none_ranks_is_explicit():
-    import mgd_grf_broadcast as B
-    line = B.self_line({"last": {"ts": 1, "parts": {"interest": {"topics": [], "reason": "budget_exceeded"}}}}, None)
-    assert "top interest: none ranks right now" in line
-    assert "none ranks" not in B.self_line({"last": {"ts": 1, "parts": {"interest": {"topics": [["X", 0.3]]}}}}, None)

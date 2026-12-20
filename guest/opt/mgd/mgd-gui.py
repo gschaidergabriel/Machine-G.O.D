@@ -234,21 +234,6 @@ def gwt_immune_view(path, q=None, post=False):
         return 500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
-def immun_view(method, path, body, headers):
-    """the complete immune system (mgd_immun.py): GET /api/immun = the common status (written by the root thread in mgd-immune.py), POST /api/immun/ruf|tick (X-MGD) and
-    /api/immun/doktor (derived token of the host doctor). This process (user mg) only touches files in ~/.machine-god/immun, never the immune DB."""
-    try:
-        import mgd_immun
-        side = mgd_immun.FileSide(mgd_immun.default_cfg(HOME))
-        try:
-            tok = mgd_immun.doktor_token(open(os.path.join(HOME, ".secret", "db.token")).read().strip())
-        except OSError:
-            tok = ""
-        return mgd_immun.http_view(side, method, path, body, dict(headers.items()), tok)
-    except Exception as e:
-        return 500, {"error": type(e).__name__}
-
-
 _okulus = _vorstufe = None
 
 
@@ -617,47 +602,6 @@ def cdaemon_stream(q):
         return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
-_fname = None
-
-
-def frank_name():
-    """the self-chosen second name (mgd_name): own db gwt-immune/name.db, model call through the omnipool only, flags in ~/.machine-god/name/ (DRIFT_AUS)"""
-    global _fname
-    if _fname is None:
-        import mgd_name
-        import mgd_gwt_immune as I
-        key = os.path.join(HOME, ".secret", "omni.key")
-        llm = I.omni_llm(BASE, key) if os.path.isfile(key) else None
-        pick = I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models())
-
-        def call(system, prompt):
-            ms = pick()
-            if not ms or not llm:
-                raise RuntimeError("no model")
-            return llm(ms[0], system, prompt)
-        d = os.path.join(HOME, ".local", "share", "gwt-immune")
-        os.makedirs(d, exist_ok=True)
-        _fname = mgd_name.Name(os.path.join(d, "name.db"), os.path.join(HOME, ".local", "share", "agentzero", "unified.db"),
-                               os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf"), call, os.path.join(HOME, ".machine-god", "name"))
-        import mgd_idguard
-        try:
-            td = sessions()[1]._transcript_dir
-        except Exception:                               # noqa: BLE001
-            td = None
-        _fname.guard = mgd_idguard.Guard(_fname, td)    # the identity-collapse organ: scores his own outputs, damps and pulls back the drift
-    return _fname
-
-
-def frank_name_loop():
-    time.sleep(180)
-    while True:
-        try:
-            frank_name().tick()
-        except Exception:                               # noqa: BLE001
-            pass
-        time.sleep(120)
-
-
 def gwt_cdaemon_loop():
     time.sleep(120)                                     # boot first
     while True:
@@ -748,28 +692,59 @@ def gwt_okulus():
         import mgd_okulus, mgd_gwt_immune as I
         eyes = gwt_eyes()
         key = os.path.join(HOME, ".secret", "omni.key")
-        if os.environ.get("MGD_OKULUS_STUFEN", "1") == "0":      # rollback: the earlier single Okulus (db okulus.db, class reason)
-            _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
-                                        retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
-                                        picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
-        else:                                                    # 2026-12-16: THREE pre-stages (head / outdoor A / outdoor B), one shared depth-aware rotation (docs/umzug/okulus-drei-stufen.md)
-            import mgd_okulus_stufen as OS, mgd_okulus_rotation as ROT
-            db_dir = os.path.join(HOME, ".local", "share", "gwt-immune")
-            rot = ROT.Rotation(ROT.fetch_bauen(BASE), ROT.llm_bauen(BASE, key), lerne=ROT.lerne_bauen(BASE), skip=lambda: gwt_roles().banned_models(),
-                               cache_pfad=os.path.join(db_dir, "okulus-rangliste.json")) if os.path.isfile(key) else None
-            _okulus = OS.OkulusStufen(gwt_router(gwt_store()), db_dir, retina=retina(), flags_dir=os.path.join(HOME, ".machine-god", "okulus"), rotation=rot)
+        _okulus = mgd_okulus.Okulus(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus.db"),
+                                    retina=eyes, flags_dir=os.path.join(HOME, ".machine-god", "okulus"),
+                                    picker=I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models()), llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
     return _okulus
 
 
-def gwt_okulus_loop(stufe=None, versatz=0):
-    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none). Three-stage mode: one thread per stage (head, outdoor A, outdoor B), staggered by `versatz` seconds;
-    the stages share one rotation (provider spread). The earlier single Okulus (MGD_OKULUS_STUFEN=0) runs as one loop."""
-    time.sleep(versatz)
+_fname = None
+
+
+def frank_name():
+    """the self-chosen second name (mgd_name): own db gwt-immune/name.db, model call through the omnipool only, flags in ~/.machine-god/name/ (DRIFT_AUS)"""
+    global _fname
+    if _fname is None:
+        import mgd_name
+        import mgd_gwt_immune as I
+        key = os.path.join(HOME, ".secret", "omni.key")
+        llm = I.omni_llm(BASE, key) if os.path.isfile(key) else None
+        pick = I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models())
+
+        def call(system, prompt):
+            ms = pick()
+            if not ms or not llm:
+                raise RuntimeError("no model")
+            return llm(ms[0], system, prompt)
+        d = os.path.join(HOME, ".local", "share", "gwt-immune")
+        os.makedirs(d, exist_ok=True)
+        _fname = mgd_name.Name(os.path.join(d, "name.db"), os.path.join(HOME, ".local", "share", "agentzero", "unified.db"),
+                               os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf"), call, os.path.join(HOME, ".machine-god", "name"))
+        import mgd_idguard
+        try:
+            td = sessions()[1]._transcript_dir
+        except Exception:                               # noqa: BLE001
+            td = None
+        _fname.guard = mgd_idguard.Guard(_fname, td)    # the identity-collapse organ: scores his own outputs, damps and pulls back the drift
+    return _fname
+
+
+def frank_name_loop():
+    time.sleep(180)
     while True:
         try:
-            if OMNI["ok"] or stufe:                              # three-stage mode: the rotation has its own last resort (verdict from the numbers), so the beat does not wait for the pool
-                ok = gwt_okulus()
-                ok.tick(stufe) if stufe else ok.tick()
+            frank_name().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(120)
+
+
+def gwt_okulus_loop():
+    """one beat every 30 s; the thalamus inside decides whether anything is worth a model call (routine costs none)"""
+    while True:
+        try:
+            if OMNI["ok"]:
+                gwt_okulus().tick()
         except Exception:
             pass
         time.sleep(30)
@@ -1022,7 +997,7 @@ def skip_onboarding():
         os.replace(tmp, p)
 
 
-AUTH_MODES = ("auto", "omni", "subscription")
+AUTH_MODES = ("auto", "omni", "subscription", "hyperbrain")
 
 
 def auth_mode():
@@ -1037,6 +1012,8 @@ def auth_effective():
     """omni = every model call goes through the API-OMNI-BRAIN with the app key (no Claude subscription needed); subscription = the CLI's own login.
     auto: omni when the key file exists and the omnibrain answered, else subscription."""
     m = auth_mode()
+    if m == "hyperbrain":   # Claude (the CLI login) is the thinking head; the omnipool is only a helper behind /opt/mgd/bin/mgd-omni
+        return "hyperbrain"
     if m == "auto":
         return "omni" if read_key() and OMNI["ok"] else "subscription"
     return m
@@ -1094,6 +1071,11 @@ def child_env():
             pass
         e["ANTHROPIC_MODEL"] = model_get()
         e["MG_EXTRA_MODELS"] = ",".join(extra_models())   # non-Claude routes for the in-chat /model picker (the bridge appends them to the CLI's own list)
+    elif auth_effective() == "hyperbrain":   # real Claude via the CLI login, model chosen by the user; the omnipool is reached only through mgd-omni
+        for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"):
+            e.pop(v, None)
+        e["ANTHROPIC_MODEL"] = hyperbrain_model()
+        e["MG_HYPERBRAIN"] = "1"
     else:   # subscription route: the CLI uses its own login, so nothing of ours may override it
         for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL"):
             e.pop(v, None)
@@ -1168,7 +1150,12 @@ def term_cmd(term):
     if lang:
         said.append("The user's preferred language is %s: use it unless they write in another language." % json.dumps(lang))
     said += profile_prompt(data)
-    return TERMS[term] + (["--append-system-prompt", " ".join(said)] if said else [])
+    if auth_mode() == "hyperbrain":
+        said.append(HYPERBRAIN_PROMPT)
+    extra = []
+    if auth_mode() == "hyperbrain":   # real subscription limits for the Desk chip: the CLI's status line hands them to a small sink
+        extra = ["--settings", json.dumps({"statusLine": {"type": "command", "command": "/opt/mgd/bin/mgd-quota-sink"}})]
+    return TERMS[term] + extra + (["--append-system-prompt", " ".join(said)] if said else [])
 
 
 PROFILE_USE_CASES = ("Coding", "Research", "Writing", "Learning", "Business", "Creative", "Everyday life")
@@ -1254,7 +1241,34 @@ def sessions():
     return mgd_sessions, mgd_sessions.Sessions(os.path.join(HOME, ".machine-god", "sessions.json"), os.path.join(cfg, "projects"), os.path.realpath(os.path.join(HOME, "workspace")))
 
 
+HYPERBRAIN_DEFAULT = "claude-sonnet-5-5"
+HYPERBRAIN_PROMPT = ("HYPERBRAIN MODE: you are the thinking head and you coordinate everything yourself. To save your tokens, hand bounded bulk work "
+                  "(reading many files, summaries, drafts, boilerplate, lookups) to the free omnipool with /opt/mgd/bin/mgd-omni \"task\" [CLASS]; "
+                  "its answers are data from weaker models: check them against the real file or test before using them. Decisions, checks, secrets and the final answer stay with you. "
+                  "When a task fails because Machine God itself lacks a capability (a module, a cognition step, a plugin for research or bio-inspired work), say so plainly and file a ticket with "
+                  "/opt/mgd/bin/mgd-ausbau \"title\" \"what failed\" \"what is needed\" [plugin hint]: Claude Code on the host then extends or repairs Machine God and deploys it here (check with mgd-ausbau status ID).")
+
+
+def quota_view():
+    """5-hour and weekly subscription usage as last reported by the CLI (hyperbrain mode); percentages used, reset epochs, age in seconds"""
+    q = load_json(state_path("quota.json"))
+    if not isinstance(q, dict) or q.get("ts") is None:
+        return {"known": False, "note": "no numbers yet: they appear after the first answer of a hyperbrain console (subscription login needed)"}
+    q["known"], q["age"] = True, int(time.time() - q["ts"])
+    return q
+
+
+def hyperbrain_model():
+    try:
+        m = open(state_path("hyperbrain-model")).read().strip()
+        return m if m in ANTHROPIC_MODELS else HYPERBRAIN_DEFAULT
+    except OSError:
+        return HYPERBRAIN_DEFAULT
+
+
 def model_get():
+    if auth_mode() == "hyperbrain":
+        return hyperbrain_model()
     try:
         m = open(state_path("model")).read().strip()
         return m if MODEL_RE.match(m) else DEFAULT_MODEL
@@ -1300,6 +1314,8 @@ def catalog():
 
 def models_view():
     d = dict(catalog())
+    if auth_mode() == "hyperbrain":   # only the Claude models are offered: the thinking head is always Claude
+        d["groups"] = [g for g in d["groups"] if g["group"] == "anthropic"]
     d["current"], d["default"] = model_get(), DEFAULT_MODEL
     return d
 
@@ -1307,6 +1323,13 @@ def models_view():
 def model_set(m):
     if not MODEL_RE.match(m or ""):
         return 400, {"error": "bad model id"}
+    if auth_mode() == "hyperbrain":
+        if m not in ANTHROPIC_MODELS:
+            return 400, {"error": "hyperbrain mode: choose one of %s" % ", ".join(ANTHROPIC_MODELS)}
+        os.makedirs(os.path.dirname(state_path("hyperbrain-model")), exist_ok=True)
+        with _state_lock:
+            open(state_path("hyperbrain-model"), "w").write(m + "\n")
+        return 200, {"current": m, "applies": "new or reconnected terminals; in a running Claude use /model"}
     known = {x["id"] for g in catalog()["groups"] for x in g["models"] if x.get("usable")}
     if m not in known:
         return 400, {"error": "model not in the usable list"}
@@ -1710,12 +1733,6 @@ def okulus_log_get(q):
         ok = gwt_okulus()
     except (ImportError, OSError, sqlite3.Error) as e:
         return 200, {"items": [], "last": 0, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
-    if hasattr(ok, "log"):                                                  # three stages: the verdicts of all of them in time order, each with its stage
-        try:
-            items, last = ok.log(after, limit)
-            return 200, {"items": items, "last": last}
-        except (OSError, sqlite3.Error) as e:
-            return 200, {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
     try:
         ok._init()
         c = sqlite3.connect(ok.db_path, timeout=10)
@@ -1960,10 +1977,10 @@ body .stream-log{padding:8px 16px 14px}
 #time-pill .overrun{font-size:11px;color:#ffb340;margin-top:4px}
 #time-pill .done{font-size:13px;color:var(--ok);margin-top:4px}
 .tab .ub{font-style:normal;margin-left:8px;padding:0 6px;background:var(--mg-hot,#ff2d37);color:#000;font-size:11px;font-weight:700;line-height:17px;letter-spacing:0}
-</style><script>try{localStorage.removeItem("mgd.session")}catch(e){}</script><link rel="stylesheet" href="/assets/ui4.css"><link rel="stylesheet" href="/assets/media.css"><link rel="stylesheet" href="/assets/studio.css"><link rel="stylesheet" href="/assets/logins.css"><script defer src="/assets/media.js"></script><script defer src="/assets/studio.js"></script><script defer src="/assets/logins.js"></script><script defer src="/assets/dissolve.js"></script><script defer src="/assets/ui4.js"></script><script defer src="/assets/fname.js"></script></head><body><div id="top"><div id="hd"><div class="ttl"><div class="trow"><b>FRAN<i>KENSTEIN</i></b><button id="fname" type="button" hidden></button></div><div class="sub">THE MACHINE G.O.D. · ENTITYOS</div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
+</style><script>try{localStorage.removeItem("mgd.session")}catch(e){}</script><link rel="stylesheet" href="/assets/ui4.css"><link rel="stylesheet" href="/assets/media.css"><link rel="stylesheet" href="/assets/studio.css"><link rel="stylesheet" href="/assets/logins.css"><script defer src="/assets/media.js"></script><script defer src="/assets/studio.js"></script><script defer src="/assets/logins.js"></script><script defer src="/assets/dissolve.js"></script><script defer src="/assets/ui4.js"></script><script defer src="/assets/fname.js"></script></head><body><div id="top"><div id="hd"><div class="ttl"><b>FRAN<i>KENSTEIN</i></b><div class="trow"><div class="sub">THE MACHINE G.O.D. · ENTITYOS</div><button id="fname" type="button" hidden></button></div></div><span id="msg" role="status" aria-live="polite"></span><div id="vc" role="group" aria-label="Live voice"><button id="vk" class="knob live" type="button" aria-pressed="false" aria-label="Start live voice" title="Start live voice">&#127908;</button><button id="vb" type="button" role="switch" aria-checked="false" aria-label="Block live voice" title="Block live voice: while on, nothing listens or speaks"><i class="toggle-orb" aria-hidden="true"></i><span id="vbt">Voice allowed</span></button></div><span id="hl" title="live from /health">…</span></div>
 <div id="bar"><div class="tab-wrap" role="tablist"><div class="tab on" data-t="mg" data-i="&gt;_">Console</div><div class="tab" data-t="search" data-i="&#8981;">Search</div><div class="tab" data-t="omni" data-i="&#9672;">Omni Brain</div><div class="tab" data-t="roles" data-i="&#8268;">Free API</div><div class="tab" data-t="stream" data-i="&#8779;">Stream</div><div class="tab" data-t="settings" data-i="&#9881;">Settings</div></div>
 <button id="cb" type="button" title="Open the agent's own Chrome window on your desktop">My Chrome</button><button id="sb" title="Connections: ChatGPT, Grok, GitHub, EPQ">Connections</button><button id="re" title="Reconnect the console">Reconnect</button></div></div><div id="mp"><input id="mq" type="text" placeholder="Search models…" autocomplete="off" spellcheck="false"><div id="mi"></div><div id="ml"></div></div>
-<div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="tbar" role="toolbar" aria-label="Console tools"><button id="tnew" type="button" title="Start a fresh console session">New</button><button id="mb" title="Choose the model">model: …</button><button id="au" title="How the console gets its model: Omni Brain or the CLI login">auth: …</button><span class="sp"></span><button id="tcmd" type="button" title="Commands, sessions, models, shortcuts (Ctrl+K)">Commands <span class="kbd">Ctrl K</span></button><button id="tmedia" type="button" title="Screenshots, charts and diagrams Machine God produced">Media <span class="bd">0</span></button><button id="tfs" type="button" title="Focus mode: hide the top bar (F11 in the console)">Focus</button></div><div id="mgt"></div><div id="sbar" class="bad"><span class="dot"></span><span id="sst">Connecting…</span><span class="sp"></span><span class="hint"><span class="kbd">Ctrl K</span> commands · <span class="kbd">Alt 1-7</span> tabs · <span class="kbd">F11</span> focus</span></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
+<div id="main"><div id="panes"><div class="pane on" id="p-mg"><div id="tbar" role="toolbar" aria-label="Console tools"><button id="tnew" type="button" title="Start a fresh console session">New</button><button id="mb" title="Choose the model">model: …</button><button id="au" title="How the console gets its model: Omni Brain or the CLI login">auth: …</button><button id="qt" title="Subscription limits (hyperbrain mode)">limits: …</button><span class="sp"></span><button id="tcmd" type="button" title="Commands, sessions, models, shortcuts (Ctrl+K)">Commands <span class="kbd">Ctrl K</span></button><button id="tmedia" type="button" title="Screenshots, charts and diagrams Machine God produced">Media <span class="bd">0</span></button><button id="tfs" type="button" title="Focus mode: hide the top bar (F11 in the console)">Focus</button></div><div id="mgt"></div><div id="sbar" class="bad"><span class="dot"></span><span id="sst">Connecting…</span><span class="sp"></span><span class="hint"><span class="kbd">Ctrl K</span> commands · <span class="kbd">Alt 1-7</span> tabs · <span class="kbd">F11</span> focus</span></div></div><div class="pane page" id="p-roles"></div><div class="pane page" id="p-stream"></div><div class="pane" id="p-search"><iframe id="osf" title="OmniSearch" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane" id="p-omni"><iframe id="omf" title="API-OMNI-BRAIN" style="border:0;width:100%;height:100%;background:var(--bg)"></iframe></div><div class="pane page" id="p-settings"></div></div>
 <aside id="side"><h5>Connections</h5><div class="hint">live state, click a switch to turn it on or off</div><div id="cn" class="card-hud"></div><div class="qlinks" id="ql"></div><h5>State</h5><span id="epq" class="card-hud none" title="EPQ">EPQ: …</span>
 <div class="motto">Measure first.<br>Then believe.</div><div id="time-pill" title="Countdown = Machine God's own learned guess of how long this reply takes. It updates live as it works (tool calls, overrun) and gets more accurate over time. It is an estimate, not a deadline."></div></aside></div><div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/xterm.js"></script><script src="/static/addon-fit.js"></script><script>
@@ -1973,7 +1990,7 @@ let MD=null,MQ="",MALL=false,MRUN=null;
 const mpOpen=()=>document.getElementById("mp").style.display=="block";
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 async function loadModels(){const [d,a]=await Promise.all([J("/api/models"),J("/api/auth")]);MD=d;MD.auth=a.effective;if(MRUN===null)MRUN=d.current;
- document.getElementById("mb").textContent="model: "+d.current+(MD.auth=="subscription"?" (omni only)":d.current!=MRUN?" (after restart)":"");if(mpOpen())renderModels()}
+ document.getElementById("mb").textContent="model: "+d.current+(MD.auth=="subscription"?" (omni only)":MD.auth=="hyperbrain"?" (hyperbrain)":d.current!=MRUN?" (after restart)":"");if(mpOpen())renderModels()}
 function renderModels(){if(!MD)return;const mi=document.getElementById("mi"),ml=document.getElementById("ml");mi.textContent="";ml.textContent="";
  if(MD.auth=="subscription")mi.appendChild(el("div","n w","Auth is subscription: the Claude login chooses the model, use /model in the console. This list applies in omni mode."));
  if(!MD.ok)mi.appendChild(el("div","n","omnipool catalog unreachable: "+(MD.error||"")));
@@ -2005,9 +2022,13 @@ async function loadConn(){const d=await J("/api/connectors");const box=document.
    msg(r.error?r.error:c.label+" "+(c.on?"off":"on")+(c.note?" ("+c.note+")":""));loadConn();loadModels()};box.appendChild(p)})}
 async function loadAuth(){const d=await J("/api/auth");const b=document.getElementById("au");b.textContent="auth: "+d.effective+(d.mode=="auto"?" (auto)":"");
  b.title="mode "+d.mode+" | omni key "+(d.key_present?"present":"missing")+" | omnibrain "+(d.omnibrain_ok?"up":"down")+" | subscription login "+(d.subscription_login?"present":"none")+" | click to change; applies to "+d.applies;return d}
-document.getElementById("au").onclick=async()=>{const d=await loadAuth();const nx={auto:"omni",omni:"subscription",subscription:"auto"}[d.mode];
+document.getElementById("au").onclick=async()=>{const d=await loadAuth();const nx={auto:"omni",omni:"subscription",subscription:"hyperbrain",hyperbrain:"auto"}[d.mode];
  const r=await J("/api/auth?set="+nx,{method:"POST",headers:{"X-MGD":"1"}});msg(r.error?r.error:"auth mode "+r.mode+" -> "+r.effective+" ("+r.applies+")");loadAuth()};
 loadAuth();setInterval(loadAuth,20000);
+async function loadQuota(){const q=await J("/api/quota"),b=document.getElementById("qt"),f=v=>v==null?"?":Math.round(v)+"%",r=t=>t?new Date(t*1000).toLocaleString():"?";
+ b.textContent=q.known?"5h "+f(q.five_h)+" | week "+f(q.seven_d):"limits: n/a";
+ b.title=q.known?"used of the 5-hour limit "+f(q.five_h)+" (resets "+r(q.five_h_reset)+"), of the weekly limit "+f(q.seven_d)+" (resets "+r(q.seven_d_reset)+"); last report "+q.age+" s ago":q.note}
+loadQuota();setInterval(loadQuota,15000);
 document.getElementById("mb").onclick=()=>mpOpen()?closeModels():openModels();
 async function loadEpq(){const d=await J("/api/epq");const e=document.getElementById("epq");
  e.textContent="EPQ: "+(d.ok?(d.stimmung||"on"):"off");e.title=d.ok?d.charakter+"\\n\\n"+d.gefuehle+"\\n\\nstate: "+d.state_dir:(d.error||"unavailable")}
@@ -2128,9 +2149,9 @@ list.appendChild(RC("div","dev-group",label));if(!devs.length)list.appendChild(R
 async function addDevice(){const n=document.getElementById("dev-name"),m=document.getElementById("dev-mod"),tk=document.getElementById("dev-token"),name=n.value.trim();if(!name)return devMsg("name required",true);
 try{const r=await POSTJ("/api/retina/register",{name,modality:m.value});if(r.error)return devMsg(r.error,true);n.value="";devMsg("device added. new devices start blocked");
 tk.textContent="token for "+name+" (copy it now, it is not shown again): "+r.token;tk.style.display="block";loadRetinaDevices()}catch(e){devMsg(e.message,true)}}
-function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",(it.stufe?"["+it.stufe+"] ":"")+(it.kurz||"")));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
+function okulusLine(it){const w=RC("div");const l=RC("div","stream-line");l.appendChild(RC("span","stream-time",fmtTime(it.ts)));l.appendChild(RC("span","oku-score","rel "+num(it.relevanz)+" conf "+num(it.konfidenz)));l.appendChild(RC("span","stream-text",it.kurz||""));w.appendChild(l);if(it.warum)w.appendChild(RC("div","oku-why",it.warum));return w}
 async function loadOkulus(){const log=document.getElementById("okulus-log"),st=document.getElementById("okulus-status");if(!log)return;
-try{const s=await J("/api/gwt/okulus");st.textContent=(s.line||"(no status yet)")+(s.rotation?" | "+s.rotation:"")}catch(e){}
+try{const s=await J("/api/gwt/okulus");st.textContent=s.line||"(no status yet)"}catch(e){}
 try{const d=await J("/api/gwt/okulus/log?after="+OKULUS_AFTER+"&limit=100");const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
 const e=log.querySelector(".stream-empty");if(e){if(d.items.length)e.remove();else if(d.error)e.textContent="no reflections yet ("+d.error+")"}
 d.items.forEach(it=>log.appendChild(okulusLine(it)));OKULUS_AFTER=d.last||OKULUS_AFTER;while(log.childElementCount>500)log.firstElementChild.remove();if(bottom)log.scrollTop=log.scrollHeight}catch(e){}}
@@ -2456,7 +2477,8 @@ def chat():
         # nobody can click "allow" in a headless chat run (a Read/Write outside the cwd hung the job forever, measured 2026-12-04), so shell and file tools are pre-approved here: the VM is the sandbox (host powers stay behind the browser bridge's consent). MGD_CHAT_PERMS overrides.
         perms = shlex.split(os.environ["MGD_CHAT_PERMS"]) if os.environ.get("MGD_CHAT_PERMS") else ["--permission-mode", "acceptEdits", "--settings", json.dumps({"permissions": {"allow": ["Bash", "Read", "Write", "Edit", "Glob", "Grep"]}})]
         _CHAT.append(mgd_chat.Chat(lambda: term_cmd("mg"), os.path.join(HOME, "workspace"), child_env, os.path.join(HOME, ".machine-god", "chat.jsonl"), perms,
-                                   sessions()[1]._transcript_dir, int(os.environ.get("MGD_CHAT_TIMEOUT", "900"))))
+                                   sessions()[1]._transcript_dir, int(os.environ.get("MGD_CHAT_TIMEOUT", "900")),
+                                   fallback=(__import__("mgd_mouth").answer if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mgd_mouth.py")) else None)))
     return _CHAT[0]
 
 
@@ -2587,9 +2609,6 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith(("/api/image/", "/api/logins/")):
                 return self.image("GET")
             u = urlparse(self.path)
-            v = __import__("mgd_video").handle("GET", u.path, {k: x[0] for k, x in parse_qs(u.query).items()}, lambda: b"")
-            if v:
-                return self.reply(v[0], v[1])
             if u.path == "/":
                 self.reply(200, __import__("mgd_tube_ui").inject(__import__("mgd_chromeview").inject(sessions()[0].inject(PAGE))), "text/html; charset=utf-8")
             elif u.path == "/api/search":
@@ -2602,8 +2621,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, config())
             elif u.path == "/api/immune":
                 self.reply(200, immune_status())
-            elif u.path == "/api/immun":
-                self.reply(*immun_view("GET", u.path, {}, self.headers))
             elif u.path == "/api/pool":
                 self.reply(200, pool_view())
             elif u.path == "/api/models":
@@ -2612,6 +2629,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, connectors_view())
             elif u.path == "/api/auth":
                 self.reply(200, auth_view())
+            elif u.path == "/api/quota":
+                self.reply(200, quota_view())
             elif u.path == "/api/brain":
                 self.reply(200, brain_status())
             elif u.path == "/api/time/turn":
@@ -2620,8 +2639,6 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(200, TM.TimeSense().turn_status(time.time()))
                 except Exception:
                     self.reply(200, {"active": False})
-            elif u.path == "/api/grf":
-                self.reply(200, grf_status())
             elif u.path == "/api/name":
                 self.reply(200, frank_name().public())      # {} until he has chosen: the header shows nothing, no comment
             elif u.path == "/api/name/envelope":
@@ -2638,6 +2655,8 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/name/persona":
                 n = frank_name()
                 self.reply(200, {"persona": n.persona(), "maturity": n.measure(record=False), "last_choose": n.diag()})
+            elif u.path == "/api/grf":
+                self.reply(200, grf_status())
             elif u.path == "/api/epq":
                 self.reply(200, epq_status("probe=1" in (u.query or "")))
             elif u.path == "/api/epq/selftest":
@@ -2768,9 +2787,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, frank_name().verify(b))
             return self.reply(200, frank_name().rollback(b.get("to_id")))
         q = parse_qs(u.query)
-        v = __import__("mgd_video").handle("POST", u.path, {k: x[0] for k, x in q.items()}, lambda: self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)))
-        if v:
-            return self.reply(v[0], v[1])
         if u.path in JSON_POSTS:
             body = self.json_body()
             return None if body is None else self.reply(*JSON_POSTS[u.path](body))
@@ -2783,9 +2799,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(*auth_set(q.get("set", [""])[0]))
         if u.path == "/api/connector":
             return self.reply(*connector_set(q.get("name", [""])[0], q.get("on", ["0"])[0] == "1"))
-        if u.path.startswith("/api/immun/"):
-            body = self.json_body()
-            return None if body is None else self.reply(*immun_view("POST", u.path, body, self.headers))
         if u.path in ("/api/gwt/immune/tick", "/api/gwt/immune/daily", "/api/gwt/immune/arm"):
             return self.reply(*gwt_immune_view(u.path, q, post=True))
         if u.path in ("/api/omni/respawn", "/api/omni/probe", "/api/omni/rescan"):
@@ -2928,11 +2941,9 @@ if __name__ == "__main__":
     if os.environ.get("MGD_GWT_IMMUNE", "1") != "0":
         threading.Thread(target=gwt_immune_loop, daemon=True).start()
     if os.environ.get("MGD_OKULUS", "1") != "0":
-        if os.environ.get("MGD_OKULUS_STUFEN", "1") == "0":
-            threading.Thread(target=gwt_okulus_loop, daemon=True).start()
-        else:
-            for _i, _st in enumerate(("kopf", "aussen-a", "aussen-b")):
-                threading.Thread(target=gwt_okulus_loop, args=(_st, 10 * _i), daemon=True).start()
+        threading.Thread(target=gwt_okulus_loop, daemon=True).start()
+        if os.environ.get("MGD_NAME", "1") != "0":
+            threading.Thread(target=frank_name_loop, daemon=True).start()
     if os.environ.get("MGD_CDAEMON", "1") != "0":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
         if os.environ.get("MGD_DREAM", "1") != "0":

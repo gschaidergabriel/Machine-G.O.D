@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS inhalt_aufruf(ts REAL, kanal TEXT, zeichen INTEGER, o
 
 
 class Inhalt:
-    def __init__(self, router, db_path, lines, clock=time.time, llm=None, picker=None, flags_dir=None, grenzen=None, quellen=("Inhalt Mail", "Inhalt WhatsApp", "Inhalt Handy", "host-inhalt")):
+    def __init__(self, router, db_path, lines, clock=time.time, llm=None, picker=None, flags_dir=None, grenzen=None, quellen=("host-inhalt",)):
         """lines() -> newest-first [{age_s,name,line}] (mgd_retina.Retina.recent); only devices named in `quellen` may speak; llm(model, system, prompt) and picker() -> [models] = the omnipool (None = no gate)"""
         self.router, self.db_path, self.lines, self.clock, self.llm, self.picker = router, db_path, lines, clock, llm, picker
         self.flags = flags_dir or os.path.dirname(db_path)

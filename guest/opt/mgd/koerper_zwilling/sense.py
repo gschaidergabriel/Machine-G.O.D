@@ -332,33 +332,12 @@ def procs():
 
 
 # ---------------------------------------------------------------- bundles
-def head():
-    """The 'head' of the machine, from this machine's own sysfs/files only: camera eyes (V4L2 nodes), whether pan/tilt is known,
-    the IP-camera service and the avatar face assets. A camera is never opened here: PTZ is 'unbekannt' until the owner consents."""
-    eyes = []
-    base = "/sys/class/video4linux"
-    for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-        nm, ix = rd("%s/%s/name" % (base, n)), rd("%s/%s/index" % (base, n))
-        if nm is not None and ix == "0":      # index 0 = the capture node of a device (the others are metadata nodes)
-            eyes.append({"node": n, "name": nm})
-    kam = os.path.isfile("/opt/mgd/mgd_kamera.py")
-    face = os.path.isfile("/opt/mgd/assets/face.js") and os.path.isfile("/opt/mgd/assets/face.css")
-    unit = os.path.expanduser("~/.config/systemd/user/pixy-kopf.service")   # existing host head service, found by file only
-    steer = {"present": True, "service": "pixy-kopf", "interface": "intents in words (absicht.py), no angles; the service owns pan/tilt and its own lock"} \
-        if os.path.isfile(unit) else {"present": False}
-    return {"eyes": eyes, "steering": steer,
-            "ptz": {"status": "unbekannt", "reason": "pan/tilt controls are visible only by opening the device (V4L2 query), which needs the owner's consent; this inventory never opens a camera"},
-            "ip_camera_service": {"present": kam, "ptz_via": "ONVIF ContinuousMove, flag-file gated, off by default"} if kam else {"present": False},
-            "avatar": {"present": True, "gaze": "lookAt(x,y), eased", "expression": "mouth visemes (8) + blink"} if face
-                      else {"present": False, "reason": "no face assets on this machine (the avatar lives in the Machine God VM)"}}
-
-
 def static_inventory():
     """Everything that defines WHAT the machine is (changes only when hardware/firmware/OS changes)."""
     return {"identity": identity(), "cpu": cpu_static(), "memory_static": {"block_bytes": mem()["block_bytes"],
             "dimm_detail": mem()["dimm_detail"]}, "storage": {"disks": disks()["disks"]}, "gpu": gpu(),
             "net": [{k: v for k, v in n.items() if k not in ("rx_b", "tx_b", "operstate")} for n in net()],
-            "usb": usb(), "pci": pci(), "head": head(),
+            "usb": usb(), "pci": pci(),
             "power": {"supplies": [{k: v for k, v in s.items() if k in ("name", "type", "energy_full_design", "technology")}
                                    for s in power()["supplies"]]},
             "sensor_layout": {"hwmon": [{"name": h["name"], "channels": sorted(h["temps_c"])} for h in sensors()["hwmon"]],

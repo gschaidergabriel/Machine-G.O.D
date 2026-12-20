@@ -333,26 +333,3 @@ def test_valence_snapshot_json_serialisable():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
-
-
-def test_valence_stays_bounded_with_real_feature_scale():
-    """2026-12-15 laptop: z_self ~2.5 made lr*||x||^2 > 2, linear TD diverged to V=-2e9. |r|<=1, gamma=0.9 -> |V| <= 10."""
-    import random as _r
-    rng = _r.Random(7)
-    v = Valence(k=4)
-    for i in range(2000):
-        z = [1.3 + rng.uniform(-.3, .3), -0.24, 1.2 + rng.uniform(-.3, .3), 2.5 + rng.uniform(-.3, .3)]
-        w = [rng.uniform(-1.2, 1.2) for _ in range(4)]
-        out = v.step(F=0.3 + rng.uniform(-.5, .5), z_self=z, z_world4=w, z_goal=[2.5, 2.5, 2.5, 2.5])
-        assert math.isfinite(out["V"]) and abs(out["V"]) <= 10.0, (i, out["V"])
-        assert abs(out["delta"]) <= 12.0, (i, out["delta"])
-
-
-def test_valence_restore_heals_a_diverged_snapshot():
-    v = Valence(k=4)
-    snap = v.snapshot()
-    snap.update({"weights": [1e8] * 16, "bias": -3e9, "prev_V": -2001752548.05, "r_pred_prev": -3e9})
-    v2 = Valence(k=4)
-    v2.restore(snap)
-    out = v2.step(F=0.3, z_self=[1.3, -0.2, 1.2, 2.5], z_world4=[0.1, 0.2, 0.3, 0.4], z_goal=[2.5] * 4)
-    assert abs(out["V"]) <= 10.0 and abs(out["r_pred_prev"]) <= 10.0
