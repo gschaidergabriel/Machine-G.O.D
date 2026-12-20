@@ -35,6 +35,8 @@ def _asr(path, spec):  # speech QC: transcribe the finished video, compare with 
 def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
     u, r = spec.get("upload"), j.get("result") or {}
     if not (r.get("ok") and isinstance(u, dict)): return
+    if str(j.get("qc", "ok")) != "ok":  # a video that failed QC (MURKY / GARBLED_SPEECH) is never handed over or uploaded
+        j["step"] = "qc failed: not delivered (%s)" % j.get("qc"); _save(j, spec); return
     j["step"] = "queued upload"; _save(j, spec)
     with UP:
         for k in range(3):
