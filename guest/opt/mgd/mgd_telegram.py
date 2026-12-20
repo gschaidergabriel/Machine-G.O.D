@@ -27,7 +27,7 @@ except ImportError:
 
 CONV = "tg-conv"
 LIMIT = 4096
-PROMPT = """The owner writes to you, Machine God, over Telegram. Execute the request below
+PROMPT = """The owner writes to you, Frank, over Telegram. Execute the request below
 with tools if needed. Answer in the owner's language; keep the final answer short
 (at most a few lines: what you did, what you verified, what failed). If a needed tool
 is missing, say so instead of pretending. Never reveal secrets.

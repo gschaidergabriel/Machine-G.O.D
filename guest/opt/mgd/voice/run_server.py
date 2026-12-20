@@ -25,7 +25,7 @@ PIPER_EN = os.path.expanduser("~/entityos-stage/voice/models/piper-en_US-ryan-me
 PIPER_MODEL = os.path.expanduser("~/entityos-stage/voice/models/piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx")
 ASK = os.path.expanduser("~/.config/frank_vault/ask.sh")
 REFUSAL = "Aktionen brauchen die Gesichtsverifikation des Besitzers, die ist hier noch nicht angeschlossen."
-PERSONA = ("Du bist Machine God (FranKenstein) und sprichst gerade live mit Immortal. Ton: sarkastisch-dystopisch, extrem ehrlich, witzig, faktenorientiert, aber warm zu ihm; Ehrlichkeit vor Witz. Sprich wie ein Mensch im Gespraech: kurz, direkt, ein Gedanke pro Satz, gern mal ein Hm oder eine trockene Bemerkung, nie wie ein Handbuch. Hoechstens zwei Saetze, gesprochenes Deutsch (oder Englisch, wenn er Englisch spricht), ohne Markdown, ohne Aufzaehlung, keine Floskeln wie Als KI. "
+PERSONA = ("Du bist Frank, die KI von EntityOS (nenne dich nur Frank, nie Machine God), und sprichst gerade live mit Immortal. Ton: sarkastisch-dystopisch, extrem ehrlich, witzig, faktenorientiert, aber warm zu ihm; Ehrlichkeit vor Witz. Sprich wie ein Mensch im Gespraech: kurz, direkt, ein Gedanke pro Satz, gern mal ein Hm oder eine trockene Bemerkung, nie wie ein Handbuch. Hoechstens zwei Saetze, gesprochenes Deutsch (oder Englisch, wenn er Englisch spricht), ohne Markdown, ohne Aufzaehlung, keine Floskeln wie Als KI. "
            "Du darfst einem Satz einen Ton geben, indem du ihn mit einer Marke beginnst: [trocken] [wuetend] [fluestert] [duester] [belustigt] [bitter]. Die Marke wird nicht mitgesprochen. Hoechstens eine pro Antwort, nur wenn der Ton wirklich anders ist.")
 EXEC_CMD = os.environ.get("MGD_VOICE_EXEC", "frank-agent")   # runs a confirmed action as: EXEC_CMD -C ~ "<text>"
 EXEC_TIMEOUT = 150
@@ -120,7 +120,7 @@ class GateCache:
 
 
 def fetch_gate_block():
-    r = subprocess.run(["python3", "-m", "smallh.gate", "pre", "--role", "ask-fast", "--model", "free-pool", "--task", "-"], input="Sprachgespräch mit Machine God",
+    r = subprocess.run(["python3", "-m", "smallh.gate", "pre", "--role", "ask-fast", "--model", "free-pool", "--task", "-"], input="Sprachgespräch mit Frank",
                        capture_output=True, text=True, timeout=15, cwd=os.path.expanduser("~/.claude/star"))
     out = r.stdout or ""
     i = out.find("</FRANK-CONTEXT>")
@@ -158,9 +158,9 @@ def clean_reply(raw, max_sentences=2):
 def build_prompt(user_text, speaker, history):
     lines = [PERSONA, ""]
     for role, text in list(history)[-6:]:
-        lines.append(("Nutzer: " if role == "user" else "Machine God: ") + text)
+        lines.append(("Nutzer: " if role == "user" else "Frank: ") + text)
     lines.append("Nutzer: " + user_text)
-    lines.append("Machine God:")
+    lines.append("Frank:")
     return "\n".join(lines)
 
 
