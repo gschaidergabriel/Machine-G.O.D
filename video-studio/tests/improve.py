@@ -13,11 +13,11 @@ if g == "failloud":
         print("FAILLOUD_OK", str(e)[:60])
 elif g == "wps":
     assert 3.0 <= P.WPS <= 3.6, P.WPS
-    p = P.pool_prompt("x", "explainer", 60)
-    n = int(60 * P.WPS)
-    assert str(n) in p, (n, p[:300])
-    plan = {"beats": [{"vo": " ".join(["w"] * 33)}]}
-    assert abs(P.est_seconds(plan) - 11.5) < 1.5, P.est_seconds(plan)
+    for st in ("interdimensional", "explainer", "noir", "trailer"):
+        assert 2.3 <= P.wps(st) <= 3.8, st  # measured per style (3.6/2.9/2.5/2.7), one global constant was wrong
+        assert str(P.target_words(st, 60)) in P.pool_prompt("x", st, 60), st
+    plan = {"style": "noir", "beats": [{"vo": " ".join(["w"] * 25)}]}
+    assert abs(P.est_seconds(plan) - 10.55) < 1.0, P.est_seconds(plan)
     print("WPS_OK")
 elif g == "longform":
     import longform as L

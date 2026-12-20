@@ -13,13 +13,18 @@ SFX_KINDS = ("none", "whoosh", "hit", "glitch", "riser", "impact", "boom", "braa
 AMBIENCE_KINDS = ("none", "rain", "wind", "city", "space", "forest", "ocean", "fire", "cave", "crowd", "desert", "tension")
 BIG_HITS = ("impact", "boom", "braam", "stinger", "subdrop", "hit")
 
-WPS = 3.3  # measured Kokoro pace, spoken words per second (was 2.4-2.5, ran 25% long)
+WPS = 3.3  # default pace, spoken words per second
+STYLE_WPS = dict(interdimensional=3.6, explainer=2.9, trailer=2.7, noir=2.5)  # medians measured on 53 real beats (voice seconds only)
+
+def wps(style): return STYLE_WPS.get(style, WPS)
+
+def target_words(style, seconds): return int(seconds * wps(style) * 0.92)  # 8% of the film is pad between beats
 
 class PlanError(RuntimeError):
     """the free pool gave no usable storyboard; raised instead of silently swapping in a junk fallback"""
 
 def pool_prompt(prompt, style, seconds, feedback=None, old=None, extra=""):
-    st = STYLES[style]; words = int(seconds * WPS)
+    st = STYLES[style]; words = target_words(style, seconds)
     p = (f"You plan short narrated videos. Style: {style} ({st['tone']}).\n"
          f"Target length about {seconds} seconds, so about {words} spoken words in total.\n"
          "Return ONLY one JSON object, no prose, no markdown fences, with this shape:\n"
@@ -77,13 +82,13 @@ def fallback_plan(prompt, style, voice):
     return normalize(dict(title=clip(prompt, 60), logline="fallback plan (free pool unavailable)", beats=beats), style, voice)
 
 def est_seconds(plan):
-    return round(sum(max(1.8, len(b["vo"].split()) / WPS + 0.5) if b["vo"] else 0.7 for b in plan["beats"]), 1)
+    return round(sum(max(1.8, len(b["vo"].split()) / wps(plan.get("style")) + 0.55) if b["vo"] else 0.7 for b in plan["beats"]), 1)
 
 def make_plan(job, prompt, style, seconds, voice, feedback=None, old=None, extra=""):
     E = job.emit
     E("stage", stage="plan", state="run", msg="reading the prompt")
     E("plan_log", msg=f"style {style}: {STYLES[style]['tone']}")
-    E("plan_log", msg=f"target {seconds} s, about {int(seconds*WPS)} spoken words")
+    E("plan_log", msg=f"target {seconds} s, about {target_words(style, seconds)} spoken words")
     plan, src = None, None
     for tier in ("-s", "-c", "-s"):  # three attempts, strong tier gets a second chance
         E("plan_log", msg=f"asking the free pool ({'strong' if tier=='-s' else 'code'} tier) for a storyboard ...")
