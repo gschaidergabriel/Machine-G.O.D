@@ -76,7 +76,7 @@ host_guestfwd() {
 arxiv_guestfwd() { [ "${MGD_ARXIV_NET:-1}" = 0 ] && return 0; echo ",guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn ${MGD_ARXIV_PORT:-8869}"; }
 netdev_arg() {
   local cam dbf hst; cam="$(cam_guestfwd)" || return 1; dbf="$(db_hostfwd)"; hst="$(host_guestfwd)$(arxiv_guestfwd)"
-  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,guestfwd=tcp:10.0.2.100:8876-cmd:$ROOT/bin/mgd-omni-conn 8876$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
+  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:8887-cmd:$ROOT/bin/mgd-omni-conn ${MGD_MOUTH_PORT:-8887},guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,guestfwd=tcp:10.0.2.100:8876-cmd:$ROOT/bin/mgd-omni-conn 8876$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
 }
 cmd_cam_targets() {  # write the camera allow-list (names, IPs, ports; never credentials) from the host camera list
   mkdir -p "$CAMDIR"; python3 "$ROOT/bin/mgd-cam-conn" --build-targets "${MGD_CAM_SRC:-$HOME/vision/kameras.json}" "$CAMDIR/targets.json"
@@ -121,7 +121,7 @@ arxiv_guestfwd() { [ "${MGD_ARXIV_NET:-1}" = 0 ] && return 0; echo ",guestfwd=tc
 video_guestfwd() { [ "${MGD_VIDEO_NET:-1}" = 0 ] && return 0; echo ",guestfwd=tcp:10.0.2.100:8884-cmd:$ROOT/bin/mgd-omni-conn ${MGD_VIDEO_PORT:-8884}"; }
 netdev_arg() {
   local cam dbf hst; cam="$(cam_guestfwd)" || return 1; dbf="$(db_hostfwd)"; hst="$(host_guestfwd)$(arxiv_guestfwd)$(video_guestfwd)"
-  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:3128-cmd:$ROOT/bin/mgd-egress,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,guestfwd=tcp:10.0.2.100:8876-cmd:$ROOT/bin/mgd-omni-conn 8876$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
+  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:8887-cmd:$ROOT/bin/mgd-omni-conn ${MGD_MOUTH_PORT:-8887},guestfwd=tcp:10.0.2.100:3128-cmd:$ROOT/bin/mgd-egress,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,guestfwd=tcp:10.0.2.100:8876-cmd:$ROOT/bin/mgd-omni-conn 8876$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
 }
 cmd_cam_targets() {  # write the camera allow-list (names, IPs, ports; never credentials) from the host camera list
   mkdir -p "$CAMDIR"; python3 "$ROOT/bin/mgd-cam-conn" --build-targets "${MGD_CAM_SRC:-$HOME/vision/kameras.json}" "$CAMDIR/targets.json"
