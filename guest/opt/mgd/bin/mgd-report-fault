@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Report a fault to the immune host: flush the spool, then POST /report_fault.
+Spools and exits 0 when the host is unreachable."""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import mgd_immune_link as L  # noqa: E402
+
+if os.geteuid() != 0:   # FranKenstein runs as mg: the root spool of the guest immune is not writable
+    os.environ.setdefault('MGD_IMMUNE_SPOOL', os.path.expanduser('~/.cache/mgd-immune/spool.jsonl'))
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Report a fault to the immune host')
+    parser.add_argument('symptom')
+    parser.add_argument('--evidence', default='')
+    parser.add_argument('--priority', type=int, default=3)
+    args = parser.parse_args()
+
+    L.flush()
+    body = {'symptom': args.symptom,
+            'evidence': args.evidence,
+            'priority': args.priority,
+            'worker': 'frankenstein'}
+    r = L.send('/report_fault', body)
+    if r is not None and 'id' in r:
+        print('reported id %s' % r['id'])
+    else:
+        print('spooled (host unreachable), will be sent later')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

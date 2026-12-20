@@ -1,0 +1,7 @@
+{
+  "name": "offload",
+  "version": "0.1.0",
+  "description": "Standing instruction appended invisibly to every prompt: offload as much work as possible to ChatGPT (chatgpt_ask) or free models (grid_ask). No model call, no network. Off switch: MG_OFFLOAD=0 or the file ~/.config/machine-god/OFFLOAD_OFF.",
+  "author": { "name": "Gabriel Schaider" },
+  "license": "MIT"
+}

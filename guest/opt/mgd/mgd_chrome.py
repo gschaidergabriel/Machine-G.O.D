@@ -163,8 +163,43 @@ def ensure():
     raise RuntimeError("Machine God's Chrome did not start")
 
 
+# Blue frame so Machine God's Chrome is told apart from the owner's own Chrome at a glance. Chrome reads these profile prefs at start
+# (the same keys "Customize Chrome > colour" writes); system_theme 0 = not GTK, else the GTK theme hides the colour.
+THEME_ARGB = 0xFF1C63B7          # the icon's blue; only the fallback until the gradient theme (THEME_DIR) is loaded right after start
+THEME = {"user_color2": THEME_ARGB - (1 << 32), "color_variant2": 3, "color_scheme2": 1}   # signed int32, vibrant, light
+HOME_URL = os.environ.get("MGD_HOME_URL", "http://127.0.0.1:8873/")    # Omnisearchy (mgd_omnihome.py): start page, home button, new tab (ext/newtab.html)
+
+
+def apply_theme():
+    """Write the blue theme into the profile before Chrome starts (Chrome is not running here, so it cannot overwrite it). Never raises."""
+    f = os.path.join(PROFILE, "Default", "Preferences")
+    try:
+        try:
+            d = json.load(open(f))
+        except (OSError, ValueError):
+            d = {}
+        b = d.setdefault("browser", {}).setdefault("theme", {})
+        e = d.setdefault("extensions", {}).setdefault("theme", {})
+        if all(b.get(k) == v for k, v in THEME.items()) and e.get("system_theme") == 0 and not e.get("id") and d.get("homepage") == HOME_URL:
+            return
+        d["homepage"], d["homepage_is_newtabpage"] = HOME_URL, False
+        d["browser"]["show_home_button"] = True
+        b.update(THEME)
+        b.pop("saved_local_theme", None)
+        e["system_theme"] = 0
+        e.pop("id", None)
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        tmp = f + ".mgd-tmp"
+        with open(tmp, "w") as o:
+            json.dump(d, o)
+        os.replace(tmp, f)
+    except OSError:
+        pass
+
+
 EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
-EXT = {"id": None, "error": None}
+EXT = {"id": None, "error": None, "theme": None}
+THEME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme")   # blue gradient theme like the icon (frame/toolbar images)
 
 
 def ext_id(path=None):

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="920" viewBox="0 0 1280 920" role="img" aria-labelledby="title desc">
+<title id="title">THE CONTROL LOOP / SELECTION + RETURN</title><desc id="desc">Engine implementation from organ candidates through admission, gate, competition and materialized context. Dashed links identify prompt and response/outcome terminal adapters not found in inspected caller files. Feedback is conditional on caller-provided outcome classification.</desc>
+<rect x="1" y="1" width="1278" height="918" rx="14" fill="#090a0c" stroke="#36373e"/>
+<text x="40" y="57" fill="#eeeae3" font-family="Courier, monospace" font-size="28" font-weight="700">THE CONTROL LOOP / SELECTION + RETURN</text>
+<text x="40" y="99" fill="#b3afaa" font-family="Courier, monospace" font-size="19" font-weight="400">Solid: implemented engine edges. Dashed: terminal adapter boundary not established.</text>
+<path d="M40 128H1240" stroke="#36373e"/>
+<rect x="40" y="187" width="270" height="126" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="222" fill="#eeeae3" font-family="Courier, monospace" font-size="22.94" font-weight="700">Candidate sources</text>
+<text x="58" y="253" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">organs / inbox</text>
+<text x="58" y="278" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">state + observations</text>
+<rect x="350" y="187" width="270" height="126" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="368" y="222" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Admission</text>
+<text x="368" y="253" fill="#b3afaa" font-family="Courier, monospace" font-size="16.25" font-weight="400">bounds / redaction</text>
+<text x="368" y="278" fill="#b3afaa" font-family="Courier, monospace" font-size="16.25" font-weight="400">deduplicate / provenance</text>
+<rect x="660" y="187" width="270" height="126" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="678" y="222" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Thalamus gate</text>
+<text x="678" y="253" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">gain / habituation</text>
+<text x="678" y="278" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">vigilance / feedback</text>
+<rect x="970" y="187" width="270" height="126" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="988" y="222" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Competition</text>
+<text x="988" y="253" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">up to 3 winners</text>
+<text x="988" y="278" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">payload ≤ 1,200 chars</text>
+<path d="M315 250L343 250" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M343 250L334.0 254.0L334.0 246.0Z" fill="#ed4053"/>
+<path d="M625 250L653 250" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M653 250L644.0 254.0L644.0 246.0Z" fill="#ed4053"/>
+<path d="M935 250L963 250" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M963 250L954.0 254.0L954.0 246.0Z" fill="#ed4053"/>
+<rect x="970" y="500" width="270" height="126" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="988" y="535" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Context block</text>
+<text x="988" y="566" fill="#b3afaa" font-family="Courier, monospace" font-size="17.73" font-weight="400">selected IDs</text>
+<text x="988" y="591" fill="#b3afaa" font-family="Courier, monospace" font-size="17.73" font-weight="400">DATA, not instructions</text>
+<rect x="660" y="500" width="270" height="126" rx="7" fill="#111216" stroke="#eab970" stroke-dasharray="7 5"/>
+<text x="678" y="535" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Model / tools</text>
+<text x="678" y="566" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">prompt adapter</text>
+<text x="678" y="591" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">streamed response</text>
+<rect x="350" y="500" width="270" height="126" rx="7" fill="#111216" stroke="#eab970" stroke-dasharray="7 5"/>
+<text x="368" y="535" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Outcome adapter</text>
+<text x="368" y="566" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Verifiziert / Beendet</text>
+<text x="368" y="591" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Fehler / caller-owned</text>
+<rect x="40" y="500" width="270" height="126" rx="7" fill="#111216" stroke="#ed4053"/>
+<text x="58" y="535" fill="#eeeae3" font-family="Courier, monospace" font-size="23" font-weight="700">Feedback</text>
+<text x="58" y="566" fill="#b3afaa" font-family="Courier, monospace" font-size="17.73" font-weight="400">ID uptake / gate bias</text>
+<text x="58" y="591" fill="#b3afaa" font-family="Courier, monospace" font-size="17.73" font-weight="400">E-PQ / reward / memory</text>
+<path d="M1105 321L1105 492" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M1105 492L1101.0 483.0L1109.0 483.0Z" fill="#ed4053"/>
+<text x="880" y="407" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">materialize</text>
+<path d="M962 563L938 563" fill="none" stroke="#eab970" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M938 563L947.0 559.0L947.0 567.0Z" fill="#eab970"/>
+<path d="M652 563L628 563" fill="none" stroke="#eab970" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M628 563L637.0 559.0L637.0 567.0Z" fill="#eab970"/>
+<path d="M342 563L318 563" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M318 563L327.0 559.0L327.0 567.0Z" fill="#ed4053"/>
+<path d="M175 492L175 385L18 385L18 157L175 157L175 179" fill="none" stroke="#ed4053" stroke-width="2"/>
+<path d="M175 179L171.0 170.0L179.0 170.0Z" fill="#ed4053"/>
+<text x="215" y="395" fill="#b3afaa" font-family="Courier, monospace" font-size="17" font-weight="400">next prepare call uses changed state</text>
+<path d="M40 686H1240" stroke="#36373e"/>
+<text x="40" y="733" fill="#eeeae3" font-family="Courier, monospace" font-size="21" font-weight="700">A normal engine API call can end with no winner.</text>
+<text x="40" y="777" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">Learning requires a supplied Verifiziert outcome; the engine is not the verifier.</text>
+<text x="40" y="816" fill="#b3afaa" font-family="Courier, monospace" font-size="18" font-weight="400">A cited ID is an uptake proxy. It does not establish causal task improvement.</text>
+<text x="40" y="871" fill="#eab970" font-family="Courier, monospace" font-size="18" font-weight="400">Persistence is partial. This is not a full cross-restart control-state checkpoint.</text>
+</svg>

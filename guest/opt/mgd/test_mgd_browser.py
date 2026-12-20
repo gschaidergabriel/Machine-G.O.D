@@ -28,8 +28,8 @@ def test_read_host_reads_but_never_types(mb):
 
 
 def test_write_host_types_but_no_screenshot_or_js(mb):
-    mb.save_consent({"web.whatsapp.com": "write"})
-    mb.handle_call({"tool": "navigate", "args": {"url": "https://web.whatsapp.com", "tabId": 4711}})
+    mb.save_consent({"example.org": "write"})
+    mb.handle_call({"tool": "navigate", "args": {"url": "https://example.org", "tabId": 4711}})
     assert mb.handle_call({"tool": "computer", "args": {"tabId": 4711, "action": "type", "text": "hallo"}})[0] == 200
     for tool, extra in (("computer", {"action": "screenshot"}), ("javascript_tool", {"text": "1"}), ("file_upload", {}), ("tabs_close_mcp", {})):
         assert mb.handle_call({"tool": tool, "args": dict(extra, tabId=4711)})[0] == 403

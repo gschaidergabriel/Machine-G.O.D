@@ -2,6 +2,9 @@
 # mgd: Machine God (EntityOS) desktop app launcher. build | sync | up | down | status | open | audit-local | selftest | install-desktop
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+# installed copies keep their paths in one env file (written by install.sh); explicit env vars still win
+MGD_ENV_FILE="${MGD_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/machine-god/env}"
+[ -f "$MGD_ENV_FILE" ] && { while IFS== read -r k v; do case "$k" in MGD_*) [ -n "${!k:-}" ] || export "$k=$v";; esac; done < "$MGD_ENV_FILE"; }
 MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/from-vps}"
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
@@ -20,12 +23,67 @@ vm_pid() {  # prints the pid if our eos-vm QEMU runs
   [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' <"/proc/$p/cmdline" | grep -q -- "-name eos-vm" && echo "$p"
 }
 
+# the guest's own key for the pool brain: registered once as application "machine_god"; the user approves it once (pool brain, Connect tab)
+omni_key() {
+  local kf="$MGD_HOME/secret/omni.key"
+  [ -s "$kf" ] && return 0
+  mkdir -p "$MGD_HOME/secret"; chmod 700 "$MGD_HOME/secret"
+  ( umask 077; curl -sf -m 10 -H 'Content-Type: application/json' -d '{"name":"machine_god","scope":["chat"]}' "http://127.0.0.1:$OMNI/v1/register" \
+      | python3 -c 'import json,sys;k=json.load(sys.stdin).get("key","");sys.stdout.write(k)' >"$kf.new" ) && [ -s "$kf.new" ] && mv "$kf.new" "$kf" \
+    || { rm -f -- "${kf:?}.new"; echo "WARN pool brain registration failed: Machine God cannot think until $kf exists" >&2; return 0; }
+  echo "OMNI_KEY_REGISTERED: approve 'machine_god' once at http://127.0.0.1:$OMNI/#connect (Connect tab)"
+}
+
 cmd_build() {
+  omni_up; omni_key
   for s in "$ROOT/image/fetch_debs.sh" "$ROOT/sync/mgd-sync" "$ROOT/image/build_image.sh"; do
     echo "== $(basename "$s")"; "$s" 2>&1 | tail -3
   done
   echo "== mgd_brain.py disk"; python3 "$ROOT/sync/mgd_brain.py" disk 2>&1 | tail -3
-  cmd_install_desktop
+  [ "${MGD_NO_DESKTOP:-0}" = 1 ] || cmd_install_desktop
+}
+
+# QEMU user-net argument. Always restrict=on (no internet, no host, no other LAN device). Standard: only the omnipool/browser/mail guest forwards.
+# Opt-in MGD_CAM_NET=1 (default OFF until tested): additionally ONE guest forward per camera IP and port, each through bin/mgd-cam-conn
+# (allow-list $MGD_HOME/cam/targets.json, read-only RTSP/ONVIF filter). The guest sees camera N at 10.0.2.(100+N). Needs no root; tap/bridge would.
+CAMDIR="$MGD_HOME/cam"
+cam_guestfwd() {
+  [ "${MGD_CAM_NET:-0}" = 1 ] || [ -f "$CAMDIR/NET_AN" ] || return 0
+  [ -s "$CAMDIR/targets.json" ] || { echo "MGD_CAM_NET=1 but $CAMDIR/targets.json is missing (run: mgd cam-targets)" >&2; return 1; }
+  python3 - "$CAMDIR/targets.json" "$ROOT/bin/mgd-cam-conn" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1]))
+for n, s in sorted(t["slots"].items(), key=lambda kv: int(kv[0])):
+    for p in sorted(set(s["ports"].values())):
+        sys.stdout.write(",guestfwd=tcp:%s:%d-cmd:%s %s %s %d" % (s["vip"], p, sys.argv[2], sys.argv[1], n, p))
+PY
+}
+# DB bridge (mgd_dbd.py in the guest, port 8871): OWN switch, independent of cameras. On when the flag file $MGD_HOME/db/BRUECKE_AN exists
+# or MGD_DB_NET=1. Host side loopback only (127.0.0.1:8871), the bridge itself needs the bearer token in $MGD_HOME/secret/db.token.
+DBDIR="$MGD_HOME/db"
+db_hostfwd() {
+  [ "${MGD_DB_NET:-0}" = 1 ] || [ -f "$DBDIR/BRUECKE_AN" ] || return 0
+  echo ",hostfwd=tcp:127.0.0.1:${MGD_DB_PORT:-8871}-:8871"
+}
+# Host command bridge (mgd_hostsrv.py on 127.0.0.1:8868): the owner's Telegram turns get a shell on the host. Present only while the flag
+# file $MGD_HOME/hostzugang/AN exists (and MGD_HOST_NET != 0); the service itself still demands the per-turn lease token.
+host_guestfwd() {
+  [ "${MGD_HOST_NET:-1}" = 0 ] && return 0
+  [ -f "$MGD_HOME/hostzugang/AN" ] || return 0
+  echo ",guestfwd=tcp:10.0.2.100:${MGD_HOST_PORT:-8868}-cmd:$ROOT/bin/mgd-omni-conn ${MGD_HOST_PORT:-8868}"
+}
+# arXiv gate (GRF interest organ, sync/mgd_arxiv_gate.py, unit mgd-arxiv-gate on host 127.0.0.1:8869; host 8867 is the Desk): guest 10.0.2.100:8867 -> host 8869
+arxiv_guestfwd() { [ "${MGD_ARXIV_NET:-1}" = 0 ] && return 0; echo ",guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn ${MGD_ARXIV_PORT:-8869}"; }
+netdev_arg() {
+  local cam dbf hst; cam="$(cam_guestfwd)" || return 1; dbf="$(db_hostfwd)"; hst="$(host_guestfwd)$(arxiv_guestfwd)"
+  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,guestfwd=tcp:10.0.2.100:8876-cmd:$ROOT/bin/mgd-omni-conn 8876$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
+}
+cmd_cam_targets() {  # write the camera allow-list (names, IPs, ports; never credentials) from the host camera list
+  mkdir -p "$CAMDIR"; python3 "$ROOT/bin/mgd-cam-conn" --build-targets "${MGD_CAM_SRC:-$HOME/vision/kameras.json}" "$CAMDIR/targets.json"
+}
+cmd_cam_status() {
+  echo "MGD_CAM_NET=${MGD_CAM_NET:-0} (camera forwards only when 1; default off)"
+  [ -s "$CAMDIR/targets.json" ] && python3 -c 'import json,sys;t=json.load(open(sys.argv[1]));[print(" slot",n,s["ref"],s["vip"],"->",s["ip"],s["ports"]) for n,s in sorted(t["slots"].items())];print(" PTZ flag:",t["ptz_flag"])' "$CAMDIR/targets.json" || echo " no targets.json"
 }
 
 # QEMU user-net argument. Always restrict=on (no internet, no host, no other LAN device). Standard: only the omnipool/browser/mail guest forwards.
@@ -76,12 +134,15 @@ cmd_cam_status() {
 cmd_up() {
   rm -f "$MGD_HOME/vm.aus"     # a deliberate stop is over (mgd-vm-wache leaves the VM alone while this flag exists)
   omni_up
+  browser_up; wachat_up   # mgd down stops them; the host immune does down + up, so up must bring them back (unit-backed, same code as the desktop checkout)
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
   vm_pid >/dev/null && { desk_enabled && desk_up || true; bridges_up; return 0; }
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
-  local accel=tcg cpu=max
+  local accel=tcg cpu=max i
+  # at boot /dev/kvm gets the user's ACL only at login (seen: VM 15:17, ACL 15:19): wait for it instead of falling back to slow TCG for the whole uptime
+  for i in $(seq 1 "${MGD_KVM_WAIT:-180}"); do { [ ! -e /dev/kvm ] || [ "${MGD_KVM:-auto}" = tcg ] || { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; } && break; sleep 1; done
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
   qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp "${MGD_VM_SMP:-4}" -m "${MGD_VM_MEM:-5120}" \
     -nodefaults -no-user-config -display none -monitor none -no-reboot -qmp "unix:$RUN/qmp.sock,server=on,wait=off" \
@@ -104,6 +165,21 @@ cmd_up() {
 bridges_up() { mb_up || true; phone_up || true; browser_up || true; mail_up || true; files_up || true; android_up || true; setup_up || true; wh_up || true; atlas_up || true; wachat_up || true; }
 
 # host side of the GUI mini browser (the VM itself has no internet): 127.0.0.1:$MBPORT, answers only the GUI origin
+# brain-in-vm.on (made by tools/brainvm-install.py after the image carries the in-VM brain): no host brain for Machine God, no 8799 guestfwd
+brain_in_vm() { [ -e "$MGD_HOME/brain-in-vm.on" ]; }
+
+egress_up() {
+  local p; [ -s "$RUN/egress.pid" ] && p="$(cat "$RUN/egress.pid")" && grep -qa mgd_egress.py "/proc/$p/cmdline" 2>/dev/null && return 0
+  mkdir -p "$RUN"
+  MGD_EGRESS_LOG="$RUN/egress.log" setsid nohup python3 -I "$ROOT/sync/mgd_egress.py" serve "$EGRESSPORT" >"$RUN/egress.out" 2>&1 9>&- &
+  echo $! >"$RUN/egress.pid"
+}
+
+egress_down() {
+  local p; [ -s "$RUN/egress.pid" ] && p="$(cat "$RUN/egress.pid")" && grep -qa mgd_egress.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/egress.pid"
+}
+
 # the pool brain (API-OMNI-BRAIN) is part of the app: if nothing answers on $OMNI, start the copy that ships with Machine God (poolbrain/API-OMNI-BRAIN.pyz)
 omni_up() {
   curl -s -m 2 -o /dev/null "http://127.0.0.1:$OMNI/" && return 0
@@ -425,6 +501,10 @@ cmd_open() {
 
 cmd_selftest() {
   local rc=0
+  if brain_in_vm; then   # the brain lives in the VM: ask it through the GUI, and show the boot self-test lines of the guest
+    curl -sf -m 8 "http://127.0.0.1:$PORT/api/pool" >/dev/null && echo "omnibrain (in VM): reachable" || { echo "omnibrain (in VM): unreachable"; rc=1; }
+    grep -a "MGD-OMNI-SELFTEST" "$RUN/console.log" 2>/dev/null | tail -8
+  else
   python3 - "$OMNI" "$MGD_HOME/secret/omni.key" <<'PY' || rc=1
 import sys, urllib.request
 port, kf = sys.argv[1], sys.argv[2]
@@ -437,6 +517,7 @@ except Exception:
 print("omnibrain: " + ("reachable" if ok else "unreachable"))
 sys.exit(0 if ok else 1)
 PY
+  fi
   if vm_pid >/dev/null; then
     curl -sf -m 5 "http://127.0.0.1:$PORT/health" && echo || rc=1
     curl -sf -m 150 "http://127.0.0.1:$PORT/api/selftest" | python3 -c 'import sys,json;print("text:",json.load(sys.stdin).get("text"))' || rc=1

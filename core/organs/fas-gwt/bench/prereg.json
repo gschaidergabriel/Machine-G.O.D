@@ -1,0 +1,5 @@
+{"frozen": "2026-12-05, before the held-out run; edits to bench_v2.py after this point void the run",
+ "policies": {"timer": "A (period 4)", "threshold": "B", "C": "C", "latch": "D", "backoff": "R"},
+ "scenario_caveat": "fault episodes are synthetic: remediation is not permitted until ready_at (75% of episodes; never in 25%); noisy-TV = random prediction-error channel P with no fault. They encode the abstain-deadlock by construction, so the result shows whether R cures that failure mode and what it costs, not an improvement over the real fault distribution.",
+ "promotion": "paired episode-level 95% bootstrap CI: resolution(backoff)-resolution(latch) lower bound > +0.05 on fixable episodes AND false-diagnosis excess upper bound < +0.02 on healthy noisy-TV episodes; other comparisons descriptive",
+ "next": "replay real world-mode transitions (G4-G6 mg_initiative rows) as benchmark 2 before any live shadow"}

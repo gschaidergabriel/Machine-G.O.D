@@ -64,7 +64,7 @@ def test_a_unit_that_is_still_activating_is_not_restarted():
 def test_the_same_unit_after_the_grace_is_restarted():
     s = setup("active", M.START_GRACE_S + 30, False)   # up for a long time and still not answering = really sick
     s.tick()
-    assert "mgd-gui.service" in restarts() and "mgd-relay.service" in restarts(), restarts()
+    assert "mgd-gui.service" in restarts() and "mgd-omni.service" in restarts(), restarts()
 
 
 def test_a_stopped_or_failed_unit_is_restarted_at_once_even_when_young():

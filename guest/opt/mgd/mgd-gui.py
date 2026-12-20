@@ -617,6 +617,47 @@ def cdaemon_stream(q):
         return {"items": [], "last": after, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
+_fname = None
+
+
+def frank_name():
+    """the self-chosen second name (mgd_name): own db gwt-immune/name.db, model call through the omnipool only, flags in ~/.machine-god/name/ (DRIFT_AUS)"""
+    global _fname
+    if _fname is None:
+        import mgd_name
+        import mgd_gwt_immune as I
+        key = os.path.join(HOME, ".secret", "omni.key")
+        llm = I.omni_llm(BASE, key) if os.path.isfile(key) else None
+        pick = I.omni_picker(BASE, klasse="reason", skip=lambda: gwt_roles().banned_models())
+
+        def call(system, prompt):
+            ms = pick()
+            if not ms or not llm:
+                raise RuntimeError("no model")
+            return llm(ms[0], system, prompt)
+        d = os.path.join(HOME, ".local", "share", "gwt-immune")
+        os.makedirs(d, exist_ok=True)
+        _fname = mgd_name.Name(os.path.join(d, "name.db"), os.path.join(HOME, ".local", "share", "agentzero", "unified.db"),
+                               os.environ.get("MGD_GRF_STATE") or os.path.join(HOME, ".brain", "grf"), call, os.path.join(HOME, ".machine-god", "name"))
+        import mgd_idguard
+        try:
+            td = sessions()[1]._transcript_dir
+        except Exception:                               # noqa: BLE001
+            td = None
+        _fname.guard = mgd_idguard.Guard(_fname, td)    # the identity-collapse organ: scores his own outputs, damps and pulls back the drift
+    return _fname
+
+
+def frank_name_loop():
+    time.sleep(180)
+    while True:
+        try:
+            frank_name().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(120)
+
+
 def gwt_cdaemon_loop():
     time.sleep(120)                                     # boot first
     while True:
@@ -629,6 +670,75 @@ def gwt_cdaemon_loop():
             pass
         time.sleep(5)
 
+
+
+_dream = None
+LAST_USER = {"t": 0.0}                                  # last owner message through /api/chat/send
+
+
+def _last_user_ts():
+    """newest owner activity: a desk chat send or any chat transcript write (terminal, Telegram, WhatsApp all end in a transcript)"""
+    import glob
+    m = max((os.path.getmtime(f) for f in glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))), default=0.0)
+    return max(LAST_USER["t"], m)
+
+
+def gwt_dream():
+    """sleep window + day-/night-dreams (mgd_dream, adapted from Project-Frankenstein's dream_daemon): own db gwt-immune/dreams.db, settings ~/.machine-god/dream/settings.json, model = the cdaemon's omnipool call"""
+    global _dream
+    if _dream is None:
+        import mgd_dream
+        cd = gwt_cdaemon()
+        d = os.path.join(HOME, ".machine-god", "dream")
+        os.makedirs(d, exist_ok=True)
+        _dream = mgd_dream.Dreams(os.path.join(HOME, ".local", "share", "gwt-immune", "dreams.db"), os.path.join(d, "settings.json"), cd.llm, cd=cd, last_user_ts=_last_user_ts)
+    return _dream
+
+
+def gwt_dream_loop():
+    time.sleep(150)                                     # after the cdaemon is up
+    while True:
+        try:
+            if os.path.exists(os.path.join(HOME, ".machine-god", "dream", "AUS")):
+                if _cd is not None:
+                    _cd.asleep = False                  # off switch: Machine God stays awake
+            else:
+                gwt_dream().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(30)
+
+
+def dream_get(path, q):
+    try:
+        dr = gwt_dream()
+    except (ImportError, OSError, sqlite3.Error) as e:
+        return 503, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])}
+    if path == "/api/dream/settings":
+        return 200, dr.settings()
+    if path == "/api/dream/list":
+        kind = q.get("kind", [""])[0]
+        try:
+            limit = max(1, min(200, int(q.get("limit", ["50"])[0])))
+            before = int(q["before"][0]) if q.get("before") else None
+        except ValueError:
+            return 400, {"error": "limit/before must be integers"}
+        return 200, {"items": dr.list(kind=kind if kind in ("day", "night") else None, limit=limit, before=before)}
+    st = dr.status()
+    st["off"] = os.path.exists(os.path.join(HOME, ".machine-god", "dream", "AUS"))
+    return 200, st
+
+
+def dream_settings_post(body):
+    try:
+        return 200, gwt_dream().set_settings(body)
+    except ValueError as e:
+        return 400, {"error": str(e)[:200]}
+
+
+def dream_now_post(body):
+    r = gwt_dream().daydream(force=True)
+    return (200, r) if r else (409, {"error": "no day-dream now (asleep, model unavailable or a repeat)"})
 
 
 def gwt_okulus():
@@ -2476,6 +2586,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith(("/api/image/", "/api/logins/")):
                 return self.image("GET")
             u = urlparse(self.path)
+            v = __import__("mgd_video").handle("GET", u.path, {k: x[0] for k, x in parse_qs(u.query).items()}, lambda: b"")
+            if v:
+                return self.reply(v[0], v[1])
             if u.path == "/":
                 self.reply(200, __import__("mgd_tube_ui").inject(__import__("mgd_chromeview").inject(sessions()[0].inject(PAGE))), "text/html; charset=utf-8")
             elif u.path == "/api/search":
@@ -2546,6 +2659,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, cdaemon_stream(parse_qs(u.query)))
             elif u.path == "/api/cdaemon":
                 self.reply(200, gwt_cdaemon().status())
+            elif u.path in ("/api/dream", "/api/dream/list", "/api/dream/settings"):
+                self.reply(*dream_get(u.path, parse_qs(u.query)))
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
             elif u.path == "/api/kamera/status":
@@ -2624,7 +2739,21 @@ class Handler(BaseHTTPRequestHandler):
             return omni_proxy(self, "POST")
         if self.headers.get("X-MGD") != "1":
             return self.reply(404, {"error": "not found"})
+        if u.path in ("/api/name/verify", "/api/name/rollback", "/api/name/encounter"):
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                b = json.loads(self.rfile.read(min(n, 65536)) or b"{}")
+            except ValueError:
+                return self.reply(400, {"error": "bad json"})
+            if u.path == "/api/name/encounter":             # {frank_id|fid, kind, text, ref}: what happened with another Frankenstein (redacted, in name.db only)
+                return self.reply(200, frank_name().handle_encounter(b if isinstance(b, dict) else {}))
+            if u.path == "/api/name/verify":                # inbound inter-Frank message: who claims to speak?
+                return self.reply(200, frank_name().verify(b))
+            return self.reply(200, frank_name().rollback(b.get("to_id")))
         q = parse_qs(u.query)
+        v = __import__("mgd_video").handle("POST", u.path, {k: x[0] for k, x in q.items()}, lambda: self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)))
+        if v:
+            return self.reply(v[0], v[1])
         if u.path in JSON_POSTS:
             body = self.json_body()
             return None if body is None else self.reply(*JSON_POSTS[u.path](body))
@@ -2793,6 +2922,8 @@ if __name__ == "__main__":
                 threading.Thread(target=gwt_okulus_loop, args=(_st, 10 * _i), daemon=True).start()
     if os.environ.get("MGD_CDAEMON", "1") != "0":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
+        if os.environ.get("MGD_DREAM", "1") != "0":
+            threading.Thread(target=gwt_dream_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
     if os.environ.get("MGD_KANAELE", "1") != "0":
