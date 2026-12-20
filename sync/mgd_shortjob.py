@@ -30,7 +30,7 @@ def _asr(path, spec):  # speech QC: transcribe the finished video, compare with 
     import subprocess
     sys_path = str(Path(__file__).resolve().parent)
     txt = " ".join(mgd_short._norm(l["text"]) for l in spec["lines"])
-    r = subprocess.run([str(Path.home() / "omega-voice/venv/bin/python"), sys_path + "/asr_check.py", path, txt], capture_output=True, text=True, timeout=2400)
+    r = subprocess.run(["python3", sys_path + "/asr_check.py", path, txt], capture_output=True, text=True, timeout=2400)
     return json.loads(r.stdout.strip().splitlines()[-1])
 def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
     u, r = spec.get("upload"), j.get("result") or {}
