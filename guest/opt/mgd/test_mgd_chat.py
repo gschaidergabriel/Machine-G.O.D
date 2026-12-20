@@ -173,5 +173,20 @@ class T(unittest.TestCase):
         self.assertEqual((h["jobs"][0]["text"], h["jobs"][0]["answer"]), ("q1", "echo:q1:new"))
 
 
+
+class GuardTests(unittest.TestCase):
+    def test_loop_same_call(self):
+        self.assertIsNone(mgd_chat.loop_hit(["Bash a", "Bash b", "Bash b", "Bash b", "Bash b"], same=5))
+        self.assertIn("repeated 5 times", mgd_chat.loop_hit(["Bash x"] * 5, same=5))
+
+    def test_loop_total(self):
+        self.assertIn("80 tool calls", mgd_chat.loop_hit(["t%d" % i for i in range(80)], same=5, total=80))
+        self.assertIsNone(mgd_chat.loop_hit(["t%d" % i for i in range(79)], same=5, total=80))
+
+    def test_unmeasured(self):
+        self.assertIn("nothing above was executed", mgd_chat.unmeasured("run ls and fix it", 0, "ok done"))
+        self.assertEqual(mgd_chat.unmeasured("run ls", 2, "ok"), "ok")
+        self.assertEqual(mgd_chat.unmeasured("what is 2+2", 0, "4"), "4")
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

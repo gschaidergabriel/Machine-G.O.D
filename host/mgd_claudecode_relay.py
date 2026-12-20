@@ -9,7 +9,7 @@ Every claudecode call is one row per route tried in strategy_ledger.
 Pass-through streams chunk by chunk. shortcut: claudecode-* answers are buffered (one route may be retried on another); upgrade if they need live tokens."""
 import http.server, json, os, sqlite3, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
-FREE_MODEL, LEARN_N, PROBE_EVERY = "omnipool-code", 3, 5
+FREE_MODEL, LEARN_N, PROBE_EVERY = os.environ.get("MGD_FREE_MODEL") or "omnipool-code", 3, 5   # env: pick the omnipool class (omnipool-tool/-reason/-code) without editing code
 MAX_BODY = 8 * 1024 * 1024
 IDS = ("claudecode-default", "claudecode-auto", "claudecode-intelligence")
 HOP = {"connection", "keep-alive", "transfer-encoding", "content-length", "host", "proxy-connection", "upgrade", "te", "trailer"}

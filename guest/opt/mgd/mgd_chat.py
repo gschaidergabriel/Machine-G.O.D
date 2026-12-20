@@ -78,6 +78,26 @@ def merge_settings(argv):
     return out
 
 
+MAX_SAME, MAX_TOOLS = int(os.environ.get("MGD_CHAT_MAX_SAME", "5")), int(os.environ.get("MGD_CHAT_MAX_TOOLS", "80"))
+DO_RE = re.compile(r"\b(run|execute|create|write|install|commit|git init|mkdir|delete|rename|fix|test)\b|\bausf[uü]hr|\berstell|\bschreib", re.I)
+
+
+def loop_hit(tools, same=MAX_SAME, total=MAX_TOOLS):
+    """tool-call texts of this run so far -> reason to stop, or None. A free model that keeps repeating one call (or never finishes) burns the whole timeout; stop it and say so."""
+    if len(tools) >= total:
+        return "stopped after %d tool calls without a finished answer (loop guard)" % len(tools)
+    if len(tools) >= same and len(set(tools[-same:])) == 1:
+        return "stopped: the same tool call was repeated %d times in a row (loop guard): %s" % (same, tools[-1][:120])
+    return None
+
+
+def unmeasured(prompt, n_tools, answer):
+    """an answer to a do-something request that ran no tool at all is text, not a result: mark it, never let it pass as measured"""
+    if n_tools == 0 and answer and DO_RE.search(prompt or ""):
+        return answer + "\n\n[guard: no tool was run this turn, so nothing above was executed or measured]"
+    return answer
+
+
 def _short(v, n=400):
     s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
     return s if len(s) <= n else s[:n] + "..."
@@ -341,6 +361,7 @@ class Chat:
 
             threading.Thread(target=drain, daemon=True).start()
             path, off, active, ended, last, t0, exited = None, 0, False, None, "", time.time(), None
+            tools = []
             while True:
                 if j["state"] == "cancelled":
                     break
@@ -370,6 +391,7 @@ class Chat:
                         if evs:
                             self._add(j, evs)
                             last = next((e["text"] for e in reversed(evs) if e["kind"] == "text"), last)
+                            tools += [e["text"] for e in evs if e["kind"] == "tool"]
                             ended = None
                         if end:
                             ended = time.time()
@@ -378,6 +400,10 @@ class Chat:
                         with self.lock:
                             self.conv[conv]["sid"] = sid
                 if ended and time.time() - ended > self.quiet:
+                    last = unmeasured(text, len(tools), last)
+                    break
+                why = loop_hit(tools)
+                if why:
                     break
                 if p.poll() is not None:
                     exited = exited or time.time()
