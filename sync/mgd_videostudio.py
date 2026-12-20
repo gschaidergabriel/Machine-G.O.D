@@ -42,14 +42,14 @@ def call(b: dict) -> dict:
         if style not in STYLES:
             return {"ok": False, "reason": "invalid style (one of %s)" % sorted(STYLES)}
         seconds = b.get("seconds") or 30
-        if not isinstance(seconds, int) or seconds < 10 or seconds > 90:
-            return {"ok": False, "reason": "seconds out of range (10-90)"}
+        if not isinstance(seconds, int) or seconds < 10 or seconds > 3600:
+            return {"ok": False, "reason": "seconds out of range (10-3600)"}
         voice = b.get("voice")
-        args = ["video", "new", prompt, "--style", style, "--seconds", str(seconds), "--json", "--timeout", "300"]
+        args = ["video", "new", prompt, "--style", style, "--seconds", str(seconds), "--json", "--timeout", str(300 + 60 * (seconds // 240))]  # long films are planned chapter by chapter
         if voice:
             args += ["--voice", voice]
         try:
-            result = subprocess.run(args, capture_output=True, text=True, check=True, timeout=310)
+            result = subprocess.run(args, capture_output=True, text=True, check=True, timeout=310 + 60 * (seconds // 240))
             data = json.loads(result.stdout)
             return {"ok": True, "id": data["id"]}
         except CalledProcessError as e:
