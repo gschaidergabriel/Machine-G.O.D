@@ -2,7 +2,7 @@
 # call({"cmd":"sfx","kind":"whoosh|hit|glitch|riser|beep|alarm|pop|boom|sparkle|buzz|click|stinger"}) | {"cmd":"music","style":"dark-drone|cyber-pulse|comic-bounce|epic-trailer|news-staccato|tense-ticking","secs":60,"bpm":110,"key":55,"seed":1} | {"cmd":"list"}
 import hashlib, json, subprocess
 from pathlib import Path
-A = Path("/home/immortal369/mgd/outbox/assets/audio"); INV = A.parent / "INVENTORY.json"
+A = Path("/home/andreas/mgd/outbox/assets/audio"); INV = A.parent / "INVENTORY.json"
 R = "exp(-{d}*mod(t,{p}))"
 SFX = {  # name: (aevalsrc expression, seconds, optional extra filter)
  "whoosh": ("random(0)*sin(PI*t/0.7)", 0.7, "bandpass=f=1800:w=1.5,volume=2.5"),

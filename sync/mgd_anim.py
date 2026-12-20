@@ -2,7 +2,7 @@
 # call({"secs":8,"w":1080,"h":1920,"name":"intro"}) -> {ok,path}. Output ~/mgd/outbox/youtube/anim/<name>.mp4 (also usable as the opening of a short).
 import asyncio, base64, json, os, shutil, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
-DESK = Path(__file__).resolve().parent.parent / "desk"; OUT = Path("/home/immortal369/mgd/outbox/youtube/anim"); PORT_C, PORT_H = 9444, 8875
+DESK = Path(__file__).resolve().parent.parent / "desk"; OUT = Path("/home/andreas/mgd/outbox/youtube/anim"); PORT_C, PORT_H = 9444, 8875
 PRE = """(()=>{window.addEventListener('resize',e=>e.stopImmediatePropagation(),true);try{localStorage.setItem('mgdesk.lang','en');localStorage.removeItem('mgdesk.nointro');localStorage.setItem('mgdesk.mute','1')}catch(e){}
 const of=window.fetch;window.fetch=function(u,o){if(String(u).indexOf(':8879/')>0)return Promise.reject(new Error('rec'));return of.apply(this,arguments)}})()"""
 RAF = "(()=>{let q=[],id=0;window.requestAnimationFrame=cb=>{q.push([++id,cb]);return id};window.cancelAnimationFrame=i=>{q=q.filter(x=>x[0]!==i)};window.__raf=t=>{const c=q;q=[];c.forEach(x=>{try{x[1](t)}catch(e){console.error(e)}})}})()"

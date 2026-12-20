@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 import sys
 
-OUTBOX_ROOT = Path("/home/immortal369/mgd/outbox")
+OUTBOX_ROOT = Path("/home/andreas/mgd/outbox")
 SHORT_OUT_DIR = OUTBOX_ROOT / "youtube" / "short"
 FIXED_VOICE = "am_michael"  # channel voice: same for every video, spec voice is ignored
 MOTIONS = [  # animated camera move per line (zoompan expressions)
@@ -120,13 +120,13 @@ def build(spec: dict) -> dict:
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir_path = Path(tmpdir)
         tts_job = {'voice': FIXED_VOICE, 'speed': 1.0, 'fx': 'aresample=44100',
-            'lexicon': '/home/immortal369/mgd-video/sp2/vid/lex_custom.txt',
+            'lexicon': '/home/andreas/mgd-video/sp2/vid/lex_custom.txt',
             'outdir': str(tmpdir_path), 'items': [{'id': f'l{i}', 'text': _norm(l['text'])} for i, l in enumerate(lines)] + [{'id': 'lo', 'text': OUTRO_TEXT}]}
         (tmpdir_path / 'job.json').write_text(json.dumps(tts_job))
         
         try:
-            result = subprocess.run(['/home/immortal369/mgd-video/sp2/vid/tts_venv/bin/python', '/home/immortal369/mgd-video/studio/tts_worker.py', str(tmpdir_path / 'job.json')], 
-                                  capture_output=True, text=True, timeout=300)
+            result = subprocess.run(['/home/andreas/mgd-video/sp2/vid/tts_venv/bin/python', '/home/andreas/mgd-video/studio/tts_worker.py', str(tmpdir_path / 'job.json')], 
+                                  capture_output=True, text=True, timeout=1800)
             if result.returncode != 0:
                 return {'ok': False, 'reason': 'TTS failed: ' + '\n'.join(x for x in result.stderr.splitlines() if 'OOV word' not in x)[-600:]}
         except subprocess.TimeoutExpired:

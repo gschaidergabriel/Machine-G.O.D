@@ -2,7 +2,7 @@
 # call({"cmd":"search","kind":"audio|image","q":"..."}) | {"cmd":"get","kind":..,"id":<openverse id>} | {"cmd":"list","kind":..} | {"cmd":"pick","kind":..,"q":..} (random stored match)
 import hashlib, json, random, re, urllib.parse, urllib.request
 from pathlib import Path
-ROOT = Path("/home/immortal369/mgd/outbox/assets"); INV = ROOT / "INVENTORY.json"
+ROOT = Path("/home/andreas/mgd/outbox/assets"); INV = ROOT / "INVENTORY.json"
 EP = {"audio": "audio", "image": "images"}
 OK_LIC = {"cc0", "pdm"}
 OK_HOSTS = ("freesound.org", "stocksnap.io", "wikimedia.org", "nasa.gov", "archive.org", "openverse.org", "kenney.nl", "opengameart.org", "pixabay.com", "pexels.com", "staticflickr.com", "jamendo.com", "wordpress.com")
