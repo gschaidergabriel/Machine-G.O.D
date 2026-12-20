@@ -75,6 +75,13 @@ def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat
         p = v.split(":"); tpl = p[0].split("-")[-1]
         tpl = tpl if tpl in ("headline", "stat", "ticker") else "headline"  # desk-intro:/intro:/scene: and unknown names -> headline card
         if v in cache: l["video"] = cache[v]; continue
+        if tpl == "headline" and not v.startswith("intro"):
+            import os, mgd_scene
+            o = os.path.expanduser('~/mgd/outbox/youtube/anim/%s-scene-%d.mp4' % (j['id'], i))
+            j['step'] = 'scene clip %d' % (i + 1)
+            try: rc, _ = mgd_scene.scene(str(l.get('text', '')), i, o, wide)
+            except Exception: rc = 1
+            if rc == 0: cache[v] = l['video'] = o; continue
         if tpl == "headline": prm = {"text": p[1][:60], "sub": ":".join(p[2:]).replace("|", " / ")[:80]}
         elif tpl == "stat":
             try: val = float(p[1].replace(",", ""))
