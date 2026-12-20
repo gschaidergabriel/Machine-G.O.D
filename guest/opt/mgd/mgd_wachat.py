@@ -37,7 +37,31 @@ owner asked, in the language the owner names.
 
 """
 RETRY = "\nprevious attempt hung, do the smallest next step first"
-MENTION = re.compile(r"\b(?:frank|frankenstein|machine god|machinegod|mgd)\b", re.IGNORECASE)
+MAX_COMMAND_AGE_S = 3600   # 2026-12-16: a command queued on Dec 5 ran 11 days later and messaged people; older ones are dropped unrun
+MAX_SEND_TRIES = 3         # a send that keeps failing ('draft mismatch') was retyped every 3 s forever
+MENTION_WORDS = ("frank", "frankenstein", "machine god", "machinegod", "machine g.o.d.", "mgd")
+_mention_cache = [0.0, None]    # [fetched at, compiled pattern]: the chosen name is read from the local GUI (GET /api/name) at most every 5 minutes
+
+
+def mention_re(words):
+    """word-boundary, case-insensitive pattern over the fixed words plus his own aliases ('frankly' / 'Frankfurt' do not match)"""
+    alts = sorted({w.strip().lower() for w in words if isinstance(w, str) and w.strip()}, key=len, reverse=True)
+    return re.compile("(?<!\\w)(?:" + "|".join(r"\s+".join(map(re.escape, a.rstrip(".").split())) + (r"\.?" if a.endswith(".") else "") for a in alts) + ")(?!\\w)", re.IGNORECASE)
+
+
+MENTION = mention_re(MENTION_WORDS)
+
+
+def mentioned(text):
+    now = time.monotonic()
+    if _mention_cache[1] is None or now - _mention_cache[0] > 300:
+        words = MENTION_WORDS
+        try:
+            words = words + tuple((request_json(os.getenv("MGD_GUI_PORT", "8861"), "/api/name", timeout=1) or {}).get("aliases") or ())
+        except Exception:    # GUI down or odd answer: the fixed words still work
+            pass
+        _mention_cache[:] = [now, mention_re(words)]
+    return bool(_mention_cache[1].search(text or ""))
 APPROVAL = re.compile(r"ja (.+)", re.IGNORECASE)
 TEMPLATE = ("FranKenstein (Gabriels KI): gesehen, ich kuemmere mich, das dauert ein "
             "bisschen. Auftraege fuehre ich auf Gabriels Ansage aus.")
@@ -96,9 +120,6 @@ class State:
             stream.write(json.dumps(entry) + "\n")
 
 
-HEAL_AFTER = 300    # s in another chat before MG takes its WhatsApp tab back to the self chat
-
-
 class Watcher:
     def __init__(self, read_inbox, chat, now, state, poll_s=3, settle_polls=1,
                  max_replies_per_hour=60, max_reply_chars=600, native_send=None, heal=None,
@@ -111,7 +132,7 @@ class Watcher:
         self.max_replies_per_hour = max_replies_per_hour
         self.max_reply_chars = max_reply_chars
         self.native_send = native_send
-        self.heal, self.wrong_polls, self.last_heal, self.wrong_since = heal, 0, 0, None
+        self.heal, self.wrong_polls, self.last_heal = heal, 0, 0
         self.cancel = cancel
         self.read_inbox = read_inbox
         self.sender = sender
@@ -397,7 +418,7 @@ class Watcher:
         known = set(seen)
         for row in rows:
             name, preview = row["name"], row["preview"]
-            if row["is_self"] or row["unread"] <= 0 or not MENTION.search(preview):
+            if row["is_self"] or row["unread"] <= 0 or not mentioned(preview):
                 continue
             key = digest("|".join((name, preview, row["time"])))
             if key in known:
@@ -446,6 +467,10 @@ class Watcher:
         own = set(self.state.sent_texts)
         own.update(item["reply"] for item in self.state.queue + self.state.unconfirmed
                    if "reply" in item)
+        try:    # what Machine God sent through the bridge (wa_send_chat) shows up in the self chat too: it is his own text, not a command
+            own.update(json.loads((self.state.directory / "bridge_sent.json").read_text()))
+        except (OSError, ValueError, TypeError):
+            pass
         cursor = self.state.data.get("cursor")
         start = 0
         for index, row in enumerate(messages):
@@ -507,6 +532,10 @@ class Watcher:
                                   "multiple WhatsApp tabs", "draft mismatch"} or (
                 "requires write consent" in result.get("error", "")):
             item.pop("submitted")
+            item["send_tries"] = item.get("send_tries", 0) + 1
+            if item["send_tries"] >= MAX_SEND_TRIES:    # give up: park it, stop typing into the owner's chat
+                self.state.queue.remove(item)
+                self.state.unconfirmed.append(item)
         else:
             self.state.queue.remove(item)
             self.state.unconfirmed.append(item)
@@ -696,6 +725,11 @@ class Watcher:
                 return self._confirmed(item)
 
         status = "idle"
+        while (self.state.queue and "reply" not in self.state.queue[0] and not self.state.queue[0].get("job")
+               and self.now() - self.state.queue[0].get("seen_ts", self.now()) > MAX_COMMAND_AGE_S):
+            stale = self.state.queue.pop(0)    # too old to act on: never run it
+            self.state.answered.append(stale["digest"])
+            self.state.save()
         if self.state.queue:
             item = self.state.queue[0]
             if item.get("job"):
@@ -747,11 +781,7 @@ class Watcher:
             if result == "wrong-chat":
                 error = result
                 self.wrong_polls += 1
-                if self.wrong_since is None:
-                    self.wrong_since = self.now()
-                # the user reads another chat: leave them alone; only pull the tab back after HEAL_AFTER s there, at most once per HEAL_AFTER
-                if (self.heal and self.wrong_polls >= 3 and self.now() - self.wrong_since >= HEAL_AFTER
-                        and self.now() - self.last_heal >= HEAL_AFTER):
+                if self.heal and self.wrong_polls >= 3 and self.now() - self.last_heal >= 60:
                     self.last_heal = self.now()
                     if self.sender is None:
                         self._heal()
@@ -760,7 +790,7 @@ class Watcher:
             elif self.state.unconfirmed or result == "unconfirmed":
                 error = "unconfirmed delivery"
             if result != "wrong-chat":
-                self.wrong_polls, self.wrong_since = 0, None
+                self.wrong_polls = 0
         except Exception as exc:
             self.stable = 0
             error = type(exc).__name__

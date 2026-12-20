@@ -446,7 +446,11 @@ def open_self(page, now, sleep, timeout=20):
         return {"ok": True}
     if not page.ev(f"{CHAT_CLICK_JS}(null)") and wait(4):
         return {"ok": True}
-    return {"ok": False, "error": "self chat row not visible"}    # never navigate: that reloads WhatsApp Web
+    wid = page.ev("(localStorage.getItem('last-wid-md')||'').split(/[:@]/)[0].replace(/\\D/g,'')")
+    if not wid:
+        return {"ok": False, "error": "own number unknown"}
+    page.call("Page.navigate", {"url": "https://web.whatsapp.com/send?phone=" + wid})
+    return {"ok": True} if wait(timeout) else {"ok": False, "error": "self chat not open"}
 
 
 def open_self_whatsapp():

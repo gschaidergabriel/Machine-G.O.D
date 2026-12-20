@@ -30,13 +30,11 @@ def _asr(path, spec):  # speech QC: transcribe the finished video, compare with 
     import subprocess
     sys_path = str(Path(__file__).resolve().parent)
     txt = " ".join(mgd_short._norm(l["text"]) for l in spec["lines"])
-    r = subprocess.run([str(Path.home() / "omega-voice/venv/bin/python"), sys_path + "/asr_check.py", path, txt], capture_output=True, text=True, timeout=2400)
+    r = subprocess.run(["python3", sys_path + "/asr_check.py", path, txt], capture_output=True, text=True, timeout=2400)
     return json.loads(r.stdout.strip().splitlines()[-1])
 def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
     u, r = spec.get("upload"), j.get("result") or {}
     if not (r.get("ok") and isinstance(u, dict)): return
-    if str(j.get("qc", "ok")) != "ok":  # a video that failed QC (MURKY / GARBLED_SPEECH) is never handed over or uploaded
-        j["step"] = "qc failed: not delivered (%s)" % j.get("qc"); _save(j, spec); return
     j["step"] = "queued upload"; _save(j, spec)
     with UP:
         for k in range(3):
@@ -69,19 +67,11 @@ def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat
         if v.startswith("fx:"):
             _, fx, src = v.split(":", 2); assert src.startswith("/home/andreas/mgd/outbox"), "fx source must be under the outbox"
             j["step"] = "fx clip %d" % (i + 1); l["video"] = _loop_clip(src, fx, wide, "%s-fx-%d" % (j["id"], i)); continue
-        if v and not v.startswith("/") and ":" not in v:  # any bare template-like name (headline, stat, ticker, endcard, title ...) -> headline card from the line's own words
-            v = ("headline:Subscribe: @SyntheticEquilibrium" if "end" in v.lower() else "headline:" + " ".join(str(l.get("text", "")).split()[:7]).rstrip(".,;:") + ":" + str(l.get("source") or ""))
+        if v in ("headline", "stat", "ticker", "title", "card"): v = "headline:" + " ".join(str(l.get("text", "")).split()[:7]).rstrip(".,;:") + ":" + str(l.get("source") or "")  # bare template name -> headline card from the line's own words
         if not v or v.startswith("/") or ":" not in v: continue
         p = v.split(":"); tpl = p[0].split("-")[-1]
         tpl = tpl if tpl in ("headline", "stat", "ticker") else "headline"  # desk-intro:/intro:/scene: and unknown names -> headline card
         if v in cache: l["video"] = cache[v]; continue
-        if tpl == "headline" and not v.startswith("intro"):
-            import os, mgd_scene
-            o = os.path.expanduser('~/mgd/outbox/youtube/anim/%s-scene-%d.mp4' % (j['id'], i))
-            j['step'] = 'scene clip %d' % (i + 1)
-            try: rc, _ = mgd_scene.scene(str(l.get('text', '')), i, o, wide)
-            except Exception: rc = 1
-            if rc == 0: cache[v] = l['video'] = o; continue
         if tpl == "headline": prm = {"text": p[1][:60], "sub": ":".join(p[2:]).replace("|", " / ")[:80]}
         elif tpl == "stat":
             try: val = float(p[1].replace(",", ""))

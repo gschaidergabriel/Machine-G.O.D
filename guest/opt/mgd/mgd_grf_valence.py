@@ -10,6 +10,9 @@ def _clamp(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
 
 
+VMAX = 10.0
+
+
 class Valence:
     """
     Linear value function over concatenated [z_self, z_world4, z_goal, |z_self - z_goal|].
@@ -58,7 +61,7 @@ class Valence:
         Returns: dict with keys r, delta, V, tonic_da, r_pred_prev
         """
         features = self._features(z_self, z_world4, z_goal)
-        V = self._value(features)
+        V = _clamp(self._value(features), -VMAX, VMAX)   # |r|<=1, gamma=0.9 -> |V| <= 1/(1-gamma) = 10
 
         # intrinsic reward: r = -(F - prev_F) clipped [-1,1]
         if self.prev_F is not None:
@@ -74,10 +77,11 @@ class Valence:
             delta = 0.0  # first step
 
         # TD(0) weight update using PREVIOUS features (since V(t-1) = w^T x(t-1))
-        if self.prev_features is not None:
+        if self.prev_features is not None:   # normalised TD(0): plain lr*||x||^2 > 2 diverged (V=-2e9, laptop 2026-12-15)
+            step = self.lr * delta / (1.0 + sum(x * x for x in self.prev_features))
             for i in range(self.feat_dim):
-                self.weights[i] += self.lr * delta * self.prev_features[i]
-            self.bias += self.lr * delta
+                self.weights[i] += step * self.prev_features[i]
+            self.bias += step
 
         # Update r_avg (EMA of r)
         self.r_avg += self.ema_alpha_r * (r - self.r_avg)
@@ -133,6 +137,9 @@ class Valence:
         self.tonic_da = d.get("tonic_da", 0.5)
         self.r_pred_prev = d.get("r_pred_prev", 0.0)
         self.feat_dim = 3 * self.k + 4
+        vals = list(self.weights) + [self.bias, self.prev_V or 0.0, self.r_pred_prev or 0.0]
+        if not all(math.isfinite(x) for x in vals) or max(abs(x) for x in vals) > 100 * VMAX:   # heal a diverged snapshot, keep tonic/r_avg
+            self.weights = [0.0] * self.feat_dim; self.bias = 0.0; self.prev_V = None; self.r_pred_prev = 0.0; self.healed = True
 
     def write_tonic(self, conn, tonic, now):
         """
