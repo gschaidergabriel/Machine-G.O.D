@@ -251,8 +251,22 @@ class Retina:
         results.sort(reverse=True)
         out = []
         for score, neg_ts, dev_id, name, age, line in results[:limit]:
-            out.append({'device': dev_id, 'name': name, 'age_s': round(age, 1), 'line': line})
+            out.append({'device': dev_id, 'name': name, 'age_s': round(age, 1), 'line': line, 'modality': (self._devices.get(dev_id) or {}).get('modality', 'other')})
         return out
+
+    def recent(self, max_age_s: float = 3600.0, limit: int = 400) -> list[dict]:
+        """NEWEST lines first (ask() lists the oldest of the hour first and cuts there, so a busy feed would hide the present): approved and enabled devices only.
+        -> [{'ts','age_s','device','name','modality','line'}]. Used by Okulus to take the latest line per source (feed format: docs/umzug/vorstufen.md)."""
+        now = time.time()
+        out = []
+        for dev_id, dev in self._devices.items():
+            if not dev['approved'] or not dev['enabled']:
+                continue
+            for ts, line in self._buffers.get(dev_id, deque()):
+                if 0 <= now - ts <= max_age_s:
+                    out.append({'ts': ts, 'age_s': round(now - ts, 1), 'device': dev_id, 'name': dev['name'], 'modality': dev.get('modality', 'other'), 'line': line})
+        out.sort(key=lambda x: -x['ts'])
+        return out[:limit]
 
     def maybe_digest(self, now: Optional[float] = None):
         if now is None:
@@ -264,7 +278,7 @@ class Retina:
         self._last_digest = now
         per_device = {}
         for dev_id, dev in self._devices.items():
-            if not dev['approved']:
+            if not dev['approved'] or dev.get('name') == 'host-inhalt':      # the content track's excerpts are never written to disk (not even as top terms)
                 continue
             buf = self._buffers.get(dev_id, deque())
             window_lines = [line for ts, line in buf if now - ts <= 3600]

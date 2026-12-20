@@ -5,6 +5,12 @@ Pressure q' = -gamma q + f(P_info, P_affect, P_novel*learnable); events are type
 All records go to its own append-only db. Functional design only: nothing here claims experience. Tests: test_mgd_eea.py."""
 import hashlib, math
 import mgd_eea_math as M
+try:
+    import mgd_overlay_live as _OL          # accepted loop overlays; without overlay every get() returns its default
+except ImportError:
+    class _OL:
+        get = staticmethod(lambda organ, key, default=None, **kw: default)
+import mgd_eea_pc as PC
 import mgd_eea_info as I
 from mgd_eea_grid import Grid
 from mgd_eea_hyper import Field
@@ -41,6 +47,7 @@ class EEA:
         self.grid = Grid(self.store, self.sched, {"idle_reflection": self._idle_reflection}, min_priority=0.1, max_reentry=1)
         self.n = {"would_ignite": 0, "extra_reflections": 0, "watchdog_thoughts": 0, "decisions": 0}
         self.m, self.last_grid = {}, None
+        self.pc = PC.Residual()
 
     def step(self):
         d, now = self.d, self.clock()
@@ -50,6 +57,10 @@ class EEA:
         x = d.vecs[-1] if d.vecs else d.experience_vector()
         self.x_last = x if self.x_last is None else self.x_last
         nov = getattr(d, "last_novelty", 0.0)
+        nov = nov * _OL.get("eea", "novel_gain", 1.0)                     # replay-fitted weight (mgd_eea_replay), stored as p_novel -> numeric replay stays exact
+        _pr = _OL.get("eea", "pc_rate", 0.0)
+        if _pr:                                                          # predictive-coding residual as the novelty weight (mgd_eea_pc)
+            nov = self.pc.weight(nov, _pr, _OL.get("eea", "pc_floor", 0.0))
         p_info = min(3.0, d.pred_err * 5.0)
         p_aff = M.p_affect(x, self.x_last) / math.sqrt(len(x))
         pe0 = d.pred_err if self.prev_pe is None else self.prev_pe
@@ -127,11 +138,11 @@ class EEA:
         return {"items": len(mem), "top": [{"ref": r["ref"], "w": round(r["w"], 4)} for r in f.top(3, q, mu, x)], "pair": (f.pairs(1, q, mu, x) or [None])[0]}
 
     def replay_ok(self):
-        # every process start opens a new epoch whose q starts at q0 again: replay each epoch on its own, not the whole persistent log as one run
-        runs = {}
+        """exact numeric replay of the stored frames, EPOCH BY EPOCH: every start of the layer begins a new epoch at q0, so the fold restarts there (folding all epochs as one run reported False after the first reboot, measured 2026-12-11)"""
+        by_epoch = {}
         for r in self.store.rows("state_frames"):
-            runs.setdefault(r["epoch"], []).append(r["body"])
-        return all([round(q, 12) for q in replay_q(b, PARAMS)] == [round(r["q"], 12) for r in b] for b in runs.values())
+            by_epoch.setdefault(r["epoch"], []).append(r["body"])
+        return all([round(q, 12) for q in replay_q(rows, PARAMS)] == [round(r["q"], 12) for r in rows] for rows in by_epoch.values())
 
     def metrics(self):
         return dict(self.m, mode=self.mode, replay_ok=self.replay_ok(), **self.n)

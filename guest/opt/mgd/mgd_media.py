@@ -17,13 +17,14 @@ from pathlib import Path
 INBOX_DIR = os.path.join(os.path.expanduser("~"), ".mgd", "media")
 INDEX_FILE = os.path.join(INBOX_DIR, "index.jsonl")
 MAX_ENTRIES = 200
-MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
+MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB (everything but video)
+MAX_VIDEO_SIZE = 48 * 1024 * 1024  # video/mp4 from the multimedia studio
 ALLOWED_MIMES = {
     "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml",
     "text/html", "text/markdown", "text/csv", "application/json", "application/pdf",
-    "text/plain"
+    "text/plain", "video/mp4"
 }
-ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".html", ".htm", ".md", ".txt", ".csv", ".json", ".pdf"}
+ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".html", ".htm", ".md", ".txt", ".csv", ".json", ".pdf", ".mp4"}
 MAGIC_BYTES = {
     b"\x89PNG\r\n\x1a\n": "image/png",
     b"\xff\xd8\xff": "image/jpeg",
@@ -83,6 +84,8 @@ def _sniff_mime(data: bytes, fallback: str) -> str:
         return "image/svg+xml"
     if data[:1024].decode("utf-8", "replace").lstrip().startswith(("<html", "<!doctype", "<!DOCTYPE")):
         return "text/html"
+    if fallback == "video/mp4" and data[4:8] != b"ftyp":
+        raise ValueError("not an MP4 file")
     return fallback
 
 
@@ -96,7 +99,7 @@ def _guess_mime(name: str) -> str:
         ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
         ".html": "text/html", ".htm": "text/html", ".md": "text/markdown",
         ".txt": "text/plain", ".csv": "text/csv", ".json": "application/json",
-        ".pdf": "application/pdf",
+        ".pdf": "application/pdf", ".mp4": "video/mp4",
     }
     return ext_map.get(ext, "application/octet-stream")
 
@@ -157,15 +160,15 @@ def add(path_or_bytes, name: str = None, title: str = None) -> dict:
         src_path = Path(path_or_bytes).expanduser().resolve()
         if not src_path.is_file():
             raise FileNotFoundError(f"Not a file: {src_path}")
-        if src_path.stat().st_size > MAX_FILE_SIZE:
+        if src_path.stat().st_size > MAX_VIDEO_SIZE:
             raise ValueError(f"File too large (max {MAX_FILE_SIZE} bytes)")
         data = src_path.read_bytes()
         if name is None:
             name = src_path.name
     else:
         data = path_or_bytes if isinstance(path_or_bytes, bytes) else bytes(path_or_bytes)
-        if len(data) > MAX_FILE_SIZE:
-            raise ValueError(f"Data too large (max {MAX_FILE_SIZE} bytes)")
+        if len(data) > MAX_VIDEO_SIZE:
+            raise ValueError(f"Data too large (max {MAX_VIDEO_SIZE} bytes)")
         if name is None:
             name = "upload"
 
@@ -178,6 +181,8 @@ def add(path_or_bytes, name: str = None, title: str = None) -> dict:
 
     if mime not in ALLOWED_MIMES:
         raise ValueError(f"Disallowed MIME type: {mime}")
+    if mime != "video/mp4" and len(data) > MAX_FILE_SIZE:
+        raise ValueError(f"Data too large (max {MAX_FILE_SIZE} bytes)")
 
     ext = os.path.splitext(name)[1].lower()
     if ext not in ALLOWED_EXTS:

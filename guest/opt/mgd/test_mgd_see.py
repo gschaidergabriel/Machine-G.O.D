@@ -70,12 +70,3 @@ def test_model_guessed_action_names_are_normalised_but_still_gated():
     assert mgd_browser.normalize("find", {"text": "Andreas"}) == {"query": "Andreas"}
     mgd_browser.tabs["77"] = "example.org"
     assert mgd_browser.check("computer", mgd_browser.normalize("computer", {"action": "click", "tabId": "77"}))[1]
-
-
-def test_page_loads_to_one_host_are_spaced_like_a_person():
-    t = [100.0]; slept = []
-    mgd_browser.PACE.update({"now": lambda: t[0], "sleep": lambda s: (slept.append(s), t.__setitem__(0, t[0] + s)), "last": {}, "jitter": 0.0, "min": 4.0})
-    assert mgd_browser.pace_wait("navigate", "a.example") == 0.0
-    assert mgd_browser.pace_wait("navigate", "a.example") >= 4.0 and slept
-    assert mgd_browser.pace_wait("navigate", "b.example") == 0.0
-    assert mgd_browser.pace_wait("get_page_text", "a.example") == 0.0

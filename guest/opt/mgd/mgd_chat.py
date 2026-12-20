@@ -42,6 +42,42 @@ def warm(paths=BRIDGE_FILES):
     return n, round(time.time() - t0, 2)
 
 
+def merge_settings(argv):
+    """machine-god-core takes --settings only once ("cannot be used multiple times", exit 2): the console command may already carry one (quota status line) and the chat adds its own permissions, so fold every --settings (inline JSON or a file) into the first one"""
+    out, objs, at = [], [], None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--settings" and i + 1 < len(argv) or a.startswith("--settings="):
+            v = argv[i + 1] if a == "--settings" else a[len("--settings="):]
+            i += 2 if a == "--settings" else 1
+            try:
+                o = json.loads(v if v.lstrip().startswith("{") else open(os.path.expanduser(v)).read())
+            except (OSError, ValueError):
+                o = None
+            if not isinstance(o, dict):   # unreadable: keep it as it was, the core reports it
+                out += ["--settings", v]
+                continue
+            if at is None:
+                at = len(out)
+                out += ["--settings", ""]
+            objs.append(o)
+            continue
+        out.append(a)
+        i += 1
+    if objs:
+        def deep(a, b):
+            r = dict(a)
+            for k, v in b.items():
+                r[k] = deep(r[k], v) if isinstance(r.get(k), dict) and isinstance(v, dict) else (r[k] + [x for x in v if x not in r[k]] if isinstance(r.get(k), list) and isinstance(v, list) else v)
+            return r
+        m = {}
+        for o in objs:
+            m = deep(m, o)
+        out[at + 1] = json.dumps(m)
+    return out
+
+
 def _short(v, n=400):
     s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
     return s if len(s) <= n else s[:n] + "..."
@@ -78,7 +114,8 @@ def parse_line(line):
 
 
 class Chat:
-    def __init__(self, argv, cwd, env=None, log_path=None, perms=None, tdir=None, timeout=900, quiet=1.5, boot_tries=3, warm_paths=BRIDGE_FILES):
+    def __init__(self, argv, cwd, env=None, log_path=None, perms=None, tdir=None, timeout=900, quiet=1.5, boot_tries=3, warm_paths=BRIDGE_FILES, fallback=None):
+        self.fallback = fallback      # callable(text) -> reply or None: the local OMEGA mouth when offline (see mgd_mouth)
         self.argv, self.cwd, self.env, self.log_path = (argv if callable(argv) else list(argv)), cwd, env, log_path
         self.perms, self.tdir, self.timeout, self.quiet = list(perms or []), tdir, timeout, quiet
         self.boot_tries, self.warm_paths = max(1, boot_tries), warm_paths
@@ -179,6 +216,8 @@ class Chat:
     def _run_safe(self, conv, jid, sid):
         """a run that dies of a bug must still end its job and free the conversation, never leave it 'running' for ever"""
         try:
+            if self.fallback and self._mouth(conv, jid):
+                return
             self._run(conv, jid, sid)
         except Exception as e:
             j = self.jobs[jid]
@@ -187,6 +226,22 @@ class Chat:
                 j["state"], j["t1"], j["proc"] = "failed", time.time(), None
                 self.conv[conv]["running"] = None
             self._pump(conv)
+
+    def _mouth(self, conv, jid):
+        """answer through the local mouth when there is no internet (or the owner forced it); True = the job is finished here"""
+        j = self.jobs[jid]
+        try:
+            r = self.fallback(j["text"])
+        except Exception:
+            r = None
+        if not r:
+            return False
+        self._add(j, [{"kind": "result", "text": r}])
+        with self.lock:
+            j["state"], j["t1"], j["proc"] = "done", time.time(), None
+            self.conv[conv]["running"] = None
+        self._pump(conv)
+        return True
 
     def _sizes(self):
         out = {}
@@ -258,7 +313,7 @@ class Chat:
         """one harness start -> (why it failed or None, last answer text, raw screen tail, exit code)"""
         text = j["text"]
         base = self.argv() if callable(self.argv) else self.argv
-        argv = list(base) + self.perms + (["--resume=" + sid] if sid else []) + ["--", text]
+        argv = merge_settings(list(base) + self.perms + (["--resume=" + sid] if sid else [])) + ["--", text]
         why, master, p, tail, last = None, None, None, [], ""
         try:
             before = self._sizes()

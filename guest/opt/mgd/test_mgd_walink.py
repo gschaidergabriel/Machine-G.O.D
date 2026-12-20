@@ -78,7 +78,7 @@ def test_popup_page_shows_the_live_qr_only_when_asked():
     assert "qr.png" not in plain
     qr = mgd_popup.render(dict(base, qr=True))
     assert "/popup/" in qr and "qr.png" in qr and "<img" in qr and "setInterval" in qr and "status" in qr
-    assert "MACHINE GOD" in qr and "#ef5359" in qr
+    assert "MACHINE GOD" in qr and "#ff4d55" in qr
 
 
 @pytest.fixture

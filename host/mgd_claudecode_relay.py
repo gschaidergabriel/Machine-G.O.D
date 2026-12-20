@@ -103,7 +103,19 @@ def make_server(upstream, db_path, paid, host="127.0.0.1", port=0):
                     self.wfile.flush()
                 self.wfile.write(b"0\r\n\r\n")
 
+        def ausbau(self, fn):
+            """Hyperbrain Ausbau tickets (host/mgd_ausbau.py); fail-open: when the module is missing the request is not ours"""
+            try:
+                import mgd_ausbau
+                st, j = fn(mgd_ausbau)
+            except Exception as e:
+                return self.err(500, "ausbau: %s" % type(e).__name__)
+            self.reply(st, [("Content-Type", "application/json")], json.dumps(j).encode())
+
         def do_GET(self):
+            if self.path.startswith("/ausbau/status"):
+                from urllib.parse import parse_qs, urlparse
+                return self.ausbau(lambda m: m.status(parse_qs(urlparse(self.path).query).get("id", [""])[0]))
             if self.path.split("?")[0] != "/v1/models":
                 return self.stream("GET", None)
             st, hd, data = fwd("GET", self.path, None, self.headers)
@@ -126,6 +138,8 @@ def make_server(upstream, db_path, paid, host="127.0.0.1", port=0):
                 body = json.loads(raw) if raw else {}
             except ValueError:
                 return self.err(400, "bad json")
+            if self.path == "/ausbau/ticket":
+                return self.ausbau(lambda m: m.intake(body))
             model = body.get("model", "") if isinstance(body, dict) else ""
             if model not in IDS:
                 return self.stream("POST", raw)
