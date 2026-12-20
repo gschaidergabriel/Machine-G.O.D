@@ -13,7 +13,7 @@ def scene(text, idx, out, wide=True, secs=8, fps=25):
           "zoom='1.35-0.0012*on':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'",
           "zoom=1.3:x='(iw-iw/zoom)*on/%d':y='ih/2-(ih/zoom/2)'" % n,
           "zoom=1.3:x='(iw-iw/zoom)*(1-on/%d)':y='(ih-ih/zoom)*on/%d'" % (n, n)][idx % 4]
-    hue = ["", ",hue=h=-40:s=1.4", ",hue=h=60:s=1.3", ",colorchannelmixer=rr=.4:gg=.4:bb=1.2"][(idx // 2) % 4]
+    hue = ["", ",hue=h=-40:s=1.4", ",hue=h=60:s=1.3", ",colorchannelmixer=rr=.35:gg=1.15:bb=.45"]  # last entry = Matrix green grade[(idx // 2) % 4]
     fs = 110 if wide else 80
     vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,zoompan=%s:d=1:s=%dx%d:fps=%d,"
           "eq=brightness=-0.12:contrast=1.25:saturation=1.3%s,vignette=PI/4,noise=alls=14:allf=t,"
