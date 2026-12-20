@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Host side of Machine God's OMEGA-mouth fallback (127.0.0.1 only; the guest reaches it through a guestfwd).
+GET  /online  -> {"internet","omnipool","mouth"}: the host checks the network (the guest sits behind restrict=on and cannot)
+POST /chat    -> {"text"} through the local OMEGA mouth (token read here from ~/.local/state/omega-mouth/token.env, never sent to the guest)
+POST /home    -> {"text"} smart-home micro action from ~/.config/machine-god/smarthome.json (owner-defined whitelist; nothing else is ever called)
+Nothing here sends data to the internet."""
+import json, os, re, socket, sys, time, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HOME = os.path.expanduser("~")
+PORT = int(os.environ.get("MGD_MOUTH_PORT", "8887"))
+MOUTH = os.environ.get("OMEGA_MOUTH_URL", "http://127.0.0.1:8766/chat")
+OMNI = "http://127.0.0.1:%s/health" % os.environ.get("MGD_OMNI_PORT", "8799")
+TOKENF = os.environ.get("OMEGA_MOUTH_TOKEN_FILE", os.path.join(HOME, ".local/state/omega-mouth/token.env"))
+HOMECFG = os.environ.get("MGD_SMARTHOME", os.path.join(HOME, ".config/machine-god/smarthome.json"))
+MONEY = re.compile(r"\b(bitcoin|btc|binance|krypto|crypto|wallet|trade|kaufen|verkaufen|ueberweis|passwort|password)\b", re.I)
+_cache = {"t": 0.0, "v": None}
+
+
+def tcp(host, port, t=1.5):
+    try:
+        socket.create_connection((host, port), timeout=t).close(); return True
+    except OSError:
+        return False
+
+
+def get_url_ok(u, t=2):
+    try:
+        urllib.request.urlopen(u, timeout=t).read(1); return True
+    except Exception:
+        return False
+
+
+def online():
+    if os.path.exists(os.path.join(HOME, ".local/share/mgd/mouth-offline")):      # manual switch / test: pretend there is no internet
+        return {"internet": False, "omnipool": False, "mouth": tcp("127.0.0.1", 8766, 1), "forced": True}
+    if _cache["v"] and time.time() - _cache["t"] < 10:
+        return _cache["v"]
+    net = tcp("1.1.1.1", 443) or tcp("8.8.8.8", 53) or tcp("9.9.9.9", 443)
+    v = {"internet": net, "omnipool": bool(net and get_url_ok(OMNI)), "mouth": tcp("127.0.0.1", 8766, 1)}
+    _cache.update(t=time.time(), v=v); return v
+
+
+def token():
+    for ln in open(TOKENF):
+        if ln.startswith("OMEGA_MOUTH_TOKEN="):
+            return ln.split("=", 1)[1].strip().strip('"')
+    return ""
+
+
+def mouth(text):
+    if MONEY.search(text):
+        return {"text": "", "error": "money topics are not answered by the mouth"}
+    rq = urllib.request.Request(MOUTH, json.dumps({"text": text[:800], "conv": "c:mgd"}).encode(), {"Content-Type": "application/json", "Authorization": "Bearer " + token()})
+    t0 = time.time(); o = json.load(urllib.request.urlopen(rq, timeout=25))
+    return {"text": (o.get("text") or "").strip(), "mode": o.get("mode"), "ms": int((time.time() - t0) * 1000)}
+
+
+def home(text):
+    """cfg: {"devices":{"ac":{"words":["klima","ac","air con"],"actions":{"on":{"words":["an","ein","open","on","auf"],"http":{"method":"POST","url":"http://192.168.x.y/..","body":{}}},"off":{...}}}}}
+    Only http(s) to private LAN addresses from the config, only a device+action both named in the text."""
+    try:
+        cfg = json.load(open(HOMECFG))
+    except (OSError, ValueError):
+        if re.search(r"\b(ac|klima\w*|licht|light|lamp\w*|heizung|heating|fan|ventilator|rollo\w*|blinds?)\b", text.lower()):
+            return {"handled": True, "text": "No smart-home devices are configured yet (%s)." % HOMECFG.replace(HOME, "~")}
+        return {"handled": False}
+    t = " " + re.sub(r"[^\wäöüß ]", " ", text.lower()) + " "
+    for name, d in cfg.get("devices", {}).items():
+        if not any(" %s " % w in t for w in d.get("words", [name])):
+            continue
+        for aname, a in d.get("actions", {}).items():
+            if any(" %s " % w in t for w in a.get("words", [aname])):
+                h = a["http"]; host = re.match(r"https?://([^/:]+)", h["url"])
+                if not host or not re.match(r"^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|[\w-]+\.local$)", host.group(1)):
+                    return {"handled": True, "text": "Refused: %s is not a local address." % name}
+                rq = urllib.request.Request(h["url"], json.dumps(h.get("body", {})).encode() if h.get("body") is not None else None,
+                                            {"Content-Type": "application/json", **h.get("headers", {})}, method=h.get("method", "POST"))
+                try:
+                    urllib.request.urlopen(rq, timeout=6).read(1)
+                    return {"handled": True, "text": "%s: %s done." % (name, aname)}
+                except Exception as e:
+                    return {"handled": True, "text": "%s: %s failed (%s)." % (name, aname, type(e).__name__)}
+        return {"handled": True, "text": "I know %s, but not what to do with it (%s)." % (name, ", ".join(d.get("actions", {}))) }
+    return {"handled": False}
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def _send(self, code, o):
+        b = json.dumps(o, ensure_ascii=False).encode(); self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        self._send(200, online()) if self.path == "/online" else self._send(404, {})
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get("Content-Length", "0")); o = json.loads(self.rfile.read(min(n, 4000)) or b"{}"); text = str(o.get("text", "")).strip()
+            if not text: return self._send(400, {"error": "empty"})
+            if self.path == "/chat": return self._send(200, mouth(text))
+            if self.path == "/home": return self._send(200, home(text))
+            self._send(404, {})
+        except Exception as e:
+            self._send(502, {"error": type(e).__name__})
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

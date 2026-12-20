@@ -56,7 +56,8 @@ def parse_line(line):
 
 
 class Chat:
-    def __init__(self, argv, cwd, env=None, log_path=None, perms=None, tdir=None, timeout=900, quiet=1.5):
+    def __init__(self, argv, cwd, env=None, log_path=None, perms=None, tdir=None, timeout=900, quiet=1.5, fallback=None):
+        self.fallback = fallback      # callable(text) -> reply or None: the local OMEGA mouth when offline (see mgd_mouth)
         self.argv, self.cwd, self.env, self.log_path = (argv if callable(argv) else list(argv)), cwd, env, log_path
         self.perms, self.tdir, self.timeout, self.quiet = list(perms or []), tdir, timeout, quiet
         self.lock = threading.Lock()
@@ -156,6 +157,8 @@ class Chat:
     def _run_safe(self, conv, jid, sid):
         """a run that dies of a bug must still end its job and free the conversation, never leave it 'running' for ever"""
         try:
+            if self.fallback and self._mouth(conv, jid):
+                return
             self._run(conv, jid, sid)
         except Exception as e:
             j = self.jobs[jid]
@@ -164,6 +167,22 @@ class Chat:
                 j["state"], j["t1"], j["proc"] = "failed", time.time(), None
                 self.conv[conv]["running"] = None
             self._pump(conv)
+
+    def _mouth(self, conv, jid):
+        """answer through the local mouth when there is no internet (or the owner forced it); True = the job is finished here"""
+        j = self.jobs[jid]
+        try:
+            r = self.fallback(j["text"])
+        except Exception:
+            r = None
+        if not r:
+            return False
+        self._add(j, [{"kind": "result", "text": r}])
+        with self.lock:
+            j["state"], j["t1"], j["proc"] = "done", time.time(), None
+            self.conv[conv]["running"] = None
+        self._pump(conv)
+        return True
 
     def _sizes(self):
         out = {}
