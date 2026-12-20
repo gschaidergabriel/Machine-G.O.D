@@ -50,19 +50,7 @@
   }
 
   function open(item){
-    if (item.source === 'youtube' && views.watch) {
-      nav('watch', { id: item.id });
-      return;
-    }
-    const body = item.url ? { url: item.url } : { id: item.id };
-    api('/vlc/play', { method: 'POST', body: JSON.stringify(body) })
-      .then(() => {
-        if (!/^[A-Za-z0-9_:.\-]{3,80}$/.test(item.id)) return;
-        for (const type of ['open', 'play']) {
-          api('/event', { method: 'POST', body: JSON.stringify({ ...item, type }) }).catch(() => {});
-        }
-      })
-      .catch(() => toast(label('common.error', 'Something went wrong.'), 'error'));
+    nav('watch', { id: item.id });
   }
 
   function video(item, list){
