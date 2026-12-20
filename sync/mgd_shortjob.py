@@ -79,7 +79,11 @@ def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat
             prm = {"value": val, "label": p[2] if len(p) > 2 else "", "suffix": p[3] if len(p) > 3 else ""}
         else: prm = {"items": [x for x in ":".join(p[1:]).split("|") if x][:8]}
         j["step"] = "inline clip %d" % (i + 1)
-        r = mgd_anim.call({"template": tpl, "params": prm, "secs": 8, "w": 1920 if wide else 1080, "h": 1080 if wide else 1920, "name": "%s-%s-%d" % (j["id"], tpl, i)})
+        for _try in range(4):  # headless Chrome can hiccup under load ('data' KeyError): retry before failing the whole video
+            try: r = mgd_anim.call({"template": tpl, "params": prm, "secs": 8, "w": 1920 if wide else 1080, "h": 1080 if wide else 1920, "name": "%s-%s-%d" % (j["id"], tpl, i)})
+            except Exception as e: r = {"ok": False, "reason": str(e)[:100]}
+            if r.get("ok"): break
+            time.sleep(8)
         if not r.get("ok"): raise RuntimeError("inline clip failed: %s" % r.get("reason"))
         cache[v] = l["video"] = r["path"]
 def _run(j, spec):
