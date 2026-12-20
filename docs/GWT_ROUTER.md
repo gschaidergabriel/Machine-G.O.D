@@ -8,7 +8,7 @@ Goal (Immortal, 2026-11-30): all systems converge in the GWT and exchange, but n
 - **Signal** `{system, kind, key, text, severity 0..1, value}` posted by a system. `sig = base(kind) * (0.4 + 0.6 * severity)`.
 - **Kind registry** (fail closed, reuses `mgd_gwt.Registry`): non-competing kinds (class state/event, lanes state/veto) go through `register_kind`; competing kinds (class candidate, lane percept) register their system as a publisher.
   | kind | system | class/lane | base | ttl s | min interval s |
-  ***REMOVED***---|
+  |---|---|---|---|---|---|
   | `immune.unit_down` | immune | event/veto | .9 | 600 | 20 |
   | `omni.backend` | omnipool | state/state | .8 | 300 | 10 |
   | `connector.changed` | connectors | state/state | .4 | 600 | 5 |

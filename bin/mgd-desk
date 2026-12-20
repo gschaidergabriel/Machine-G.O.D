@@ -1,97 +1,23 @@
 #!/usr/bin/env python3
 """mgd-desk: host-side server for the Machine God Desk UI (desktop-app style front end).
   mgd-desk PORT GUI_PORT PAGE_DIR     serve PAGE_DIR/index.html on 127.0.0.1:PORT, forward /api/* and /static/* to the EntityOS GUI on 127.0.0.1:GUI_PORT.
-Additive read-only extras for the cockpit tab (GET only, fixed paths, loopback targets, whitelisted numbers/words, never tokens or texts):
-  /hostapi/desk      {desk, gui:{tcp, http}} what the page needs to tell "VM off" from "VM starting" from "ready"
-  /hostapi/route     the router's /route/stats (127.0.0.1:8798): stages, breakers, savings estimate
-  /hostapi/chatgpt   the ChatGPT adapter's token-free /health (127.0.0.1:18871): transport, ways, budget (no error texts)
   GET/HEAD /ui-assets/NAME serves PAGE_DIR/assets/NAME (flat names, png webp svg woff2 jpg only).
 Loopback only, stdlib only. It never adds the X-MGD header: the page has to send it itself, so the GUI's cross-site guard still works.
 Requests whose Host header is not the loopback address of this port are refused (DNS rebinding)."""
 import http.client
-import json
 import os
 import shutil
-import socket
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8867
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8874
 GUI = int(sys.argv[2]) if len(sys.argv) > 2 else 8861
 PAGE_DIR = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "desk")
 HOSTS = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT}
 FORWARD_PREFIXES = ("/api/", "/static/")
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade", "host", "content-length"}
 MAX_BODY = 4 << 20
-ROUTE_PORT = int(os.environ.get("MGD_ROUTE_PORT", "8798"))
-ADAPTER_PORT = int(os.environ.get("MGD_CHATGPT_PORT", "18871"))
-
-
-def _loopback_json(port, path, timeout=2.5, limit=65536):
-    """GET http://127.0.0.1:port/path -> parsed JSON dict or None (any failure). Loopback only, fixed path chosen by the caller."""
-    try:
-        c = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
-        c.request("GET", path, headers={"Host": "127.0.0.1:%d" % port})
-        r = c.getresponse()
-        raw = r.read(limit)
-        c.close()
-        if r.status != 200:
-            return None
-        d = json.loads(raw.decode("utf-8", "replace"))
-        return d if isinstance(d, dict) else None
-    except (OSError, ValueError, http.client.HTTPException):
-        return None
-
-
-def _gui_probe():
-    """what the page needs: is the VM GUI port open at all (tcp), and does /api/auth answer 200 (http)"""
-    out = {"tcp": False, "http": 0}
-    try:
-        socket.create_connection(("127.0.0.1", GUI), timeout=1.0).close()
-        out["tcp"] = True
-    except OSError:
-        return out
-    try:
-        c = http.client.HTTPConnection("127.0.0.1", GUI, timeout=2.5)
-        c.request("GET", "/api/auth", headers={"Host": "127.0.0.1:%d" % GUI})
-        r = c.getresponse()
-        r.read(4096)
-        out["http"] = r.status
-        c.close()
-    except (OSError, http.client.HTTPException):
-        pass
-    return out
-
-
-def _pick(d, spec):
-    """whitelist copy: spec maps key -> None (scalar number/bool/short word) or a nested spec (dict). Strings are cut to 40 chars, everything else is dropped."""
-    out = {}
-    for k, sub in spec.items():
-        if not isinstance(d, dict) or k not in d:
-            continue
-        v = d[k]
-        if isinstance(sub, dict):
-            if isinstance(v, dict):
-                out[k] = _pick(v, sub)
-        elif isinstance(sub, list):                      # list of scalars (short words)
-            if isinstance(v, list):
-                out[k] = [str(x)[:20] for x in v[:8]]
-        elif isinstance(v, bool) or isinstance(v, (int, float)):
-            out[k] = v
-        elif isinstance(v, str):
-            out[k] = v[:40]
-    return out
-
-
-_STAGE = {"served": None, "fail": None, "skipped": None, "tin": None, "tout": None, "saved_usd_est": None}
-ROUTE_SPEC = {"totals": {"n": None, "free": None, "claude": None, "cache": None, "escalated": None, "gate_fail": None, "saved_usd_est": None, "since": None},
-              "by_stage": {n: _STAGE for n in ("omnipool", "codex", "claude", "smallh")},
-              "breakers": {n: {"open": None, "reopens_in_s": None, "fails_in_a_row": None} for n in ("omnipool", "codex")},
-              "chain": [], "codex_configured": None}
-_WAY = {"alive": None, "breaker_s": None, "fallback_used": None, "ok": None, "fail": None, "skipped": None}
-ADAPTER_SPEC = {"ok": None, "off": None, "transport": None, "runner_alive": None, "mode": None, "primary": None, "fallback_used": None,
-                "ways": {"codex": _WAY, "spool": _WAY}, "budget_left": {"hour": None, "day": None}, "limits": {"per_hour": None, "per_day": None}}
 ASSET_DIR = os.path.join(PAGE_DIR, "assets")
 ASSET_TYPES = {".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".jpg": "image/jpeg"}
 
@@ -114,13 +40,7 @@ class H(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
-            try:
-                self.wfile.write(body)
-            except OSError:      # the window was closed or reloaded mid-answer
-                self.close_connection = True
-
-    def _json(self, obj, code=200):
-        self._send(code, json.dumps(obj).encode(), "application/json")
+            self.wfile.write(body)
 
     def _guard(self):
         if self.headers.get("Host", "") not in HOSTS:
@@ -134,9 +54,7 @@ class H(BaseHTTPRequestHandler):
             with open(p, "rb") as f:
                 body = f.read()
         except OSError:
-            return self._send(503, ("<!doctype html><meta charset=utf-8><title>Machine God</title><body style='background:#0b0b0d;color:#ececf0;font:16px system-ui;padding:2em'>"
-                                    "<h2>Machine God Desk: Seite fehlt</h2><p>Die Datei index.html wurde nicht gefunden. Im Terminal: <code>python3 desk/build.py</code> oder <code>mgd open</code>.</p>"
-                                    "<script>setTimeout(function(){location.reload()},4000)</script>").encode(), "text/html; charset=utf-8")
+            return self._send(503, b"Machine God Desk page missing: " + p.encode())
         body = body.replace(b"<!--GUI_PORT-->", str(GUI).encode())
         self._send(200, body, "text/html; charset=utf-8",[("Content-Security-Policy", "frame-ancestors 'none'")])
 
@@ -163,7 +81,7 @@ class H(BaseHTTPRequestHandler):
             c = http.client.HTTPConnection("127.0.0.1", GUI, timeout=60)
             c.request(self.command, self.path, body=body, headers=hdrs)
             r = c.getresponse()
-        except (OSError, http.client.HTTPException) as e:
+        except OSError as e:
             return self._send(502, ('{"error": "Machine God GUI not reachable on port %d: %s"}' % (GUI, e.__class__.__name__)).encode(), "application/json")
         self.send_response(r.status)
         clen = r.getheader("Content-Length")
@@ -190,14 +108,6 @@ class H(BaseHTTPRequestHandler):
             return self._page()
         if path == "/healthz":
             return self._send(200, b"ok")
-        if path == "/hostapi/desk":
-            return self._json({"desk": True, "gui": _gui_probe()})
-        if path == "/hostapi/route":
-            d = _loopback_json(ROUTE_PORT, "/route/stats")
-            return self._json(_pick(d, ROUTE_SPEC) if d is not None else {"error": "router not reachable"}, 200 if d is not None else 502)
-        if path == "/hostapi/chatgpt":
-            d = _loopback_json(ADAPTER_PORT, "/health")
-            return self._json(_pick(d, ADAPTER_SPEC) if d is not None else {"error": "adapter not reachable"}, 200 if d is not None else 502)
         if path.startswith("/ui-assets/"):
             return self._asset(path)
         if path.startswith(FORWARD_PREFIXES):

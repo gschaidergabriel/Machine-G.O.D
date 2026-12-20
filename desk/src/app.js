@@ -16,7 +16,7 @@
       jump: 'Zum Neuesten ↓', drawer_label: 'Seitenfenster', t_resize: 'Breite ändern', close: 'Schließen', classic_new: 'In neuem Tab öffnen', comp_ph: 'Frag Machine God, etwas zu tun …', comp_label: 'Nachricht',
       attach_soon: 'Anhänge kommen bald', t_model: 'Modell', t_mode: 'Rechte der automatischen Läufe', mode: 'Änderungen automatisch erlaubt', t_send: 'Senden (Enter)', t_stop: 'Stopp (Esc)', cmp_hint: 'Enter senden · Shift+Enter neue Zeile · / hierher springen · ? Tastenkürzel', sheet_title: 'Tastenkürzel',
       st_conn: 'Verbinde …', st_online: 'Online', st_think: 'Denkt nach …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain ist aus)',
-      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_win: 'Machine God Chrome öffnet sich im eigenen Fenster', chrome_fail: 'Machine God Chrome ließ sich nicht öffnen: ', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_dev: 'Geräte', nav_wh: 'Willhaben', nav_atlas: 'Atlas', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
+      nav_chat: 'Chat', nav_files: 'Dateien', nav_img: 'Bildstudio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Browser einrichten', set_browser: 'Browser & Cookies', nav_android: 'Android-Werkbank', nav_dev: 'Geräte', nav_brain: 'Gehirn', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Einstellungen',
       none: 'Keine Sitzung gefunden.', no_sess: 'Noch keine Sitzungen.', rename: 'Umbenennen', rename_prompt: 'Sitzung umbenennen', del: 'Löschen', now: 'jetzt',
       hero_h: 'Woran soll Machine God arbeiten?', hero_p: 'Schreib unten los, oder starte mit einer Idee:',
       s1: 'Erkläre, was dieser Rechner gerade tut', s2: 'Finde die größten Dateien in meinem Home-Ordner', s3: 'Fasse das Projekt im aktuellen Ordner zusammen',
@@ -38,7 +38,7 @@
       jump: 'Jump to latest ↓', drawer_label: 'Side panel', t_resize: 'Resize panel', close: 'Close', classic_new: 'Open in new tab', comp_ph: 'Ask Machine God to do something …', comp_label: 'Message',
       attach_soon: 'Attachments are coming soon', t_model: 'Model', t_mode: 'Permission mode of headless runs', mode: 'edits auto-approved', t_send: 'Send (Enter)', t_stop: 'Stop (Esc)', cmp_hint: 'Enter to send · Shift+Enter new line · / jump here · ? shortcuts', sheet_title: 'Keyboard shortcuts',
       st_conn: 'Connecting …', st_online: 'Online', st_think: 'Thinking …', st_off: 'Offline', st_off_omni: 'Offline (Omni Brain is down)',
-      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', chrome_win: 'Machine God Chrome opens in its own window', chrome_fail: 'Machine God Chrome could not be opened: ', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_dev: 'Devices', nav_wh: 'Willhaben', nav_atlas: 'Atlas', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
+      nav_chat: 'Chat', nav_files: 'Files', nav_img: 'Image Studio', nav_search: 'Omnisearchy', nav_tube: 'EntityTube', nav_chrome: 'Browser', nav_tg: 'Telegram', nav_wa: 'WhatsApp', nav_chromeset: 'Set up the browser', set_browser: 'Browser & cookies', nav_android: 'Android Workbench', nav_dev: 'Devices', nav_brain: 'Brain', nav_loop: 'Loop', nav_term: 'Terminal', nav_set: 'Settings',
       none: 'No session matches.', no_sess: 'No sessions yet.', rename: 'Rename', rename_prompt: 'Rename session', del: 'Delete', now: 'now',
       hero_h: 'What should Machine God work on?', hero_p: 'Start typing below, or begin with an idea:',
       s1: 'Explain what this machine is doing right now', s2: 'Find large files in my home folder', s3: 'Summarize the project in the current folder',
@@ -97,8 +97,6 @@
     whatsapp: '<path class="f" d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.6 20.4l4.2-1.1A8.5 8.5 0 1 0 12 3.5z"/><path class="a a-pulse" d="M9 9.2c.3 2.6 2.8 5.1 5.8 5.8"/>',
     tube: '<rect class="f" x="3" y="5.5" width="18" height="13" rx="4"/><path class="a a-pulse" d="M10.2 9.4v5.2l4.6-2.6z"/>',
     android: '<rect class="f" x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M10.6 5.6h2.8"/><circle class="a a-pulse" cx="12" cy="18" r=".9"/>',
-    willhaben: '<path class="f" d="M3.5 4.5h7.2l9.8 9.8a1.6 1.6 0 0 1 0 2.3l-3.9 3.9a1.6 1.6 0 0 1-2.3 0L3.5 9.7z"/><circle class="a a-pulse" cx="8" cy="8.2" r="1.5"/>',
-    atlas: '<circle class="f" cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.7 2.6 2.7 14.6 0 17.2M12 3.4c-2.7 2.6-2.7 14.6 0 17.2"/><circle class="a a-pulse" cx="16.6" cy="7.6" r="1.5"/>',
     send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     theme: '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     drawer: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/>',
@@ -107,7 +105,7 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>', copy: '<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', chev: '<path d="M9 5l7 7-7 7"/>'
   };
   // each main icon has its own two-colour gradient (defs are injected once into the hidden svg next to #mgG)
-  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'], willhaben: ['#3be8b0', '#14b8d4'], atlas: ['#9d8cff', '#3ddcff'] };
+  var GRAD = { chat: ['#b79cff', '#ff7ac0'], files: ['#ffc94d', '#ff7a6b'], 'image-studio': ['#ff7ac0', '#ffa24d'], devices: ['#3ddcff', '#8c9bff'], brain: ['#f08cff', '#9a6bff'], loop: ['#ff7ac0', '#ff4d5e'], terminal: ['#5cf0a0', '#3ddcff'], settings: ['#9ccbff', '#cdb8ff'], search: ['#3ddcff', '#b79cff'], tube: ['#ff4d5e', '#ff7ac0'], chrome: ['#ffc94d', '#ff4d5e'], telegram: ['#3ddcff', '#5c8bff'], whatsapp: ['#5cf0a0', '#2fd37a'], android: ['#5cf0a0', '#3ddcff'] };
   (function () {
     var d = document.getElementById('mgG'), h = '';
     Object.keys(GRAD).forEach(function (n) { h += '<linearGradient id="ig-' + n + '" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="' + GRAD[n][0] + '"/><stop offset="1" stop-color="' + GRAD[n][1] + '"/></linearGradient>'; });
@@ -190,19 +188,18 @@
   /* ---------- rail ---------- */
   var VIEWS = [
     { id: 'chat', icon: 'chat', k: 'nav_chat', kind: 'chat', kw: 'chat gespräch unterhaltung' },
-    { id: 'files', icon: 'files', k: 'nav_files', kind: 'mod', kw: 'files dateien ordner', native: 'files' },
+    { id: 'files', icon: 'files', k: 'nav_files', kind: 'classic', kw: 'files dateien ordner' },
     { id: 'img', icon: 'image-studio', k: 'nav_img', kind: 'mod', kw: 'image studio bild photoshop ki bearbeiten', src: function () { return '/classic/#mod=studio'; } },
     { id: 'search', icon: 'search', k: 'nav_search', kind: 'mod', kw: 'omnisearchy suche search google web', native: true },
     { id: 'tube', icon: 'tube', k: 'nav_tube', kind: 'mod', kw: 'entitytube video tube youtube', src: function () { return location.protocol + '//' + location.hostname + ':8872/'; } },
-    { id: 'chrome', icon: 'chrome', k: 'nav_chrome', kind: 'win', kw: 'browser chrome internet web seite cookies' },   // never embedded: Machine God Chrome is its own, separate window
+    { id: 'chrome', icon: 'chrome', k: 'nav_chrome', kind: 'mod', kw: 'browser chrome internet web seite cookies', src: function () { return '/classic/#mod=chrome'; } },
     { id: 'telegram', icon: 'telegram', k: 'nav_tg', kind: 'mod', kw: 'telegram bot bridge botfather einrichten setup', native: 'tg' },
     { id: 'whatsapp', icon: 'whatsapp', k: 'nav_wa', kind: 'mod', kw: 'whatsapp verknuepfen link qr einrichten setup', native: 'wa' },
     { id: 'android', icon: 'android', k: 'nav_android', kind: 'mod', kw: 'android werkbank workbench phone handy app entwickler', src: function () { return '/classic/#mod=android'; } },
-    { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'mod', kw: 'devices geräte handy kamera mikrofon retina freigeben', native: 'dev' },
-    { id: 'wh', icon: 'willhaben', k: 'nav_wh', kind: 'mod', kw: 'willhaben wache chats verschenken anzeigen inserat sperrliste abholen wunschliste kleinanzeigen', native: 'wh' },
-    { id: 'atlas', icon: 'atlas', k: 'nav_atlas', kind: 'mod', kw: 'atlas menschen personen profile kontakte weltmodell chronik suche filter geschlecht sprache land herkunft gäste datenpunkte', native: 'atlas' },
+    { id: 'dev', icon: 'devices', k: 'nav_dev', kind: 'classic', kw: 'devices geräte handy' },
     { id: 'brain', icon: 'brain', k: 'nav_brain', kind: 'tab', tab: 'org', kw: 'brain organs organe gehirn' },
     { id: 'loop', icon: 'loop', k: 'nav_loop', kind: 'tab', tab: 'loop', kw: 'loop reflexion reflection bewusstsein consciousness stream gedanke thought' },
+    { id: 'term', icon: 'terminal', k: 'nav_term', kind: 'classic', kw: 'terminal konsole shell' },
     { id: 'set', icon: 'settings', k: 'nav_set', kind: 'tab', tab: 'set', kw: 'settings einstellungen' },
     { id: 'chromeset', icon: 'chrome', k: 'nav_chromeset', kind: 'mod', hidden: true, kw: 'browser cookies importieren standardbrowser desktop icon einrichten setup', native: 'chrome' }   // last on purpose: Alt+N indices of the rail stay
   ];
@@ -232,7 +229,6 @@
       chromeAsked = true;
       fetch(location.protocol + '//' + location.hostname + ':8879/setup/chrome/state', { headers: { 'X-MGD': '1' } }).then(function (r) { return r.json(); }).then(function (s) { if (s && s.first_run_done === false) openView('chromeset'); }).catch(function () { /* bridge off: just open the browser */ });
     }
-    if (v.kind === 'win') { openOwnChrome(); markRail(); return; }
     view = id;
     if (v.kind === 'mod') { closeDrawerQuiet(); openMod(v); markRail(); return; }
     closeMod();
@@ -243,11 +239,6 @@
 
   /* ---------- Modul-Ansichten: ganze Buehne statt schmaler Konsole (Bildstudio, Omnisearchy, EntityTube, Android-Werkbank) ---------- */
   var modCache = {}, chromeAsked = false;
-  function openOwnChrome() {   // the bridge on the host starts Machine God Chrome or brings its window forward
-    fetch(location.protocol + '//' + location.hostname + ':8865/mgdchrome/show', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MGD': '1' }, body: '{}' })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || r.status); toast(t('chrome_win')); }); })
-      .catch(function (e) { toast(t('chrome_fail') + (e && e.message || e)); });
-  }
   window.addEventListener('mg-open-view', function (e) { openView(e.detail); });
   function closeDrawerQuiet() { if (drawerOpen()) { body.classList.remove('rp-open'); var d = $('#drawer'); d.setAttribute('inert', ''); d.setAttribute('aria-hidden', 'true'); $('#bRp').classList.remove('on'); } }
   function openMod(v) {
@@ -257,11 +248,7 @@
     var out = $('#wkOut'); var u = v.src ? v.src() : ''; out.href = u || '#'; out.style.display = u ? '' : 'none';
     if (modCache[v.id]) { var again = host.querySelector('[data-mod="' + v.id + '"]'); if (again && again.focus) try { again.focus(); } catch (e) { /* ignore */ } return; }
     var node;
-    if (v.native === 'files') { node = filesPage(); }
-    else if (v.native === 'dev' && window.MGDevices) { node = el('div', 'wk-native'); window.MGDevices.mount(node, { lang: LANG }); }
-    else if (v.native === 'wh' && window.MGWillhaben) { node = el('div', 'wk-native'); window.MGWillhaben.mount(node, { lang: LANG }); }
-    else if (v.native === 'atlas' && window.MGAtlas) { node = el('div', 'wk-native'); window.MGAtlas.mount(node, { lang: LANG }); }
-    else if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
+    if ((v.native === 'tg' || v.native === 'wa' || v.native === 'chrome') && window.MGSetup) { node = el('div', 'wk-native'); window.MGSetup.mount(node, { kind: v.native, lang: LANG }); }
     else if (v.native && window.MGOmni) { node = el('div', 'wk-native'); window.MGOmni.mount(node, { lang: LANG, theme: 'dark', api: '/api/search' }); }
     else if (v.src) { node = document.createElement('iframe'); node.src = v.src(); node.title = t(v.k); node.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; fullscreen'); }
     else { node = el('div', 'wk-native note', t('none')); }
@@ -575,7 +562,7 @@
   /* ---------- right drawer ---------- */
   var encOk = false;     // /api/name/peers answered with a non-empty list
   function tabList() {
-    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }];   // Konsole removed (Gabriel 2026-12-15: the old black UI is history)
+    var l = [{ id: 'act', k: 'tab_act' }, { id: 'org', k: 'tab_org' }, { id: 'loop', k: 'tab_loop' }, { id: 'con', k: 'tab_con' }];
     if (encOk) l.push({ id: 'enc', k: 'tab_enc' });
     l.push({ id: 'set', k: 'tab_set' }); return l;
   }
@@ -608,22 +595,11 @@
   }
   function loadOrgans() {
     if (!drawerOpen() || !$('#p-org').classList.contains('on')) return;
-    if (window.MGBrain) { window.MGBrain.render($('#p-org'), api, LANG); return; }
     api('/api/gwt/status').then(function (d) {
       var p = $('#p-org'); p.textContent = '';
       if (d.error) { p.appendChild(el('div', 'note', t('org_unavail') + d.error)); return; }
       var g = el('div', 'kv'); kvRows(g, d, ''); p.appendChild(g);
     });
-  }
-  function filesPage() {   // no old console: open a file by path; new files from Machine God arrive as cards in the chat
-    var de = LANG !== 'en', w = el('div', 'wk-native'), b = el('div', 'dv'), i = el('div', 'dv-in'), row = el('div', 'dv-row'), inp = el('input'), go = el('button', 'b pri', de ? 'Öffnen' : 'Open'), msg = el('div', 'dv-msg');
-    i.appendChild(el('h2', null, de ? 'Dateien' : 'Files')); i.appendChild(el('p', 'dv-sub', de ? 'Sag Machine God im Chat, welche Datei er anlegen oder umwandeln soll; fertige Dateien erscheinen dort als Karte. Hier öffnest du eine Datei direkt über ihren Pfad.' : 'Ask Machine God in the chat to create or convert a file; finished files appear there as a card. Here you open a file directly by its path.'));
-    inp.placeholder = '~/Schreibtisch/datei.pdf'; go.type = 'button';
-    go.onclick = function () { var v = inp.value.trim(); if (!v) return; msg.textContent = '…'; fetch('/api/filecards/open', { method: 'POST', headers: { 'X-MGD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ path: v }) }).then(function (r) { return r.json(); }).then(function (d) { if (d.url) { window.open(d.url, '_blank', 'noopener'); msg.textContent = ''; } else { msg.className = 'dv-msg err'; msg.textContent = d.reason || d.error || '?'; } }, function (e) { msg.className = 'dv-msg err'; msg.textContent = e.message; }); };
-    inp.onkeydown = function (e) { if (e.key === 'Enter') go.onclick(); };
-    row.appendChild(inp); row.appendChild(go); i.appendChild(row); i.appendChild(msg); b.appendChild(i); w.appendChild(b);
-    if (window.MGDevices) window.MGDevices.css(document);
-    return w;
   }
   /* ---------- Loop: Reflexionen + Protokoll des Daemons (/api/cdaemon, /api/cdaemon/stream) ---------- */
   var loopKind = 'reflection', loopSig = '', loopOpen = {};
@@ -638,9 +614,7 @@
       var head = el('div', 'loophead'), chips = el('div', 'loopchips');
       [['reflection', t('loop_refl')], ['all', t('loop_log')]].forEach(function (c) { var b = el('button', 'fx chip' + (c[0] === loopKind ? ' on' : ''), c[1]); b.type = 'button'; b.onclick = function () { loopKind = c[0]; loopSig = ''; renderLoop(); }; chips.appendChild(b); });
       head.appendChild(chips);
-      var stat = [], LB = LANG === 'en' ? { frames: 'frames', focus: 'focus', mood: 'mood', pred_err: 'prediction error', llm_calls: 'LLM calls', stale: 'stalled' } : { frames: 'Takte', focus: 'Fokus', mood: 'Stimmung', pred_err: 'Vorhersagefehler', llm_calls: 'LLM-Aufrufe', stale: 'steht' };
-      ['frames', 'focus', 'mood', 'pred_err', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(LB[k] + ' ' + st[k]); });
-      if (st.loops) Object.keys(st.loops).forEach(function (k) { var a = Date.now() / 1000 - st.loops[k]; if (a > 900) stat.push(LB.stale + ': ' + k + ' ' + ago(st.loops[k])); });
+      var stat = []; ['state', 'phase', 'paused', 'ticks', 'ignitions', 'llm_calls'].forEach(function (k) { if (st[k] != null && typeof st[k] !== 'object') stat.push(k + ' ' + st[k]); });
       if (stat.length) head.appendChild(el('div', 'loopstat', stat.join(' · ')));
       p.appendChild(head);
       if (!items.length) { p.appendChild(el('div', 'note', t('loop_none'))); return; }
@@ -671,7 +645,7 @@
     row(t('set_lang'), seg([['de', 'Deutsch'], ['en', 'English']], LANG, setLang));
     var bb = el('button', 'btn fx', t('banner_show')); bb.type = 'button'; bb.onclick = function () { if (banner_.state() === 'collapsed') banner_.toggle(); }; row(t('set_banner'), bb);
     var bs = el('button', 'btn fx', t('nav_chromeset')); bs.type = 'button'; bs.onclick = function () { openView('chromeset'); }; row(t('set_browser'), bs);
-    // Gabriel 2026-12-15: no way back to the old console/terminal (Settings link removed, Terminal rail entry removed)
+    var cl = el('a', 'btn fx', t('open')); cl.href = consoleUrl() || '#'; cl.target = '_blank'; cl.rel = 'noopener'; row(t('set_classic'), cl);
     var rs = el('button', 'btn dng fx', t('clear')); rs.type = 'button'; rs.onclick = clearAll; row(t('set_clear'), rs);
   }
   function clearAll() {

@@ -19,7 +19,7 @@ HOME = Path(os.environ.get("MGD_HOME", "~/mgd")).expanduser()
 TOKEN_FILE = Path(os.environ.get("MGD_TG_TOKEN_FILE", "~/.config/frank_vault/telegram.env")).expanduser()
 OTHER_BOT = Path("~/.claude/channels/telegram/.env").expanduser()      # a second poller on the same bot breaks both
 PORT = int(os.environ.get("MGD_SETUP_PORT", "8879"))
-ORIGINS = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (os.environ.get("MGD_GUI_PORT", "8861"), os.environ.get("MGD_DESK_PORT", "8874"), "8867", "8874", "8875")}
+ORIGINS = {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in (os.environ.get("MGD_GUI_PORT", "8861"), os.environ.get("MGD_DESK_PORT", "8874"), "8874", "8875")}
 TOKEN_RE = re.compile(r"\d+:[A-Za-z0-9_-]{30,}")
 KNOW = {
     "tg": ("Telegram bridge setup. Steps: 1) in Telegram open @BotFather, send /newbot, pick a name and a username ending in 'bot'; "
@@ -116,13 +116,13 @@ class WA:
         d = HOME / "walink"
         d.mkdir(mode=0o700, parents=True, exist_ok=True)
         (d / "result.json").unlink(missing_ok=True)
-        cls.proc = subprocess.Popen([sys.executable, "-s", str(GUEST / "mgd_walink.py")], cwd=GUEST, env={**os.environ, "PYTHONPATH": str(GUEST)},
+        cls.proc = subprocess.Popen([sys.executable, "-I", str(GUEST / "mgd_walink.py")], cwd=GUEST, env={**os.environ, "PYTHONPATH": str(GUEST)},
                                     stdout=subprocess.DEVNULL, stderr=(d / "setup.log").open("ab"), start_new_session=True)
         return {"ok": True}
 
     @classmethod
     def test_line(cls):
-        r = run(sys.executable, "-s", str(GUEST / "mgd_walink.py"), "--confirm", timeout=120)
+        r = run(sys.executable, "-I", str(GUEST / "mgd_walink.py"), "--confirm", timeout=120)
         return {"ok": r.returncode == 0, "out": (r.stdout or r.stderr)[-200:]}
 
 
@@ -177,10 +177,6 @@ class H(BaseHTTPRequestHandler):
         if p == "/setup/wa/qr.png":
             f = HOME / "walink/qr.png"
             return self._send(200, f.read_bytes(), "image/png") if WA.state()["qr"] and f.exists() else self._send(404, {"error": "no qr"})
-        if p == "/setup/shot":  # Desk Ctrl+Z: one screen frame as PNG
-            import mgd_shot
-            code, body = mgd_shot.shot()
-            return self._send(code, body, "image/png" if code == 200 else "application/json")
         if p == "/setup/chrome/state":
             return self._send(200, CH.status())
         if p == "/setup/chrome/browsers":

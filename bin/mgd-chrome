@@ -1,27 +1,13 @@
 #!/usr/bin/env bash
-# Machine God Chrome launcher: starts the agent Chrome when needed (systemd unit mgd-chrome.service if installed) and opens the given URL(s) in a tab. No argument = just bring the window up.
+# Machine God Chrome launcher: starts the agent Chrome when needed and opens the given URL(s) in a tab. No argument = just the window.
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 exec python3 -I - "$ROOT" "$@" <<'PY'
 import sys
 root, urls = sys.argv[1], sys.argv[2:]
 sys.path.insert(0, root + "/guest/opt/mgd")
 import mgd_chrome
-was_running = mgd_chrome.alive()
 mgd_chrome.ensure()
 for u in urls:
     if u.startswith(("http://", "https://")):
         mgd_chrome.new_tab(u)
-if not urls and was_running:
-    try:       # already open: un-minimise and bring the last page forward (the compositor may still decide not to raise it)
-        pages = [t for t in mgd_chrome.http("/json/list") if t.get("type") == "page"]
-        w = mgd_chrome.WS(mgd_chrome.http("/json/version")["webSocketDebuggerUrl"], timeout=10)
-        if pages:
-            win = w.call("Browser.getWindowForTarget", {"targetId": pages[0]["id"]})
-            w.call("Browser.setWindowBounds", {"windowId": win["windowId"], "bounds": {"windowState": "normal"}})
-            w.call("Target.activateTarget", {"targetId": pages[0]["id"]})
-        else:      # Chrome lives on without a window (extension background page): open a new window
-            mgd_chrome.new_tab(mgd_chrome.HOME_URL)
-        w.s.close()
-    except Exception:
-        pass
 PY

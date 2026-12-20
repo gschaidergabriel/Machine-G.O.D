@@ -20,7 +20,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MGD = os.path.join(ROOT, "bin", "mgd")
 FLAG = os.path.join(MGD_HOME, "vm.aus")
 LOG = os.path.join(MGD_HOME, "wache.log")
-NEUSTART = os.path.join(MGD_HOME, "neustart.ts")   # shared restart marker `<epoch> <who>` with mgd-doktor (host doctor): whoever restarts the VM writes it, both look before restarting
 STATE = os.path.join(MGD_HOME, "run-state")
 PORT = os.environ.get("MGD_GUI_PORT", "8861")
 INTERVAL = int(os.environ.get("MGD_WACHE_S", "30"))
@@ -31,23 +30,6 @@ UNHEALTHY_N = int(os.environ.get("MGD_WACHE_UNHEALTHY", "6"))
 def log(msg):
     with open(LOG, "a") as fh:
         fh.write("%s %s\n" % (time.strftime("%F %T"), msg))
-
-
-def neustart_frisch(s=900):
-    """True when SOMEBODY ELSE (mgd-doktor) restarted the VM less than `s` seconds ago: a VM that is still booting must not be restarted again. The watcher's own marker never blocks its own retries."""
-    try:
-        t, who = open(NEUSTART).read().split()[:2]
-        return who != "wache" and time.time() - float(t) < s
-    except (OSError, IndexError, ValueError):
-        return False
-
-
-def neustart_merken():
-    try:
-        with open(NEUSTART, "w") as fh:
-            fh.write("%d wache\n" % time.time())
-    except OSError:
-        pass
 
 
 def setstate(s):
@@ -91,23 +73,19 @@ def main():
                 tries[:] = [t for t in tries if now - t < 900]
                 time.sleep(GRACE if not once else 0)          # a `mgd down` -> sync -> `mgd up` sequence sets the flag first; the grace covers races
                 if not os.path.exists(FLAG) and not running():
-                    if neustart_frisch():
-                        pass                                  # the doctor is bringing it up right now
-                    elif len(tries) >= 3:
+                    if len(tries) >= 3:
                         setstate("gaveup")
                     else:
                         tries.append(time.time())
                         setstate("restarting")
-                        neustart_merken()
                         r = mgd("up")
                         log("mgd up rc=%s (try %d)" % (r.returncode, len(tries)))
             else:
                 h = health()
                 if h is None:
                     unhealthy += 1
-                    if unhealthy >= UNHEALTHY_N and time.time() - last_restart > 1200 and not neustart_frisch():
+                    if unhealthy >= UNHEALTHY_N and time.time() - last_restart > 1200:
                         last_restart = time.time()
-                        neustart_merken()
                         setstate("restarting")
                         log("GUI health silent for %d checks: restart" % unhealthy)
                         mgd("down")

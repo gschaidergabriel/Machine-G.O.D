@@ -119,18 +119,18 @@ def test_whatsapp_counts_only_numbers_from_the_content_free_watch_log_and_its_se
     assert c["burst"] == "1" and c["neu"] == "4-9", c
 
 
-def test_the_feeder_pushes_each_channel_line_through_its_own_device_and_the_guest_producer_reads_them():
+def test_the_feeder_pushes_the_channel_lines_to_the_sehen_device_and_the_guest_producer_reads_them():
     d, st, conf, mg = env()
     mail_files(st, 100)
     sent = []
-    f = F.Feeder([quelle(st, conf, mg)], lambda dev, text: sent.append((dev.name, text)), clock=lambda: NOW[0])
-    assert f.beat()["zeilen"] == 3 and sorted(n for n, _t in sent) == ["Kanal Handy", "Kanal Mail", "Kanal WhatsApp"], sent        # three channels = three devices, one line each
-    lines = [t for _n, t in sent]
-    assert sorted(l.split("|")[1] for l in lines) == ["kanal-mail", "kanal-phone", "kanal-wa"] and all(l.startswith("Z|") and "\n" not in l for l in lines), lines
+    f = F.Feeder([quelle(st, conf, mg)], lambda kind, text: sent.append((kind, text)), clock=lambda: NOW[0])
+    assert f.beat()["sehen"] == 3 and sent[0][0] == "sehen"
+    lines = sent[0][1].split("\n")
+    assert sorted(l.split("|")[1] for l in lines) == ["kanal-mail", "kanal-phone", "kanal-wa"] and all(l.startswith("Z|") for l in lines), lines
     p = K.Produzent(type("R", (), {"post": lambda *a, **k: {"accepted": False}})(), lambda: [{"age_s": 1.0, "name": "host-sehen", "line": l} for l in lines], clock=lambda: NOW[0])
     assert sorted(p.tick()["kanaele"]) == ["mail", "phone", "wa"]
     NOW[0] += 15
-    assert f.beat()["zeilen"] == 0, "unchanged classes: silence until the heartbeat"
+    assert f.beat()["sehen"] == 0, "unchanged classes: silence until the heartbeat"
 
 
 def test_real_sources_list_the_channel_source_and_a_broken_one_never_stops_the_beat():
@@ -140,7 +140,7 @@ def test_real_sources_list_the_channel_source_and_a_broken_one_never_stops_the_b
         raise RuntimeError("x")
     sent = []
     f = F.Feeder([boom, lambda: [("Z", "kanal-mail", "z=ok")]], lambda k, t: sent.append(t))
-    assert f.beat()["zeilen"] == 1
+    assert f.beat()["sehen"] == 1
 
 
 def test_the_channel_code_reads_no_content_and_sends_nothing():

@@ -16,8 +16,8 @@
       chrome: 'Browser einrichten', hi_chrome: 'Ich richte mit dir meinen Browser ein: Desktop-Icon, Standardbrowser und Cookies aus deinen anderen Browsern. Frag, wenn etwas unklar ist.',
       s_ch1: 'Icon auf dem Desktop', d_ch1: 'Legt „Machine God Chrome“ auf den Desktop und ins Anwendungsmenü.', b_ch1: 'Icon anlegen',
       s_ch2: 'Standardbrowser', d_ch2: 'Links aus anderen Programmen öffnen dann in Machine Gods Chrome. Du kannst das jederzeit zurückstellen.', b_ch2: 'Zum Standardbrowser machen',
-      s_ch3: 'Cookies importieren', d_ch3: 'Vorausgewählt ist das Chrome-Profil, das du zuletzt benutzt hast. Pro Seite zählt nur ein Profil. Google meldet kopierte Sitzungen ab: dort einmal selbst anmelden. Die anderen Browser bleiben unverändert.', b_ch3: 'Cookies importieren', cks: 'Cookies', doms: 'Domains', loading: 'Lese Browser …', nobr: 'Keine Browser mit Cookies gefunden.',
-      sure: 'Sicher?', sure_def: 'Machine God Chrome wird Standardbrowser dieses Rechners. Fortfahren?', sure_imp: 'Cookies sind Zugangsdaten. Sie werden nur in Machine Gods Chrome kopiert. Jetzt importieren?', yes: 'Ja', no: 'Abbrechen', imported: 'Cookies importiert', skipped: 'nicht lesbar', sent: 'gesendet', finish: 'Fertig, zum Browser'
+      s_ch3: 'Cookies importieren', d_ch3: 'Alle Browser auf diesem Rechner, abwählen was du nicht willst. Die anderen Browser bleiben unverändert.', b_ch3: 'Cookies importieren', cks: 'Cookies', doms: 'Domains', loading: 'Lese Browser …', nobr: 'Keine Browser mit Cookies gefunden.',
+      sure: 'Sicher?', sure_def: 'Machine God Chrome wird Standardbrowser dieses Rechners. Fortfahren?', sure_imp: 'Cookies sind Zugangsdaten. Sie werden nur in Machine Gods Chrome kopiert. Jetzt importieren?', yes: 'Ja', no: 'Abbrechen', imported: 'Cookies importiert', skipped: 'nicht lesbar', finish: 'Fertig, zum Browser'
     },
     en: {
       tg: 'Telegram', wa: 'WhatsApp', down: 'Setup bridge not reachable. "mgd up" starts it.', ask: 'Ask Machine God …', send: 'Send', think: 'thinking …',
@@ -32,28 +32,28 @@
       chrome: 'Set up the browser', hi_chrome: 'I set up my browser with you: desktop icon, default browser and cookies from your other browsers. Ask if anything is unclear.',
       s_ch1: 'Desktop icon', d_ch1: 'Puts "Machine God Chrome" on the desktop and into the application menu.', b_ch1: 'Create icon',
       s_ch2: 'Default browser', d_ch2: "Links from other programs then open in Machine God's Chrome. You can switch back any time.", b_ch2: 'Make default browser',
-      s_ch3: 'Import cookies', d_ch3: 'The Chrome profile you used last is preselected. Per site only one profile counts. Google signs copied sessions out: log in there once yourself. The other browsers stay unchanged.', b_ch3: 'Import cookies', cks: 'cookies', doms: 'domains', loading: 'Reading browsers …', nobr: 'No browsers with cookies found.',
-      sure: 'Sure?', sure_def: "Machine God Chrome becomes this machine's default browser. Continue?", sure_imp: "Cookies are credentials. They are only copied into Machine God's Chrome. Import now?", yes: 'Yes', no: 'Cancel', imported: 'cookies imported', skipped: 'unreadable', sent: 'sent', finish: 'Done, to the browser'
+      s_ch3: 'Import cookies', d_ch3: 'All browsers on this machine, untick what you do not want. The other browsers stay unchanged.', b_ch3: 'Import cookies', cks: 'cookies', doms: 'domains', loading: 'Reading browsers …', nobr: 'No browsers with cookies found.',
+      sure: 'Sure?', sure_def: "Machine God Chrome becomes this machine's default browser. Continue?", sure_imp: "Cookies are credentials. They are only copied into Machine God's Chrome. Import now?", yes: 'Yes', no: 'Cancel', imported: 'cookies imported', skipped: 'unreadable', finish: 'Done, to the browser'
     }
   };
-  var CSS = '.su{position:absolute;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 20% -10%,#241a3d,#15131f 60%);color:#e9e7f3;font:17.5px/1.5 system-ui,sans-serif}' +
+  var CSS = '.su{position:absolute;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 20% -10%,#241a3d,#15131f 60%);color:#e9e7f3;font:14px/1.5 system-ui,sans-serif}' +
     '.su-in{max-width:1180px;margin:0 auto;padding:28px 24px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:22px;align-items:start}' +
-    '.su h2{margin:0 0 4px;font-size:25.5px;background:linear-gradient(120deg,#b79cff,#ff7ac0);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+    '.su h2{margin:0 0 4px;font-size:22px;background:linear-gradient(120deg,#b79cff,#ff7ac0);-webkit-background-clip:text;background-clip:text;color:transparent}' +
     '.su-card{border:1px solid #2f2a45;border-radius:14px;padding:14px 16px;margin:10px 0;background:rgba(24,20,38,.8);transition:border-color .25s,transform .25s;animation:su-in .35s both}' +
     '.su-card.on{border-color:#7a4dff;box-shadow:0 0 0 1px rgba(122,77,255,.35),0 8px 30px -12px rgba(122,77,255,.6)}.su-card.ok{border-color:#2f6b52}' +
-    '.su-h{display:flex;align-items:center;gap:10px;font-weight:600}.su-n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:#2a2442;flex:none}' +
+    '.su-h{display:flex;align-items:center;gap:10px;font-weight:600}.su-n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:#2a2442;flex:none}' +
     '.su-card.ok .su-n{background:#2f9e6e;color:#04140d}.su-card.on .su-n{background:linear-gradient(120deg,#7a4dff,#ff2e88)}' +
-    '.su-tag{margin-left:auto;font-size:14px;opacity:.65}.su-d{margin:6px 0 8px 34px;opacity:.78;font-size:16px}.su-a{margin-left:34px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
-    '.su button{padding:7px 14px;border-radius:999px;border:1px solid #3a3358;background:#1d1830;color:#f1effa;font:600 15px system-ui;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}' +
+    '.su-tag{margin-left:auto;font-size:11px;opacity:.65}.su-d{margin:6px 0 8px 34px;opacity:.78;font-size:13px}.su-a{margin-left:34px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+    '.su button{padding:7px 14px;border-radius:999px;border:1px solid #3a3358;background:#1d1830;color:#f1effa;font:600 12px system-ui;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}' +
     '.su button:hover{background:#2a2145;border-color:#7a4dff}.su button:active{transform:scale(.96)}.su button.pri{background:linear-gradient(120deg,#7a4dff,#ff2e88);border-color:transparent}' +
-    '.su input{padding:8px 12px;border-radius:10px;border:1px solid #3a3358;background:#0f0c1a;color:#f1effa;font:16px ui-monospace,monospace;min-width:240px}' +
-    '.su code{background:#0f0c1a;border:1px solid #2f2a45;border-radius:8px;padding:5px 10px;font:16px ui-monospace,monospace}.su-qr{margin:8px 0 0 34px;width:220px;height:220px;border-radius:12px;background:#fff;padding:8px;animation:su-in .4s both}' +
-    '.su-err{color:#ff7a8a;font-size:15px;margin:6px 0 0 34px}.su-chat{position:sticky;top:20px;display:flex;flex-direction:column;height:min(640px,calc(100vh - 80px));border:1px solid #2f2a45;border-radius:16px;background:rgba(18,15,30,.9);overflow:hidden}' +
+    '.su input{padding:8px 12px;border-radius:10px;border:1px solid #3a3358;background:#0f0c1a;color:#f1effa;font:13px ui-monospace,monospace;min-width:240px}' +
+    '.su code{background:#0f0c1a;border:1px solid #2f2a45;border-radius:8px;padding:5px 10px;font:13px ui-monospace,monospace}.su-qr{margin:8px 0 0 34px;width:220px;height:220px;border-radius:12px;background:#fff;padding:8px;animation:su-in .4s both}' +
+    '.su-err{color:#ff7a8a;font-size:12px;margin:6px 0 0 34px}.su-chat{position:sticky;top:20px;display:flex;flex-direction:column;height:min(640px,calc(100vh - 80px));border:1px solid #2f2a45;border-radius:16px;background:rgba(18,15,30,.9);overflow:hidden}' +
     '.su-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}.su-m{max-width:86%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;word-break:break-word;animation:su-pop .25s both}' +
     '.su-m.g{align-self:flex-start;background:#251f3d;border-bottom-left-radius:4px}.su-m.u{align-self:flex-end;background:linear-gradient(120deg,#6b3df0,#d12a7c);border-bottom-right-radius:4px}.su-m.t{opacity:.6;font-style:italic}' +
     '.su-row{display:flex;gap:8px;padding:10px;border-top:1px solid #2f2a45}.su-row input{flex:1;min-width:0}' +
     '.su-b{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #261f3b}.su-b label{flex:1}.su-b input,.su-dl input{min-width:0;width:auto}' +
-    '.su-dl{max-height:180px;overflow:auto;margin:4px 0 8px 22px;padding:6px 10px;border:1px solid #2f2a45;border-radius:10px;background:#0f0c1a;font-size:15px}.su-dl label{display:block}' +
+    '.su-dl{max-height:180px;overflow:auto;margin:4px 0 8px 22px;padding:6px 10px;border:1px solid #2f2a45;border-radius:10px;background:#0f0c1a;font-size:12px}.su-dl label{display:block}' +
     '@keyframes su-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes su-pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}' +
     '@media(max-width:860px){.su-in{grid-template-columns:1fr}.su-chat{position:static;height:480px}}@media(prefers-reduced-motion:reduce){.su *{animation:none!important;transition:none!important}}';
 
@@ -109,7 +109,7 @@
     }
     function loadCk() {
       ck = { loading: true };
-      api('GET', '/browsers').then(function (r) { ck = r; r.browsers.forEach(function (b) { sel[b.id] = sel[b.id] || { on: preselect(b), ex: {} }; }); render(); }).catch(function () { ck = null; up = false; render(); });
+      api('GET', '/browsers').then(function (r) { ck = r; r.browsers.forEach(function (b) { sel[b.id] = sel[b.id] || { on: b.cookies > 0, ex: {} }; }); render(); }).catch(function () { ck = null; up = false; render(); });
     }
     function count() {
       var n = 0; if (ck && ck.browsers) ck.browsers.forEach(function (b) { var s = sel[b.id]; if (s && s.on) b.domains.forEach(function (d) { if (!s.ex[d.d]) n += d.n; }); });
@@ -131,7 +131,7 @@
       });
       var n = count(), bar = el('div', 'su-a'); bar.style.margin = '10px 0 0';
       if (n > 0) confirmBtn(bar, 'imp', S.b_ch3 + ' (' + n + ')', S.sure_imp, doImport);
-      if (ckRes && !ckRes.error) bar.appendChild(el('span', null, ckRes.imported + ' ' + S.imported + (ckRes.skipped ? ', ' + ckRes.skipped + ' ' + S.skipped : '') + (ckRes.sent > ckRes.imported ? ' (' + ckRes.sent + ' ' + S.sent + ')' : '')));
+      if (ckRes && !ckRes.error) bar.appendChild(el('span', null, ckRes.imported + ' ' + S.imported + (ckRes.skipped ? ', ' + ckRes.skipped + ' ' + S.skipped : '')));
       if (ckRes && ckRes.error) bar.appendChild(el('span', 'su-err', ckRes.error));
       a.appendChild(bar);
     }
@@ -177,8 +177,6 @@
     setTimeout(poll, 50); timer = setInterval(function () { if (!busy && !(doc.activeElement && doc.activeElement.type === 'password' && doc.activeElement.value)) poll(); }, 2500);
     return { stop: function () { clearInterval(timer); } };
   }
-  // only the profile Chrome last used is ticked: two ticked profiles logged in to one site with different accounts break that login
-  function preselect(b) { return !!b.suggested && b.cookies > 0; }
-  root.MGSetup = { mount: mount, steps: steps, STR: STR, preselect: preselect };
+  root.MGSetup = { mount: mount, steps: steps, STR: STR };
   if (typeof module !== 'undefined') module.exports = root.MGSetup;
 })(typeof window !== 'undefined' ? window : globalThis);

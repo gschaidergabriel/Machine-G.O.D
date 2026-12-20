@@ -122,9 +122,6 @@ class Workstation:
     def say(self, kind, text, **kw):
         with self.ev_lock:
             self.events.append({"i": len(self.events), "t": round(now(), 1), "kind": kind, "text": text, **kw})
-        cb = getattr(self, "on_progress", None)   # "Setup everything" shows the newest line on the running step
-        if cb and kind == "progress":
-            cb(text)
 
     def events_after(self, after):
         with self.ev_lock:
@@ -279,73 +276,44 @@ class Workstation:
                 self.say("progress", line[:160])
         return p.wait()
 
-    # one fixer per part: used by the approve flow (_install) and by "Setup everything" (mgd_android_kit.Setup)
-    def fix_jdk(self):
-        L = self.links()
-        tmp, src = self._step_archive("jdk", "JDK " + str(L["jdk"].get("version", "")))
-        shutil.rmtree(self.root / "jdk", ignore_errors=True)
-        shutil.move(str(src), self.root / "jdk")
-
-    def fix_cmdline(self):
-        sdk = self.sdk()
-        tmp, src = self._step_archive("cmdline_tools", "Android command-line tools")
-        (sdk / "cmdline-tools").mkdir(parents=True, exist_ok=True)
-        shutil.rmtree(sdk / "cmdline-tools/latest", ignore_errors=True)
-        shutil.move(str(src / "cmdline-tools") if (src / "cmdline-tools").exists() else str(src), sdk / "cmdline-tools/latest")
-
-    def fix_licenses(self):
-        self._run_logged([str(self.sdk() / "cmdline-tools/latest/bin/sdkmanager"), "--licenses"], stdin="y\n" * 60)
-
-    def fix_sdk(self, pkgs):
-        sdk = self.sdk()
-        missing = [p for p in pkgs if not (sdk / p.replace(";", "/")).exists()]
-        if not missing:
-            return
-        if not (sdk / "licenses/android-sdk-license").exists():
-            self.fix_licenses()
-        self.say("say", "Installing: " + ", ".join(missing))
-        rc = self._run_logged([str(sdk / "cmdline-tools/latest/bin/sdkmanager"), "--install"] + missing,
-                              expect=lambda: all((sdk / p.replace(";", "/")).exists() for p in missing))
-        if not all((sdk / p.replace(";", "/")).exists() for p in missing):
-            raise RuntimeError(f"sdkmanager exit {rc}, packages still missing")
-
-    def fix_avd(self):
-        a = dict(self.links()["avd"], name=self.avd_name())
-        if (self.avd_home / (a["name"] + ".ini")).exists():
-            return
-        self.say("say", f"Creating the virtual phone {a['name']} (it keeps its apps and data like a real phone).")
-        self._run_logged([str(self.sdk() / "cmdline-tools/latest/bin/avdmanager"), "create", "avd", "-n", a["name"],
-                          "-k", a["image"], "-d", a["device"]], stdin="no\n")
-        cfg = self.avd_home / (a["name"] + ".avd") / "config.ini"
-        if cfg.exists():
-            txt = cfg.read_text()
-            for k, v in a.get("config", {}).items():
-                txt = re.sub(rf"(?m)^{re.escape(k)}\s*=.*\n?", "", txt) + f"{k}={v}\n"
-            cfg.write_text(txt)
-
-    def fix_gradle(self):
-        L = self.links()
-        tmp, src = self._step_archive("gradle", "Gradle " + str(L["gradle"].get("version", "")))
-        shutil.rmtree(self.root / "gradle", ignore_errors=True)
-        shutil.move(str(src), self.root / "gradle")
-
     def _install(self):
         L, sdk = self.links(), self.sdk()
         try:
             self.say("say", "Approved. I am building the Android workstation now. Everything goes into "
                             f"{self.root}, nothing into Machine God itself.")
             if not (self.root / "jdk/bin/java").exists():
-                self.fix_jdk()
+                tmp, src = self._step_archive("jdk", "JDK " + str(L["jdk"].get("version", "")))
+                shutil.rmtree(self.root / "jdk", ignore_errors=True)
+                shutil.move(str(src), self.root / "jdk")
             if not (sdk / "cmdline-tools/latest/bin/sdkmanager").exists():
-                self.fix_cmdline()
+                tmp, src = self._step_archive("cmdline_tools", "Android command-line tools")
+                (sdk / "cmdline-tools").mkdir(parents=True, exist_ok=True)
+                shutil.rmtree(sdk / "cmdline-tools/latest", ignore_errors=True)
+                shutil.move(str(src / "cmdline-tools") if (src / "cmdline-tools").exists() else str(src), sdk / "cmdline-tools/latest")
             missing = [p for p in L["sdk_packages"] if not (sdk / p.replace(";", "/")).exists()]
             if missing:
-                self.say("say", "Accepting the Android SDK licenses you approved.")
-                self.fix_licenses()
-                self.fix_sdk(missing)
-            self.fix_avd()
+                sm = str(sdk / "cmdline-tools/latest/bin/sdkmanager")
+                self.say("say", "Accepting the Android SDK licenses you approved, then installing: " + ", ".join(missing))
+                self._run_logged([sm, "--licenses"], stdin="y\n" * 60)
+                rc = self._run_logged([sm, "--install"] + missing,
+                                      expect=lambda: all((sdk / p.replace(";", "/")).exists() for p in missing))
+                if not all((sdk / p.replace(";", "/")).exists() for p in missing):
+                    raise RuntimeError(f"sdkmanager exit {rc}, packages still missing")
+            a = dict(L["avd"], name=self.avd_name())
+            if not (self.avd_home / (a["name"] + ".ini")).exists():
+                self.say("say", f"Creating the virtual phone {a['name']} (it keeps its apps and data like a real phone).")
+                self._run_logged([str(sdk / "cmdline-tools/latest/bin/avdmanager"), "create", "avd", "-n", a["name"],
+                                  "-k", a["image"], "-d", a["device"]], stdin="no\n")
+                cfg = self.avd_home / (a["name"] + ".avd") / "config.ini"
+                if cfg.exists():
+                    txt = cfg.read_text()
+                    for k, v in a.get("config", {}).items():
+                        txt = re.sub(rf"(?m)^{re.escape(k)}\s*=.*\n?", "", txt) + f"{k}={v}\n"
+                    cfg.write_text(txt)
             if not (self.root / "gradle/bin/gradle").exists():
-                self.fix_gradle()
+                tmp, src = self._step_archive("gradle", "Gradle " + str(L["gradle"].get("version", "")))
+                shutil.rmtree(self.root / "gradle", ignore_errors=True)
+                shutil.move(str(src), self.root / "gradle")
             for t in self.root.glob("tmp-*"):
                 shutil.rmtree(t, ignore_errors=True)
             self._save("install.json", {"approved_at": self._load("install.json", {}).get("approved_at"), "installed_at": round(now(), 1)})

@@ -39,7 +39,7 @@ for mark, f in parts:
     if f == "app.js" and os.path.exists(src("vocab.js")):
         js = rd("vocab.js") + "\n" + js
     if f == "app.js" and os.path.exists(src("omni.js")):
-        js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + (rd("devices.js") + "\n" if os.path.exists(src("devices.js")) else "") + (rd("willhaben.js") + "\n" if os.path.exists(src("willhaben.js")) else "") + (rd("atlas.js") + "\n" if os.path.exists(src("atlas.js")) else "") + (rd("brain.js") + "\n" if os.path.exists(src("brain.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
+        js = rd("omni.js") + "\n" + (rd("setup.js") + "\n" if os.path.exists(src("setup.js")) else "") + js  # Omnisearchy + Telegram/WhatsApp setup pages (Google-Look), nativ im Desk  # Wortliste (Loop/Reflexion/Probelauf) vor der App
     if f == "intro.js" and js and os.path.exists(src("intro2.js")):
         js += "\n" + (rd("introsound.js") if os.path.exists(src("introsound.js")) else "") + "\n" + rd("intro2.js")  # v2 wraps the old intro and keeps it as fallback
     js = js.replace("</script", "<\\/script")

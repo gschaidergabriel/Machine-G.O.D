@@ -15,9 +15,8 @@ from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mgd_android_core import Workstation, default_sink  # noqa: E402
-import mgd_android_kit as kit  # noqa: E402
 
-USER_ONLY = {"/android/approve", "/android/prompt/dismiss", "/android/setup/run"}
+USER_ONLY = {"/android/approve", "/android/prompt/dismiss"}
 GUI_PORT = os.environ.get("MGD_GUI_PORT", "8861")
 DESK_PORT = os.environ.get("MGD_DESK_PORT", "8874")   # the Desk page (127.0.0.1:8874) embeds the workstation page
 
@@ -53,19 +52,14 @@ def routes(ws, mode):
             return fn(ser, q, b) if ser else {"error": "the phone is not running"}
         return go
 
-    if not hasattr(ws, "setup"):
-        ws.setup = kit.Setup(ws)   # one runner shared by both ports, so the page sees the same live steps
-    g = {"/android/setup": lambda q, b: ws.setup.state(), "/android/templates": lambda q, b: {"templates": kit.templates(ws.root)},
-         "/android/status": status, "/android/events": events, "/android/sessions": lambda q, b: ws.sessions(),
+    g = {"/android/status": status, "/android/events": events, "/android/sessions": lambda q, b: ws.sessions(),
          "/android/phone": lambda q, b: ws.phone_state(), "/android/profile": lambda q, b: ws.profile_get(),
          "/android/metrics": lambda q, b: ws.metrics(ai_load=float(q.get("ai", ["0"])[0] or 0)), "/android/devices": lambda q, b: getattr(ws, "last_scan", {"devices": [], "prompts": []}),
          "/android/geo": need_phone(lambda s, q, b: ws.geo(s)), "/android/welt": welt,
          "/android/files": lambda q, b: ws.file_list(q.get("path", [""])[0]),
          "/android/file": lambda q, b: {"text": ws.file_read(q["path"][0])},
          "/android/job": lambda q, b: ws.job(q.get("id", [""])[0]), "/android/links": lambda q, b: ws.links()}
-    p = {"/android/setup/run": lambda q, b: ws.setup.run(),
-         "/android/project/new": lambda q, b: kit.create_project(ws, str(b.get("template", "")), str(b.get("name", "My app"))),
-         "/android/approve": lambda q, b: ws.approve(),
+    p = {"/android/approve": lambda q, b: ws.approve(),
          "/android/session/new": lambda q, b: ws.session_new(str(b.get("name", "New session")), bool(b.get("own_phone"))),
          "/android/session/use": lambda q, b: ws.session_use(str(b.get("id", ""))),
          "/android/phone/start": phone_start, "/android/profile/set": lambda q, b: ws.profile_set(str(b.get("id", ""))) if user else {"error": "owner only"}, "/android/phone/stop": lambda q, b: ws.phone_stop(),

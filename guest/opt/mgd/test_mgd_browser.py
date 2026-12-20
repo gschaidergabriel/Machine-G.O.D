@@ -28,8 +28,8 @@ def test_read_host_reads_but_never_types(mb):
 
 
 def test_write_host_types_but_no_screenshot_or_js(mb):
-    mb.save_consent({"example.org": "write"})
-    mb.handle_call({"tool": "navigate", "args": {"url": "https://example.org", "tabId": 4711}})
+    mb.save_consent({"web.whatsapp.com": "write"})
+    mb.handle_call({"tool": "navigate", "args": {"url": "https://web.whatsapp.com", "tabId": 4711}})
     assert mb.handle_call({"tool": "computer", "args": {"tabId": 4711, "action": "type", "text": "hallo"}})[0] == 200
     for tool, extra in (("computer", {"action": "screenshot"}), ("javascript_tool", {"text": "1"}), ("file_upload", {}), ("tabs_close_mcp", {})):
         assert mb.handle_call({"tool": tool, "args": dict(extra, tabId=4711)})[0] == 403
@@ -168,17 +168,3 @@ def test_guest_never_holds_consent(tmp_path, monkeypatch):
     assert json.load(open(cons))["hosts"] == {"web.whatsapp.com": "write"}
     monkeypatch.setattr(b, "GUEST_MARK", str(tmp_path / "none"))
     assert b.consent() == {"web.whatsapp.com": "write"}
-
-
-def test_mgd_chrome_opens_as_own_window(mb, tmp_path):
-    launcher = tmp_path / "mgd-chrome"
-    launcher.write_text("#!/bin/sh\n")
-    ran = []
-    assert mb.show_mgd_chrome(None, runner=lambda a, **k: ran.append(a), launcher=str(launcher)) == (200, {"ok": True})
-    assert mb.show_mgd_chrome("https://example.org/x", runner=lambda a, **k: ran.append(a), launcher=str(launcher))[0] == 200
-    assert ran == [[str(launcher)], [str(launcher), "https://example.org/x"]]
-    assert mb.show_mgd_chrome("file:///etc/passwd", runner=lambda a, **k: ran.append(a), launcher=str(launcher))[0] == 400
-    assert mb.show_mgd_chrome(None, runner=lambda a, **k: ran.append(a), launcher=str(tmp_path / "none"))[0] == 500
-    assert len(ran) == 2
-    default = os.path.join(HERE, "..", "..", "..", "bin", "mgd-chrome")
-    assert os.path.isfile(default)   # the real launcher sits where the bridge looks for it on the host

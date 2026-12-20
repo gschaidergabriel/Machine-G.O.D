@@ -8,7 +8,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import okulus_feed as F
-import okulus_geraete as G
 
 def _already_in(d, p):
     """True when (nearly) every substantial line a patch adds is already in the patched file: the code evolved after the patch was written (hunks no longer fit, so even
@@ -89,8 +88,6 @@ class Gui:
         shutil.copy(os.path.join(ROOT, "sync", "mgd_sync.py"), os.path.join(self.d, "sync", "mgd_sync.py"))
         r = _apply_patch(self.d, os.path.join(ROOT, "docs", "umzug", "vorstufen-gui.patch"))
         self.patch_rc = r.returncode
-        r2 = _apply_patch(self.d, os.path.join(ROOT, "docs", "umzug", "einzelgeraete-gast.patch"))      # the guest source lists name the per-device names (2026-12-15); applied to the COPY only, the real guest is untouched until `mgd sync`
-        assert r2.returncode == 0, r2.stdout + r2.stderr
         self.home = os.path.join(self.d, "home")
         os.makedirs(os.path.join(self.home, ".secret"))
         open(os.path.join(self.home, ".secret", "omni.key"), "w").write("fake-key-for-the-fake-pool")
@@ -135,35 +132,28 @@ def test_the_whole_chain():
         assert g.patch_rc == 0, "the gui patch must apply"
         conf = os.path.join(g.d, "conf")
         F.BASE = g.url
-        F.register(F.__dict__["_req"], conf)                                                # the always-present devices exist, NOT approved
-        T = [time.time()]
+        ids = F.register(F.__dict__["_req"], conf)                                         # devices exist, NOT approved
+        sent = []
         feeder = F.Feeder([lambda: [("S", "schirm-1", "Terminal, dunkel; Themen: build"), ("K", "tor", "Person nah, 4 s"), ("Z", "foto-lerner", "87 Fotos")],
                            lambda: [("H", "kamera-54", "abw=5.20;db=-40.1;n30=1;aktiv=knall;lernt=0;tz=tag;ev=knall@%d" % int(time.time() - 20))]],
-                          F.real_push(conf, lambda p, b, **k: F._req(p, b, **{kk: vv for kk, vv in k.items() if kk in ("timeout",)}), vm=False), clock=lambda: T[0], static=G.STATIC_FEED)
-        assert sorted(feeder.beat()["denied"]) == ["kamera-tor", "lernzahlen", "mikrofon-kamera-54", "schirm-1"], "nothing may arrive before Andreas approves (each device on its own)"
+                          F.real_push(conf, lambda p, b, **k: F._req(p, b, **{kk: vv for kk, vv in k.items() if kk in ("timeout",)})))
+        assert feeder.beat()["denied"] == ["sehen", "hoeren"], "nothing may arrive before Andreas approves"
         assert g.post("/api/gwt/okulus/tick")["result"] == "keine_sicht"                  # nothing seen yet
-        byname = {d["name"]: d["id"] for d in g.get("/api/retina/devices")["devices"]}
-        assert {"Bildschirm 1", "Kamera Tor", "Mikrofon Kamera 54", "Lernzahlen", "Kanal Mail"} <= set(byname) and not any(d["approved"] for d in g.get("/api/retina/devices")["devices"]), byname
-        for n in ("Bildschirm 1", "Kamera Tor", "Mikrofon Kamera 54"):                      # Andreas' gate (here: the test plays him); Lernzahlen stays BLOCKED
-            g.post("/api/retina/device", {"id": byname[n], "approved": True})
-        T[0] += 40
+        for k in ("sehen", "hoeren"):
+            g.post("/api/retina/device", {"id": ids[k], "approved": True})                  # Andreas' gate (here: the test plays him)
         r = feeder.beat()
-        assert r["zeilen"] == 3 and set(r["geraete"]) == {"schirm-1", "kamera-tor", "mikrofon-kamera-54"} and r["denied"] == ["lernzahlen"], r
-        g.post("/api/retina/device", {"id": byname["Lernzahlen"], "approved": True})
-        T[0] += 40
-        r = feeder.beat()
-        assert r["zeilen"] == 1 and not r["denied"], r
+        assert r["sehen"] == 3 and r["hoeren"] == 1 and not r["denied"], r
         assert g.post("/api/gwt/okulus/tick")["result"] == "gedacht"
         ok = g.get("/api/gwt/okulus")
         assert ok["organs"]["sehen"]["status"] == "ok" and ok["organs"]["gehoer"]["status"] == "ok", ok["organs"]          # both senses reached Okulus
         assert "knock is audible" in ok["line"] and "Zusammenschau Sehen+Hoeren [bestaetigt]" in ok["line"], ok["line"]
         inbox = g.get("/api/gwt/inbox?consumer=gui")["items"]
-        assert inbox and {i["kind"] for i in inbox} <= {"okulus.kopf", "okulus.aussen"} and "Person nah" not in json.dumps(inbox), inbox   # only the verdicts of the three stages (head vs outdoor eyes) reached the router, never the feed
+        assert [i["kind"] for i in inbox] == ["okulus.urteil"] and "Person nah" not in json.dumps(inbox), inbox   # only the verdict reached the router
         a = g.post("/api/gwt/mode?set=active")
         assert a["mode"] == "active"
         w = g.post("/api/gwt/auswertung", {"prompt": "what is going on at the gate", "cands": [], "collect": True})
         assert w["injected"] and w["line"].count("[LAGE]") == 1 and w["line"].count("[DENKEN]") == 1 and "knock is audible" in w["line"], w
-        assert w["line"].count("knock is audible") == ok["line"].count("knock is audible"), w["line"]      # the router's copy of the verdicts is not repeated under SIGNALE (one per stage line, the stub answers alike)
+        assert w["line"].count("knock is audible") == 1, w["line"]                           # the router's copy of the verdict is not repeated under SIGNALE
         assert "Person nah" not in w["line"] and "Terminal, dunkel" not in w["line"], w["line"]   # the raw feed never reaches the main layer
         # the hook: armed -> ONE evaluation text as additionalContext
         sys.path.insert(0, g.opt)

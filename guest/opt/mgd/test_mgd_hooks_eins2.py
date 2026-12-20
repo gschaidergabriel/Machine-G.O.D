@@ -65,20 +65,6 @@ def test_sinne_koerper_und_sicht(tmp_path):
     assert "Person am Schreibtisch" not in t and "nichts behaupten" in t
 
 
-def test_sinne_drei_stufen_kopf_und_aussen_getrennt(tmp_path):
-    odb = tmp_path / "okulus.db"                                       # the old single db stays an archive: with stage dbs next to it the hook reads the stages
-    for name, line, age in (("okulus-kopf.db", "Mein Kopf (PIXY im Wohnzimmer bei Andreas) 10:00: Andreas sitzt vor mir", 60), ("okulus-aussen-a.db", "Aussenaugen Einfahrt (feste Kameras) 10:00: Tor ruhig", 90),
-                            ("okulus-aussen-b.db", "Aussenaugen Hof (feste Kameras) 09:00: alt", 5000)):
-        c = sqlite3.connect(str(tmp_path / name))
-        c.execute("CREATE TABLE okulus_zustand(k TEXT PRIMARY KEY, v TEXT)")
-        c.execute("INSERT INTO okulus_zustand VALUES('line',?)", (line,))
-        c.execute("INSERT INTO okulus_zustand VALUES('line_ts',?)", (str(time.time() - age),))
-        c.commit()
-        c.close()
-    t = ctx(run("sinne_vm.py", "{}", {"MGD_OKULUS_DB": str(odb)})[1])
-    assert "Mein Kopf (PIXY" in t and "Aussenaugen Einfahrt" in t and "Aussenaugen Hof" not in t and "nie Bild" in t, t
-
-
 def test_abruf_treffer_skip_und_geheimnis(tmp_path):
     m = tmp_path / "p" / "memory"
     m.mkdir(parents=True)

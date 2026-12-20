@@ -25,7 +25,7 @@ STUDIO_DIR = os.path.join(HOME, ".mgd", "studio")
 UPLOAD_DIR = os.path.join(HOME, ".mgd", "uploads")
 MAX_UPLOAD = 50 * 1024 * 1024
 MAX_BODY = 30 * 1024 * 1024
-DEFAULT_ETA = {"generate": 70, "edit": 80, "research": 60, "resize": 6, "video": 45}
+DEFAULT_ETA = {"generate": 70, "edit": 80, "research": 60}
 _LOCK = threading.Lock()
 _DONE = {}          # job id -> final result (so a repeated poll never stores twice)
 _META = {}          # job id -> dict(kind, project, parent, instruction, t0, eta)
@@ -130,19 +130,11 @@ def _media_bytes(mid):
 
 def start(kind, body):
     """Start ONE ChatGPT job through the bridge. Never retries. -> (code, dict)"""
-    if kind not in ("generate", "edit", "research", "resize", "video"):
+    if kind not in ("generate", "edit", "research"):
         return 404, {"error": "unknown job kind"}
     fwd = {}
-    size = body.get("size") if isinstance(body.get("size"), dict) else None
     text = str(body.get("prompt") or body.get("q") or body.get("instruction") or "").strip()
-    if kind == "video":
-        frames = [_media_bytes(m) for m in (body.get("frames") or [])[:12]] if isinstance(body.get("frames"), list) else []
-        if not frames or None in frames:
-            return 400, {"error": "a video needs 1 to 12 frames from the media drawer"}
-        fwd = {"frames_b64": [base64.b64encode(f).decode() for f in frames], "size": size, "fps": body.get("fps"), "secs": body.get("secs"),
-               "motion": body.get("motion")}
-        text = str(body.get("title") or "video")[:80]
-    elif kind in ("edit", "resize"):
+    if kind == "edit":
         img = _media_bytes(body.get("parent"))
         if img is None and body.get("image_b64"):
             try:
@@ -150,16 +142,14 @@ def start(kind, body):
             except ValueError:
                 img = None
         if not img:
-            return 400, {"error": "%s needs the image (parent media id or image_b64)" % kind}
+            return 400, {"error": "edit needs the image to change (parent media id or image_b64)"}
         fwd = {"image_b64": base64.b64encode(img).decode(), "instruction": text, "general": str(body.get("general") or "")[:800],
-               "regions": body.get("regions") if isinstance(body.get("regions"), list) else [], "size": size}
-        if kind == "resize":
-            text = "resize"
+               "regions": body.get("regions") if isinstance(body.get("regions"), list) else []}
     elif kind == "generate":
-        fwd = {"prompt": text, "size": size}
+        fwd = {"prompt": text}
     else:
         fwd = {"q": text}
-    code, r = bridge("POST", "/research" if kind == "research" else "/image/" + kind, fwd, timeout=120)
+    code, r = bridge("POST", "/research" if kind == "research" else "/image/" + kind, fwd, timeout=60)
     if code != 200:
         return code, {"error": r.get("error") or "bridge error", "code": r.get("code")}
     jid = r["job"]
@@ -202,12 +192,11 @@ def _poll(jid):
                 e = mgd_media.add((out["text"] + "\n").encode(), "research-%s.md" % jid, "Research: " + meta.get("instruction", "")[:60])
                 out["media"] = e["id"]
             else:
-                e = mgd_media.add(base64.b64decode(r["image_b64"]), ("video-%s.mp4" if kind == "video" else "image-%s.png") % jid if kind in ("video", "resize") else r.get("name") or "image-%s.png" % jid,
+                e = mgd_media.add(base64.b64decode(r["image_b64"]), r.get("name") or "image-%s.png" % jid,
                                   (meta.get("instruction") or "image")[:80])
-                out.update(media=e["id"], mime=e["mime"], size=r.get("size"), upscaled=r.get("upscaled"))
-                if kind != "video":
-                    _add_version(meta.get("project"), {"id": e["id"], "kind": kind, "instruction": meta.get("instruction"),
-                                                       "parent": meta.get("parent"), "ts": time.time(), "size": r.get("size")})
+                out.update(media=e["id"], mime=e["mime"])
+                _add_version(meta.get("project"), {"id": e["id"], "kind": kind, "instruction": meta.get("instruction"),
+                                                   "parent": meta.get("parent"), "ts": time.time()})
         except (ValueError, KeyError, OSError) as ex:
             out.update(status="error", error="could not store the result: %s" % str(ex)[:120])
     with _LOCK:
@@ -270,7 +259,6 @@ def handle(method, path, headers, read_body):
     if method == "GET" and p == "/api/image/status":
         code, r = bridge("GET", "/image/status", timeout=6)
         return _j(200, {"bridge": code == 200, "studio": bool(r.get("studio")), "research": bool(r.get("research")), "busy": r.get("busy"),
-                        "media": bool(r.get("media")),
                         "eta": {k: eta(k) for k in DEFAULT_ETA}, "error": r.get("error") if code != 200 else None})
     if method == "GET" and p.startswith("/api/image/job/"):
         return _j(*poll(p.rsplit("/", 1)[1]))
@@ -279,7 +267,7 @@ def handle(method, path, headers, read_body):
         return _j(200 if pr else 400, pr or {"error": "bad project id"})
     if method == "POST" and p == "/api/upload":
         return _j(*save_upload(qs.get("name", ["file"])[0], read_body(MAX_UPLOAD + 1)))
-    if method == "POST" and p in ("/api/image/generate", "/api/image/edit", "/api/research", "/api/image/resize", "/api/image/video"):
+    if method == "POST" and p in ("/api/image/generate", "/api/image/edit", "/api/research"):
         try:
             body = json.loads(read_body(MAX_BODY) or b"{}")
         except ValueError:

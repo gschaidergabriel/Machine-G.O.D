@@ -282,7 +282,7 @@ class CDaemon:
 
     def _l_idle(self):
         self._refill()
-        if self.budget_left <= 0 or getattr(self, "asleep", False):     # asleep (mgd_dream sleep window): no idle thoughts, the night-dreams take over
+        if self.budget_left <= 0:
             return
         names = list(THOUGHT_CATEGORIES)
         cat = names[(self.llm_calls + len(self.reflections)) % len(names)]          # the direction rotates; a repeat is dropped by the gate below
@@ -413,4 +413,4 @@ class CDaemon:
 
     def status(self):
         return {"policy": POLICY, "loops": {n: self.last.get(n) for n in self.LOOPS}, "frames": self.frame_count(), "mood": round(self.mood, 3), "focus": self.focus, "entropy": round(self.entropy, 3),
-                "goals": len(self.goals), "memory": len(self.memory), "asleep": bool(getattr(self, "asleep", False)), "llm_calls": self.llm_calls, "llm_fail": self.llm_fail, "budget_left": self.budget_left, "pred_err": round(self.pred_err, 4)}
+                "goals": len(self.goals), "memory": len(self.memory), "llm_calls": self.llm_calls, "llm_fail": self.llm_fail, "budget_left": self.budget_left, "pred_err": round(self.pred_err, 4)}

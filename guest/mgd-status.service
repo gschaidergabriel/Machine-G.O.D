@@ -1,6 +1,6 @@
 [Unit]
 Description=MGD local status.claude.com answer (reports the omnipool state)
-After=mgd-omni.service
+After=mgd-relay.service
 Before=mgd-gui.service
 
 [Service]

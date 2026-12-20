@@ -1,54 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Machine God",
-  "version": "0.2.0",
-  "description": "Side panel chat with Machine God, a blue tab group for the tabs he works in, a glowing border + stop bar while he works. Talks only to 127.0.0.1.",
-  "icons": {
-    "16": "icons/icon-16.png",
-    "32": "icons/icon-32.png",
-    "48": "icons/icon-48.png",
-    "128": "icons/icon-128.png"
-  },
-  "permissions": [
-    "storage",
-    "sidePanel",
-    "tabs",
-    "tabGroups",
-    "debugger"
-  ],
-  "host_permissions": [
-    "http://127.0.0.1:8861/*",
-    "http://127.0.0.1:8865/*"
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
-  "side_panel": {
-    "default_path": "panel.html"
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle",
-      "all_frames": false
-    }
-  ],
-  "action": {
-    "default_title": "Machine God",
-    "default_icon": {
-      "16": "icons/icon-16.png",
-      "32": "icons/icon-32.png",
-      "48": "icons/icon-48.png",
-      "128": "icons/icon-128.png"
-    }
-  },
-  "chrome_url_overrides": {
-    "newtab": "newtab.html"
-  }
+  "version": "0.1.0",
+  "description": "Chat with Machine God while he uses this Chrome. Talks only to the Machine God GUI on 127.0.0.1.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8861/*"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false}],
+  "action": {"default_title": "Machine God chat"}
 }

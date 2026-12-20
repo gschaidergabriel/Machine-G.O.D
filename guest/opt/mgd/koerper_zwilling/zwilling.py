@@ -139,7 +139,7 @@ def fidelity_md(res, span, params):
          "Fit on the first %.0f s, evaluated on the following %.0f s (%d samples). Skill = 1 - twin_MAE / baseline_MAE "
          "(baseline: persistence or training mean). skill <= 0 means the twin is **not** better than the naive guess." % (
              span["train_s"], span["test_s"], span["n_rows"]), "",
-         "| subsystem | metric | n | twin MAE | baseline MAE | unit | signal sd | skill |", "***REMOVED***---|---|---|"]
+         "| subsystem | metric | n | twin MAE | baseline MAE | unit | signal sd | skill |", "|---|---|---|---|---|---|---|---|"]
     for r in res:
         L.append("| %s | %s | %d | %.3f | %.3f | %s | %.3f | %s |" % (r["subsystem"], r["metric"], r["n"], r["twin_mae"], r["baseline_mae"],
                                                                       r["unit"], r["signal_sd"], "n/a" if r["skill"] is None else "%+.2f" % r["skill"]))

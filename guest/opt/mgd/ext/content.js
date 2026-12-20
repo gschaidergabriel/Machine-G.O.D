@@ -1,36 +1,86 @@
-// Machine God extension, page part. Two things, both in closed shadow roots under <html> (not under <body>), aria-hidden and without any text in the light DOM,
-// so Machine God's own page reads (read_page / get_page_text) never see them:
-//  1. a small "MG" button at the top right that opens the side panel
-//  2. while Machine God works in this tab (message from background.js): a glowing blue border around the page and a thin bar "Machine God arbeitet ... [Stopp]".
-// Both ignore the mouse (pointer-events:none) except the buttons themselves, so clicks of Machine God's pointer are never swallowed.
+// Machine God extension, chat dock. A closed shadow root at the bottom right of every page: a small "MG" button that opens a chat with Machine God.
+// The dock is NOT part of document.body's text or tree (closed shadow root, aria-hidden host), so his own page reads (read_page / get_page_text) never see it.
+// All network goes through background.js. Enter sends, Shift+Enter is a new line, Esc closes.
 (() => {
-  if (window.top !== window || document.getElementById("mgd-work-host")) return;
-  const mk = (id, css) => { const h = document.createElement("div"); h.id = id; h.setAttribute("aria-hidden", "true"); h.style.cssText = "all:initial;" + css; return [h, h.attachShadow({mode: "closed"})]; };
-  const FONT = 'font:13px "DejaVu Sans",system-ui,sans-serif';
+  if (window.top !== window || document.getElementById("mgd-dock-host")) return;
+  const host = document.createElement("div");
+  host.id = "mgd-dock-host";
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "all:initial;position:fixed;right:14px;bottom:14px;z-index:2147483647;";
+  const root = host.attachShadow({mode: "closed"});
+  root.innerHTML = `<style>
+    :host{all:initial}*{box-sizing:border-box;font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
+    #b{width:40px;height:40px;border:1px solid #a72b32;border-radius:3px;background:#101012;color:#ef5359;cursor:pointer;letter-spacing:1px;font-weight:700}
+    #b:hover{border-color:#ef5359;background:#271416}
+    #w{display:none;width:360px;height:460px;flex-direction:column;background:#0b0b0d;border:1px solid #a72b32;color:#ececf0}
+    #w.on{display:flex}#b.on{display:none}
+    #h{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-bottom:1px solid #28282e;flex:none}
+    #h b{color:#ef5359;letter-spacing:1.5px;font-size:12px}#h i{font-style:normal;color:#7f7f8c;font-size:11px;margin-left:auto}
+    #h button{background:none;border:0;color:#a5a5b0;cursor:pointer}#h button:hover{color:#ef5359}
+    #m{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0}
+    .u,.a,.t,.e{white-space:pre-wrap;word-break:break-word;line-height:1.45}
+    .u{align-self:flex-end;max-width:85%;border:1px solid #a72b32;background:#271416;padding:6px 8px;border-radius:3px}
+    .a{align-self:flex-start;max-width:92%;border:1px solid #28282e;background:#101012;padding:6px 8px;border-radius:3px}
+    .t{color:#7f7f8c;font-size:11px}.t::before{content:"> ";color:#ef5359}.e{color:#ef5359}
+    #f{display:flex;gap:6px;padding:8px;border-top:1px solid #28282e;flex:none}
+    #i{flex:1;resize:none;height:44px;background:#101012;color:#ececf0;border:1px solid #28282e;border-radius:3px;padding:6px 8px}#i:focus{outline:none;border-color:#ef5359}
+    #s{width:62px;background:#271416;color:#ececf0;border:1px solid #a72b32;border-radius:3px;cursor:pointer}#s:hover{border-color:#ef5359}#s.stop{background:none;color:#ef5359}
+  </style><button id="b" type="button" title="Chat with Machine God">MG</button>
+  <div id="w"><div id="h"><b>MACHINE GOD</b><i id="st"></i><button id="x" type="button" title="close">&#10005;</button></div><div id="m"></div>
+  <div id="f"><textarea id="i" placeholder="Write to Machine God ..." spellcheck="false"></textarea><button id="s" type="button">Send</button></div></div>`;
+  const $ = (id) => root.getElementById(id);
+  const box = $("m"), inp = $("i"), btn = $("s"), st = $("st");
+  let job = null, after = 0, timer = null, shown = false, loaded = false;
 
-  const [dock, dr] = mk("mgd-dock-host", "position:fixed;right:14px;top:4px;z-index:2147483646;");
-  dr.innerHTML = `<style>:host{all:initial}button{width:40px;height:40px;border:1px solid #1d4ed8;border-radius:50%;background:#0b1f55;color:#93c5fd;cursor:pointer;font:700 12px system-ui;opacity:.55}button:hover{opacity:1;border-color:#60a5fa}</style><button type="button" title="Machine God">MG</button>`;
-  dr.querySelector("button").onclick = () => { try { chrome.runtime.sendMessage({t: "open-panel"}); } catch (e) {} };
+  const ask = (msg) => new Promise((ok) => { try { chrome.runtime.sendMessage(msg, (r) => ok(r || {error: "extension restarted, reload the page"})); } catch (e) { ok({error: "extension restarted, reload the page"}); } });
+  const add = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; box.appendChild(d); box.scrollTop = box.scrollHeight; return d; };
+  const busy = (on) => { btn.textContent = on ? "Stop" : "Send"; btn.className = on ? "stop" : ""; st.textContent = on ? "working ..." : ""; };
 
-  const [ov, or_] = mk("mgd-work-host", "position:fixed;inset:0;z-index:2147483645;pointer-events:none;display:none;");
-  or_.innerHTML = `<style>:host{all:initial}*{box-sizing:border-box;${FONT}}
-    #g{position:fixed;inset:0;pointer-events:none;border:3px solid #3b82f6;box-shadow:inset 0 0 22px 6px rgba(59,130,246,.65),inset 0 0 70px 10px rgba(59,130,246,.25);animation:p 1.8s ease-in-out infinite}
-    #g.s{border-color:#f59e0b;box-shadow:inset 0 0 22px 6px rgba(245,158,11,.55);animation:none}
-    @keyframes p{0%,100%{opacity:.55}50%{opacity:1}}
-    #b{position:fixed;top:0;left:50%;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:12px;padding:4px 6px 4px 14px;background:#0b1f55;color:#dbeafe;border:1px solid #3b82f6;border-top:0;border-radius:0 0 8px 8px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
-    #b button{background:#1d4ed8;color:#fff;border:0;border-radius:4px;padding:3px 12px;cursor:pointer}#b button:hover{background:#2563eb}
-  </style><div id="g"></div><div id="b"><span id="t">Machine God arbeitet …</span><button id="x" type="button">Stopp</button></div>`;
-  const g = or_.getElementById("g"), t = or_.getElementById("t"), x = or_.getElementById("x");
-  let stopped = false;
-  x.onclick = () => { try { chrome.runtime.sendMessage({t: stopped ? "resume" : "stop"}); } catch (e) {} };
+  async function loop() {
+    clearTimeout(timer);
+    if (!job) return;
+    const r = await ask({t: "poll", job, after});
+    if (r.error) { add("e", r.error); job = null; busy(false); return; }
+    for (const e of r.events) {
+      if (e.kind === "text") { add("a", e.text); shown = true; }
+      else if (e.kind === "tool") add("t", e.text);
+      else if (e.kind === "result" && (e.error || !shown)) add(e.error ? "e" : "a", e.text);
+    }
+    after = r.next;
+    if (r.done) { job = null; busy(false); } else timer = setTimeout(loop, r.events.length ? 300 : 800);
+  }
 
-  chrome.runtime.onMessage.addListener((m) => {
-    if (!m || m.t !== "work") return;
-    stopped = !!m.stopped;
-    ov.style.display = m.on ? "block" : "none";
-    g.className = stopped ? "s" : "";
-    t.textContent = stopped ? "Machine God ist gestoppt" : "Machine God arbeitet …";
-    x.textContent = stopped ? "Weiter" : "Stopp";
-  });
-  for (const e of [ov]) document.documentElement.appendChild(e);
+  async function send() {
+    if (job) { await ask({t: "cancel", job}); return; }
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = "";
+    add("u", text);
+    const r = await ask({t: "send", text});
+    if (r.error) { add("e", r.error); return; }
+    job = r.job; after = 0; shown = false; busy(true);
+    if (r.queued) st.textContent = "queued ...";
+    loop();
+  }
+
+  async function open() {
+    $("b").classList.add("on"); $("w").classList.add("on"); inp.focus();
+    if (loaded) return;
+    loaded = true;
+    const h = await ask({t: "history"});
+    if (h.error) { add("e", h.error); loaded = false; return; }
+    for (const j of h.jobs || []) { add("u", j.text); if (j.answer) add("a", j.answer); }
+    const last = (h.jobs || []).slice(-1)[0];
+    if (last && (last.state === "running" || last.state === "queued")) { job = last.id; after = 0; shown = false; busy(true); loop(); }
+  }
+  const close = () => { $("b").classList.remove("on"); $("w").classList.remove("on"); };
+
+  $("b").onclick = open;
+  $("x").onclick = close;
+  btn.onclick = send;
+  // keys typed in the dock stay in the dock: the page's own shortcuts must not fire
+  for (const ev of ["keydown", "keyup", "keypress"]) root.addEventListener(ev, (e) => { e.stopPropagation(); });   // bubble phase: the textarea's own handler runs first
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === "Escape") close(); });
+  chrome.runtime.onMessage.addListener((m) => { if (m && m.t === "toggle") ($("w").classList.contains("on") ? close() : open()); });
+  (document.body || document.documentElement).appendChild(host);
 })();

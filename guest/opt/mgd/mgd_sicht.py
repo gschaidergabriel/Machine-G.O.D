@@ -21,15 +21,6 @@ _SIDES = (("links", "link"), ("rechts", "recht"), ("vorne", "vorn"), ("hinten", 
           ("erste", "erst"), ("zweite", "zweit"), ("eins", "eins"), ("zwei", "zwei"))
 
 
-# "wo ist Philipp?", "wo sind die Ziegen", "wer ist im Garten", "was ist auf dem Grundstueck", "wer oder was ist da".
-# Short questions only (<= 7 words), so chat like "wo ist der Unterschied zwischen A und B" still goes to Machine God.
-_ORT = r"(im|in|am|auf|bei|da|hier|draussen|drinnen|daheim|zuhause|vorm|hinterm)"
-_WO = (r"\bwo (ist|sind|steckt|stecken|war|waren|befindet|befinden)\b|\bwer (und|oder) was\b|"
-       rf"\bwer (ist|sind|war|laeuft|steht) (\w+ )?{_ORT}\b|\b(was|welche\w*) (ist|sind|laeuft|bewegt|steht) (\w+ )?(im|in|am|auf|bei|draussen|drinnen)\b")
-WO_MAX_WORTE = 7
-_GANZ = r"grundstueck|gelaende|draussen|\bda\b|\bhier\b|wer (und|oder) was|^\s*$"
-
-
 def norm(text):
     return text.lower().translate(_UMLAUT)
 
@@ -53,8 +44,6 @@ def route(text):
     if t.startswith("/bild") or (re.search(r"\b(foto|bild|snapshot|standbild|kamerabild|livebild)\b", t)
                                  and re.search(r"kamera|\btor\b|zufahrt|haus|\bhof\b|garten|person|gesicht|draussen|vor dem", t)):
         return "bild", (re.sub(r"^/bild\s*", "", t), "gesicht" in t)
-    if re.match(r"^/wo\b", t) or (len(t.split()) <= WO_MAX_WORTE and re.search(_WO, t)):
-        return "wo", re.sub(r"^/wo\b\s*", "", text.strip(), flags=re.I).lstrip("-").strip()
     if t.startswith("/lage") or (re.search(r"grundstueck|gelaende|zufahrt|draussen|aussen|\bhof\b", t)
                                  and re.search(r"\bok\b|ordnung|\bgut\b|lage|sicher|passt|nachschau|schau", t)):
         return "lage", None
@@ -109,19 +98,6 @@ class Sicht:
         if rc != 0 or not out:
             return self.send(chat_id, f"Ich konnte das Lagebild gerade nicht holen (rc {rc}). Bitte gleich nochmal fragen.")
         self.send(chat_id, ("Lagebild vom Grundstueck:\n" + out)[:TEXT_MAX])
-
-    def _wo(self, chat_id, frage):
-        q = norm(frage)
-        if re.search(_GANZ, q) and not re.search(r"\bwo (ist|sind|steckt|stecken)\b", q):
-            name, args = "kamerad-lage", ()
-        else:
-            name, args = "kamerad-frage", (frage,)
-        rc, out = self.run(name, *args, timeout=90)
-        if rc == -1:
-            return self._missing(chat_id, name)
-        if rc != 0 or not out:
-            return self.send(chat_id, f"Ich konnte das gerade nicht beantworten (rc {rc}). Bitte gleich nochmal fragen.")
-        self.send(chat_id, out[:TEXT_MAX])
 
     def _bild(self, chat_id, arg):
         place, face = arg

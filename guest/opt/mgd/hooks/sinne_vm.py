@@ -29,39 +29,19 @@ def koerper():
         return ""
 
 
-STUFEN_DBS = ("okulus-kopf.db", "okulus-aussen-a.db", "okulus-aussen-b.db")     # Okulus in three pre-stages (2026-12-16): head / outdoor A / outdoor B, each with its own db next to the old okulus.db (archive)
-
-
-def _zeile(db, n=300):
-    """the fresh LAGE line of one Okulus db (<= MAX_AGE old) as (age_s, text) or None; read only"""
-    if not os.path.exists(db):
-        return None
-    c = sqlite3.connect("file:%s?mode=ro" % db, uri=True, timeout=1.5)
+def sicht():
+    if not os.path.exists(ODB):
+        return ""
     try:
+        c = sqlite3.connect("file:%s?mode=ro" % ODB, uri=True, timeout=1.5)
         c.execute("PRAGMA query_only=ON")
         z = dict(c.execute("SELECT k, v FROM okulus_zustand WHERE k IN ('line','line_ts')").fetchall())
-    finally:
+        out = ""
+        ts = float(z.get("line_ts") or 0)
+        if z.get("line") and time.time() - ts <= MAX_AGE:
+            out = "Sicht (Okulus, Text, vor %d min): %s" % ((time.time() - ts) // 60, " ".join(str(z["line"]).split())[:300])
         c.close()
-    ts = float(z.get("line_ts") or 0)
-    if z.get("line") and time.time() - ts <= MAX_AGE:
-        return time.time() - ts, " ".join(str(z["line"]).split())[:n]
-    return None
-
-
-def sicht():
-    try:
-        teile = []
-        for name in STUFEN_DBS:
-            try:
-                x = _zeile(os.path.join(os.path.dirname(ODB), name), 260)
-            except Exception:
-                x = None
-            if x:
-                teile.append("Sicht (Okulus, Text, vor %d min): %s" % (x[0] // 60, x[1]))
-        if teile:                                                       # the three stages say whose senses they are (head vs outdoor eyes) in their own first words
-            return "\n  ".join(teile)
-        x = _zeile(ODB)                                                 # before the three stages (or rollback MGD_OKULUS_STUFEN=0): the single Okulus
-        return "Sicht (Okulus, Text, vor %d min): %s" % (x[0] // 60, x[1]) if x else ""
+        return out
     except Exception:
         return ""
 

@@ -1,6 +1,6 @@
 [Unit]
 Description=MGD neural immune system (circuit breaker supervisor, port of the FranKenstein immunsystem)
-After=mgd-data.service mgd-omni.service mgd-gui.service
+After=mgd-data.service mgd-relay.service mgd-gui.service
 
 [Service]
 ExecStart=/usr/bin/python3 /opt/mgd/mgd-immune.py

@@ -8,7 +8,6 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "guest", "opt", "mgd"))
 import okulus_inhalt as H
-import okulus_geraete as GE
 import mgd_inhalt as N
 import mgd_gwt as G
 import mgd_gwt_router as R
@@ -331,18 +330,16 @@ def test_phone_not_connected_is_silence_not_an_error():
 
 # ---------------------------------------------------------------- switches, limits, the gate
 class Pusher:
-    """push(kanal, text) like the real transport: `deny` = True blocks every channel, or a set of channels"""
     def __init__(self, deny=False):
-        self.deny, self.sent, self.fail, self.by = deny, [], False, {}
+        self.deny, self.sent, self.fail = deny, [], False
 
-    def __call__(self, kanal, text):
+    def __call__(self, text):
         if self.fail:
             raise OSError("vm down")
-        if self.deny is True or (self.deny and kanal in self.deny):
+        if self.deny:
             raise PermissionError("not approved")
         if text:
             self.sent.append(text)
-            self.by.setdefault(kanal, []).append(text)
 
 
 class Src:
@@ -377,31 +374,6 @@ def test_nothing_is_read_while_the_gate_is_closed_and_nothing_is_lost_when_it_op
     assert len(p.sent) == 1, "each message once"
 
 
-def test_each_channel_has_its_own_gate_a_blocked_channel_is_not_even_read_and_the_others_go_on():
-    p = Pusher(deny={"mail"})
-    sm, sw, sp = Src([rec(1)]), Src([rec(2, "wa")]), Src([rec(3, "phone")])
-    f, _c = feeder({"mail": sm, "wa": sw, "phone": sp}, p)
-    r = f.beat()
-    assert r["denied"] is True and r["denied_kanaele"] == ["mail"] and sm.n == 0 and sw.n == 1 and sp.n == 1, r
-    assert set(p.by) == {"wa", "phone"} and all(t.startswith("N|wa|") for t in p.by["wa"]) and all(t.startswith("N|phone|") for t in p.by["phone"]), p.by
-    p.deny = {"wa"}                                     # Andreas opens mail, blocks WhatsApp
-    sw.recs, sp.recs = [rec(5, "wa")], []
-    r = f.beat()
-    assert r["denied_kanaele"] == ["wa"] and sm.n == 1 and len(p.by["mail"]) == 1 and len(p.by["wa"]) == 1, (r, p.by)
-
-
-def test_the_three_devices_are_registered_blocked_with_their_own_names_before_any_message():
-    ens = []
-
-    class P(Pusher):
-        def ensure(self, kanal):
-            ens.append(kanal)
-    f, _c = feeder({"mail": Src([]), "wa": Src([]), "phone": Src([])}, P(deny=True))
-    f.beat()
-    assert ens == ["mail", "wa", "phone"]
-    assert [GE.inhalt_geraet(k).name for k in ens] == ["Inhalt Mail", "Inhalt WhatsApp", "Inhalt Handy"]
-
-
 def test_a_down_vm_keeps_the_message_for_the_next_beat_but_only_a_short_while():
     p = Pusher()
     s = Src([rec(1)])
@@ -428,7 +400,7 @@ def test_switches_stop_reading_per_channel_and_globally():
     f, conf = feeder({"mail": sm, "wa": sw, "phone": sp}, p)
     open(os.path.join(conf, "INHALT_MAIL_AUS"), "w").close()
     f.beat()
-    assert sm.n == 0 and sw.n == 1 and sp.n == 1 and len(p.sent) == 2 and "N|wa|" in p.sent[0] and "N|phone|" in p.sent[1] and set(p.by) == {"wa", "phone"}, (sm.n, p.sent)
+    assert sm.n == 0 and sw.n == 1 and sp.n == 1 and len(p.sent) == 1 and "N|wa|" in p.sent[0] and "N|phone|" in p.sent[0], (sm.n, p.sent)
     open(os.path.join(conf, "INHALT_AUS"), "w").close()
     f.beat()
     assert sw.n == 1 and sp.n == 1 and f.beat()["aus"] is True, "the global switch stops everything, nothing is even read"
@@ -471,23 +443,21 @@ def test_host_to_guest_through_a_real_retina_with_the_gate_and_a_stub_model():
     s.set_mode("active")
     router = R.Router(s, clock=lambda: NOW[0])
     ret = RT.Retina(os.path.join(d, "retina"))
-    dev, tok = ret.register("Inhalt Mail", "push", {"modality": "video"})
-    dev2, tok2 = ret.register("Inhalt WhatsApp", "push", {"modality": "video"})      # approved by nobody: its lines can never arrive
+    dev, tok = ret.register("host-inhalt", "push", {"modality": "video"})
 
-    def push(kanal, text):
-        ret.push(*((dev, tok) if kanal == "mail" else (dev2, tok2)), text)
+    def push(text):
+        ret.push(dev, tok, text)
     calls = []
 
     def llm(model, system, prompt):
         calls.append(prompt)
         return json.dumps({"was": "Bekannte Person will sich am Freitag um 9 treffen.", "dringlichkeit": "mittel", "vorschlag": "antwort_entwerfen", "relevanz": 0.7})
-    ink = N.Inhalt(router, os.path.join(d, "i.db"), lambda: ret.recent(3600, 400), clock=lambda: NOW[0], llm=llm, picker=lambda: ["m/x"], flags_dir=d,
-                quellen=("Inhalt Mail", "Inhalt WhatsApp", "Inhalt Handy"))            # the guest's source list must name the three devices (docs/umzug/einzelgeraete-gast.patch, NOT yet applied in the VM)
+    ink = N.Inhalt(router, os.path.join(d, "i.db"), lambda: ret.recent(3600, 400), clock=lambda: NOW[0], llm=llm, picker=lambda: ["m/x"], flags_dir=d)
     src = Src([{"kanal": "mail", "uid": "k/1", "ident": "max@example.org", "klasse": "bekannt", "art": "text", "ts": time.time() - 10,
                 "text": H.auszug("Betreff: Termin Freitag", MARK + " IBAN AT61 1904 3002 3457 3201")}])
     f = H.InhaltFeeder({"mail": src}, push, conf=d, clock=time.time)
     r0 = f.beat()
-    assert r0["denied"] is True and src.n == 0 and r0["denied_kanaele"] == ["mail"], "not approved: the Retina refuses and the source is not even asked"
+    assert r0["denied"] is True and src.n == 0, "not approved: the Retina refuses and the source is not even asked"
     ret.approve(dev)                                        # Andreas' gate (the test plays him)
     res = f.beat()
     assert res["gesendet"] == 1, res

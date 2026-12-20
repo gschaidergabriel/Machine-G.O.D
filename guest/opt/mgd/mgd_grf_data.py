@@ -3,11 +3,9 @@ Numbers only: no row text ever leaves this module (aktion_log.inp is used only a
 Stdlib only. Functional state, no claim about inner experience."""
 import json
 import math
-import os
 import random
 import sqlite3
 import time
-from pathlib import Path
 
 SELF = ["grid_n", "grid_abstain", "grid_ratio", "grid_entropy", "grid_agree", "act_n", "act_ok", "act_tools", "agenda_result", "confidence_self"]
 WORLD = ["ret_n", "ret_konf", "ret_age", "ws_n", "emb_p0", "emb_p1", "emb_p2", "emb_p3"]
@@ -56,13 +54,12 @@ def emb_features(c):
     return [x / n for x in p]
 
 
-def features(c, t=None, W=3600.0, extra=None, emb=None, chat_path=None):
-    """Raw feature dict for the window (t-W, t] plus flags. extra overrides keys (agenda_result, confidence_self); emb: precomputed 4-vector. chat_path: optional path to chat_events.jsonl (defaults to MGD_GRF_STATE or ~/.brain/grf)."""
+def features(c, t=None, W=3600.0, extra=None, emb=None):
+    """Raw feature dict for the window (t-W, t] plus flags. extra overrides keys (agenda_result, confidence_self); emb: precomputed 4-vector."""
     t = time.time() if t is None else float(t)
     lo = t - W
     f = {k: 0.0 for k in X + USER}
     flags = {}
-    up, n_act = [], 0
     if has(c, "f3_grid_v2_log"):
         rows = c.execute("select legacy_winner, v2_winner, abstain, max_score, thresh from f3_grid_v2_log where ts>? and ts<=?", (lo, t)).fetchall()
         n = len(rows)
@@ -80,8 +77,7 @@ def features(c, t=None, W=3600.0, extra=None, emb=None, chat_path=None):
         flags["f3_grid_v2_log"] = "missing"
     if has(c, "aktion_log"):
         rows = c.execute("select ev, tool, ok, length(inp) from aktion_log where ts>? and ts<=?", (lo, t)).fetchall()
-        n_act = len(rows)
-        f["act_n"] = math.log1p(n_act)
+        f["act_n"] = math.log1p(len(rows))
         oks = [r[2] for r in rows if r[2] is not None]
         f["act_ok"] = (sum(1 for o in oks if o) / len(oks)) if oks else 1.0
         f["act_tools"] = math.log1p(len({r[1] for r in rows if r[1]}))
@@ -91,39 +87,6 @@ def features(c, t=None, W=3600.0, extra=None, emb=None, chat_path=None):
     else:
         flags["aktion_log"] = "missing"
         f["act_ok"] = 1.0
-    # chat_events.jsonl
-    flags["chat_threat"] = 0.0
-    try:
-        if chat_path is None:
-            chat_path = Path(os.environ.get("MGD_GRF_STATE", str(Path.home() / ".brain" / "grf"))) / "chat_events.jsonl"
-        else:
-            chat_path = Path(chat_path)
-        if chat_path.exists():
-            chat_rows = []
-            with open(chat_path) as fh:
-                for line in fh:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        rec = json.loads(line)
-                        ts_rec = rec.get("ts")
-                        if ts_rec is not None and lo < ts_rec <= t:
-                            chat_rows.append(rec)
-                            threat = rec.get("threat", 0)
-                            if isinstance(threat, (float, int)):
-                                flags["chat_threat"] = max(flags["chat_threat"], min(threat, 1.0))
-                    except json.JSONDecodeError:
-                        continue
-            if chat_rows:
-                n_chat = len(chat_rows)
-                flags["chat_events"] = n_chat
-                lens = list(up) + [r.get("prompt_len", 0) or 0 for r in chat_rows]
-                f["user_n"] = math.log1p(len(lens))
-                f["user_len"] = math.log1p(sum(lens) / len(lens))
-                f["act_n"] = math.log1p(n_act + n_chat)
-    except Exception:
-        pass
     if has(c, "f2_retina_obs"):
         rows = c.execute("select konf from f2_retina_obs where ts>? and ts<=?", (lo, t)).fetchall()
         f["ret_n"] = math.log1p(len(rows))

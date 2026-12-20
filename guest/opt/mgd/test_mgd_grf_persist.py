@@ -49,7 +49,7 @@ def _run_cli(args, env=None, cwd=None):
     e = os.environ.copy()
     if env:
         e.update(env)
-    proc = subprocess.run(cmd, capture_output=True, text=True, env=e, cwd=cwd or os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.run(cmd, capture_output=True, text=True, env=e, cwd=cwd)
     return proc.stdout.strip(), proc.stderr.strip(), proc.returncode
 
 

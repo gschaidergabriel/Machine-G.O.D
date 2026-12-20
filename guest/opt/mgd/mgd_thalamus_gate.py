@@ -129,7 +129,7 @@ class Gating:
 
 # ---------------------------------------------------------------- the gate in front of the router
 KIND_KANAL = {"immune.unit_down": "service_health", "kanal.ausfall": "service_health", "kanal.zustand": "service_health", "omni.backend": "service_health", "connector.changed": "service_health",
-              "epq.mood": "mood", "retina.percept": "perception_events", "okulus.urteil": "perception_events", "okulus.kopf": "perception_events", "okulus.aussen": "perception_events", "okulus.inhalt": "perception_events", "vorstufe.package": "gedaechtnis",
+              "epq.mood": "mood", "retina.percept": "perception_events", "okulus.urteil": "perception_events", "okulus.inhalt": "perception_events", "vorstufe.package": "gedaechtnis",
               "vorraum.vorbereitung": "welt", "cdaemon.workspace": "ziele", "cdaemon.reflection": "ziele", "acc.conflict": "acc_conflict", "amygdala.alarm": "amygdala", "amygdala.prio": "amygdala"}
 VETO_MIN_SEV = {"immune.unit_down": 0.5, "kanal.ausfall": 0.5, "amygdala.alarm": 0.5}     # router lane veto: from this severity on these kinds are never gated (below it they are recoveries / all-clears)
 EXEMPT_SEV, CHAT_WINDOW_S = 0.8, 120.0                                                      # and ANY kind from severity .8 on (the router's interrupt level)

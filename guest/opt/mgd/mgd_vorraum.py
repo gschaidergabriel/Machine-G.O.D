@@ -50,18 +50,10 @@ def guard(p):
     return True, ""
 
 
-# Zahlen-/Rechenfragen (Einsparung, Kosten, Ertrag, kWh, Cent/Euro, Tarif): the free Mund has no facts of this house and answers with textbook numbers
-# (2026-12-18: "Netz+Energie 0,25 EUR, EEG 0,05 EUR" instead of Verbund 22,7 ct / OeMAG 8 ct), and the main layer took that draft. So: never a draft, main layer must read its memory first.
-ZAHLEN = re.compile(r"einspar\w*|erspar\w*|\bspar\w*|kosten|ertrag|rendite|amortis\w*|tarif\w*|\bkwh\b|\d\s?kwh|\bct\b|cent\b|euro|€|strompreis|einspeis\w*|wirkungsgrad", re.I)
-
-
 def route(prompt):
     """-> {'entscheid': 'vorraum'|'claude', 'grund', 'geld', 'maschine', 'klasse'}; money and machine/tool work always go to the main layer"""
     ok, grund = guard(prompt)
     geld, masch = bool(GELD.search(prompt or "")), bool(MASCHINE.search(prompt or ""))
-    zahl = bool(ZAHLEN.search(prompt or ""))
-    if ok and zahl and not masch:
-        ok, grund = False, "zahlen"                     # no free draft: the main layer reads the memory and calculates (guest CLAUDE.md: Zahlen- und Rechenfragen)
     if ok and masch:
         ok, grund = False, "maschine"                   # the host answers these with a free agent that has tools; the guest has none: the main layer decides
     return {"entscheid": "vorraum" if ok else "claude", "grund": grund, "geld": geld, "maschine": masch, "klasse": W.klasse(prompt or "")}
@@ -158,8 +150,6 @@ class Vorraum:
                 entwurf = self.mund(prompt)
                 self.stats["entwurf" if entwurf else "entwurf_verworfen"] += 1
             z = ["ROUTE %s%s" % (r["entscheid"], " (%s)" % r["grund"] if r["grund"] else ""), "KLASSE " + r["klasse"]]
-            if r["grund"] == "zahlen":
-                z.append("ZAHLENFRAGE: erst das Gedaechtnis lesen (grep -ril <stichwort> ~/.claude/projects/*/memory/ inkl. projekte/), dann mit den echten Tarifen rechnen; Lehrbuchzahlen sind falsch")
             if r["geld"]:
                 z.append("GELD: nichts ausfuehren, nur ansehen; Freigabe nur von Andreas selbst im Chat")
             if entwurf:

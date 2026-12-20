@@ -137,15 +137,6 @@ def test_no_provider_of_its_own():
         assert bad not in src, bad
 
 
-def test_number_questions_get_no_free_draft_but_a_memory_hint():
-    q = "wie groß ist die einsparung wenn ich 1kwh pv überschuss im akku zwischenspeichere?"
-    r = V.route(q)
-    assert r["entscheid"] == "claude" and r["grund"] == "zahlen", r          # the free Mund knows no tariffs of this house: no draft
-    v = V.Vorraum(llm=lambda m, s, p: "0,25 EUR", picker=lambda: ["m1"]).vorbereiten(q)
-    assert v["entwurf"] is None and "ZAHLENFRAGE" in v["line"] and "ENTWURF" not in v["line"], v
-    assert V.route("Was ist ein Thalamus?")["grund"] == ""
-
-
 def main():
     res, rc = {}, 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):

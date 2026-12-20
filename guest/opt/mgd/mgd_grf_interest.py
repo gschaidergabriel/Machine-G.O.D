@@ -108,8 +108,7 @@ class Interests:
 
         # Budget check
         max_per_h = int(os.environ.get("MGD_GRF_READ_MAX_PER_H", "2"))
-        result["budget_left"] = self._budget_left(state_dir, max_per_h, now)
-        if not result["budget_left"]:
+        if not self._budget_ok(state_dir, max_per_h, now):
             result["reason"] = "budget_exceeded"
             self._decay_weights()
             self._trim_topics()
@@ -188,7 +187,6 @@ class Interests:
         })
 
         result["read_topic"] = read_topic
-        result["budget_left"] -= 1
         result["papers_n"] = len(papers)
         result["new_ids_n"] = new_ids
         result["reason"] = "read_completed"
@@ -286,10 +284,10 @@ class Interests:
         except Exception:
             return ""
 
-    def _budget_left(self, state_dir: str, max_per_h: int, now: float) -> int:
+    def _budget_ok(self, state_dir: str, max_per_h: int, now: float) -> bool:
         audit_path = os.path.join(state_dir, "reading_audit.jsonl")
         if not os.path.exists(audit_path):
-            return max(0, max_per_h)
+            return True
         cutoff = now - 3600
         count = 0
         try:
@@ -300,8 +298,8 @@ class Interests:
                     if ts >= cutoff and entry.get("topic"):
                         count += 1
         except Exception:
-            return max(0, max_per_h)
-        return max(0, max_per_h - count)
+            return True
+        return count < max_per_h
 
     def _top5(self) -> List[List[Any]]:
         return [[t, round(w, 4)] for t, w in sorted(self.topics.items(), key=lambda x: -x[1])[:5]]

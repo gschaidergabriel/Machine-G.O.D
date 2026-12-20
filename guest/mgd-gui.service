@@ -1,11 +1,10 @@
 [Unit]
 Description=MGD GUI server (xterm + pty bridge)
-After=mgd-net.service mgd-data.service mgd-omni.service
+After=mgd-net.service mgd-data.service mgd-relay.service
 Requires=mgd-data.service
 Wants=mgd-grf-boot.service mgd-grf.timer mgd-grf-sleep.timer
 
 [Service]
-Environment=MGD_FILES_URL=http://10.0.2.100:8870
 Type=simple
 User=mg
 Group=mg

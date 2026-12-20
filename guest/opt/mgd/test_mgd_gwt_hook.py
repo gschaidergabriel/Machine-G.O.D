@@ -37,30 +37,12 @@ class Srv:
 
             def log_message(self, *a):
                 pass
-        try:
-            self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hd)
-        except PermissionError:
-            # Socket-restricted runners can still check the complete urllib request.
-            import io
-            from unittest.mock import patch
-            def respond(req, timeout):
-                assert req.get_method() == "POST"
-                self.seen.append((req.selector, req.get_header("X-mgd"), json.loads(req.data)))
-                return io.BytesIO(json.dumps(reply if req.selector.endswith("/cycle") else
-                                             {"cited": [], "uncited": [], "words": 1}).encode())
-            self.url = "http://127.0.0.1"
-            self.transport = patch.object(H.urllib.request, "urlopen", respond)
-            self.transport.start()
-            return
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hd)
         self.url = "http://127.0.0.1:%d" % self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
     def close(self):
-        if hasattr(self, "transport"):
-            self.transport.stop()
-        else:
-            self.httpd.shutdown()
-            self.httpd.server_close()
+        self.httpd.shutdown()
 
 
 def transcript(d, texts):
@@ -199,20 +181,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
-def test_auswertung_timeout_subtracts_elapsed(tmp_path, monkeypatch):
-    """andreas 2026-12-15: the evaluation got the whole harness limit (60 s) although RL2/startup had used seconds of it; the hook was killed before br.slow(). Its timeout must leave room."""
-    import sys as _s, types, time as _t
-    import mgd_gwt_hook as H
-    ar = types.SimpleNamespace(in_guest=lambda: False, hook_budget_s=lambda h: 60.0,
-                               Breaker=lambda sd: types.SimpleNamespace(blocked=lambda: False, fast=lambda: None, slow=lambda: None))
-    monkeypatch.setitem(_s.modules, "mgd_vorstufen_arm", ar)
-    (tmp_path / ".machine-god" / "gwt-vorstufe").mkdir(parents=True)
-    (tmp_path / ".machine-god" / "gwt-vorstufe" / "ON").write_text("")
-    monkeypatch.setattr(H.Path, "home", staticmethod(lambda: tmp_path))
-    monkeypatch.setattr(H, "_T0", _t.time() - 10)          # 10 s already spent (RL2, startup)
-    seen = []
-    monkeypatch.setattr(H, "_post", lambda url, body, timeout=3: seen.append(timeout) or {"mode": "active"})
-    H._prompt_cycle("http://x", {}, str(tmp_path))
-    assert seen and seen[0] <= 60 - 10 - 6.5 + 0.5

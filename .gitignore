@@ -1,4 +1,3 @@
-*.bak
 __pycache__/
 *.img
 *.raw

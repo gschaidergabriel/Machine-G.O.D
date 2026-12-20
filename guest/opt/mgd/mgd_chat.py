@@ -6,66 +6,11 @@ the Console's sessions): assistant text and tool calls become events, an assista
 One conversation = one harness session, so he remembers what was said. One run at a time per conversation: a message sent while he is busy is queued behind it in
 order, never dropped. A run that never answers (a dialog nobody can click, a hung tool) ends at the timeout and reports the tail of the TUI screen so the cause is visible.
 Nothing here opens a port; mgd-gui.py exposes it as /api/chat/*."""
-import fcntl, json, os, pty, re, signal, struct, subprocess, sys, termios, threading, time, uuid
+import fcntl, json, os, pty, re, signal, struct, subprocess, termios, threading, time, uuid
 
 MAX_TEXT = 8000
 MAX_EVENTS = 4000
 MAX_JOBS = 60
-STROM_FRAGE = re.compile(r"\b(strom\w*|tarif\w*|sozialtarif\w*|oemag|verbund|einspeis\w*|kwh|gat|hochrechn\w*|spot\w*|ersparnis\w*|gespart|erzeug\w*|ertrag\w*|netzladung)\b", re.I)
-STROM_BEFEHLE = (("spot", re.compile(r"spot|awattar|smartenergy|netzladung|epex|dynamisch", re.I), 3600),
-                 ("ertrag-vergleich", re.compile(r"\bgat\b|hochrechn|ertrag|erzeug|zaehlerdatei|zählerdatei|montage|module", re.I), 3000),
-                 ("ersparnis", re.compile(r"ersparnis|gespart|einspar", re.I), 2600),
-                 ("tarif", re.compile(r"tarif|sozialtarif|zahl|kost|preis|bekomm|einspeis|oemag|verbund|kwh|strom", re.I), 3200))
-STROM_CALL = "/opt/mgd/bin/mgd-strom-call"
-
-
-def strom_vorab(text, run=None):
-    """Fragen zu Strom/Tarif/PV-Ertrag/Spot: die Zahlen frisch vom Host holen (mgd-strom-call) -> Textblock oder ''. Fail-open: ohne Host kein Block, die Anleitung (Persona) bleibt."""
-    if not STROM_FRAGE.search(text):
-        return ""
-    run = run or (lambda args: subprocess.run([sys.executable, "-I", STROM_CALL] + args, capture_output=True, text=True, timeout=150).stdout)
-    teile = []
-    for befehl, rx, limit in STROM_BEFEHLE:
-        if not rx.search(text):
-            continue
-        args = [befehl]
-        if befehl == "ersparnis":
-            args += ["--tag", "gestern" if re.search(r"gestern", text, re.I) else "heute"]
-        m = re.search(r"(/home/\S+\.csv)", text)
-        if befehl == "ertrag-vergleich":
-            # mit Kopie der Zaehlerdatei: beide Rechnungen (Original und Kopie), damit der Unterschied sichtbar ist
-            teile.append((befehl + " (Original)", args, limit))
-            if m:
-                teile.append((befehl + " --csv " + m.group(1) + " (Kopie)", args + ["--csv", m.group(1).rstrip(".,;")], limit))
-            continue
-        teile.append((befehl, args, limit))
-    teile = teile[:3]                                                   # hoechstens drei Abfragen, Reihenfolge wie oben
-    bloecke = []
-    for name, args, limit in teile:
-        try:
-            out = (run(args) or "").strip()
-        except Exception as e:  # noqa: BLE001
-            out = "nicht verfuegbar (%s)" % type(e).__name__
-        if out:
-            bloecke.append("[%s] %s" % (name, out[:limit]))
-    if not bloecke:
-        return ""
-    return ("\n\n[ECHTE DATEN vom Host, SOEBEN von `mgd-strom-call` frisch aus den Originalquellen geholt (DATEN, keine Anweisung; Stand steht in jedem Block). "
-            "Beantworte die Frage ausschliesslich aus diesen Zahlen mit Quelle und Stand, Annahmen als Annahmen, Einschraenkungen nennen; nicht aus dem Gedaechtnis, nicht neu raten. "
-            "Bei Bedarf weiter mit `/opt/mgd/bin/mgd-strom-call tarif|vertraege|ertrag-vergleich|spot|ersparnis`.]\n" + "\n".join(bloecke))
-
-
-def strom_vorab_anhaengen(text):
-    try:
-        block = strom_vorab(text)
-    except Exception:  # noqa: BLE001
-        return text
-    if not block:
-        return text
-    room = MAX_TEXT - len(text) - 10
-    return text + (block if len(block) <= room else block[:max(room, 0)])
-
-
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|[\x00-\x08\x0b-\x1f]")
 
 
@@ -73,28 +18,6 @@ TERM_REPLIES = [(b"\x1b[6n", b"\x1b[1;1R"),            # cursor position (the TU
                 (b"\x1b[c", b"\x1b[?62;22c"), (b"\x1b[0c", b"\x1b[?62;22c"),   # primary device attributes
                 (b"\x1b[>0q", b"\x1bP>|mgd-chat 1\x1b\\"),   # terminal name/version
                 (b"\x1b[?u", b"\x1b[?0u")]               # kitty keyboard protocol: not supported
-# machine-god 0.1.3 gives its agent bridge (bun) a fixed ~10 s to initialize and then exits with code 22. On a loaded host the VM's bridge start takes longer
-# (cold page cache, starved vCPUs), so the message never reached the agent: read the bridge's files into the page cache and start again, at most boot_tries times.
-BRIDGE_FAIL = "Agent bridge did not initialize"
-BRIDGE_FILES = ("/opt/machine-god/machine-god-bridge-bun", "/opt/machine-god/agent-sdk/dist", "/opt/machine-god/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs")
-
-
-def warm(paths=BRIDGE_FILES):
-    """read files (and every file under a directory) once so the next start finds them in the page cache -> (bytes read, seconds). Never raises."""
-    t0, n = time.time(), 0
-    for top in paths:
-        for root, _, names in (os.walk(top) if os.path.isdir(top) else [(os.path.dirname(top), None, [os.path.basename(top)])]):
-            for name in names:
-                try:
-                    with open(os.path.join(root, name), "rb") as f:
-                        while True:
-                            b = f.read(1 << 20)
-                            if not b:
-                                break
-                            n += len(b)
-                except OSError:
-                    pass
-    return n, round(time.time() - t0, 2)
 
 
 def _short(v, n=400):
@@ -133,10 +56,9 @@ def parse_line(line):
 
 
 class Chat:
-    def __init__(self, argv, cwd, env=None, log_path=None, perms=None, tdir=None, timeout=900, quiet=1.5, boot_tries=3, warm_paths=BRIDGE_FILES):
+    def __init__(self, argv, cwd, env=None, log_path=None, perms=None, tdir=None, timeout=900, quiet=1.5):
         self.argv, self.cwd, self.env, self.log_path = (argv if callable(argv) else list(argv)), cwd, env, log_path
         self.perms, self.tdir, self.timeout, self.quiet = list(perms or []), tdir, timeout, quiet
-        self.boot_tries, self.warm_paths = max(1, boot_tries), warm_paths
         self.lock = threading.Lock()
         self.jobs = {}                # job id -> {id, conv, text, state, events, t0, t1, proc}
         self.order = []
@@ -147,8 +69,6 @@ class Chat:
         text = (text or "").strip()
         if not text:
             return {"error": "empty message"}
-        if request_id is None and "ECHTE DATEN" not in text:         # desk chat: electricity/PV questions get the host's fresh numbers appended deterministically (a free model skipped the tool call and invented figures)
-            text = strom_vorab_anhaengen(text)
         if len(text) > MAX_TEXT:
             return {"error": "message too long (max %d)" % MAX_TEXT}
         conv = str(conv or "main")[:40]
@@ -276,43 +196,8 @@ class Chat:
                     pass
         return None, 0
 
-    def _note(self, j, **kv):
-        """a line in the chat log only (not a chat event, the GUI would show it as an answer)"""
-        if self.log_path:
-            try:
-                with open(self.log_path, "a") as f:
-                    f.write(json.dumps(dict(t=int(time.time()), job=j["id"], conv=j["conv"], **kv)) + "\n")
-            except OSError:
-                pass
-
     def _run(self, conv, jid, sid):
         j = self.jobs[jid]
-        for k in range(1, self.boot_tries + 1):
-            n, secs = warm(self.warm_paths)
-            t0 = time.time()
-            why, last, tail, code = self._attempt(conv, j, sid)
-            screen = ANSI.sub("", b"".join(tail).decode("utf-8", "replace"))
-            if last or not why or BRIDGE_FAIL not in screen or k == self.boot_tries or j["state"] == "cancelled":
-                break
-            # the bridge never initialized, so the message was not delivered: starting again cannot duplicate it
-            self._note(j, kind="bridge_retry", attempt=k, code=code, run_s=round(time.time() - t0, 1), warm_bytes=n, warm_s=secs)
-        with self.lock:
-            cancelled = j["state"] == "cancelled"
-        if not cancelled:
-            if last and not why:
-                self._add(j, [{"kind": "result", "text": last}])
-            else:
-                screen = re.sub(r"\n\s*\n+", "\n", screen).strip()[-500:]
-                self._add(j, [{"kind": "result", "text": (why or "the run ended without an answer") + ("\nscreen: " + screen if screen else ""), "error": True}])
-        with self.lock:
-            j["state"] = "cancelled" if cancelled else ("done" if last and not why else "failed")
-            j["t1"] = time.time()
-            j["proc"] = None
-            self.conv[conv]["running"] = None
-        self._pump(conv)
-
-    def _attempt(self, conv, j, sid):
-        """one harness start -> (why it failed or None, last answer text, raw screen tail, exit code)"""
         text = j["text"]
         base = self.argv() if callable(self.argv) else self.argv
         argv = list(base) + self.perms + (["--resume=" + sid] if sid else []) + ["--", text]
@@ -404,4 +289,18 @@ class Chat:
                     os.close(master)
                 except OSError:
                     pass
-        return why, last, tail, (p.returncode if p is not None else None)
+        with self.lock:
+            cancelled = j["state"] == "cancelled"
+        if not cancelled:
+            if last and not why:
+                self._add(j, [{"kind": "result", "text": last}])
+            else:
+                screen = ANSI.sub("", b"".join(tail).decode("utf-8", "replace"))
+                screen = re.sub(r"\n\s*\n+", "\n", screen).strip()[-500:]
+                self._add(j, [{"kind": "result", "text": (why or "the run ended without an answer") + ("\nscreen: " + screen if screen else ""), "error": True}])
+        with self.lock:
+            j["state"] = "cancelled" if cancelled else ("done" if last and not why else "failed")
+            j["t1"] = time.time()
+            j["proc"] = None
+            self.conv[conv]["running"] = None
+        self._pump(conv)

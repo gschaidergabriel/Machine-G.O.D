@@ -25,13 +25,6 @@ if not select.select([0], [], [], 3)[0] or b"R" not in os.read(0, 64):
 if text == "boom":
     print("fatal: cannot start")
     sys.exit(3)
-if text.startswith("flaky"):                   # the agent bridge misses the harness's init deadline the first N starts (a starved VM), like 0.1.3 reports it
-    n = os.path.join(os.environ["FAKE_TDIR"], "..", "flaky.count")
-    k = int(open(n).read()) if os.path.exists(n) else 0
-    open(n, "w").write(str(k + 1))
-    if k < int(text.split()[1]):
-        print("message: Agent bridge did not initialize before the timeout.")
-        sys.exit(22)
 f = open(os.path.join(os.environ["FAKE_TDIR"], sid + ".jsonl"), "a")
 def put(o):
     f.write(json.dumps(o) + "\n"); f.flush()
@@ -121,19 +114,6 @@ class T(unittest.TestCase):
         b = wait(self.c, self.c.send("fine")["job"])                      # the conversation recovers; the failed run never created a session
         self.assertEqual((b["state"], b["events"][-1]["text"]), ("done", "echo:fine:new"))
 
-    def test_bridge_init_timeout_is_retried(self):
-        a = wait(self.c, self.c.send("flaky 2")["job"], 30)               # two missed bridge starts, the third answers
-        self.assertEqual((a["state"], a["events"][-1]["text"]), ("done", "echo:flaky 2:new"))
-        self.assertEqual(open(os.path.join(self.d, "flaky.count")).read(), "3")
-        self.assertIn("bridge_retry", open(os.path.join(self.d, "chat.jsonl")).read())
-
-    def test_bridge_init_timeout_gives_up_after_the_tries(self):
-        c = self.mk(boot_tries=2)
-        a = wait(c, c.send("flaky 5")["job"], 30)
-        self.assertEqual(a["state"], "failed")
-        self.assertIn("Agent bridge did not initialize", a["events"][-1]["text"])
-        self.assertEqual(open(os.path.join(self.d, "flaky.count")).read(), "2")
-
     def test_timeout_reports_and_frees_the_slot(self):
         c = self.mk(timeout=2)
         a = wait(c, c.send("sleep")["job"])
@@ -175,18 +155,3 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
-
-
-def test_strom_vorab_appends_fresh_host_numbers_only_for_electricity_questions():
-    import mgd_chat as C
-    calls = []
-    run = lambda args: (calls.append(args), "ZAHLEN %s" % " ".join(args))[1]
-    assert C.strom_vorab("wie wird das Wetter morgen", run) == "" and calls == []
-    b = C.strom_vorab("Was zahl ich fuer Strom, und wieviel bekomme ich?", run)
-    assert "ECHTE DATEN" in b and "ZAHLEN tarif" in b and calls == [["tarif"]]
-    calls.clear()
-    b = C.strom_vorab("Mach den Ertragsvergleich mit der Kopie /home/andreas/mgd/daten/test/tage-testkopie.csv", run)
-    assert ["ertrag-vergleich"] in calls and ["ertrag-vergleich", "--csv", "/home/andreas/mgd/daten/test/tage-testkopie.csv"] in calls
-    calls.clear()
-    assert "ersparnis --tag gestern" in C.strom_vorab("und die Ersparnis gestern durch PV?", lambda a: " ".join(a))
-    assert len(C.strom_vorab_anhaengen("Was kostet der Strom je kWh?")) <= C.MAX_TEXT

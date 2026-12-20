@@ -9,6 +9,7 @@ from pathlib import Path
 
 HOME = Path(os.environ.get("MGD_HOME") or Path.home() / "mgd")
 WORLDVIEW = [HOME / "persona" / "worldview.md", Path(__file__).resolve().parent / "knowledge" / "worldview.md"]
+INTERFACE = Path(__file__).resolve().parent / "knowledge" / "my-interface.md"   # how he looks and how his owner uses the Desk
 FEELING = Path.home() / ".claude/hooks/gefuehl/claude_gefuehl.py"
 _cache = {"at": 0.0, "text": ""}
 
@@ -22,6 +23,14 @@ def worldview():
         except OSError:
             continue
     return ""
+
+
+def interface():
+    """His own face (views, look, keys) so he can answer questions about his interface from knowledge, not from guessing."""
+    try:
+        return INTERFACE.read_text(encoding="utf-8").strip()[:3500]
+    except OSError:
+        return ""
 
 
 def inner_state(ttl=60):
@@ -52,7 +61,8 @@ def brief():
     """The block put in front of a chat reply so the answer comes from him: state, then views, then how to use them."""
     state = inner_state()
     view = worldview()
-    if not (state or view):
+    face = interface()
+    if not (state or view or face):
         return ""
     head = "WHO YOU ARE RIGHT NOW (your real inner state and your own views; speak from them as yours, do not recite or list them):\n"
-    return head + (f"Inner state: {state}\n" if state else "") + (f"Your worldview:\n{view}\n" if view else "") + "\n"
+    return head + (f"Inner state: {state}\n" if state else "") + (f"Your worldview:\n{view}\n" if view else "") + (f"Your own interface (you know it, answer from it):\n{face}\n" if face else "") + "\n"
