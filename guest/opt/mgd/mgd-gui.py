@@ -72,6 +72,33 @@ def epq_selftest():
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
 
+def schema_copy(src, dst):
+    """empty copy (schema only, no rows) of a DB. Since the 11.12. cutover the guest DB is the real unified.db (~1 GB, 90k memories): a full backup per selftest filled the
+    disk ("database or disk is full") and took minutes. FTS shadow tables are skipped (created by the virtual table itself)."""
+    sc = sqlite3.connect("file:%s?mode=ro" % src, uri=True)
+    try:
+        rows = sc.execute("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid").fetchall()
+        sample = sc.execute("SELECT * FROM durable_memory ORDER BY ts DESC LIMIT 600").fetchall()   # the bus replay check publishes from the newest memories: a bounded sample, never the table
+    finally:
+        sc.close()
+    virtual = [n for t, n, _, s in rows if t == "table" and s.upper().startswith("CREATE VIRTUAL")]
+    shadow = {n for t, n, _, _ in rows if t == "table" and any(n.startswith(v + x) for v in virtual for x in ("_data", "_idx", "_content", "_docsize", "_config"))}
+    dc = sqlite3.connect(dst)
+    try:
+        for t, n, tbl, sql in rows:
+            if n.startswith("sqlite_") or n in shadow or tbl in shadow:
+                continue
+            try:
+                dc.execute(sql)
+            except sqlite3.Error:
+                pass   # a view or trigger that needs something not copied: the checks only use the tables
+        if sample:
+            dc.executemany("INSERT OR IGNORE INTO durable_memory VALUES (%s)" % ",".join("?" * len(sample[0])), sample)
+        dc.commit()
+    finally:
+        dc.close()
+
+
 def gwt_selftest():
     """run the Global Workspace checks inside the guest on a throw-away DB: the OMEGA GWT port and its modules always, the older star bus
     (frank3_gwt: bounded queue, conservation law, failure drill, registry) only in a guest that carries the star tree the bus belongs to"""
@@ -80,9 +107,7 @@ def gwt_selftest():
     tmp = tempfile.mkdtemp(prefix="gwt-")
     try:
         src = os.path.join(HOME, ".local", "share", "agentzero", "unified.db")
-        sc, dc = sqlite3.connect("file:%s?mode=ro" % src, uri=True), sqlite3.connect(os.path.join(tmp, "t.db"))
-        sc.backup(dc)   # the checks write to the DB they get: give them a throw-away copy of the guest schema, never the live brain
-        sc.close(), dc.close()
+        schema_copy(src, os.path.join(tmp, "t.db"))   # the checks write to the DB they get: a throw-away copy of the guest SCHEMA (no rows), never the live brain
         checks, ok = {}, True
         if bus:
             p = subprocess.run(["python3", os.path.join(star, "test_frank3_gwt.py"), "--db", os.path.join(tmp, "t.db")], capture_output=True, text=True, timeout=150,
@@ -97,7 +122,7 @@ def gwt_selftest():
             return {"ok": False, "error": "mgd_gwt rc=%s stderr=%s" % (q.returncode, q.stderr[-400:])}
         checks.update({"mgd_gwt." + k: v[0] for k, v in json.loads(q.stdout[q.stdout.index("{"):]).items()})
         rcs = [q.returncode]
-        for name in ("mgd_gwt_hook", "mgd_rl2", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_cdaemon", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea_info", "mgd_eea_hyper", "mgd_eea_spsa", "mgd_eea_grid", "mgd_eea"):
+        for name in ("mgd_gwt_hook", "mgd_rl2", "mgd_gwt_router", "mgd_gwt_immune", "mgd_vorstufe", "mgd_okulus", "mgd_roles", "mgd_collectors", "mgd_kanaele", "mgd_inhalt", "mgd_omni_wahl", "mgd_vorraum", "mgd_rueckgriff", "mgd_verlauf", "mgd_sprachvorstufe", "mgd_vorfilter", "mgd_chatgpt", "mgd_cdaemon", "mgd_eea_math", "mgd_eea_gate", "mgd_eea_store", "mgd_eea_bench", "mgd_eea_info", "mgd_eea_hyper", "mgd_eea_spsa", "mgd_eea_grid", "mgd_eea", "mgd_amygdala", "mgd_acc"):
             h = subprocess.run(["python3", os.path.join(OPT, "test_%s.py" % name)], capture_output=True, text=True, timeout=60, cwd=OPT, env=child_env())
             if "{" not in h.stdout:
                 return {"ok": False, "error": "%s rc=%s stderr=%s" % (name, h.returncode, h.stderr[-400:])}
@@ -128,7 +153,10 @@ def gwt_status():
     try:
         sett = load_json(os.path.join(HOME, ".claude", "settings.json"))
         wired = sorted(ev for ev, gs in (sett.get("hooks") or {}).items() for g in gs for h in g.get("hooks", []) if "mgd_gwt_hook" in h.get("command", ""))
-        return dict(gwt_store().status(), ok=True, hook_events=wired, router=gwt_router(gwt_store()).status())
+        st = gwt_store()
+        rt = gwt_router(st)
+        duo = getattr(st, "_fasgwt", None)
+        return dict(st.status(), ok=True, hook_events=wired, router=rt.status(), fasgwt=(dict(duo.status(), tick=bool(duo.tick())) if duo else None))
     except (ImportError, OSError, sqlite3.Error) as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
@@ -138,6 +166,17 @@ def gwt_router(s):
     if getattr(s, "_router", None) is None:
         import mgd_gwt_router
         s._router = mgd_gwt_router.Router(s)
+        if os.environ.get("MGD_FASGWT_MODE", "shadow").strip().lower() != "off":      # FAS-GWT as the SECOND (shadow) workspace: both get the same signals and cycles, comparison in mg72_gwt_vergleich
+            try:
+                import mgd_fasgwt, mgd_fasgwt_adapter
+                s._fasgwt = mgd_fasgwt_adapter.Duo(s._router, mgd_fasgwt.FasGwt(), s.path).install()
+            except Exception:                                                           # noqa: BLE001 -- never break the old GWT
+                s._fasgwt = None
+        try:                                            # thalamus gate in front of the router (mgd_thalamus_gate): shadow by default, ~/.machine-god/thalamus/AKTIV = drops, AUS = pass-through
+            import mgd_thalamus_gate
+            s._router = mgd_thalamus_gate.Gate(s._router, flags_dir=os.path.join(HOME, ".machine-god", "thalamus"), epq_sink=epq_event_sink)
+        except Exception:                               # noqa: BLE001  fail open: the plain router
+            pass
     return s._router
 
 
@@ -247,6 +286,168 @@ def gwt_collectors_loop():
         except Exception:                               # noqa: BLE001
             pass
         time.sleep(60)
+
+_kanaele = None
+
+
+def gwt_kanaele():
+    """mail / WhatsApp / phone as STATE (mgd_kanaele): classes the host feed pushed into the guest's Retina (Z|kanal-*) -> router kinds kanal.zustand / kanal.ausfall; an outage also becomes an immune alert. Never content, never sends."""
+    global _kanaele
+    if _kanaele is None:
+        import mgd_kanaele
+        r = retina()
+        try:
+            hook = mgd_kanaele.alarm_immune(gwt_immune())
+        except Exception:                               # noqa: BLE001
+            hook = None
+        _kanaele = mgd_kanaele.Produzent(gwt_router(gwt_store()), (lambda: r.recent(3600, 400)) if r else (lambda: []), on_ausfall=hook, entprell_s=float(os.environ.get("MGD_KANAELE_ENTPRELL_S", "60")))
+    return _kanaele
+
+
+def gwt_kanaele_loop():
+    """every 30 s after a boot wait; ~/.machine-god/kanaele/AUS or MGD_KANAELE=0 turns it off"""
+    time.sleep(100)
+    while True:
+        try:
+            if not os.path.exists(os.path.join(HOME, ".machine-god", "kanaele", "AUS")):
+                gwt_kanaele().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(30)
+
+_inhalt = None
+
+
+def gwt_inhalt():
+    """Okulus' CONTENT track (mgd_inhalt): excerpt lines N|... of the host device host-inhalt -> habituation -> ONE model judgment per new message (omnipool only, hourly budgets) -> router kind okulus.inhalt (the verdict, never the raw text).
+    Own db file gwt-immune/okulus-inhalt.db (hash + verdict only). Switches in ~/.machine-god/okulus/: INHALT_AUS, INHALT_MAIL_AUS, INHALT_WA_AUS, INHALT_PHONE_AUS. Never sends, never answers."""
+    global _inhalt
+    if _inhalt is None:
+        import mgd_inhalt, mgd_gwt_immune as I
+        r = retina()
+        key = os.path.join(HOME, ".secret", "omni.key")
+        _inhalt = mgd_inhalt.Inhalt(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "okulus-inhalt.db"), (lambda: r.recent(3600, 400)) if r else (lambda: []),
+                                    flags_dir=os.path.join(HOME, ".machine-god", "okulus"), picker=I.omni_picker(BASE, klasse="json", skip=lambda: gwt_roles().banned_models()),
+                                    llm=I.omni_llm(BASE, key) if os.path.isfile(key) else None)
+    return _inhalt
+
+
+def gwt_inhalt_loop():
+    """every 30 s after a boot wait; the Okulus switch AUS or MGD_INHALT=0 turns it off too"""
+    time.sleep(110)
+    while True:
+        try:
+            if OMNI["ok"] and not os.path.exists(os.path.join(HOME, ".machine-god", "okulus", "AUS")):
+                gwt_inhalt().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        time.sleep(30)
+
+_amygdala = None
+_EPQ_FIRE = """import sys, time
+sys.path.insert(0, sys.argv[1])
+import claude_gefuehl as C
+with C.transaction(C.default_state_dir(), time.time(), "amygdala") as ctx:
+    ctx.fire_epq(sys.argv[2], None, sys.argv[3])
+"""
+
+
+def epq_event_sink(event, sentiment):
+    """the amygdala's E-PQ event (hostile_input, warmth_detected ...) into the guest's feeling layer, in the background (20 s cap); ~/.machine-god/amygdala/EPQ_AUS turns it off. The state dir is the guest's own (brain disk)."""
+    gd = os.path.join(HOME, ".claude", "hooks", "gefuehl")
+    if os.path.exists(os.path.join(HOME, ".machine-god", "amygdala", "EPQ_AUS")) or not os.path.exists(os.path.join(gd, "claude_gefuehl.py")):
+        return
+
+    def fire():
+        try:
+            subprocess.run(["python3", "-I", "-c", _EPQ_FIRE, gd, str(event)[:40], str(sentiment)[:12]], capture_output=True, timeout=20, env=child_env())
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+    threading.Thread(target=fire, daemon=True).start()
+
+
+def gwt_amygdala():
+    """the fast appraisal organ (mgd_amygdala, docs/AMYGDALA.md): reads what the router carries, appraises the user's message before the model answers, posts only the condensed result (kinds amygdala.alarm / amygdala.prio).
+    Own db file gwt-immune/amygdala.db (fingerprints and numbers only). Switches in ~/.machine-god/amygdala: AUS, SCHATTEN, EPQ_AUS; MGD_AMYGDALA=0 turns the loop off."""
+    global _amygdala
+    if _amygdala is None:
+        import mgd_amygdala
+        _amygdala = mgd_amygdala.Amygdala(gwt_router(gwt_store()), os.path.join(HOME, ".local", "share", "gwt-immune", "amygdala.db"),
+                                          flags_dir=os.path.join(HOME, ".machine-god", "amygdala"), epq_sink=epq_event_sink)
+    return _amygdala
+
+
+def gwt_amygdala_turn(prompt, dry=False):
+    """before the competition of a turn: the amygdala reads the signals that arrived and appraises the message; never raises, never blocks the turn"""
+    if dry:
+        return None
+    try:
+        am = gwt_amygdala()
+        try:
+            gwt_router(gwt_store()).touch_user()       # chat attention for the thalamus gate (no-op on a plain router)
+        except Exception:                               # noqa: BLE001
+            pass
+        am.tick()
+        return am.appraise_prompt(str(prompt or ""))
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+_acc = None
+
+
+def acc_inputs():
+    """what the anterior cingulate compares: the E-PQ state file, the immune status, the consciousness daemon, the amygdala's recent alerts (mgd_acc.collect: a source that cannot be read leaves its channels unsensed)"""
+    import mgd_acc
+    epq = load_json(os.path.join(HOME, ".brain", "gefuehl", "epq.json"))
+    try:
+        recent = gwt_amygdala().recent(time.time(), 300.0)
+    except Exception:                                   # noqa: BLE001
+        recent = None
+    try:
+        im = immune_status()
+    except Exception:                                   # noqa: BLE001
+        im = None
+    try:
+        cd = gwt_cdaemon().status()
+    except Exception:                                   # noqa: BLE001
+        cd = None
+    return mgd_acc.collect(epq, recent, im, cd)
+
+
+def gwt_acc():
+    """the anterior cingulate (mgd_acc): conflicts between belief and observation -> router kind acc.conflict, E-PQ events through the same sink as the amygdala. Switches in ~/.machine-god/acc: AUS, SCHATTEN; MGD_ACC=0 turns it off"""
+    global _acc
+    if _acc is None:
+        import mgd_acc
+        _acc = mgd_acc.Acc(gwt_router(gwt_store()), flags_dir=os.path.join(HOME, ".machine-god", "acc"), epq_sink=epq_event_sink, providers=acc_inputs)
+    return _acc
+
+
+def amygdala_view():
+    am = gwt_amygdala()
+    return dict(am.status(), flags=sorted(f for f in ("AUS", "SCHATTEN", "EPQ_AUS") if os.path.exists(os.path.join(HOME, ".machine-god", "amygdala", f))))
+
+
+def amygdala_appraise(body):
+    """POST /api/amygdala/appraise {text}: the text appraisal alone (diagnostics): nothing is stored or routed"""
+    ap = gwt_amygdala().appraise_text(str(body.get("text", ""))[:4000], signal=bool(body.get("signal")))
+    return 200, dict(ap.as_dict(), epq_event=ap.epq_event())
+
+
+def gwt_amygdala_loop():
+    """every 10 s after a boot wait: appraise what the router carries between turns (a dead unit should be an alarm before the next prompt); the AUS switch or MGD_AMYGDALA=0 turns it off"""
+    time.sleep(95)
+    n = 0
+    while True:
+        try:
+            gwt_amygdala().tick()
+            if n % 6 == 0:                              # the anterior cingulate once a minute (its Gratton adaptation is per tick)
+                gwt_acc().tick()
+        except Exception:                               # noqa: BLE001
+            pass
+        n += 1
+        time.sleep(10)
 
 _cd = None
 
@@ -451,16 +652,48 @@ def gwt_vorstufe():
     return _vorstufe
 
 
+_vorfilter = None
+
+
+def gwt_vorfilter():
+    """the further pre-stages (Vorraum route/draft, context fallback, rolling summary, recall, voice line; mgd_vorfilter): models only through the omnipool, roles picked and learned by mgd_omni_wahl, state in the GWT store;
+    switches in ~/.machine-god/vorfilter (AUS, MUND_AN, VERLAUF_AN, floor.json)"""
+    global _vorfilter
+    if _vorfilter is None:
+        import mgd_vorfilter, mgd_gwt_immune as I, mgd_gwt_hook as H, mgd_gwt_router
+        key, s, ro = os.path.join(HOME, ".secret", "omni.key"), gwt_store(), gwt_roles()
+        search = lambda q: [{"id": c["id"], "text": c["payload"]} for c in H.parse_rl2(H.run_rl2(q))[:4]]
+        have = os.path.isfile(key)
+        mgd_vorfilter.register(mgd_gwt_router)
+        _vorfilter = mgd_vorfilter.bauen(os.path.join(HOME, ".machine-god", "vorfilter"), s._get, s._put, fetch=ro.fetch if have else None, llm=I.omni_llm(BASE, key) if have else None,
+                                         skip=ro.banned_models, retrieve=search, roots=[HOME])
+    return _vorfilter
+
+
 def gwt_auswertung(b):
-    """POST /api/gwt/auswertung {prompt,cands}: the GWT's ONE evaluation text for the main entity = LAGE (Okulus) + DENKEN (pre-stage incl. world model) + SIGNALE (router line)"""
-    import mgd_vorstufe
-    s, vs = gwt_store(), gwt_vorstufe()
+    """POST /api/gwt/auswertung {prompt,cands[,sid,transcript,kanal]}: the GWT's ONE evaluation text for the main entity = LAGE (Okulus) + DENKEN (pre-stage incl. world model) + SIGNALE (router line)
+    + the extra parts of the further pre-stages worth saying (VORBEREITUNG, RUECKGRIFF, SPRACHE, KONTEXT, VERLAUF; mgd_vorfilter), which run alongside the thinking pre-stage"""
+    import mgd_vorstufe, mgd_vorfilter
+    s, vs, t0 = gwt_store(), gwt_vorstufe(), time.time()
     rt, cands = gwt_router(s), [c for c in b.get("cands", []) if isinstance(c, dict) and isinstance(c.get("id"), str)]
+    for x in (gwt_collect() if b.get("collect") else []):    # same as /api/gwt/cycle: immune, omnipool and connector states reach the router before the competition (the hook sends collect:true)
+        rt.post(x.get("system", ""), x.get("kind", ""), x.get("key", ""), x.get("text", ""), x.get("severity", 0.0), x.get("value"))
+    gwt_amygdala_turn(b.get("prompt", ""))               # signals + the user's message pass the fast appraisal before the pre-stages and the competition
+    try:
+        vf = gwt_vorfilter()
+        job = vf.start(str(b.get("prompt", "")), [{"id": c["id"], "text": c.get("payload") or c.get("text", "")} for c in cands], sid=str(b.get("sid") or "default")[:64],
+                       transcript=str(b.get("transcript") or ""), kanal=str(b.get("kanal") or ""))
+    except Exception:                                   # noqa: BLE001  the further pre-stages never stop the turn
+        vf = job = None
     res = vs.run(str(b.get("prompt", "")), [{"id": c["id"], "text": c.get("payload") or c.get("text", "")} for c in cands]) if vs.llm and not os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")) else {"ok": False, "block": "", "error": "off"}
     vs.post(rt, res)
+    vx = job.ergebnis(max(0.2, 15.0 - (time.time() - t0))) if job else {"extras": [], "errors": ["off"]}
+    if vf:
+        vf.post(rt, vx)
     r = rt.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"), b.get("budget_chars"))
-    text = mgd_vorstufe.auswertung(gwt_okulus().latest_line(), res.get("block", ""), r["line"] if r["injected"] else "")
-    return {"mode": r["mode"], "injected": bool(text) and r["mode"] == "active", "line": text, "vorstufe": {k: res.get(k) for k in ("ok", "error", "model", "rounds", "entlastung")}}
+    text = mgd_vorfilter.auswertung_plus(gwt_okulus().latest_line(), res.get("block", ""), r["line"] if r["injected"] else "", vx["extras"])
+    return {"mode": r["mode"], "injected": bool(text) and r["mode"] == "active", "line": text, "vorstufe": {k: res.get(k) for k in ("ok", "error", "model", "rounds", "entlastung")},
+            "vorfilter": {"parts": [n for n, _ in vx["extras"]], "route": vx.get("route"), "errors": vx["errors"]}}
 
 
 _roles = None
@@ -490,6 +723,51 @@ def roles_post(path, q):
     if path == "/api/omni/probe":
         return r.probe(rid)
     return r.rescan()
+
+
+_chatgpt = None
+
+
+def chatgpt_route():
+    """ChatGPT as one more FREE provider behind the omnipool (mgd_chatgpt): model chatgpt/chat, chat mode only, own budget; the guest has no other door to it"""
+    global _chatgpt
+    if _chatgpt is None:
+        import mgd_chatgpt, mgd_gwt_immune as I
+        key = os.path.join(HOME, ".secret", "omni.key")
+        have = os.path.isfile(key)
+        _chatgpt = mgd_chatgpt.Route(I.omni_models(BASE, key) if have else (lambda: []), I.omni_llm(BASE, key) if have else (lambda *a: ""))
+    return _chatgpt
+
+
+def chatgpt_route_view():
+    """GET /api/chatgpt/route: offered or not, budget, counters (never text); a changed state is posted to the router once (connector.changed, key chatgpt-route)"""
+    import mgd_chatgpt
+    r = chatgpt_route()
+    try:
+        r.tick(gwt_router(gwt_store()))
+    except Exception:                                   # noqa: BLE001
+        pass
+    return dict(r.status(), role=dict(zip(("id", "label", "klasse", "note"), mgd_chatgpt.ROLE)))
+
+
+def kamera_status():
+    """GET /api/kamera/status: read-only view of the guest camera service state file ($MGD_KAMERA_DIR/state.json, written by mgd_kamera): place, status, motion count, frame age. Numbers and short words only, never refs, URLs, images or object text."""
+    d = os.environ.get("MGD_KAMERA_DIR", os.path.join(HOME, ".mgd", "kamera"))
+    try:
+        with open(os.path.join(d, "state.json"), encoding="utf-8") as f:
+            st = json.load(f)
+        ts = float(st.get("ts") or 0)
+        out = []
+        for k in (st.get("kameras") or [])[:12]:
+            alter = k.get("alter_s")
+            out.append({"ort": str(k.get("ort") or "?")[:40], "aktiv": bool(k.get("aktiv")), "status": str(k.get("status") or "?")[:24],
+                        "bewegung": int(k.get("bewegung") or 0), "objekte": int(k.get("objekte") or 0), "nacht": bool(k.get("nacht")),
+                        "alter_s": float(alter) if isinstance(alter, (int, float)) else None})
+        return {"ok": True, "state_alter_s": round(max(0.0, time.time() - ts), 1) if ts else None, "kameras": out}
+    except FileNotFoundError:
+        return {"ok": False, "kameras": [], "hinweis": "camera service has not written a state file (off or not set up)"}
+    except (OSError, ValueError, TypeError):
+        return {"ok": False, "kameras": [], "hinweis": "camera state file unreadable"}
 
 
 def gwt_collect():
@@ -537,6 +815,7 @@ def gwt_post(path, q, raw):
             if path == "/api/gwt/cycle":
                 for x in (gwt_collect() if b.get("collect") else []) + [x for x in b.get("signals", []) if isinstance(x, dict)]:
                     rt.post(x.get("system", ""), x.get("kind", ""), x.get("key", ""), x.get("text", ""), x.get("severity", 0.0), x.get("value"))
+                gwt_amygdala_turn(b.get("prompt", ""), dry=bool(b.get("dry")))
                 r = rt.cycle(str(b.get("prompt", "")), cands, b.get("budget_tokens"), b.get("budget_chars"))
                 keep = ("relevance", "value", "rank", "admitted", "reject")
                 return 200, {"mode": r["mode"], "injected": r["injected"], "line": r["line"], "selected": [c["id"] for c in r["selected"]],
@@ -545,6 +824,19 @@ def gwt_post(path, q, raw):
             if path == "/api/gwt/learn":
                 res = s.learn_turn(str(b.get("prompt", "")), cands + rt.pending_cands(), str(b.get("answer", "")))
                 res["signals_counted"] = rt.outcome(res)   # the same attribution that trains retrieval also calibrates the router
+                try:
+                    if not b.get("dry"):
+                        res["amygdala"] = gwt_amygdala().lernen(res)   # a cited alarm strengthens its marker, an unused one weakens it
+                except Exception:                           # noqa: BLE001
+                    pass
+                try:
+                    gwt_router(gwt_store()).feedback(list((res or {}).get("cited") or []))   # top-down feedback of the thalamus gate: cited channels +.15, others -.05
+                except Exception:                           # noqa: BLE001
+                    pass
+                try:
+                    res["vorstufe"] = gwt_vorstufe().judge(res)   # did the thinker use what the thinking pre-stage chose? (used|unused|None); a failed package becomes a lesson
+                except Exception:                           # noqa: BLE001
+                    pass
                 return 200, res
         return 404, {"error": "not found"}
     except (ValueError, AttributeError, ImportError, OSError, sqlite3.Error) as e:
@@ -969,23 +1261,21 @@ def brain_status():
     home = "/home/mg"
     out = {"mounted": any(" %s/.brain " % home in l for l in open("/proc/mounts"))}
     db = unified_db_path()
-    rl = home + "/.claude/star/rl2/rl2.db"
     try:
         c = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
         out["tables"] = c.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
         out["rows"] = {t: c.execute("SELECT count(*) FROM %s" % t).fetchone()[0] for t in ("fehler", "durable_memory", "themen_status", "entityos_arbeitspaket", "artikel_suchtext")}
         out["private_tables"] = [n for (n,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name GLOB '[kv][bu]*' AND name IN ('kb_zugang','kb_konto')")] + \
             [n for (n,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'vault_%' OR name LIKE 'bank_%' OR name LIKE 'phone_%')")]
+        # since the 11.12. cutover the retrieval index lives IN the DB (rt_fts, mgd_rl2.py); the old sidecar star/rl2/rl2.db does not exist in the guest any more
+        out["rl2_docs"] = c.execute("SELECT count(*) FROM rt_fts_docsize").fetchone()[0]
         c.close()
-        r = sqlite3.connect("file:%s?mode=ro" % rl, uri=True)
-        out["rl2_docs"] = r.execute("SELECT count(*) FROM docs").fetchone()[0]
-        r.close()
     except Exception as e:
         out["error"] = str(e)[:200]
     out["host_state_absent"] = not os.path.exists(home + "/.claude/star/rl2/net.bin") or None
     try:
-        p = subprocess.run(["python3", home + "/.claude/star/modules/rl2/rl2.py", "q", "what is Machine God"], capture_output=True, text=True, timeout=60,
-                           stdin=subprocess.DEVNULL, env=dict(os.environ, HOME=home))
+        p = subprocess.run(["python3", os.path.join(OPT, "mgd_rl2.py"), "q", "what is Machine God"], capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL, env=dict(os.environ, HOME=home, MGD_UNIFIED_DB=db))
         out["probe"] = [l[:160] for l in p.stdout.splitlines() if l.startswith(("PASS", "gate"))][:5]
     except Exception as e:
         out["probe_error"] = str(e)[:120]
@@ -1600,7 +1890,9 @@ async function loadRoles(){const box=document.getElementById("p-roles");if(!box.
   const row=RC("div","rrow");row.appendChild(RB("Respawn",()=>rolesAct("/api/omni/respawn?role="+r.id,"respawn "+r.id)));row.appendChild(RB("Probe now",()=>rolesAct("/api/omni/probe?role="+r.id,"probe "+r.id)));c.appendChild(row);
   if(r.alternatives.length)c.appendChild(RC("div","rn","next in line: "+r.alternatives.map(a=>a.model).join(", ")));
   if(r.banned.length)c.appendChild(RC("div","rn","resting: "+r.banned.map(b=>b.model+" ("+Math.round(b.left_s/60)+" min)").join(", ")));
-  box.appendChild(c)})}
+  box.appendChild(c)});
+ try{const g=await J("/api/chatgpt/route");const c=RC("div","rc term-sec");c.appendChild(RC("h3",null,g.role.label));c.appendChild(RC("div","rn",g.role.note));
+  c.appendChild(RC("div",g.offered?"rok":"rn",g.offered?"offered by the omnipool as "+g.model+" ("+g.mode+"), left "+g.budget_left.hour+"/h "+g.budget_left.day+"/day, ok "+g.counts.ok+", failed "+g.counts.failed+", blocked "+g.counts.blocked:"not offered by the omnipool right now (host adapter off, no runner, or not registered)"));box.appendChild(c)}catch(e){}}
 setInterval(loadRoles,15000);
 const S={};let cur="mg";
 let PROFILE_SUBPAGE=false;
@@ -2011,7 +2303,7 @@ def filecards_thumb(path):
         return 404, b"", "image/png"
 
 
-JSON_POSTS = {"/api/filecards": filecards_post, "/api/filecards/open": filecards_open, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
+JSON_POSTS = {"/api/amygdala/appraise": amygdala_appraise, "/api/filecards": filecards_post, "/api/filecards/open": filecards_open, "/api/chat/send": lambda b: chat_post("/api/chat/send", b), "/api/chat/cancel": lambda b: chat_post("/api/chat/cancel", b), "/api/profile": profile_post, "/api/retina/device": retina_device_post, "/api/retina/register": retina_register_post, "/api/retina/push": retina_push_post}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2118,6 +2410,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(*gwt_get(u.path, parse_qs(u.query)))
             elif u.path == "/api/gwt/status":
                 self.reply(200, gwt_status())
+            elif u.path == "/api/gwt/vergleich":
+                import mgd_fasgwt_adapter
+                self.reply(200, mgd_fasgwt_adapter.summary(gwt_store().path, float(parse_qs(u.query).get("since", ["0"])[0])))
             elif u.path == "/api/gwt/immune":
                 self.reply(*gwt_immune_view(u.path))
             elif u.path == "/api/gwt/okulus":
@@ -2126,6 +2421,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(*okulus_log_get(parse_qs(u.query)))
             elif u.path == "/api/gwt/collectors":
                 self.reply(200, dict(_collected))
+            elif u.path == "/api/amygdala":
+                self.reply(200, amygdala_view())
+            elif u.path == "/api/acc":
+                self.reply(200, gwt_acc().status())
+            elif u.path == "/api/thalamus":
+                rt = gwt_router(gwt_store())
+                self.reply(200, rt.gate_status() if hasattr(rt, "touch_user") else {"mode": "none"})
+            elif u.path == "/api/kanaele":
+                self.reply(200, dict(gwt_kanaele().view(), off=os.path.exists(os.path.join(HOME, ".machine-god", "kanaele", "AUS"))))
+            elif u.path == "/api/inhalt":
+                self.reply(200, gwt_inhalt().view())
             elif u.path == "/api/cdaemon/eea":
                 self.reply(200, gwt_eea().metrics())
             elif u.path == "/api/cdaemon/stream":
@@ -2134,8 +2440,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, gwt_cdaemon().status())
             elif u.path == "/api/omni/roles":
                 self.reply(200, gwt_roles().view())
+            elif u.path == "/api/kamera/status":
+                self.reply(200, kamera_status())
+            elif u.path == "/api/chatgpt/route":
+                self.reply(200, chatgpt_route_view())
+            elif u.path == "/api/gwt/vorfilter":
+                self.reply(200, gwt_vorfilter().status())
             elif u.path == "/api/gwt/vorstufe":
-                self.reply(200, {"lessons": len(gwt_vorstufe().lessons), "off": os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")), "llm": bool(gwt_vorstufe().llm)})
+                self.reply(200, {"lessons": len(gwt_vorstufe().lessons), "off": os.path.exists(os.path.join(HOME, ".machine-god", "gwt-vorstufe", "AUS")), "llm": bool(gwt_vorstufe().llm), "stats": gwt_vorstufe().stats})
             elif u.path == "/api/status-check":
                 self.reply(200, status_check())
             elif u.path == "/api/profile":
@@ -2223,12 +2535,28 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, roles_post(u.path, q))
         if u.path == "/api/gwt/collectors/tick":
             return self.reply(200, gwt_collectors_tick())
+        if u.path == "/api/amygdala/tick":
+            return self.reply(200, gwt_amygdala().tick())
+        if u.path == "/api/acc/tick":
+            return self.reply(200, gwt_acc().tick())
+        if u.path == "/api/kanaele/tick":
+            return self.reply(200, gwt_kanaele().tick())
+        if u.path == "/api/inhalt/tick":
+            return self.reply(200, gwt_inhalt().tick())
         if u.path == "/api/cdaemon/eea/step":
             return self.reply(200, {"decision": gwt_eea().step(), "metrics": gwt_eea().metrics()})
         if u.path == "/api/cdaemon/tick":
             return self.reply(200, {"fired": gwt_cdaemon().tick_all(), "status": gwt_cdaemon().status()})
         if u.path == "/api/gwt/okulus/tick":
             return self.reply(200, {"result": gwt_okulus().tick()})
+        if u.path == "/api/gwt/vorfilter/lauf":            # a free helper reports a run (agent, review ...): it comes back into every other session once (mgd_rueckgriff.Ledger)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                b = json.loads(self.rfile.read(min(n, 65536)) or b"{}") if n > 0 else {}
+                e = gwt_vorfilter().lauf(str(b.get("kind") or "helfer")[:20], str(b.get("text") or "")[:400], [str(x) for x in (b.get("dateien") or [])][:6], str(b.get("sid") or "")[:64])
+                return self.reply(200, {"ok": bool(e)})
+            except (ValueError, ImportError, OSError, sqlite3.Error) as e:
+                return self.reply(500, {"error": "%s: %s" % (type(e).__name__, str(e)[:200])})
         if u.path == "/api/gwt/auswertung":
             n = int(self.headers.get("Content-Length") or 0)
             try:
@@ -2348,4 +2676,10 @@ if __name__ == "__main__":
         threading.Thread(target=gwt_cdaemon_loop, daemon=True).start()
     if os.environ.get("MGD_COLLECTORS", "1") != "0":
         threading.Thread(target=gwt_collectors_loop, daemon=True).start()
+    if os.environ.get("MGD_KANAELE", "1") != "0":
+        threading.Thread(target=gwt_kanaele_loop, daemon=True).start()
+    if os.environ.get("MGD_INHALT", "1") != "0":
+        threading.Thread(target=gwt_inhalt_loop, daemon=True).start()
+    if os.environ.get("MGD_AMYGDALA", "1") not in ("0", "off"):
+        threading.Thread(target=gwt_amygdala_loop, daemon=True).start()
     ThreadingHTTPServer((os.environ.get("MGD_GUI_BIND", "0.0.0.0"), PORT), Handler).serve_forever()   # in the VM 0.0.0.0 (QEMU forwards host 127.0.0.1 only); a local run on the host should set MGD_GUI_BIND=127.0.0.1

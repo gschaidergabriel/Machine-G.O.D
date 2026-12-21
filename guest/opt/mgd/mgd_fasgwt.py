@@ -51,6 +51,8 @@ KIND_CONCEPT = {
     "hook.result": ("test", "success", 0.5),         # hooks: a failed tool/hook = test failure, a pass = success (kind not yet in the router: patch proposal)
     "selbst.zustand": ("conflict", "stable", 0.3),   # the self model (mgd_fasgwt_selfmodel): host/guest differences of the ONE entity (kind not yet in the router)
     "kamera.zustand": ("observation", "observation", 2.0),   # camera: numbers/text states only
+    "grf.agenda": ("hypothesis", "hypothesis", 2.0),         # GRF agenda organ: its own goal, a proposal not a fact
+    "grf.opinion": ("hypothesis", "hypothesis", 2.0),        # GRF opinion organ: a formed or revised position
 }
 VETO_KINDS = ("immune.unit_down", "omni.backend", "kanal.ausfall", "amygdala.alarm")
 THREAT = ("failure", "conflict", "uncertain", "test")
