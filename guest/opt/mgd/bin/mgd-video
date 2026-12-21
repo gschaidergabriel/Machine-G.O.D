@@ -3,12 +3,28 @@
 Add a video URL to the index, or list all videos. Prints 'shown: ID URL'.
 Studio verbs (list|status|new|show|approve) go to mgd-videostudio (host video studio): mgd-video new "prompt" ..."""
 import argparse
+import json
 import os
 import sys
+import urllib.request
+import urllib.error
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+URL = os.environ.get("MGD_VIDEO_URL", "http://10.0.2.100:8868")
 
-import mgd_video as V
+
+def call(route, body, timeout=300):
+    req = urllib.request.Request(URL + route, data=json.dumps(body).encode(),
+                                 headers={"X-MGD": "1", "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.load(e)
+        except Exception:
+            return {"ok": False, "reason": "bridge error HTTP %s" % e.code}
+    except Exception as e:
+        return {"ok": False, "reason": "video bridge unreachable (%s)" % e}
 
 if len(sys.argv) > 1 and sys.argv[1] in ("list", "status", "new", "show", "approve"):   # host video studio CLI (was mgd-video on the video-pipeline branch)
     studio = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mgd-videostudio")
@@ -16,28 +32,44 @@ if len(sys.argv) > 1 and sys.argv[1] in ("list", "status", "new", "show", "appro
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Manage video index")
-    ap.add_argument("url", nargs="?", help="Video URL to add")
-    ap.add_argument("--title", "-t", help="Optional title for the video")
-    ap.add_argument("--list", "-l", action="store_true", help="List all videos")
-    args = ap.parse_args()
+    ap = argparse.ArgumentParser(prog="mgd-video")
+    sub = ap.add_subparsers(dest="cmd", required=True)
 
-    if args.list:
-        for e in V.list_video():
-            print(f"shown: {e['id']} {e['url']}")
-        return
+    sub.add_parser("list")
+    sub.add_parser("status")
 
-    if not args.url:
-        ap.print_usage()
-        sys.exit(1)
+    p_new = sub.add_parser("new")
+    p_new.add_argument("prompt")
+    p_new.add_argument("--style", required=True, choices=["interdimensional", "explainer", "noir", "trailer"])
+    p_new.add_argument("--seconds", type=int, required=True)
+    p_new.add_argument("--voice")
 
-    try:
-        e = V.add(args.url, args.title)
-    except ValueError as err:
-        sys.exit(str(err))
+    for name in ("show", "approve"):
+        p = sub.add_parser(name)
+        p.add_argument("id")
 
-    print(f"shown: {e['id']} {e['url']}")
+    a = ap.parse_args()
+
+    if a.cmd == "list":
+        body = {"cmd": "list"}
+    elif a.cmd == "status":
+        body = {"cmd": "status"}
+    elif a.cmd == "new":
+        body = {"cmd": "new", "prompt": a.prompt, "style": a.style, "seconds": a.seconds}
+        if a.voice:
+            body["voice"] = a.voice
+    elif a.cmd == "show":
+        body = {"cmd": "show", "id": a.id}
+    elif a.cmd == "approve":
+        body = {"cmd": "approve", "id": a.id}
+    else:
+        print(json.dumps({"ok": False, "reason": "unknown command"}))
+        return 1
+
+    r = call("/video", body)
+    print(json.dumps(r))
+    return 0 if r.get("ok") else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

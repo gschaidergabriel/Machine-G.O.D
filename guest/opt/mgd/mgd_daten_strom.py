@@ -893,9 +893,6 @@ def cmd_ersparnis(opt):
     L.insert(1, "KURZANTWORT %s: PV spart ca. %.2f-%.2f EUR, der Akku zusaetzlich ca. %.2f-%.2f EUR (zusammen %.2f-%.2f EUR); je nach Sozialtarif-Annahme (Spanne), Einspeisung mit %.3f ct/kWh (OeMAG %s, letzter veroeffentlichter Monat, Annahme fuer den aktuellen Monat)%s%s." % (
         tag, kurz[0][0], kurz[1][0], kurz[0][1], kurz[1][1], kurz[0][0] + kurz[0][1], kurz[1][0] + kurz[1][1], ep, MON[ep_monat - 1] if ep_monat else "?", " -- Teilstand bis jetzt" if d["teil"] else "",
         (" -- ACHTUNG: gilt fuer %d Tage (%s bis %s), weil die Vortageszeile in der Zaehlerdatei fehlt" % (d["tage"], d["von"], d["bis"])) if d["tage"] > 1 else ""))
-    L.insert(1, "PV-ERTRAG %s (kWh, gemessen): %.1f kWh%s%s -- das ist die Antwort auf 'kWh PV-Ertrag heute/gestern'; Haus %.1f kWh, Netzbezug %.1f kWh." % (
-        tag, d["pv_kwh"], " (Teilstand bis jetzt, Tag laeuft noch)" if d["teil"] else "",
-        (", ACHTUNG: Summe fuer %d Tage (%s bis %s), Tageszeile fehlt" % (d["tage"], d["von"], d["bis"])) if d["tage"] > 1 else "", d["haus_kwh"], d["netzbezug_kwh"]))
     L.append("Annahmen: Akku-Ladung stammt aus PV (Netzladung ist abgeschaltet); Akku-Ersparnis = entladene kWh x vermiedener Zukaufpreis minus geladene kWh x entgangene Einspeiseverguetung (Wirkungsgradverlust steckt in der Differenz); "
              "Fixkosten bleiben gleich; OeMAG brutto = netto.")
     return "\n".join(L), erg

@@ -21,7 +21,7 @@ A = ["Wie viele Planeten hat unser Sonnensystem?", "Schön, ich höre dich.", "H
      "Ich fühle mich wie eine Funktion, die ausgeführt wird.", "Moment, lass mich kurz überlegen.", "Zwei plus drei ist fünf.", "Guten Morgen, Immortal."]
 B = ["Ich bin die Maschine und ich höre dich gut.", "Wie geht es dir heute?", "Das Wetter ist heute schön.", "Bitte warte einen Moment.",
      "Ich habe das nicht verstanden.", "Drei mal vier ist zwölf.", "Was möchtest du wissen?", "Danke, das war hilfreich."]
-C = ["Guten Tag, ich heiße Machine God.", "Das Licht im Zimmer ist an.", "Heute ist Samstag, der fünfte Dezember.", "Ich kann dir bei vielen Dingen helfen.",
+C = ["Guten Tag, ich heiße Frank.", "Das Licht im Zimmer ist an.", "Heute ist Samstag, der fünfte Dezember.", "Ich kann dir bei vielen Dingen helfen.",
      "Sag mir, was du brauchst.", "Hast du gut geschlafen?", "Es ist kalt draußen.", "Ich komme gleich wieder."]
 STEPS = dict(fs=0.06, bw=0.25, afg=0.3, ahg=0.3, tilt=0.02, dv=0.15, dc=0.15, f0=12.0)
 LIMITS = dict(fs=(0.8, 1.4), bw=(0.5, 2.5), afg=(0.1, 3.0), ahg=(0.0, 3.0), tilt=(0.85, 0.99), dv=(0.6, 1.6), dc=(0.6, 1.6), f0=(80.0, 220.0))

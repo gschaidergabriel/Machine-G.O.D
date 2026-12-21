@@ -1,6 +1,6 @@
 # async short pipeline: one call starts it, MG only polls. lines: [{"text","image_prompt"|"image"}]; images via codex (/image), render via mgd_short.
 # optional "upload":{title,description,visibility} -> host uploads when the render is done. Jobs persist in ~/mgd/outbox/youtube/jobs and resume after a bridge restart.
-import json, threading, time, uuid
+import json, re, threading, time, uuid
 from pathlib import Path
 import mgd_imageroute, mgd_short, mgd_ytupload
 JOBS = {}
@@ -35,6 +35,8 @@ def _asr(path, spec):  # speech QC: transcribe the finished video, compare with 
 def _upload(j, spec):  # serialized on UP (one Studio tab), 3 tries
     u, r = spec.get("upload"), j.get("result") or {}
     if not (r.get("ok") and isinstance(u, dict)): return
+    if str(j.get("qc", "ok")) != "ok":  # a video that failed QC (MURKY / GARBLED_SPEECH) is never handed over or uploaded
+        j["step"] = "qc failed: not delivered (%s)" % j.get("qc"); _save(j, spec); return
     j["step"] = "queued upload"; _save(j, spec)
     with UP:
         for k in range(3):
@@ -67,11 +69,19 @@ def _inline(spec, j):  # MG shorthand "video":"intro-headline:Title:Sub" / "stat
         if v.startswith("fx:"):
             _, fx, src = v.split(":", 2); assert src.startswith("/home/andreas/mgd/outbox"), "fx source must be under the outbox"
             j["step"] = "fx clip %d" % (i + 1); l["video"] = _loop_clip(src, fx, wide, "%s-fx-%d" % (j["id"], i)); continue
-        if v in ("headline", "stat", "ticker", "title", "card"): v = "headline:" + " ".join(str(l.get("text", "")).split()[:7]).rstrip(".,;:") + ":" + str(l.get("source") or "")  # bare template name -> headline card from the line's own words
+        if v and not v.startswith("/") and ":" not in v:  # any bare template-like name (headline, stat, ticker, endcard, title ...) -> headline card from the line's own words
+            v = ("headline:Subscribe: @SyntheticEquilibrium" if "end" in v.lower() else "headline:" + " ".join(str(l.get("text", "")).split()[:7]).rstrip(".,;:") + ":" + str(l.get("source") or ""))
         if not v or v.startswith("/") or ":" not in v: continue
         p = v.split(":"); tpl = p[0].split("-")[-1]
         tpl = tpl if tpl in ("headline", "stat", "ticker") else "headline"  # desk-intro:/intro:/scene: and unknown names -> headline card
         if v in cache: l["video"] = cache[v]; continue
+        if tpl == "headline" and not v.startswith("intro"):
+            import os, mgd_scene
+            o = os.path.expanduser('~/mgd/outbox/youtube/anim/%s-scene-%d.mp4' % (j['id'], i))
+            j['step'] = 'scene clip %d' % (i + 1)
+            try: rc, _ = mgd_scene.scene(str(l.get('text', '')), i, o, wide)
+            except Exception: rc = 1
+            if rc == 0: cache[v] = l['video'] = o; continue
         if tpl == "headline": prm = {"text": p[1][:60], "sub": ":".join(p[2:]).replace("|", " / ")[:80]}
         elif tpl == "stat":
             try: val = float(p[1].replace(",", ""))
@@ -123,7 +133,64 @@ def _resume():  # after a restart: continue every job that was still running or 
                 j.update(status="running", error=None, step="resumed")
                 _start(j, spec)
         except Exception: pass
+def _lint(spec):
+    problems = []
+    lines = spec.get("lines", [])
+    
+    # Check each line for various issues
+    for i, line in enumerate(lines):
+        text = str(line.get("text", "")).strip()
+        
+        # Check for act patterns
+        if re.match(r"^\s*act\d+[.:]", text):
+            problems.append(f"line {i+1} starts with act pattern")
+        
+        # Check for forbidden words/phrases
+        forbidden_patterns = [r'\.md', r'\bentry\b', r'\bdirectory\b', r' ls ', r'verification process']
+        for pattern in forbidden_patterns:
+            if re.search(pattern, text, re.IGNORECASE):
+                problems.append(f"line {i+1} contains forbidden content")
+                break
+        
+        # Check for 7+ digit runs (phone numbers/IDs)
+        if re.search(r'\b\d{7,}\b', text):
+            problems.append(f"line {i+1} contains 7+ digit run")
+        
+        # Check for 'Machine God'
+        if 'Machine God' in text:
+            problems.append(f"line {i+1} contains 'Machine God'")
+        
+        # Check word count
+        word_count = len(text.split())
+        if word_count < 22 or word_count > 45:
+            problems.append(f"line {i+1} has {word_count} words (must be 22-45)")
+    
+    # Check for near duplicates (same first 6 words)
+    first_six_words = []
+    for i, line in enumerate(lines):
+        text = str(line.get("text", "")).strip()
+        words = text.split()[:6]
+        if len(words) == 6:
+            first_six = ' '.join(words)
+            for j, earlier in enumerate(first_six_words):
+                if first_six == earlier:
+                    problems.append(f"line {i+1} is near duplicate of line {j+1}")
+                    break
+            first_six_words.append(first_six)
+    
+    # Check if fewer than 30 lines AND output starts with 'act'
+    if len(lines) < 30 and spec.get('out', '').startswith('act'):
+        problems.append("spec has <30 lines and output starts with 'act'")
+    
+    return problems
+
 def call(b):
+    # Lint the spec first
+    spec = b
+    problems = _lint(spec) if (str(b.get("out", "")).startswith("act") or len(b.get("lines") or []) >= 30) else []  # documentary acts only: shorts keep their short lines
+    if problems:
+        return {'ok': False, 'reason': 'spec rejected: ' + '; '.join(problems[:5])}
+    
     if b.get("id") and b.get("reupload"):
         j = JOBS.get(str(b["id"]));  d = JD / (str(b["id"]) + ".json")
         if not j or not d.exists() or not (j.get("result") or {}).get("ok"): return {"ok": False, "reason": "job has no finished render"}

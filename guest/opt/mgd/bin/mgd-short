@@ -9,5 +9,5 @@ d = json.load(open(sys.argv[1]))
 for l in d.get("lines", []):
     if l.get("image") and os.path.isfile(l["image"]):
         l["image_b64"] = base64.b64encode(open(l.pop("image"), "rb").read()).decode()
-r = urllib.request.Request(os.environ.get("MGD_VIDEO_URL", "http://10.0.2.100:8868") + "/short", json.dumps(d).encode(), {"Content-Type": "application/json", "X-MGD": "1"})
+r = urllib.request.Request(os.environ.get("MGD_VIDEO_URL", "http://10.0.2.100:8884") + "/short", json.dumps(d).encode(), {"Content-Type": "application/json", "X-MGD": "1"})
 print(urllib.request.urlopen(r, timeout=900).read().decode())

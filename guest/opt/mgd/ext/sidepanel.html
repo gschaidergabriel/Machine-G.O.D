@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FranKenstein</title>
+<style>
+  *{box-sizing:border-box;font:13px "DejaVu Sans Mono","Liberation Mono",Consolas,monospace}
+  html,body{margin:0;height:100%;background:#0b0b0d;color:#ececf0}
+  body{display:flex;flex-direction:column}
+  #h{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-bottom:1px solid #28282e;flex:none}
+  #h b{color:#ef5359;letter-spacing:1.5px;font-size:12px}#h i{font-style:normal;color:#7f7f8c;font-size:11px;margin-left:auto}
+  #m{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0}
+  .u,.a,.t,.e{white-space:pre-wrap;word-break:break-word;line-height:1.45}
+  .u{align-self:flex-end;max-width:85%;border:1px solid #a72b32;background:#271416;padding:6px 8px;border-radius:3px}
+  .a{align-self:flex-start;max-width:92%;border:1px solid #28282e;background:#101012;padding:6px 8px;border-radius:3px}
+  .t{color:#7f7f8c;font-size:11px}.t::before{content:"> ";color:#ef5359}.e{color:#ef5359}
+  #f{display:flex;gap:6px;padding:8px;border-top:1px solid #28282e;flex:none}
+  #i{flex:1;resize:none;height:44px;background:#101012;color:#ececf0;border:1px solid #28282e;border-radius:3px;padding:6px 8px}#i:focus{outline:none;border-color:#ef5359}
+  #s{width:62px;background:#271416;color:#ececf0;border:1px solid #a72b32;border-radius:3px;cursor:pointer}#s:hover{border-color:#ef5359}#s.stop{background:none;color:#ef5359}
+</style>
+<div id="h"><b>FRANKENSTEIN</b><i id="st"></i></div>
+<div id="m"></div>
+<div id="f"><textarea id="i" placeholder="Write to Frank ..." spellcheck="false"></textarea><button id="s" type="button">Send</button></div>
+<script src="sidepanel.js"></script>

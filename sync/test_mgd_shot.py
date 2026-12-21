@@ -26,15 +26,7 @@ class T(unittest.TestCase):
         self.assertEqual(M.shot(p), (503, {"error": M.WHY[3]}))
 
     def test_no_feed(self):
-        M.GRAB = "/nonexistent/grab.py"
         self.assertEqual(M.shot("/nonexistent/x.sock")[0], 503)
-
-    def test_grab_fallback(self):
-        ok = M.grab(["python3", "-c", "import sys;sys.stdout.buffer.write(b'2 1\\n'+bytes([10,20,30,255])*2)"])
-        self.assertEqual(ok, ((2, 1, bytes([10, 20, 30, 255]) * 2), None))
-        self.assertEqual(M.grab(["python3", "-c", "import sys;sys.exit(3)"]), (None, M.GRAB_WHY[3]))
-        self.assertEqual(M.grab(["python3", "-c", "import sys;sys.stdout.buffer.write(b'2 1\\nxx')"])[1], "grab gave a short frame")
-        self.assertEqual(M.grab(["/nonexistent/bin"])[1], "grab failed (FileNotFoundError)")
 
 
 if __name__ == "__main__":

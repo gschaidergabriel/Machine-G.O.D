@@ -19,8 +19,24 @@ def call(b):
     try: return _call(b)
     except Exception as e: return {"ok": False, "reason": str(e)[:200]}
 FLAG = Path("/home/immortal369/mgd/outbox/youtube/UPLOAD_OFF"); DESK = Path("/home/immortal369/Desktop/frankenstein videos")
+STAGE = Path("/home/immortal369/mgd/outbox/youtube/upload-batch"); GUI = "http://127.0.0.1:8861"
+def stage(path):
+    """A chat attachment (/home/mg/.mgd/uploads/X, lives in the VM) or a Desktop video -> host copy under the outbox; else the path unchanged."""
+    import hashlib, shutil
+    p = Path(path)
+    if str(p).startswith("/home/mg/.mgd/uploads/"):   # pull it out of the VM through the media drawer, bytes checked by sha256
+        g = lambda u: urllib.request.urlopen(urllib.request.Request(GUI + u, headers={"X-MGD": "1"}), timeout=120).read()
+        e = next((m for m in json.loads(g("/api/media")) if m.get("name") == p.name), None)
+        if not e: raise RuntimeError("attachment %s not found in the VM media drawer" % p.name)
+        data = g("/api/media/" + e["id"])
+        if hashlib.sha256(data).hexdigest() != e["sha256"]: raise RuntimeError("attachment bytes do not match their sha256")
+        STAGE.mkdir(parents=True, exist_ok=True); (STAGE / p.name).write_bytes(data); return STAGE / p.name
+    if p.parent == DESK and p.is_file():
+        STAGE.mkdir(parents=True, exist_ok=True); shutil.copy2(p, STAGE / p.name); return STAGE / p.name
+    return p
 def _call(b):
-    if FLAG.exists():  # Gabriel 2026-12-19: daily YouTube upload limit reached -> collect videos on the Desktop instead; delete UPLOAD_OFF to resume
+    b = dict(b, path=str(stage(str(b.get("path", "")))))
+    if FLAG.exists() and not b.get("owner_order"):  # Gabriel 2026-12-19: daily limit -> automatic uploads collect on the Desktop; an explicit owner order in the chat ("owner_order": true) still uploads
         import shutil
         src = Path(str(b.get("path", "")))
         if not str(src).startswith("/home/immortal369/mgd/outbox/") or not src.is_file(): return {"ok": False, "reason": "path must be an existing file under ~/mgd/outbox"}

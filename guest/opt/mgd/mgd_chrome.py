@@ -11,6 +11,7 @@ PORT = int(os.environ.get("MGD_CHROME_PORT", "9333"))
 BASE = "http://127.0.0.1:%d" % PORT
 ids = {}      # public numeric tabId -> CDP target id
 nxt = [1001]
+last_tab = None
 
 
 class WS:
@@ -97,6 +98,8 @@ def ensure():
     raise RuntimeError("Machine God's Chrome did not start")
 
 
+OWNER = False                                            # set by the bridge for the duration of one call while the owner is typing in the side panel
+EXT_STORE = os.path.expanduser("~/mgd/ext-installed")    # extensions Frank installed: one folder each, loaded again on every Chrome start
 EXT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ext")
 EXT = {"id": None, "error": None}
 
@@ -110,27 +113,166 @@ def load_extension():
             EXT["id"], EXT["error"] = w.call("Extensions.loadUnpacked", {"path": EXT_DIR}).get("id"), None
         finally:
             w.s.close()
+        for d in sorted(glob.glob(os.path.join(EXT_STORE, "*", "manifest.json"))):
+            w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=10)
+            try:
+                w.call("Extensions.loadUnpacked", {"path": os.path.dirname(d)})
+            except RuntimeError:
+                pass
+            finally:
+                w.s.close()
     except (OSError, RuntimeError, KeyError, EOFError) as e:
         EXT["id"], EXT["error"] = None, "%s: %s" % (type(e).__name__, e)
     return dict(EXT)
 
 
+CRX_URL = "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=157.0&acceptformat=crx3&x=id%%3D%s%%26uc"
+
+
+def _download(url, cap=60 << 20):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    data = urllib.request.urlopen(req, timeout=60).read(cap + 1)
+    if len(data) > cap:
+        raise ValueError("download larger than %d MB" % (cap >> 20))
+    return data
+
+
+def _unzip_crx(data, dest):
+    """A .crx is a small header + a zip; a plain zip works too. Refuses paths that climb out of dest."""
+    if data[:4] == b"Cr24":
+        data = data[12 + struct.unpack("<I", data[8:12])[0]:] if struct.unpack("<I", data[4:8])[0] == 3 else data[16 + struct.unpack("<I", data[8:12])[0] + struct.unpack("<I", data[12:16])[0]:]
+    os.makedirs(dest, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for n in z.namelist():
+            if not os.path.realpath(os.path.join(dest, n)).startswith(os.path.realpath(dest) + os.sep):
+                raise ValueError("unsafe path in archive: %s" % n)
+        z.extractall(dest)
+
+
+def ext_list():
+    out = []
+    try:
+        pr = json.load(open(os.path.join(PROFILE, "Default", "Preferences")))["extensions"]["settings"]
+    except (OSError, KeyError, ValueError):
+        return "no extension list"
+    for k, v in pr.items():
+        if v.get("path", "").startswith("/opt/google/chrome") or not v.get("path"):
+            continue
+        out.append("%s  %s  %s" % (k, (v.get("manifest") or {}).get("name", ""), v.get("path")))
+    try:                                                   # Preferences is written lazily: what Frank installed this session is listed from ids.json
+        for k, d in json.load(open(os.path.join(EXT_STORE, "ids.json"))).items():
+            if not any(l.startswith(k) for l in out):
+                out.append("%s  %s  %s" % (k, "(installed by Frank)", d))
+    except (OSError, ValueError):
+        pass
+    return "\n".join(out) or "none"
+
+
+def ext_install(source):
+    """source: a Chrome Web Store id or URL, an https URL of a .crx/.zip, or a folder on this machine that holds a manifest.json. Unpacks into ~/mgd/ext-installed and loads it now."""
+    source = str(source).strip()
+    m = re.search(r"\b([a-p]{32})\b", source)
+    if m and ("chromewebstore" in source or "chrome.google.com" in source or re.fullmatch(r"[a-p]{32}", source)):
+        name, data = m.group(1), _download(CRX_URL % m.group(1))
+    elif source.startswith("https://"):
+        name, data = re.sub(r"\W+", "_", urlparse(source).path.strip("/").split("/")[-1])[:40] or "ext", _download(source)
+    elif os.path.isfile(os.path.join(os.path.expanduser(source), "manifest.json")):
+        name, data = re.sub(r"\W+", "_", os.path.basename(os.path.expanduser(source).rstrip("/")))[:40], None
+    else:
+        raise ValueError("ext_install: give a Web Store id/URL, an https .crx/.zip URL or a folder with manifest.json")
+    dest = os.path.join(EXT_STORE, name)
+    if os.path.isdir(dest):
+        shutil.rmtree(dest)
+    if data is None:
+        shutil.copytree(os.path.expanduser(source), dest)
+    else:
+        _unzip_crx(data, dest)
+    ensure()
+    w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=15)
+    try:
+        r = w.call("Extensions.loadUnpacked", {"path": dest})
+    finally:
+        w.s.close()
+    try:
+        ids_f = os.path.join(EXT_STORE, "ids.json")
+        m = json.load(open(ids_f)) if os.path.exists(ids_f) else {}
+        m[r.get("id")] = dest
+        json.dump(m, open(ids_f, "w"))
+    except OSError:
+        pass
+    return "installed %s as id %s from %s (loaded now, reloaded on every start)" % (name, r.get("id"), dest)
+
+
+def ext_remove(ext_id):
+    ext_id = str(ext_id).strip()
+    if not re.fullmatch(r"[a-p]{32}", ext_id):
+        raise ValueError("ext_remove: need the 32-letter extension id (ext_list shows them)")
+    ensure()
+    w = WS(http("/json/version")["webSocketDebuggerUrl"], timeout=15)
+    try:
+        w.call("Extensions.uninstall", {"id": ext_id})
+    finally:
+        w.s.close()
+    try:                                                   # drop its folder too, else it comes back on the next start
+        ids_f = os.path.join(EXT_STORE, "ids.json")
+        m = json.load(open(ids_f))
+        d = m.pop(ext_id, None)
+        if d and os.path.realpath(d).startswith(os.path.realpath(EXT_STORE) + os.sep):
+            shutil.rmtree(d, ignore_errors=True)
+        json.dump(m, open(ids_f, "w"))
+    except (OSError, ValueError):
+        pass
+    return "removed %s" % ext_id
+
+
 def target(tab):
-    t = ids.get(str(tab))
-    if not t:
-        raise KeyError("unknown tabId %s" % tab)
+    global last_tab
+    # Determine public tab identifier
+    tab_key = str(tab)
+    # Try direct lookup
+    t = ids.get(tab_key)
+    if t is not None:
+        # Tab exists, check if it's live
+        live_ids = {x["id"] for x in http("/json/list")}
+        if t in live_ids:
+            # Live tab: set last_tab and return
+            last_tab = tab
+            for x in http("/json/list"):
+                if x["id"] == t:
+                    return x
+        # Tab is closed (t in ids but not live), fall through to fallback
+    # If we reach here, tab is unknown or closed
+    if last_tab is not None:
+        # Try using the last known live tab
+        t = ids.get(str(last_tab))
+        if t is not None:
+            # Check if that tab is still live
+            live_ids = {x["id"] for x in http("/json/list")}
+            if t in live_ids:
+                for x in http("/json/list"):
+                    if x["id"] == t:
+                        return x
+            # If not live, continue to create new tab
+    # No live tab available, create a new one
+    new_id = new_tab()
+    last_tab = new_id
+    # Get target for the new tab
+    t = ids.get(str(new_id))
     for x in http("/json/list"):
         if x["id"] == t:
             return x
-    raise KeyError("tab %s is closed" % tab)
+    # Should not happen
+    raise KeyError("failed to get target for new tab %s" % new_id)
 
 
 def new_tab(url="about:blank"):
     ensure()
+    global last_tab
     x = http("/json/new?" + urllib.request.quote(url, safe=":/?&=%#"), method="PUT")
     i = nxt[0]
     nxt[0] += 1
     ids[str(i)] = x["id"]
+    last_tab = i
     return i
 
 
@@ -141,7 +283,7 @@ def ev(w, expr):
     return r["result"].get("value")
 
 
-READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};R.els=[];const out=[];
+READ_JS = r"""(()=>{const R=window.__mgd=window.__mgd||{els:[]};const out=[];
 const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'};
 const inter='a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=checkbox],[contenteditable=true],[contenteditable=""],[tabindex]';
 const walk=(n,d)=>{for(const e of n.children){if(!vis(e))continue;const t=e.matches(inter);
@@ -206,8 +348,9 @@ def xy(w, a):
 
 def key(w, text):
     for combo in text.split():
-        parts = combo.lower().split("+")
+        parts = ["ctrl" if x in ("control", "cmd", "meta", "command") else x for x in combo.lower().split("+")]
         mod = (2 if "ctrl" in parts else 0) | (1 if "alt" in parts else 0) | (8 if "shift" in parts else 0)
+        cmds = {"a": ["selectAll"], "c": ["copy"], "x": ["cut"], "v": ["paste"], "z": ["undo"]}.get(parts[-1], []) if parts[:-1] == ["ctrl"] else []
         k = parts[-1]
         name, code = KEYS.get(k, (k, ord(k.upper()) if len(k) == 1 else 0))
         for t in ("keyDown", "keyUp"):
@@ -282,16 +425,33 @@ def run(tool, a):
     """-> text result or raises. tabId in a is the public number."""
     if tool == "tabs_context_mcp":
         ensure()
+        live = {x["id"] for x in http("/json/list")}
+        for k in [k for k, v in ids.items() if v not in live]:   # forget tabs that were closed, else createIfEmpty keeps returning a dead id
+            del ids[k]
         if a.get("createIfEmpty") and not ids:
             new_tab()
         return "tabs: " + ", ".join("tabId %s" % i for i in ids)
     if tool == "tabs_create_mcp":
         i = new_tab(a.get("url") or "about:blank")
         return "created tabId %d" % i
+    if tool == "ext_list":
+        return ext_list()
+    if tool == "ext_install":
+        if not OWNER:
+            raise ValueError("ext_install only while the owner is typing in the side panel")
+        return ext_install(a.get("source", ""))
+    if tool == "ext_remove":
+        if not OWNER:
+            raise ValueError("ext_remove only while the owner is typing in the side panel")
+        return ext_remove(a.get("id", ""))
     if tool == "tabs_close_mcp":
-        raise ValueError("closing tabs is not allowed")
+        if not OWNER:
+            raise ValueError("closing tabs is not allowed")
+        ensure()
+        http("/json/close/" + target(a.get("tabId"))["id"])
+        return "closed tabId %s" % a.get("tabId")
     ensure()
-    x = target(a["tabId"])
+    x = target(a.get("tabId"))
     w = WS(x["webSocketDebuggerUrl"])
     try:
         if tool == "navigate":
@@ -300,7 +460,7 @@ def run(tool, a):
                 time.sleep(0.5)
                 if ev(w, "document.readyState") in ("complete", "interactive") and ev(w, "location.href") != "about:blank":
                     break
-            return "navigated tabId %s to %s title %r" % (a["tabId"], ev(w, "location.href"), ev(w, "document.title"))
+            return "navigated tabId %s to %s title %r" % (a.get("tabId"), ev(w, "location.href"), ev(w, "document.title"))
         if tool == "get_page_text":
             return (ev(w, "location.href + '\\n---\\n' + document.body.innerText") or "")[:int(a.get("max_chars", 50000))]
         if tool == "read_page":
@@ -312,6 +472,33 @@ def run(tool, a):
             v = json.dumps(a.get("value"))
             ok = ev(w, "((i,v)=>{const e=window.__mgd&&window.__mgd.els[i];if(!e)return false;e.scrollIntoView({block:'center'});if(e.type==='checkbox')e.checked=!!v;else if(e.tagName==='SELECT'){for(const o of e.options)if(o.value==v||o.text==v)e.value=o.value}else{const p=Object.getPrototypeOf(e),d=Object.getOwnPropertyDescriptor(p,'value');d?d.set.call(e,v):e.textContent=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})(%d,%s)" % (int(str(a["ref"]).replace("ref_", "")), v))
             return "set" if ok else "ref not found"
+        if tool == "save_image":
+            src = a.get("url")
+            if a.get("ref") is not None:   # an <img> from read_page/find (stable window.__mgd refs)
+                src = ev(w, "((i)=>{const e=(window.__mgd||{}).els&&window.__mgd.els[i];return e?(e.currentSrc||e.src||null):null})(%d)" % int(str(a["ref"]).replace("ref_", "")))
+            if not src or not str(src).startswith(("https://", "blob:", "data:image/")):
+                raise ValueError("save_image: no usable image source (need an <img> ref or an https:/blob:/data:image URL)")
+            data_url = ev(w, "(async s=>{const r=await fetch(s,{credentials:'include'});const b=await r.blob();return await new Promise(o=>{const f=new FileReader();f.onloadend=()=>o(f.result);f.readAsDataURL(b)})})(%s)" % json.dumps(str(src)))
+            m = re.match(r"data:([^;,]+);base64,(.*)$", data_url or "", re.S)
+            if not m:
+                raise ValueError("save_image: could not read the image (empty or blocked)")
+            result = _store_image(m.group(2), m.group(1), a.get("name") or "")
+            return "saved %s (%d bytes, sha256 %s)" % (result["path"], result["bytes"], result["sha256"][:12])
+        if tool == "file_upload":
+            outbox = os.path.realpath(os.path.expanduser("~/mgd/outbox"))
+            files = [os.path.realpath(os.path.expanduser(str(f))) for f in (a.get("paths") or [])]
+            if not files or any(not f.startswith(outbox + os.sep) or not os.path.isfile(f) for f in files):
+                raise ValueError("file_upload: paths must be existing files under ~/mgd/outbox")
+            ref = a.get("ref")
+            if ref is not None:   # the file input belonging to this button: climb until an ancestor holds one
+                r = w.call("Runtime.evaluate", {"expression": "((i)=>{let e=(window.__mgd||{}).els&&window.__mgd.els[i];while(e){const x=e.querySelector&&e.querySelector('input[type=file]');if(x)return x;e=e.parentElement}return null})(%d)" % int(str(ref).replace("ref_", ""))})
+            else:
+              r = w.call("Runtime.evaluate", {"expression": "(()=>{const search = n=>{for(const e of n.querySelectorAll('*')){if(e.tagName==='INPUT'&&e.type==='file'&&!e.disabled)return e;if(e.shadowRoot){const r=search(e.shadowRoot);if(r)return r}}return null};return search(document)})()"})
+            oid = r["result"].get("objectId")
+            if not oid:
+                return "no file input on the page: click the upload/change button first"
+            w.call("DOM.setFileInputFiles", {"files": files, "objectId": oid})
+            return "uploaded %d file(s) into the page's file input" % len(files)
         if tool == "computer":
             return computer(w, a)
         if tool == "javascript_tool":
