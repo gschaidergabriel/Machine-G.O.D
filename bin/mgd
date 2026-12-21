@@ -6,12 +6,14 @@ MGD_HOME="${MGD_HOME:-$HOME/mgd}"; MGD_ASSETS="${MGD_ASSETS:-$HOME/mgd-stage/fro
 # GUI host port 8861: 8851 is taken by omega-mail-agent on this host
 PORT="${MGD_GUI_PORT:-8861}"; OMNI="${MGD_OMNI_PORT:-8799}"; MBPORT="${MGD_MB_PORT:-8863}"; PHONEPORT="${MGD_PHONE_PORT:-8864}"; BROWSERPORT="${MGD_BROWSER_PORT:-8865}"
 MAILPORT=${MGD_MAIL_PORT:-8866}
-FILESPORT=${MGD_FILES_PORT:-8868}   # files bridge: create/convert/viewer (sync/mgd_files.py serve)
-DESKPORT=${MGD_DESK_PORT:-8874}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
+FILESPORT=${MGD_FILES_PORT:-8870}   # files bridge: create/convert/viewer (sync/mgd_files.py serve)
+DESKPORT=${MGD_DESK_PORT:-8867}   # Machine God Desk (desktop-style UI), opt-in: touch $MGD_HOME/desk.on or MGD_UI=desk
+WHPORT=${MGD_WH_PORT:-8880}   # Willhaben page bridge (sync/mgd_willhaben.py serve)
+ATLASPORT=${MGD_ATLAS_PORT:-8881}   # Atlas page bridge (sync/mgd_atlas.py serve, read only)
 SETUPPORT=${MGD_SETUP_PORT:-8879}; ANDROIDPORT=${MGD_ANDROID_PORT:-8877}; ANDROIDAGENT=${MGD_ANDROID_AGENT_PORT:-8878}   # agent: host port 8878, in the VM it stays 10.0.2.100:8874
 RUN="$MGD_HOME/eos/run"; PIDF="$RUN/qemu.pid"; export MGD_HOME MGD_ASSETS
 
-usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest" >&2; exit 1; }
+usage() { echo "usage: mgd build|sync|up|down|status|open|audit-local|selftest|install-desktop|wa-link|wa-status|wa-selftest|cam-targets|cam-status|netdev" >&2; exit 1; }
 
 vm_pid() {  # prints the pid if our eos-vm QEMU runs
   local p; [ -s "$PIDF" ] || return 1; p="$(cat "$PIDF")"
@@ -26,17 +28,65 @@ cmd_build() {
   cmd_install_desktop
 }
 
+# QEMU user-net argument. Always restrict=on (no internet, no host, no other LAN device). Standard: only the omnipool/browser/mail guest forwards.
+# Opt-in MGD_CAM_NET=1 (default OFF until tested): additionally ONE guest forward per camera IP and port, each through bin/mgd-cam-conn
+# (allow-list $MGD_HOME/cam/targets.json, read-only RTSP/ONVIF filter). The guest sees camera N at 10.0.2.(100+N). Needs no root; tap/bridge would.
+CAMDIR="$MGD_HOME/cam"
+cam_guestfwd() {
+  [ "${MGD_CAM_NET:-0}" = 1 ] || [ -f "$CAMDIR/NET_AN" ] || return 0
+  [ -s "$CAMDIR/targets.json" ] || { echo "MGD_CAM_NET=1 but $CAMDIR/targets.json is missing (run: mgd cam-targets)" >&2; return 1; }
+  python3 - "$CAMDIR/targets.json" "$ROOT/bin/mgd-cam-conn" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1]))
+for n, s in sorted(t["slots"].items(), key=lambda kv: int(kv[0])):
+    for p in sorted(set(s["ports"].values())):
+        sys.stdout.write(",guestfwd=tcp:%s:%d-cmd:%s %s %s %d" % (s["vip"], p, sys.argv[2], sys.argv[1], n, p))
+PY
+}
+# DB bridge (mgd_dbd.py in the guest, port 8871): OWN switch, independent of cameras. On when the flag file $MGD_HOME/db/BRUECKE_AN exists
+# or MGD_DB_NET=1. Host side loopback only (127.0.0.1:8871), the bridge itself needs the bearer token in $MGD_HOME/secret/db.token.
+DBDIR="$MGD_HOME/db"
+db_hostfwd() {
+  [ "${MGD_DB_NET:-0}" = 1 ] || [ -f "$DBDIR/BRUECKE_AN" ] || return 0
+  echo ",hostfwd=tcp:127.0.0.1:${MGD_DB_PORT:-8871}-:8871"
+}
+# Host command bridge (mgd_hostsrv.py on 127.0.0.1:8868): the owner's Telegram turns get a shell on the host. Present only while the flag
+# file $MGD_HOME/hostzugang/AN exists (and MGD_HOST_NET != 0); the service itself still demands the per-turn lease token.
+host_guestfwd() {
+  [ "${MGD_HOST_NET:-1}" = 0 ] && return 0
+  [ -f "$MGD_HOME/hostzugang/AN" ] || return 0
+  echo ",guestfwd=tcp:10.0.2.100:${MGD_HOST_PORT:-8868}-cmd:$ROOT/bin/mgd-omni-conn ${MGD_HOST_PORT:-8868}"
+}
+# arXiv gate (GRF interest organ, sync/mgd_arxiv_gate.py, unit mgd-arxiv-gate on host 127.0.0.1:8869; host 8867 is the Desk): guest 10.0.2.100:8867 -> host 8869
+arxiv_guestfwd() { [ "${MGD_ARXIV_NET:-1}" = 0 ] && return 0; echo ",guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn ${MGD_ARXIV_PORT:-8869}"; }
+# video/files bridge (sync/mgd_files.py on host 127.0.0.1:8884, unit mgd-files): guest 10.0.2.100:8884 -> host 8884
+video_guestfwd() { [ "${MGD_VIDEO_NET:-1}" = 0 ] && return 0; echo ",guestfwd=tcp:10.0.2.100:8884-cmd:$ROOT/bin/mgd-omni-conn ${MGD_VIDEO_PORT:-8884}"; }
+netdev_arg() {
+  local cam dbf hst; cam="$(cam_guestfwd)" || return 1; dbf="$(db_hostfwd)"; hst="$(host_guestfwd)$(arxiv_guestfwd)$(video_guestfwd)"
+  echo "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:3128-cmd:$ROOT/bin/mgd-egress,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,guestfwd=tcp:10.0.2.100:8876-cmd:$ROOT/bin/mgd-omni-conn 8876$hst$cam,hostfwd=tcp:127.0.0.1:$PORT-:8851$dbf"
+}
+cmd_cam_targets() {  # write the camera allow-list (names, IPs, ports; never credentials) from the host camera list
+  mkdir -p "$CAMDIR"; python3 "$ROOT/bin/mgd-cam-conn" --build-targets "${MGD_CAM_SRC:-$HOME/vision/kameras.json}" "$CAMDIR/targets.json"
+}
+cmd_cam_status() {
+  echo "MGD_CAM_NET=${MGD_CAM_NET:-0} (camera forwards only when 1; default off)"
+  [ -s "$CAMDIR/targets.json" ] && python3 -c 'import json,sys;t=json.load(open(sys.argv[1]));[print(" slot",n,s["ref"],s["vip"],"->",s["ip"],s["ports"]) for n,s in sorted(t["slots"].items())];print(" PTZ flag:",t["ptz_flag"])' "$CAMDIR/targets.json" || echo " no targets.json"
+}
+
 cmd_up() {
   omni_up
+  bridges_up   # mgd down stops them all; a VM restart (down + up) must bring them back, also when the VM is already running
   [ -f "$MGD_HOME/eos/rootfs-mgd.img" ] && [ -f "$MGD_HOME/data.img" ] || cmd_build
   [ -f "$MGD_HOME/brain.img" ] || python3 "$ROOT/sync/mgd_brain.py" disk >/dev/null
-  vm_pid >/dev/null && return 0
+  vm_pid >/dev/null && { desk_enabled && desk_up || true; bridges_up; return 0; }
   mkdir -p "$RUN"; rm -f "$RUN/overlay.qcow2" "$RUN/jspace.sock" "$PIDF"
   qemu-img create -q -f qcow2 -b "$MGD_HOME/eos/rootfs-mgd.img" -F raw "$RUN/overlay.qcow2"
-  local accel=tcg cpu=max
+  local accel=tcg cpu=max i
+  # at boot /dev/kvm gets the user's ACL only at login (seen: VM 15:17, ACL 15:19): wait for it instead of falling back to slow TCG for the whole uptime
+  for i in $(seq 1 "${MGD_KVM_WAIT:-180}"); do { [ ! -e /dev/kvm ] || [ "${MGD_KVM:-auto}" = tcg ] || { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; } && break; sleep 1; done
   [ -r /dev/kvm ] && [ -w /dev/kvm ] && [ "${MGD_KVM:-auto}" != tcg ] && { accel=kvm; cpu=host; }
-  qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp 2 -m 3072 \
-    -nodefaults -no-user-config -display none -monitor none -no-reboot \
+  qemu-system-x86_64 -name eos-vm -machine q35 -accel "$accel" -cpu "$cpu" -smp "${MGD_VM_SMP:-4}" -m "${MGD_VM_MEM:-5120}" \
+    -nodefaults -no-user-config -display none -monitor none -no-reboot -qmp "unix:$RUN/qmp.sock,server=on,wait=off" \
     -kernel "$MGD_ASSETS/eos/vmlinuz" -initrd "$MGD_ASSETS/eos/initrd.img" \
     -append "console=ttyS0 root=/dev/vda rw rootfstype=ext4 panic=-1 loglevel=4 net.ifnames=0 ipv6.disable=1 systemd.show_status=0" \
     -drive "file=$RUN/overlay.qcow2,if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap" -device virtio-blk-pci,drive=d0 \
@@ -45,9 +95,11 @@ cmd_up() {
     -object rng-builtin,id=rng0 -device virtio-rng-pci,rng=rng0 \
     -device virtio-serial-pci -chardev "socket,id=js,path=$RUN/jspace.sock,server=on,wait=off" \
     -device virtserialport,chardev=js,name=jspace \
-    -netdev "user,id=net0,restrict=on,guestfwd=tcp:10.0.2.100:8799-cmd:$ROOT/bin/mgd-omni-conn $OMNI,guestfwd=tcp:10.0.2.100:$BROWSERPORT-cmd:$ROOT/bin/mgd-omni-conn $BROWSERPORT,guestfwd=tcp:10.0.2.100:8866-cmd:$ROOT/bin/mgd-omni-conn $MAILPORT,guestfwd=tcp:10.0.2.100:8867-cmd:$ROOT/bin/mgd-omni-conn 8867,guestfwd=tcp:10.0.2.100:$FILESPORT-cmd:$ROOT/bin/mgd-omni-conn $FILESPORT,guestfwd=tcp:10.0.2.100:8874-cmd:$ROOT/bin/mgd-omni-conn $ANDROIDAGENT,hostfwd=tcp:127.0.0.1:$PORT-:8851,hostfwd=tcp:127.0.0.1:8853-:8852" \
+    -netdev "$(netdev_arg)" \
     -device virtio-net-pci,netdev=net0 \
-    -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
+    -serial "file:$RUN/console.log" -daemonize -pidfile "$PIDF" 9>&- || { tail -5 "$RUN/console.log" 2>/dev/null; echo "qemu failed" >&2; return 1; }
+  desk_enabled && desk_up || true     # the desk page server dies with `mgd down`; bring it back with the VM (the app window points at it)
+  bridges_up
 }
 
 # host side of the GUI mini browser (the VM itself has no internet): 127.0.0.1:$MBPORT, answers only the GUI origin
@@ -122,7 +174,7 @@ mail_up() {
 android_up() {
   curl -sf -m 2 "http://127.0.0.1:$ANDROIDPORT/health" >/dev/null 2>&1 && return 0
   mkdir -p "$RUN"
-  MGD_GUI_PORT="$PORT" setsid nohup python3 -I "$ROOT/sync/mgd_android.py" serve "$ANDROIDPORT" "$ANDROIDAGENT" >"$RUN/android.log" 2>&1 9>&- &
+  MGD_GUI_PORT="$PORT" MGD_DESK_PORT="$DESKPORT" setsid nohup python3 -I "$ROOT/sync/mgd_android.py" serve "$ANDROIDPORT" "$ANDROIDAGENT" >"$RUN/android.log" 2>&1 9>&- &
   echo $! >"$RUN/android.pid"
 }
 
@@ -142,6 +194,32 @@ setup_up() {
 setup_down() {
   local p; [ -s "$RUN/setup.pid" ] && p="$(cat "$RUN/setup.pid")" && grep -qa mgd_setup.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
   rm -f "$RUN/setup.pid"
+}
+
+# Willhaben bridge for the Desk page "Willhaben" (host side, stdlib only, loopback): only calls the existing Willhaben commands, sends nothing itself
+wh_up() {
+  curl -sf -m 2 "http://127.0.0.1:$WHPORT/willhaben/log?name=wache" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN"
+  MGD_GUI_PORT="$PORT" MGD_DESK_PORT="$DESKPORT" setsid nohup nice -n 10 python3 -I "$ROOT/sync/mgd_willhaben.py" serve "$WHPORT" >"$RUN/willhaben.log" 2>&1 9>&- &
+  echo $! >"$RUN/willhaben.pid"
+}
+
+wh_down() {
+  local p; [ -s "$RUN/willhaben.pid" ] && p="$(cat "$RUN/willhaben.pid")" && grep -qa mgd_willhaben.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/willhaben.pid"
+}
+
+# Atlas bridge for the Desk page "Atlas" (host side, stdlib only, loopback, READ ONLY): people profiles + world model + chronicle
+atlas_up() {
+  curl -sf -m 2 "http://127.0.0.1:$ATLASPORT/atlas/status" >/dev/null 2>&1 && return 0
+  mkdir -p "$RUN"
+  MGD_GUI_PORT="$PORT" MGD_DESK_PORT="$DESKPORT" setsid nohup nice -n 10 python3 -I "$ROOT/sync/mgd_atlas.py" serve "$ATLASPORT" >"$RUN/atlas.log" 2>&1 9>&- &
+  echo $! >"$RUN/atlas.pid"
+}
+
+atlas_down() {
+  local p; [ -s "$RUN/atlas.pid" ] && p="$(cat "$RUN/atlas.pid")" && grep -qa mgd_atlas.py "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  rm -f "$RUN/atlas.pid"
 }
 
 mail_down() {
@@ -187,16 +265,23 @@ wachat_up() {
 }
 
 # Machine God Desk: host-side page server + proxy to the GUI (bin/mgd-desk); the classic GUI stays on $PORT
-desk_enabled() { [ "${MGD_UI:-}" = desk ] || { [ "${MGD_UI:-}" != classic ] && [ -f "$MGD_HOME/desk.on" ]; }; }
+# Rust UI (rustui/, Paket F): opt-in switch, OFF by default. MGD_UI=rust or the flag file $MGD_HOME/ui_rust selects the Rust server
+# (rustui/bin/mgd-rustui + rustui/dist) instead of bin/mgd-desk on the same port; remove the flag and the Python desk is back (rollback = one rm).
+rust_enabled() { { [ "${MGD_UI:-}" = rust ] || { [ -z "${MGD_UI:-}" ] && [ -f "$MGD_HOME/ui_rust" ]; }; } && [ -x "$ROOT/rustui/bin/mgd-rustui" ] && [ -f "$ROOT/rustui/dist/index.html" ]; }
+desk_enabled() { rust_enabled || [ "${MGD_UI:-}" = desk ] || { [ "${MGD_UI:-}" != classic ] && [ -f "$MGD_HOME/desk.on" ]; }; }
 desk_dir() { [ -f "$MGD_HOME/desk/index.html" ] && echo "$MGD_HOME/desk" || echo "$ROOT/desk"; }
+bridges_up() { mb_up || true; phone_up || true; browser_up || true; mail_up || true; files_up || true; android_up || true; setup_up || true; wachat_up || true; }
 desk_up() {
   curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0
-  [ -f "$(desk_dir)/index.html" ] || return 1
   mkdir -p "$RUN"
-  # Host-Ebene in Rust (stabil, mit Skin fuer /classic/); ohne gebaute Binaerdatei faellt es auf den Python-Server zurueck
+  # laptop Rust host server (with skin for /classic/) first, then Andreas rustui if enabled, else Python
   local rs="$ROOT/rust/target/release/mgd-desk"
-  if [ -x "$rs" ]; then setsid nohup nice -n 10 "$rs" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
-  else setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  if [ -x "$rs" ] && [ -f "$(desk_dir)/index.html" ]; then setsid nohup nice -n 10 "$rs" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
+  elif rust_enabled; then
+    MGD_RUSTUI_ALLOW_PROD_PORT=1 setsid nohup nice -n 10 "$ROOT/rustui/bin/mgd-rustui" "$DESKPORT" "$PORT" "$ROOT/rustui/dist" >"$RUN/desk.log" 2>&1 9>&- &
+  else
+    [ -f "$(desk_dir)/index.html" ] || return 1
+    setsid nohup nice -n 10 python3 "$ROOT/bin/mgd-desk" "$DESKPORT" "$PORT" "$(desk_dir)" >"$RUN/desk.log" 2>&1 9>&- &
   fi
   echo $! >"$RUN/desk.pid"
   for _ in $(seq 1 10); do curl -sf -m 2 "http://127.0.0.1:$DESKPORT/healthz" >/dev/null 2>&1 && return 0; sleep 0.5; done
@@ -204,7 +289,7 @@ desk_up() {
 }
 
 desk_down() {
-  local p; [ -s "$RUN/desk.pid" ] && p="$(cat "$RUN/desk.pid")" && grep -qa mgd-desk "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
+  local p; [ -s "$RUN/desk.pid" ] && p="$(cat "$RUN/desk.pid")" && grep -qaE "mgd-desk|mgd-rustui" "/proc/$p/cmdline" 2>/dev/null && kill -TERM "$p" 2>/dev/null || true
   rm -f "$RUN/desk.pid"
 }
 
@@ -265,6 +350,7 @@ cmd_wa_pair() {  # default WhatsApp link after install: pairing code, no QR scan
 }
 
 cmd_down() {
+  mkdir -p "$MGD_HOME"; : > "$MGD_HOME/vm.aus"   # deliberate stop: mgd-vm-wache must not restart the VM
   desk_down
   wachat_down
   browser_down
@@ -272,6 +358,8 @@ cmd_down() {
   files_down
   android_down
   setup_down
+  wh_down
+  atlas_down
   phone_down
   mb_down
   local p; p="$(vm_pid)" || { rm -f "$PIDF"; return 0; }
@@ -296,7 +384,7 @@ cmd_open() {
   mkdir -p "$RUN"; exec 9>"$RUN/open.lock"
   # one instance only: a second click while the first is booting or open starts nothing
   flock -n 9 || { note "Machine God is already starting" "The window opens by itself, no second one is started."; return 0; }
-  gui_open && { wachat_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
+  gui_open && { bridges_up; note "Machine God is already open" "Only one window is allowed. Switch to it with Alt+Tab or the Activities overview."; return 0; }
   trap 'rc=$?; [ "$rc" -ne 0 ] && note "Machine God could not start" "Run: mgd open (log: $RUN/console.log)"; exit "$rc"' EXIT
   vm_pid >/dev/null || note "Machine God is starting" "The VM boots in up to 2 minutes, the window opens by itself."
   cmd_up
@@ -309,6 +397,8 @@ cmd_open() {
   files_up
   android_up
   setup_up
+  wh_up
+  atlas_up
   wachat_up
   gui_open && return 0
   local uiport="$PORT"; desk_enabled && desk_up && uiport="$DESKPORT"
@@ -379,6 +469,6 @@ EOF
 
 case "${1:-}" in
   build) cmd_build ;; sync) exec "$ROOT/sync/mgd-sync" ;; up) cmd_up ;; down) cmd_down ;; status) cmd_status ;;
-  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-pair) shift; cmd_wa_pair "$@" ;; wa-status) cmd_wa_status ;; wa-selftest) cmd_wa_selftest ;;
+  open) cmd_open ;; audit-local) exec "$ROOT/sync/mgd-audit-local" ;; selftest) cmd_selftest ;; install-desktop) cmd_install_desktop ;; wa-link) cmd_wa_link ;; wa-pair) shift; cmd_wa_pair "$@" ;; wa-status) cmd_wa_status ;; wa-selftest) cmd_wa_selftest ;; cam-targets) cmd_cam_targets ;; cam-status) cmd_cam_status ;; netdev) netdev_arg ;;
   *) usage ;;
 esac
