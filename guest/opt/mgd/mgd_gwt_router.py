@@ -6,6 +6,8 @@ import mgd_gwt as G
 
 MIN_OBS, FLOOR, CEIL, GAIN = 8, 0.05, 0.95, 0.4
 LEDGER_MAX, QUEUE_MAX, INBOX_MAX, LAST_MAX, TEXT_MAX, LINE_CHARS, OUTCOME_MAX = 200, 200, 100, 600, 160, 260, 500
+ICH_STALE_S, ICH_MAX = 3600, 3.0   # the self's mirror (KV 'ich', host/mgd_ich.py) counts for an hour; a signal weighs at most 3x
+ICH_STOP = {"eine", "nicht", "sonst", "jetzt", "diese", "meine", "gerade", "sich", "einer", "einem", "noch", "kein", "keine"}
 
 KINDS = {  # kind -> policy: producing system, class/lane, base significance, ttl s, min interval s
     "immune.unit_down": dict(system="immune", cls="event", lane="veto", base=0.9, ttl=600, min_interval=20),
@@ -77,6 +79,33 @@ class Router:
 
     def _save(self, st):
         self.store._put("router", st)
+
+    # ---- the self: host/mgd_ich.py mirrors Machine God's compact first-person state into KV 'ich' every tick (wichtig, spannungen, ts)
+    def ich(self):
+        """the self's compact state; {} without a self or when its mirror is older than ICH_STALE_S (the router then behaves as before)"""
+        st = self.store._get("ich") or {}
+        try:
+            return st if isinstance(st, dict) and self.clock() - float(st.get("ts", 0)) < ICH_STALE_S else {}
+        except (TypeError, ValueError):
+            return {}
+
+    @staticmethod
+    def ich_gewicht(ich, text):
+        """>= 1.0: a signal that touches what matters to the self (its wichtig things, its open tensions) weighs more in the competition for
+        Claude's attention; 1.0 for an empty self, so nothing changes without one"""
+        g, t = 1.0, str(text or "").lower()
+        for ding, w in (ich.get("wichtig") or {}).items():
+            try:
+                wert = float(w.get("wert", 0.0) if isinstance(w, dict) else w)
+            except (TypeError, ValueError):
+                continue
+            if wert >= 0.5 and str(ding).lower() in t:
+                g += min(1.0, wert / 10.0)
+        for sp in ich.get("spannungen") or []:
+            toks = [x for x in re.findall(r"[a-zäöüß]{4,}", str((sp or {}).get("was", "")).lower()) if x not in ICH_STOP]
+            if toks and sum(1 for x in toks if x in t) >= max(1, len(toks) // 2):
+                g += 0.5
+        return round(min(g, ICH_MAX), 3)
 
     def _log(self, st, it, consumer, decision, reason):
         st["ledger"] = (st["ledger"] + [{"t": self.clock(), "id": it["id"], "consumer": consumer, "decision": decision, "reason": reason, "sig": it["sig"]}])[-LEDGER_MAX:]
@@ -203,11 +232,12 @@ class Router:
         style, vocab = tune.get("render", "full"), tune.get("vocab", {})
         with self.store._lock:
             st, now = self._load(), self.clock()
-            comp, alarms = [], []
+            comp, alarms, ich = [], [], self.ich()
             for it in [i for i in st["queue"] if i["claude"] is None]:
+                it["ich_g"] = self.ich_gewicht(ich, it["text"]) if ich else 1.0
                 if now - it["t"] > it["ttl"]:
                     self._resolve(st, it, "dropped", "stale" + (":" + it["rej"] if it["rej"] else ""), out)
-                elif it["sig"] < self.eff_min("claude", it["kind"], st):
+                elif it["sig"] * it["ich_g"] < self.eff_min("claude", it["kind"], st):
                     self._resolve(st, it, "dropped", "below_sig", out)
                 elif G.lane_competes(it["lane"]):
                     comp.append(it)
@@ -215,6 +245,7 @@ class Router:
                     alarms.append(it)
                 else:
                     self._resolve(st, it, "dropped", "not_interrupt", out)
+            out["ich"] = {"aktiv": bool(ich), "gewichtet": [i["id"] for i in comp + alarms if i.get("ich_g", 1.0) > 1.0]}
             pool = list(cands) + [{"id": i["id"], "source": i["system"], "producer": i["system"], "payload": " ".join([i["text"]] + list(vocab.get(i["kind"], []))), "lane": i["lane"]} for i in comp]
             res = self.store.cycle(prompt, pool, budget_tokens)
             out["excluded"], out["scored"] = res["excluded"], res["scored"]
@@ -222,7 +253,7 @@ class Router:
             byid = {i["id"]: i for i in comp}
             for it in comp:
                 it["rej"] = rej.get(it["id"], "") if it["id"] not in {c["id"] for c in res["selected"]} else ""
-            ordered = [(a, _render(a, style)) for a in sorted(alarms, key=lambda i: -i["sig"])]
+            ordered = [(a, _render(a, style)) for a in sorted(alarms, key=lambda i: -i["sig"] * i.get("ich_g", 1.0))]
             ordered += [(byid.get(c["id"]), _render(byid[c["id"]], style) if c["id"] in byid else "[%s] %s" % (c["id"], c.get("payload", "")[:G.PAYLOAD_MAX].replace("\n", " "))) for c in res["selected"]]
             parts, used, turn, kept = [], len("GWT: "), [], []
             for it, txt in ordered:

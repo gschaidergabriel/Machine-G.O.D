@@ -324,6 +324,41 @@ class MindTest(unittest.TestCase):
         self.assertIn("Kopf-Digest", mm.INNER_PROMPT)
 
     # ---- never silent: the VM answers when claude cannot ----------------------------------------------------------------------
+    def test_lage_im_chat_und_im_takt(self):
+        self.assertIsNone(mm.lage_zeile(self.dir), "no lage.json: nothing is invented")
+        self.assertTrue(mm.mit_kopf("x", self.dir).endswith("\n\nx"))
+        self.assertNotIn("Lage", mm.mit_kopf("x", self.dir))
+        zeile = ("Lage zuhause 15:19, 6 Kameras (6 frisch), Schirm gesperrt: Einfahrt: Tor ruhig; Zufahrt 1 Fahrzeug. Hof: Garten 3 Tiere "
+                 "| letzte Stunde (1): 15:02 Person erscheint Werkstatt | Cortex: nicht freigegeben")
+        (self.dir / "lage.json").write_text(json.dumps({"schema": "MGD_LAGE/v1", "ts": time.time(), "zeile": zeile}))
+        os.environ["FAKE_TEXT"] = "Zuhause ist es ruhig."
+        r = self.mind.send("was ist zuhause los?", "c12")
+        wait_done(self.mind, r["job"])
+        a = self.argvs()[0][-1]
+        self.assertTrue(a.startswith("(Kopf (PIXY, deine Augen/Ohren) sieht gerade:"), a)
+        self.assertIn("\n(" + zeile + ")\n\nwas ist zuhause los?", a, "the overview follows the head, before Andreas's words")
+        self.assertTrue(a.endswith("\n\nwas ist zuhause los?"), a)
+        self.assertIn(zeile, mm.gather_signals(self.mind), "the inner tick sees the place")
+        os.environ["FAKE_DECISION"] = json.dumps({"say": None, "note": "x"})
+        d = mm.initiative(dry=True, mind=self.mind, send=lambda t: True)
+        self.assertEqual(d["lage"], zeile)
+        self.assertIn("Lage zuhause", mm.PERSONA)
+        self.assertIn("Lage zuhause", mm.INNER_PROMPT)
+        self.assertLessEqual(abs(self.mind.mind_status()["lage_alter_s"]), 5)
+        self.assertIsNone(mm.Mind(directory=Path(tempfile.mkdtemp(dir=self.tmp.name)), upstream=self.vm.server_address[1]).mind_status()["lage_alter_s"])
+
+    def test_lage_veraltet_wird_markiert_nie_versteckt(self):
+        (self.dir / "lage.json").write_text(json.dumps({"ts": time.time() - 1800, "zeile": "Lage zuhause 14:49: " + "x" * 700}))
+        z = mm.lage_zeile(self.dir)
+        self.assertTrue(z.startswith("Lage veraltet (30 min, Timer mgd-lage prüfen): Lage zuhause 14:49"), z)
+        self.assertLessEqual(len(z), 560)
+        self.assertIn("Lage veraltet", mm.gather_signals(self.mind))
+        (self.dir / "lage.json").write_text("kaputt")
+        self.assertIsNone(mm.lage_zeile(self.dir))
+        self.assertIn("Lage zuhause: kein Überblick", mm.gather_signals(self.mind))
+        (self.dir / "lage.json").write_text(json.dumps({"ts": time.time(), "zeile": "   "}))
+        self.assertIsNone(mm.lage_zeile(self.dir), "an empty line is no overview")
+
     def test_kopf_zeile_wahrnehmung(self):
         s = {"ok": True, "pan": 20.0, "tilt": 0.0, "regler": "zentriert",
              "gesichter": [{"person": "Andreas", "person_id": 1, "score": 0.9, "abstand_cm": 80, "gier": 2, "nick": 1, "spricht": False,

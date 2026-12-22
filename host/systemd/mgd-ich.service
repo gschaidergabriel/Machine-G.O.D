@@ -1,0 +1,13 @@
+[Unit]
+Description=Machine God self ("Ich"): one tick, every source written against the self, state ~/mgd/ich, mirrored into the VM world store
+After=network.target
+
+[Service]
+Type=oneshot
+Environment=MGD_HOME=%h/mgd
+Environment=MGD_MIND_UPSTREAM_PORT=8861
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/mgd
+ExecStart=/usr/bin/python3 %h/entityos-mgd/host/mgd_ich.py takt
+TimeoutStartSec=120
+Nice=10

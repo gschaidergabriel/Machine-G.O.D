@@ -14,7 +14,7 @@
   "garten-wache": {"label": "Garten (Wache)", "mikrofon": ["kamera-31"], "alias": ["garten"]}
  },
  "kopf": {"k_praefix": "pixy-kopf", "k_ohne": ["pixy-kopf-selbst"], "h_refs": ["pixy-kopf"], "s_alle": true},
- "z": {"foto-lerner": "aussen-a", "profil-waechter": "aussen-b", "kanal-mail": "kopf", "kanal-wa": "kopf", "kanal-phone": "kopf"},
+ "z": {"foto-lerner": "aussen-a", "profil-waechter": "aussen-b", "lage-einfahrt": "aussen-a", "lage-hof": "aussen-b", "kanal-mail": "kopf", "kanal-wa": "kopf", "kanal-phone": "kopf"},
  "unzugeordnet_stufe": "aussen-b",
  "beleg": "Mikrofon->Kamera: ~/vision/kameras.json (name, ref kamera-<IP-Endung>) + ~/vision/kamerad/orte.json (Name->Ort) + Schluessel der K-Zeilen aus okulus_feed.sehen_records (gemessen 16.12.2026): kamera-112=Kamera 112=Tor, kamera-210=Zufahrt, kamera-216=Werkstatt, kamera-54=Reolink=TorFixZuZufahrtReolink, kamera-13=Klingel, kamera-31=Garten."
 }

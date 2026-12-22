@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# mgd-lage: Machine God's overview of the place ("Lage zuhause") from every Retina camera Andreas released (host/lage/lage.py, timer mgd-lage).
+# usage: mgd-lage [--status | --einmal | --zeige]      (--status = numbers only; --zeige prints the lines: Andreas only)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+[ $# -eq 0 ] && set -- --status
+exec nice -n 10 python3 -I "$ROOT/host/lage/lage.py" "$@"

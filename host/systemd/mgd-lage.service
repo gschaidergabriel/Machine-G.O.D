@@ -1,0 +1,12 @@
+[Unit]
+Description=Machine God: Lage zuhause (overview of the place from every released Retina camera -> ~/mgd/mind/lage.json, Okulus, world store)
+Documentation=file://%h/entityos-mgd/host/lage/lage.py
+
+[Service]
+Type=oneshot
+Environment=MGD_HOME=%h/mgd
+ExecStart=/usr/bin/python3 -I %h/entityos-mgd/host/lage/lage.py --einmal
+Nice=10
+CPUQuota=30%
+MemoryMax=200M
+TimeoutStartSec=40

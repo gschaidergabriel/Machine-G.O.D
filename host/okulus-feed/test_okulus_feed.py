@@ -195,6 +195,24 @@ def test_no_image_no_sound_no_provider_in_the_source():
         assert bad not in src, bad
 
 
+def test_lage_lines_are_handed_on_only_while_fresh():
+    d, now = tmp(), time.time()
+    p = os.path.join(d, "lage.json")
+    json.dump({"ts": now, "zeilen_okulus": {"einfahrt": "Einfahrt: Tor ruhig; Zufahrt 1 Fahrzeug | 1h: 14:51 Auto erscheint Zufahrt", "hof": "Hof: Garten 3 Tiere|x" + "y" * 400}}, open(p, "w"))
+    recs = F.lage_records(p, now, conf=d)
+    assert [r[:2] for r in recs] == [("Z", "lage-einfahrt"), ("Z", "lage-hof")], recs
+    assert all(len(r[2]) <= F.LINE_MAX and "|" not in r[2] for r in recs), recs
+    assert all(O._FEED.match("%s|%s|%s" % r) for r in recs), "the guest grammar accepts both lines"
+    assert F.lage_records(p, now + F.LAGE_ALTER_S + 1, conf=d) == [], "stale: nothing is handed on"
+    assert F.lage_records(os.path.join(d, "fehlt.json"), now, conf=d) == []
+    open(os.path.join(d, "LAGE_AUS"), "w").close()
+    assert F.lage_records(p, now, conf=d) == [], "the switch wins"
+    os.remove(os.path.join(d, "LAGE_AUS"))
+    open(p, "w").write("kaputt")
+    assert F.lage_records(p, now, conf=d) == []
+    assert F.lage_records in F.real_sources(), "wired into the real beat"
+
+
 def main():
     res, rc = {}, 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):

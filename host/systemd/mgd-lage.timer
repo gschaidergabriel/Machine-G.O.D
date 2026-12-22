@@ -1,0 +1,11 @@
+[Unit]
+Description=Machine God: Lage zuhause every 30 s (mgd-lage.service)
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=30
+AccuracySec=5
+Unit=mgd-lage.service
+
+[Install]
+WantedBy=timers.target

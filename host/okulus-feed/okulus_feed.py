@@ -8,6 +8,8 @@ Sources, each with the gate the host already has:
                  2026-11-30 rule: no hearing for Okulus on this machine unless Andreas/Gabriel say so), AUDIO_AN is present and HOERSINN_AUS is not.
   Kanaele:       mail monitor, WhatsApp watch and adb phone state as `Z|kanal-<mail|wa|phone>|z=..;neu=..` (docs/umzug/kanaele.md): connected?, counters in buckets, age class; NEVER content
                  (the mail log is only stat()ed, the WhatsApp watch log is read for its numeric fields only, the phone gives the adb state word). Switch: file KANAELE_AUS in the config dir.
+  Lage:          ~/mgd/mind/lage.json (host/lage/lage.py, timer mgd-lage: the whole place from every camera Andreas released, as two lines
+                 `Z|lage-einfahrt|...` and `Z|lage-hof|...`, only while the file is <= 3 min old; switch: file LAGE_AUS in the config dir).
 Usage: mgd-okulus-feed register | status | once [--zeige] | daemon.   Never prints a token. `--zeige` prints the lines (Andreas only); without it only channel, key and length."""
 import hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 
@@ -144,6 +146,8 @@ STATE = os.environ.get("MGD_FEED_STATE", os.path.join(HOME, ".local", "state"))
 MGDHOME = os.environ.get("MGD_FEED_MGDHOME", os.path.join(HOME, "mgd"))
 ADB = os.environ.get("MGD_FEED_ADB", os.path.join(HOME, "powercontext-pilot", "airbnb", "werkzeug", "platform-tools", "adb"))
 GUEST_OPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "guest", "opt", "mgd")
+LAGE = os.environ.get("MGD_FEED_LAGE", os.path.join(MGDHOME, "mind", "lage.json"))   # host/lage/lage.py (timer mgd-lage): the overview of the place
+LAGE_ALTER_S = 180.0
 KANAL_FENSTER_S, KANAL_BURST_S, KANAL_BURST_N, KANAL_LAUF_S, LOG_TAIL = 1800.0, 300.0, 5, 1800.0, 65536
 
 
@@ -190,6 +194,22 @@ def _adb_status(run=None):
         sys.path.insert(0, GUEST_OPT)
     import mgd_phone
     return mgd_phone.status(run=lambda argv: run([ADB, "-L", "tcp:localhost:5037"] + argv[1:]), which=lambda n: ADB)
+
+
+def lage_records(path=None, jetzt=None, conf=None):
+    """~/mgd/mind/lage.json -> [('Z', 'lage-einfahrt', text), ('Z', 'lage-hof', text)] while the file is fresh (<= LAGE_ALTER_S); nothing when it is
+    missing, stale, broken or switched off (LAGE_AUS). The lines carry no clock, so they are pushed only when the scene or the events change."""
+    if os.path.exists(os.path.join(conf or CONF, "LAGE_AUS")):
+        return []
+    try:
+        with open(path or LAGE, encoding="utf-8") as fh:
+            d = json.load(fh)
+        if (jetzt or time.time()) - float(d.get("ts") or 0) > LAGE_ALTER_S:
+            return []
+        z = d.get("zeilen_okulus") or {}
+        return [("Z", "lage-" + k, scrub(z[k])[:LINE_MAX]) for k in ("einfahrt", "hof") if isinstance(z.get(k), str) and z[k].strip()]
+    except (OSError, ValueError, TypeError, AttributeError):
+        return []
 
 
 class KanalQuelle:
@@ -360,7 +380,7 @@ def real_sources():
         srcs.append(lambda: sehen_records(rs.hook_sicht(), kameras=not os.path.exists(os.path.join(CONF, "KAMERAS_AUS"))))   # KAMERAS_AUS: the VM reads the cameras itself (unit kameras), no second copy from here
     except Exception:                                   # noqa: BLE001
         pass
-    srcs += [throttled(see_records, SEE_EVERY_S), zahlen_records, hoeren_records, KanalQuelle()]
+    srcs += [throttled(see_records, SEE_EVERY_S), zahlen_records, hoeren_records, KanalQuelle(), lage_records]
     return srcs
 
 
