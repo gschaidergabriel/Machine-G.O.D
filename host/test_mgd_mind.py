@@ -279,6 +279,30 @@ class MindTest(unittest.TestCase):
         self.assertEqual(mm.parse_decision('{"say": null, "note": "x"}')["look"], None)
         self.assertEqual(mm.parse_decision("kein json")["look"], None)
 
+    def test_kopf_digest_im_takt(self):
+        os.environ["FAKE_DECISION"] = json.dumps({"say": None, "note": "x"})
+        d = mm.initiative(dry=True, mind=self.mind, send=lambda t: True)
+        self.assertIn("Kopf-Digest: noch keiner geschrieben", d["kopf_digest"])
+        self.assertIn("Kopf-Digest: noch keiner geschrieben", self.argvs()[0][-1], "no digest yet: the tick is told so")
+        kurz = "Andreas 312 min (08:10-17:22, 2 Sitzungen), sprach 41 min; Person unbekannt 3 12 min, sprach 3 min. Ohne Namen: Person unbekannt 3 - frag Andreas, wer das ist."
+        (self.dir / "kopf_digest.jsonl").write_text(json.dumps({"tag": "2026-12-21", "stunden": 24, "bis": "2026-12-21T21:30", "kurz": "alt"}) + "\n"
+                                                    + json.dumps({"tag": "2026-12-22", "stunden": 24, "bis": "2026-12-22T21:30", "kurz": kurz}) + "\n")
+        d = mm.initiative(dry=True, mind=self.mind, send=lambda t: True)
+        self.assertTrue(d["kopf_digest"].startswith("Kopf-Digest (deine eigene Erinnerung des Kopfes, 2026-12-22, 24 h bis 21:30): Andreas 312 min"), d["kopf_digest"])
+        self.assertIn(kurz, self.argvs()[1][-1], "the inner tick reads the latest digest")
+        self.assertNotIn("alt", d["kopf_digest"])
+        self.assertLessEqual(len(d["kopf_digest"]), 600)
+        (self.dir / "kopf_digest.jsonl").write_text(json.dumps({"tag": "2026-12-23", "stunden": 24, "bis": "2026-12-23T21:30", "kurz": "x" * 2000}) + "\n")
+        self.assertLessEqual(len(mm.kopf_digest_zeile(self.mind)), 600)
+        self.assertIn("Kopf-Digest", mm.gather_signals(self.mind))
+        old_quiet, mm.quiet_now = mm.quiet_now, lambda now=None: False
+        try:
+            self.assertNotIn("kopf_digest", mm.initiative(dry=False, mind=self.mind, send=lambda t: True), "only a dry run exposes the line (the log stays small)")
+        finally:
+            mm.quiet_now = old_quiet
+        self.assertIn("kopf_digest.md", mm.PERSONA)
+        self.assertIn("Kopf-Digest", mm.INNER_PROMPT)
+
     # ---- never silent: the VM answers when claude cannot ----------------------------------------------------------------------
     def test_fallback_to_vm_when_claude_fails(self):
         os.environ["FAKE_MODE"] = "fail"

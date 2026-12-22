@@ -1,0 +1,11 @@
+[Unit]
+Description=Machine God head digest: daily learning digest of the PIXY head (evening slot + morning catch-up, quiet hours respected by --auto)
+
+[Timer]
+OnCalendar=*-*-* 21:30:00
+OnCalendar=*-*-* 07:15:00
+Persistent=true
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

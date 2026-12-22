@@ -7,7 +7,8 @@
   pixy-kopf schirm [status|hier N|setze N PAN TILT|loeschen N|schau N]   (Bildschirme als Blickziele; N = Schirm 1..4 der Retina)
   pixy-kopf lage [status|sitzen|stehen]   (Tischlage; wird selbst erkannt, Befehl nur zum Korrigieren)
   pixy-kopf blick [status|an|aus]   (Blickwille: der Kopf waehlt selbst, wohin er schaut; Machine Gods Befehle haben 60 s Vorrang)
-  pixy-kopf einlernen [andreas] [--sekunden N] | einlern-stand | kalibrieren | geraete [--freigeben]"""
+  pixy-kopf einlernen [andreas] [--sekunden N] | einlern-stand | kalibrieren | geraete [--freigeben]
+  pixy-kopf digest [--stunden 24] [--json|--stdout] [--out DIR]   (Lern-Digest der letzten 24 h aus kopf.db + Blickprotokoll, nur Text; ohne Dienst)"""
 import json
 import os
 import socket
@@ -50,6 +51,10 @@ def main(a):
         print(__doc__)
         return 0
     c, rest = a[0], a[1:]
+    if c == "digest":
+        sys.path.insert(0, os.path.dirname(HIER))
+        import kopf_digest
+        return kopf_digest.main(rest)
     req = None
     if c == "status":
         req = {"cmd": "status"}

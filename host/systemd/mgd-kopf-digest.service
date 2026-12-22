@@ -1,0 +1,11 @@
+[Unit]
+Description=Machine God head digest: summarise the last 24 h of the PIXY head (who, how long, who spoke, new faces, gaze) as text for the mind
+# plain Python over kopf.db + blick/protokoll.jsonl, no model call, no image; --auto skips quiet hours (22-07), fresh digests and the off switch ~/mgd/mind/kopf_digest.off
+
+[Service]
+Type=oneshot
+Environment=MGD_HOME=%h/mgd
+Environment=PIXY_KOPF_DATA=%h/.local/share/pixy-kopf
+WorkingDirectory=%h/mgd/mind
+ExecStart=/usr/bin/python3 %h/entityos-mgd/host/pixy-kopf/kopf_digest.py --auto --out %h/mgd/mind
+Nice=15
