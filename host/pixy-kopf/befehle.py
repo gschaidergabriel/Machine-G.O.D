@@ -62,9 +62,16 @@ def faces_jetzt(d):
             continue
         g = d.tracker.glatt.get(tr.id, {})
         sp, n = d.tracker.spricht(tr, m["ts"] - 3.0, m["ts"])
-        out.append({"track": tr.id, "person_id": tr.person_id, "person": d.personen.anzeige(tr.person_id) if tr.person_id else "unerkannt", "score": round(tr.score, 2),
-                    "abstand_cm": None if g.get("abst") is None else round(g["abst"]), "gier": None if g.get("gier") is None else round(g["gier"]),
-                    "nick": None if g.get("nick") is None else round(g["nick"]), "spricht": bool(sp > 0.05 and n >= 3), "mundbewegung": round(sp, 3), "box": f["box"]})
+        e = {"track": tr.id, "person_id": tr.person_id, "person": d.personen.anzeige(tr.person_id) if tr.person_id else "unerkannt", "score": round(tr.score, 2),
+             "abstand_cm": None if g.get("abst") is None else round(g["abst"]), "gier": None if g.get("gier") is None else round(g["gier"]),
+             "nick": None if g.get("nick") is None else round(g["nick"]), "spricht": bool(sp > 0.05 and n >= 3), "mundbewegung": round(sp, 3), "box": f["box"]}
+        if getattr(d, "wahr", None) is not None:        # Blick (zu mir/weg), Geste (nickt/schuettelt), Ort im Raum, seit wann da
+            try:
+                e.update(d.wahr.fuer_gesicht(tr.id, tr.person_id, f, g, (d.bew.ist[0] if getattr(d, "bew", None) else None), pan_rechts_plus(d),
+                                             m.get("w"), m.get("h"), m.get("f"), m["ts"]))
+            except Exception:
+                pass
+        out.append(e)
     return out
 
 
@@ -95,7 +102,18 @@ def status(d, req=None):
             "gesichter": faces_jetzt(d), "bilder": d.msgs, "bilder_alter_s": round(time.time() - d.t_msg, 1) if d.t_msg else None,
             "einlernen": None if not d.einlern else {"n": d.einlern["n"], "rest_s": max(0, round(d.einlern["bis"] - time.time()))},
             "gespraech": (d.gespraech.stand() if getattr(d, "gespraech", None) else None), "geste": d.bew.geste if getattr(d, "bew", None) else None,
-            "mgd_pushes": (getattr(d, "zub", None).gesendet if getattr(d, "zub", None) else None), "helfer_stat": (d.letzte or {}).get("stat"), "ms_yunet": (d.letzte or {}).get("ms_yn"), "stimme": d.stimme, "kal_phase": None if not d.kal_lauf else d.kal_lauf["phase"], "meldung": d.status_text, "erkennungsrate_60s": erkennungsrate(d), "zentrierung_60s": zentrierung(d), "cpu_prozent_kopfd": round(100.0 * cpu / max(wall, 1), 1), "laufzeit_s": round(wall)}
+            "mgd_pushes": (getattr(d, "zub", None).gesendet if getattr(d, "zub", None) else None), "helfer_stat": (d.letzte or {}).get("stat"), "ms_yunet": (d.letzte or {}).get("ms_yn"), "stimme": d.stimme, "kal_phase": None if not d.kal_lauf else d.kal_lauf["phase"], "meldung": d.status_text, "wahrnehmung": (d.wahr.stand(d.personen.anzeige) if getattr(d, "wahr", None) is not None else None), "erkennungsrate_60s": erkennungsrate(d), "zentrierung_60s": zentrierung(d), "cpu_prozent_kopfd": round(100.0 * cpu / max(wall, 1), 1), "laufzeit_s": round(wall),
+            "objekte": objekte_stand(d)}
+
+
+def objekte_stand(d):
+    ob = getattr(d, "objekte", None)
+    if ob is None:
+        return None
+    try:
+        return ob.stand(getattr(d, "detektor", None))
+    except Exception as e:
+        return {"fehler": "%s: %s" % (type(e).__name__, e)}
 
 
 def geste_starten(d, name):
@@ -461,10 +479,74 @@ def absicht_befehl(d, req):
     import absicht
     r = absicht.parse(req.get("text", ""))
     if r is None:
-        return {"ok": False, "fehler": "Absicht nicht verstanden", "beispiele": ["schau zu Andreas", "hoer zum Sprecher", "schau nach links", "such", "ruh dich aus", "verfolge Person 2"]}
-    a = TABELLE[r["cmd"]](d, r)
+        return {"ok": False, "fehler": "Absicht nicht verstanden", "beispiele": ["schau zu Andreas", "hoer zum Sprecher", "schau nach links", "schau auf die Tasse", "sieh dir das Buch an", "such", "ruh dich aus", "verfolge Person 2"]}
+    if r["cmd"] in OHNE_LOCK:
+        a = TABELLE[r["cmd"]](d, r)                        # wartet selbst auf Bilder und nimmt das Lock nur kurz
+    else:
+        with d.lock:
+            a = TABELLE[r["cmd"]](d, r)
     a["absicht"] = r
     return a
+
+
+OBJEKT_BEISPIELE = ["Tasse", "Flasche", "Handy", "Buch", "Tastatur", "Laptop", "Maus", "Stuhl", "Pflanze", "Uhr", "Schere"]
+
+
+def objekt_befehl(d, req):
+    """"schau auf die Tasse": Objektwunsch setzen (60 s wie die Blick-Absichten), Erkenner laden, auf die ersten Bilder warten; der Treffer wird in kopfd.bild_loop
+    in Pan/Tilt umgerechnet und gehalten. Antwort ehrlich: ok True mit Ziel, oder ok False mit grund "nicht im Bild" / "kein Bild"."""
+    import objekte as OB
+    name = str(req.get("name") or "").strip()
+    k = req.get("klasse") if req.get("klasse") in OB.COCO else OB.klasse(name)
+    if k is None:
+        return {"ok": False, "fehler": "kenne das Objekt nicht: %s" % (name or "?"), "beispiele": OBJEKT_BEISPIELE, "klassen": sorted(set(OB.DEUTSCH.values()))}
+    ob = getattr(d, "objekte", None)
+    if ob is None:
+        return {"ok": False, "fehler": "Objektblick nicht geladen"}
+    explizit = req.get("sekunden") is not None
+    sek = float(req.get("sekunden") or OB.HALTEN_S)
+    jetzt = time.time()
+    with d.lock:
+        d.ziel_person, d.ziel_sprecher, d.ziel_tid_zwang = None, False, None
+        d.regler.suche_erlaubt = False
+        ob.starte(name or OB.deutsch(k), k, sek, jetzt, halten=explizit)
+        b0 = ob.bilder
+    try:
+        det = d.hole_detektor() if hasattr(d, "hole_detektor") else getattr(d, "detektor", None)
+        if det is None:
+            raise RuntimeError("kein Erkenner")
+        det.laden()
+    except Exception as e:
+        with d.lock:
+            ob.beende("erkenner fehlt")
+            d.regler.suche_erlaubt = True
+        return {"ok": False, "fehler": "Erkenner nicht ladbar: %s: %s" % (type(e).__name__, str(e)[:160])}
+    frist = jetzt + float(req.get("warte_s") or 3.5)
+    while True:
+        with d.lock:
+            tr, n = ob.treffer, ob.bilder - b0
+        if tr is not None or n >= 3 or time.time() >= frist:
+            break
+        ob.ereignis.wait(max(0.05, min(0.5, frist - time.time())))
+        ob.ereignis.clear()
+    with d.lock:
+        tr, n = ob.treffer, ob.bilder - b0
+        gesehen = ob.gesehen_namen(3)
+        ms = det.ms_letzte
+        if tr is not None:
+            return {"ok": True, "schaut_auf": tr["name"], "klasse": tr["klasse"], "score": tr["score"], "box": list(tr["box"]), "bild": [tr["w"], tr["h"]],
+                    "pan_soll": tr.get("pan"), "tilt_soll": tr.get("tilt"), "ms": ms, "haelt_s": round(sek), "bilder": n, "gesehen": gesehen}
+        if n == 0:
+            ob.beende("kein Bild")
+            d.regler.suche_erlaubt = True
+            return {"ok": False, "grund": "kein Bild (der Sichtdienst liefert keine Bilder: laeuft retina-sichtd, ist die PIXY-Kamera im Gesichtsmodus?)", "gesucht": OB.deutsch(k), "klasse": k, "bilder": 0}
+        if explizit:
+            return {"ok": False, "grund": "nicht im Bild", "gesucht": OB.deutsch(k), "klasse": k, "bilder": n, "gesehen": gesehen, "ms": ms, "sucht_weiter_s": round(ob.rest_s())}
+        ob.beende("nicht im Bild")
+        d.regler.suche_erlaubt = True
+        return {"ok": False, "grund": "nicht im Bild", "gesucht": OB.deutsch(k), "klasse": k, "bilder": n, "gesehen": gesehen, "ms": ms}
+
+
 
 
 def blick_befehl(d, req):
@@ -563,12 +645,13 @@ def lage_befehl(d, req):
 
 
 TABELLE = {"bewegung": bewegung_befehl, "sprich": sprich, "stimme": stimme_befehl, "hoeren": hoeren_befehl, "lage": lage_befehl, "sperre": sperre_befehl, "ruhepunkt": ruhepunkt, "schirm": schirm_befehl, "blick": blick_befehl, "suchen": suchen, "absicht": absicht_befehl, "babbeln": babbeln, "motorik": motorik_befehl, "vergleich": vergleich_befehl, "stimmen": stimmen, "geraete": geraete, "firmware": firmware, "status": status, "schau": schau, "modus": modus, "rauschfilter": rauschfilter, "geste": geste, "linse": linse, "personen": personen, "benennen": benennen,
-           "einlernen": einlernen, "einlernen_ende": einlernen_ende, "kal": kal, "zusammenfuehren": zusammenfuehren, "folgen": folgen, "stopp": stopp, "ruhe": ruhe}
+           "einlernen": einlernen, "einlernen_ende": einlernen_ende, "kal": kal, "zusammenfuehren": zusammenfuehren, "folgen": folgen, "stopp": stopp, "ruhe": ruhe, "objekt": objekt_befehl}
+OHNE_LOCK = ("sprich", "stimme", "hoeren", "objekt", "absicht")   # dauern Sekunden (Sprechen, Mithoeren, Geist, Warten auf Bilder): nehmen das Lock selbst nur kurz
 
 
 def ausfuehren(d, req):
     cmd = req.get("cmd")
-    if cmd in ("schau", "absicht", "suchen", "ruhe", "folgen", "modus", "linse") and getattr(d, "blick", None) is not None and not req.get("_blick"):
+    if cmd in ("schau", "absicht", "suchen", "ruhe", "folgen", "modus", "linse", "objekt") and getattr(d, "blick", None) is not None and not req.get("_blick"):
         with d.lock:
             d.blick.mg_befehl()
             d.regler.suche_erlaubt = True                   # Machine Gods Absichten gelten wie bisher (inkl. Suche)
@@ -576,7 +659,7 @@ def ausfuehren(d, req):
     f = TABELLE.get(cmd)
     if f is None:
         return {"ok": False, "fehler": "unbekannter Befehl", "befehle": sorted(TABELLE)}
-    if cmd in ("sprich", "stimme", "hoeren"):
-        return f(d, req)                                    # dauern Sekunden (Sprechen, Mithoeren, Geist): nehmen das Lock selbst nur kurz
+    if cmd in OHNE_LOCK:
+        return f(d, req)
     with d.lock:
         return f(d, req)

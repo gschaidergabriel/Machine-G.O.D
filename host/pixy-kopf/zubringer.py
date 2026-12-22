@@ -87,6 +87,22 @@ class Tokens:
             return self.req("/api/retina/device", {"id": i, "approved": True})
 
 
+def wahrnehmung_text(w):
+    """eine Zeile Anwesenheit + Sehqualitaet aus status['wahrnehmung'] (Namen gesaeubert, Zahlen, nie ein Bild)"""
+    teile, weg = [], set()
+    for a in w.get("abwesend") or []:
+        if (a.get("vor_s") or 0) <= 1800:
+            weg.add(a.get("person"))
+            teile.append("%s weg seit %d min (war %d min da)" % (sauber(str(a.get("person"))), (a.get("vor_s") or 0) // 60, (a.get("dauer_s") or 0) // 60))
+    for e in w.get("ereignisse") or []:
+        if (e.get("vor_s") or 0) <= 600 and not (e.get("art") == "geht" and e.get("person") in weg):
+            teile.append("%s %s vor %d min" % (sauber(str(e.get("person"))), "kam" if e.get("art") == "kommt" else "ging", (e.get("vor_s") or 0) // 60))
+    if not teile:
+        teile.append("Anwesenheit unveraendert")
+    teile.append("sehe %s Bilder/s, Koerpersprache %s" % (w.get("rate_hz"), "lesbar" if w.get("koerpersprache_lesbar") else "nicht lesbar"))
+    return "; ".join(teile)
+
+
 class Zubringer:
     def __init__(self, kopfd, tokens=None, push=None, uhr=time.time):
         self.k, self.uhr = kopfd, uhr
@@ -123,9 +139,22 @@ class Zubringer:
                     t += ", Kopf gier %+d nick %+d" % (f["gier"], f["nick"] or 0)
                 if f["spricht"]:
                     t += ", spricht"
+                if f.get("blick") == "zu mir":
+                    t += ", schaut mich an"
+                elif f.get("blick"):
+                    t += ", schaut weg"
+                if f.get("geste"):
+                    t += ", " + str(f["geste"])
+                if (f.get("ort") or {}).get("richtung"):
+                    t += ", " + str(f["ort"]["richtung"])
+                if (f.get("seit_s") or 0) >= 60:
+                    t += ", seit %d min" % (f["seit_s"] // 60)
                 teile.append(t)
             d["augen"].append("K|pixy-kopf|%s; %d Gesicht(er): %s|n=%d;pan=%s;tilt=%s;modus=%s" % (pos, len(fz), "; ".join(teile), len(fz), s["pan"], s["tilt"], s["modus"]))
         d["augen"].append("K|pixy-kopf-selbst|PIXY = mein Kopf: schwenkbar, Augen+Ohren (Machine God steuert, Befehl pixy-kopf schau ...). Andere Kameras = feste Aussenaugen, nie schwenken. Person am PC vor dem Kopf = normalerweise Andreas, mein User.|rolle=kopf")
+        w = s.get("wahrnehmung") or {}
+        if w:
+            d["augen"].append("K|pixy-kopf-wahrnehmung|%s|rate_hz=%s;lesbar=%d" % (wahrnehmung_text(w).replace("|", "/"), w.get("rate_hz"), 1 if w.get("koerpersprache_lesbar") else 0))
         try:
             if getattr(k, "blick", None) is not None and k.blick.aktiv:
                 a = k.blick.aktuell

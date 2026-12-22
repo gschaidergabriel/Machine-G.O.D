@@ -236,8 +236,12 @@ class ZubringerTest(unittest.TestCase):
             stimme = None
             pass
         old = befehle.status
-        befehle.status = lambda k, req=None: {"gesichter": [{"person": "Andreas|x", "person_id": 1, "score": 0.93, "abstand_cm": 78, "gier": -5, "nick": 2, "spricht": True}],
-                                             "pan": 3.0, "tilt": 30.0, "regler": "zentriert", "modus": "retina-fuehrt"}
+        befehle.status = lambda k, req=None: {"gesichter": [{"person": "Andreas|x", "person_id": 1, "score": 0.93, "abstand_cm": 78, "gier": -5, "nick": 2, "spricht": True,
+                                                            "blick": "zu mir", "geste": "nickt", "ort": {"azimut_grad": 25, "richtung": "rechts von mir", "entfernung": "normal"}, "seit_s": 760}],
+                                             "pan": 3.0, "tilt": 30.0, "regler": "zentriert", "modus": "retina-fuehrt",
+                                             "wahrnehmung": {"rate_hz": 6.1, "koerpersprache_lesbar": True, "gesten_gezaehlt": {}, "anwesend": [],
+                                                             "abwesend": [{"person_id": 2, "person": "Gast|y", "vor_s": 330, "dauer_s": 1500}],
+                                                             "ereignisse": [{"vor_s": 330, "art": "geht", "person": "Gast|y"}]}}
         try:
             z = ZB.Zubringer(K(), tokens=type("T", (), {"d": {}})(), push=lambda k, t: None).zeilen()
         finally:
@@ -249,6 +253,15 @@ class ZubringerTest(unittest.TestCase):
         self.assertIn("spricht", a)
         self.assertTrue(z["ohren"][0].startswith("H|pixy-kopf|"))
         self.assertLess(len(a), 500)
+        for w in ("nickt", "rechts von mir", "seit 12 min", "schaut mich an"):
+            self.assertIn(w, a)
+        wz = [x for x in z["augen"] if x.startswith("K|pixy-kopf-wahrnehmung|")]
+        self.assertEqual(len(wz), 1)
+        self.assertEqual(wz[0].count("|"), 3)
+        self.assertIn("weg seit 5 min (war 25 min da)", wz[0])
+        self.assertNotIn("ging", wz[0], "a departure in 'abwesend' is not repeated as an event")
+        self.assertIn("sehe 6.1 Bilder/s, Koerpersprache lesbar", wz[0])
+        self.assertTrue(wz[0].endswith("|rate_hz=6.1;lesbar=1"))
 
 
 class NeuregistrierungTest(unittest.TestCase):
@@ -958,6 +971,217 @@ class AbsichtTest(unittest.TestCase):
         self.assertIsNone(A.parse("Wie wird das Wetter"))
 
 
+class ObjekteTest(unittest.TestCase):
+    """Objektblick ("schau auf die Tasse"): Klassenkarte, Absicht, Zielwahl, Nachbereitung, Nicht-im-Bild, Richtung, Budget, Befehl; Erkenner als Attrappe, nie ein Bild"""
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def test_klassenkarte(self):
+        import objekte as OB
+        self.assertEqual(len(OB.COCO), 80)
+        self.assertEqual(set(OB.DEUTSCH), set(OB.COCO))
+        for w, k in (("Tasse", "cup"), ("die Tasse", "cup"), ("Tassen", "cup"), ("Kaffeetasse", "cup"), ("Flasche", "bottle"), ("Handy", "cell phone"), ("mein Buch", "book"),
+                     ("Tastatur", "keyboard"), ("den Laptop", "laptop"), ("Maus", "mouse"), ("Stuhl", "chair"), ("Pflanze", "potted plant"), ("Uhr", "clock"),
+                     ("Schere", "scissors"), ("Bär", "bear"), ("keyboard", "keyboard"), ("cell phone", "cell phone"), ("rote Flasche", "bottle"), ("Blumentopf", "potted plant")):
+            self.assertEqual(OB.klasse(w), k, w)
+        for w in ("Andreas", "", "links", "mich", "Wetter", "Person 2", "Dingsbums"):
+            self.assertIsNone(OB.klasse(w), w)
+        self.assertEqual(OB.deutsch("potted plant"), "Pflanze")
+
+    def test_absicht_objekte(self):
+        import absicht as A
+        self.assertEqual(A.parse("schau auf die Tasse"), {"cmd": "objekt", "name": "Tasse", "klasse": "cup"})
+        self.assertEqual(A.parse("sieh dir das Buch an"), {"cmd": "objekt", "name": "Buch", "klasse": "book"})
+        self.assertEqual(A.parse("zeig mir die Tastatur"), {"cmd": "objekt", "name": "Tastatur", "klasse": "keyboard"})
+        self.assertEqual(A.parse("schau mal auf den Laptop")["klasse"], "laptop")
+        self.assertEqual(A.parse("such die Flasche")["klasse"], "bottle")
+        self.assertEqual(A.parse("wo ist mein Handy?")["klasse"], "cell phone")
+        self.assertEqual(A.parse("guck mal zur Pflanze")["klasse"], "potted plant")
+        # bisherige Absichten unveraendert
+        self.assertEqual(A.parse("schau zu Andreas"), {"cmd": "schau", "ziel": "zu andreas"})
+        self.assertEqual(A.parse("Schau nach links")["ziel"], "links")
+        self.assertEqual(A.parse("schau auf den Bildschirm, da laeuft ein Video"), {"cmd": "sperre", "wert": "video"})
+        self.assertEqual(A.parse("such")["cmd"], "suchen")
+        self.assertEqual(A.parse("verfolge Person 2")["ziel"], "zu Person unbekannt 2")
+        self.assertEqual(A.parse("zeig Winken"), {"cmd": "bewegung", "wert": "winken"})
+        self.assertEqual(A.parse("schau auf mich")["cmd"], "schau")
+        self.assertEqual(A.parse("schau auf das Dingsbums")["cmd"], "schau")
+        self.assertIsNone(A.parse("Wie wird das Wetter"))
+
+    def test_ziel_groesstes_objekt(self):
+        import objekte as OB
+        dets = [("Tasse", "cup", (10, 10, 40, 40), 0.9), ("Tasse", "cup", (300, 100, 80, 90), 0.6), ("Tastatur", "keyboard", (0, 200, 400, 120), 0.95)]
+        self.assertEqual(OB.ziel_fuer("Tasse", dets)[2], (300, 100, 80, 90))
+        self.assertEqual(OB.ziel_fuer("cup", dets)[2], (300, 100, 80, 90))
+        self.assertEqual(OB.ziel_fuer("Tastatur", dets)[1], "keyboard")
+        self.assertIsNone(OB.ziel_fuer("Flasche", dets))
+        self.assertIsNone(OB.ziel_fuer("Andreas", dets))
+        dets2 = [("Tasse", "cup", (10, 10, 60, 60), 0.9), ("Tasse", "cup", (300, 100, 65, 65), 0.6)]
+        self.assertEqual(OB.ziel_fuer("Tasse", dets2, vorher=(12, 12, 60, 60))[2], (10, 10, 60, 60), "Klebrigkeit: das bisherige Ziel gewinnt gegen ein kaum groesseres")
+        self.assertEqual(OB.ziel_fuer("Tasse", dets2)[2], (300, 100, 65, 65))
+
+    def test_nachbereiten_mit_nms(self):
+        import objekte as OB
+        roh = np.zeros((84, 8400), np.float32)
+
+        def setze(i, cx, cy, bw, bh, k, c):
+            roh[0:4, i] = (cx, cy, bw, bh)
+            roh[4 + k, i] = c
+        setze(0, 320, 200, 100, 120, 41, 0.9)    # cup
+        setze(1, 324, 204, 100, 120, 41, 0.7)    # dieselbe Tasse nochmal -> NMS
+        setze(2, 100, 300, 240, 60, 66, 0.5)     # keyboard
+        setze(3, 500, 300, 50, 50, 39, 0.2)      # bottle unter der Schwelle
+        e = OB.nachbereiten(roh, sk=0.5, w=1280, h=720)           # Bild 1280x720 lag mit Faktor 0.5 in der 640er Eingabe
+        self.assertEqual([x[1] for x in e], ["keyboard", "cup"])   # nach Flaeche absteigend, je Klasse ein Kasten
+        self.assertEqual([x[0] for x in e], ["Tastatur", "Tasse"])
+        self.assertEqual(e[1][2], (540.0, 280.0, 200.0, 240.0))   # (320-50)/0.5, (200-60)/0.5, 100/0.5, 120/0.5
+        self.assertAlmostEqual(e[1][3], 0.9, places=3)
+        self.assertEqual(OB.nachbereiten(np.zeros((1, 84, 8400), np.float32), 1.0, 640, 640), [])
+
+    def test_nicht_im_bild_und_ablauf(self):
+        import objekte as OB
+        t = [1000.0]
+        ob = OB.Objektblick(wunsch_datei=os.path.join(self.d, "bild.wunsch"), uhr=lambda: t[0])
+        self.assertFalse(ob.aktiv())
+        self.assertFalse(ob.braucht_erkennung())
+        ob.starte("Tasse", "cup", 60.0)
+        self.assertTrue(ob.aktiv())
+        self.assertEqual(os.stat(ob.wunsch_datei).st_mode & 0o777, 0o600)
+        w = json.load(open(ob.wunsch_datei))
+        self.assertEqual(w["klasse"], "cup")
+        self.assertAlmostEqual(w["bis"], 1060.0)
+        t[0] += 0.5
+        self.assertIsNone(ob.verarbeite([("Tastatur", "keyboard", (0, 200, 400, 120), 0.9), ("Laptop", "laptop", (300, 50, 200, 150), 0.8)], ts=t[0] - 0.1, w=640, h=360))
+        self.assertIsNone(ob.treffer)
+        self.assertEqual(ob.bilder, 1)
+        self.assertEqual(ob.gesehen_namen(3), ["Tastatur", "Laptop"])
+        st = ob.stand()
+        self.assertTrue(st["aktiv"])
+        self.assertEqual(st["ziel"], "Tasse")
+        self.assertIsNone(st["treffer"])
+        self.assertEqual(st["gesehen_zaehler"], {"Tastatur": 1, "Laptop": 1})
+        ob.beende("nicht im Bild")
+        self.assertFalse(ob.aktiv())
+        self.assertFalse(os.path.exists(ob.wunsch_datei))
+        self.assertEqual(ob.grund, "nicht im Bild")
+        ob.starte("Buch", "book", 60.0)
+        t[0] += 61.0
+        self.assertFalse(ob.aktiv(), "nach 60 s laeuft der Wunsch ab")
+        self.assertEqual(ob.grund, "abgelaufen")
+        self.assertFalse(os.path.exists(ob.wunsch_datei))
+
+    def test_treffer_und_richtung(self):
+        import objekte as OB
+        import types
+        t = [2000.0]
+        ob = OB.Objektblick(uhr=lambda: t[0])
+        ob.starte("Tasse", "cup", 60.0)
+        tr = ob.verarbeite([("Tasse", "cup", (400.0, 180.0, 80.0, 90.0), 0.8), ("Tasse", "cup", (10.0, 10.0, 20.0, 20.0), 0.9)], ts=1999.9, w=640, h=360)
+        self.assertEqual((tr["cx"], tr["cy"]), (440.0, 225.0))
+        self.assertEqual(tr["klasse"], "cup")
+        self.assertTrue(ob.ereignis.is_set())
+        self.assertEqual(ob.stand()["treffer"]["box"], (400.0, 180.0, 80.0, 90.0))
+        kal = types.SimpleNamespace(pan_vz=-1.0, tilt_vz=-1.0, pan_skala=1.05, tilt_skala=0.94)
+        pan, tilt = OB.richtung(tr, (10.0, 5.0), kal, f_face=992.0, w_face=1280)
+        ex, ey = RG.winkelfehler(440.0, 225.0, 640, 360, 496.0)            # Brennweite 992 px bei 1280 -> 496 px bei 640
+        self.assertGreater(ex, 10.0)
+        self.assertAlmostEqual(pan, round(10.0 + ex * -1.0 / 1.05, 1))
+        self.assertAlmostEqual(tilt, round(5.0 + ey * -1.0 / 0.94, 1))
+        self.assertEqual(OB.richtung(dict(tr, cx=320.0, cy=180.0), (10.0, 5.0), kal, 992.0, 1280), (10.0, 5.0), "Bildmitte: keine Aenderung")
+        self.assertEqual(OB.richtung(dict(tr, cx=320.0, cy=180.0), (10.0, 5.0), kal), (10.0, 5.0), "ohne Gesichtsnachricht: Vorgabe 0.775 * Breite")
+
+    def test_budget_erkenner_nur_bei_wunsch(self):
+        """der Erkenner laeuft nur, solange ein Objektwunsch aktiv ist, und hoechstens 3x je Sekunde (so entscheidet kopfd.bild_loop je Bild)"""
+        import objekte as OB
+        t = [3000.0]
+        ob = OB.Objektblick(uhr=lambda: t[0])
+
+        class Erkenner:
+            n = 0
+
+            def erkenne(self, frame):
+                self.n += 1
+                return [("Tastatur", "keyboard", (0, 0, 100, 50), 0.9)]
+        det = Erkenner()
+
+        def bild(dt):
+            t[0] += dt
+            if ob.braucht_erkennung():
+                ob.verarbeite(det.erkenne(None), t[0], 640, 360)
+        for _ in range(10):
+            bild(0.5)
+        self.assertEqual(det.n, 0, "ohne Wunsch kein Erkennerlauf")
+        ob.starte("Tasse", "cup", 10.25)                    # bis 3015.25 (nicht auf einer Taktgrenze: Gleitkomma)
+        for _ in range(5):
+            bild(0.1)                                       # 3005.1 .. 3005.5: Lauf bei 3005.1 und 3005.5 (>= 0.33 s Abstand)
+        self.assertEqual(det.n, 2)
+        for _ in range(20):
+            bild(0.5)                                       # 3006.0 .. 3015.5 zu 2 Bildern/s: 19 Bilder bis 3015.0, danach abgelaufen
+        self.assertEqual(det.n, 21)
+        self.assertFalse(ob.aktiv())
+        self.assertEqual(ob.grund, "abgelaufen")
+        for _ in range(10):
+            bild(0.5)
+        self.assertEqual(det.n, 21, "nach dem Wunsch kein Erkennerlauf mehr")
+
+    def test_objekt_befehl_mit_attrappe(self):
+        """befehle.objekt_befehl mit Fake-Kopfd und Fake-Erkenner: Treffer -> ok; nur andere Objekte -> "nicht im Bild"; unbekannt -> Fehler; keine Bilder -> "kein Bild";
+        waehrend des Wartens ist das Lock frei (sonst kaeme kein Bild an)"""
+        import objekte as OB
+        import befehle as BF
+        import threading
+        d = FakeKopfd(self.d)
+        d.objekte = OB.Objektblick(wunsch_datei=os.path.join(self.d, "bild.wunsch"))
+
+        class Erkenner:
+            ms_letzte = 12.3
+
+            def laden(self):
+                return True
+        d.detektor = Erkenner()
+        d.hole_detektor = lambda: d.detektor
+
+        def liefere(dets, n=2, pause=0.15):
+            def lauf():
+                for _ in range(n):
+                    time.sleep(pause)
+                    with d.lock:
+                        if d.objekte.braucht_erkennung():
+                            d.objekte.verarbeite(dets, time.time(), 640, 360)
+            threading.Thread(target=lauf, daemon=True).start()
+        r = BF.objekt_befehl(d, {"name": "Andreas"})
+        self.assertFalse(r["ok"])
+        self.assertIn("kenne das Objekt nicht", r["fehler"])
+        liefere([("Tasse", "cup", (400.0, 180.0, 80.0, 90.0), 0.8), ("Tastatur", "keyboard", (0, 200, 400, 120), 0.9)])
+        r = BF.objekt_befehl(d, {"name": "Tasse", "warte_s": 2.0})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((r["klasse"], r["schaut_auf"], r["haelt_s"]), ("cup", "Tasse", 60))
+        self.assertGreaterEqual(r["bilder"], 1)
+        self.assertIn("Tastatur", r["gesehen"])
+        self.assertEqual(r["box"], [400.0, 180.0, 80.0, 90.0])
+        self.assertTrue(d.objekte.aktiv())
+        self.assertFalse(d.regler.suche_erlaubt)
+        d.objekte.beende("test")
+        liefere([("Tastatur", "keyboard", (0, 200, 400, 120), 0.9)], n=3, pause=0.4)   # >= 0.33 s Abstand, sonst haelt der Takt die Bilder zurueck
+        r = BF.objekt_befehl(d, {"name": "Buch", "warte_s": 3.0})
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["grund"], "nicht im Bild")
+        self.assertGreaterEqual(r["bilder"], 1)
+        self.assertIn("Tastatur", r["gesehen"])
+        self.assertFalse(d.objekte.aktiv(), "ohne explizite Sekunden endet der Wunsch, wenn das Objekt nicht da ist")
+        self.assertFalse(os.path.exists(d.objekte.wunsch_datei))
+        self.assertTrue(d.regler.suche_erlaubt)
+        r = BF.objekt_befehl(d, {"name": "Uhr", "warte_s": 0.3})
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["grund"].startswith("kein Bild"), r)
+        self.assertEqual(r["bilder"], 0)
+        liefere([("Tasse", "cup", (400.0, 180.0, 80.0, 90.0), 0.8)])
+        r = BF.absicht_befehl(d, {"text": "schau auf die Tasse"})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["absicht"], {"cmd": "objekt", "name": "Tasse", "klasse": "cup"})
+        d.objekte.beende("test")
+
+
 class UvcTest(unittest.TestCase):
     def test_grenzen_der_kopf_klasse(self):
         import uvc
@@ -1383,6 +1607,111 @@ class GespraechTest(unittest.TestCase):
         self.assertEqual(beantwortet, ["Machine God, bist du da?"])
         self.assertEqual(g.n["gehoert"], 4)
         self.assertEqual(g.n["angesprochen"], 1)
+
+
+class WahrnehmungTest(unittest.TestCase):
+    @staticmethod
+    def _posen(hz, dauer, nick_amp=0.0, gier_amp=0.0, drift=0.0, rausch=0.0, f=1.5, seed=1):
+        r = random.Random(seed)
+        return [(i / hz, nick_amp * math.sin(2 * math.pi * f * i / hz) + drift * i / hz + r.uniform(-rausch, rausch),
+                 gier_amp * math.sin(2 * math.pi * f * i / hz) + r.uniform(-rausch, rausch)) for i in range(int(dauer * hz) + 1)]
+
+    def test_nicken_schuetteln_und_keine_geste(self):
+        import wahrnehmung as WA
+        self.assertEqual(WA.geste_aus_pose(self._posen(8, 2.0, nick_amp=4), 2.0), "nickt")
+        self.assertEqual(WA.geste_aus_pose(self._posen(8, 2.0, gier_amp=7), 2.0), "schuettelt den Kopf")
+        self.assertIsNone(WA.geste_aus_pose(self._posen(8, 2.0, drift=15), 2.0), "a slow turn is no gesture")
+        self.assertIsNone(WA.geste_aus_pose(self._posen(8, 2.0, rausch=0.4), 2.0), "noise is no gesture")
+        self.assertIsNone(WA.geste_aus_pose(self._posen(2, 2.0, nick_amp=4), 2.0), "2 images/s cannot carry a nod")
+        self.assertEqual(WA.umkehrungen([0, 3, 0, 3, 0]), (3, 3))
+        self.assertEqual(WA.umkehrungen([0, 0.5, 0.2, 0.6]), (0, 0.6))
+
+    def test_aufmerksamkeit_und_ort(self):
+        import wahrnehmung as WA
+        self.assertEqual(WA.aufmerksamkeit(3, -4), "zu mir")
+        self.assertEqual(WA.aufmerksamkeit(25, 0), "weg seitlich")
+        self.assertEqual(WA.aufmerksamkeit(2, 30), "weg vertikal")
+        self.assertIsNone(WA.aufmerksamkeit(None, None))
+        o = WA.ort(10, 20, True, 60)
+        self.assertEqual((o["azimut_grad"], o["richtung"], o["entfernung"]), (30, "rechts von mir", "nah"))
+        o = WA.ort(10, 20, False, 200)
+        self.assertEqual((o["azimut_grad"], o["richtung"], o["entfernung"]), (-10, "vor mir", "fern"))
+        self.assertEqual(WA.ort(-40, None, True, None)["richtung"], "links von mir")
+        self.assertIsNone(WA.ort(0, 0, True, None)["entfernung"])
+        self.assertAlmostEqual(WA.bildwinkel([600, 320, 80, 80], 1280, 720, 900), 0.0)
+        self.assertGreater(WA.bildwinkel([900, 320, 80, 80], 1280, 720, 900), 15)
+
+    def test_anwesenheit_kommt_geht_mit_dauer(self):
+        import wahrnehmung as WA
+        with tempfile.TemporaryDirectory() as d:
+            p = ID.Personen(os.path.join(d, "kopf.db"))
+            pid = p.c.execute("INSERT INTO person(kind,label,name,created) VALUES('mensch','P1','Andreas',1000)").lastrowid
+            p.c.commit()
+            a = WA.Anwesenheit(p, uhr=lambda: 0.0)
+            for t in range(1000, 1600):
+                a.sehen(pid, float(t))
+            a.takt(1650.0)
+            self.assertEqual(a.seit_s(pid, 1650.0), 650)
+            st = a.stand(1650.0, p.anzeige)
+            self.assertEqual(st["anwesend"], [{"person_id": pid, "person": "Andreas", "seit_s": 650}])
+            self.assertEqual(st["abwesend"], [])
+            a.takt(1700.0)
+            st = a.stand(1700.0, p.anzeige)
+            self.assertEqual(st["anwesend"], [])
+            self.assertEqual(st["abwesend"], [{"person_id": pid, "person": "Andreas", "vor_s": 101, "dauer_s": 599}])
+            self.assertEqual([e["art"] for e in st["ereignisse"]], ["kommt", "geht"])
+            self.assertIsNone(a.seit_s(pid, 1700.0))
+            rows = p.c.execute("SELECT art, text FROM ereignis WHERE person_id=? ORDER BY id", (pid,)).fetchall()
+            self.assertEqual(rows, [("kommt", "kommt"), ("geht", "geht (war 599 s da)")])
+            a.sehen(pid, 1800.0)
+            self.assertEqual(a.seit_s(pid, 1810.0), 10)
+            self.assertIn("kommt wieder (war 201 s weg)", p.c.execute("SELECT text FROM ereignis ORDER BY id DESC LIMIT 1").fetchone()[0])
+            a.sehen(None, 1800.0)
+            self.assertEqual(len(a.stand(1810.0)["anwesend"]), 1, "unrecognized faces are no presence event")
+
+    def test_gesichter_und_status_tragen_wahrnehmung(self):
+        import befehle
+        import wahrnehmung as WA
+        from types import SimpleNamespace
+        from unittest import mock
+        T0, uhr = 5000.0, [5000.0]
+        with tempfile.TemporaryDirectory() as d:
+            p = ID.Personen(os.path.join(d, "kopf.db"))
+            trk = ID.Tracker(p, jetzt=lambda: uhr[0])
+            wa = WA.Wahrnehmung(p, uhr=lambda: uhr[0])
+            k = SimpleNamespace(letzte=None, t_msg=0.0, tracker=trk, personen=p, wahr=wa, bew=SimpleNamespace(ist=(20.0, 0.0)), kal=SimpleNamespace(pan_vz=1, tilt_vz=-1))
+            for i in range(16):                                   # 2 s at 8 images/s, a person nodding (+-4 deg at 1.5 Hz) right of the head, close
+                t = T0 + i / 8.0
+                uhr[0] = t
+                face = {"box": [600, 320, 80, 80], "abst": 60.0, "gier": 0.0, "nick": 4.0 * math.sin(2 * math.pi * 1.5 * i / 8.0), "roll": 0.0, "qual": 0.9, "kiefer": 0.1, "mund": 0.0}
+                msg = {"ts": t, "w": 1280, "h": 720, "f": 900.0, "faces": [face]}
+                res = trk.update(msg)
+                wa.beobachte(res, msg["faces"], t, t)
+                k.letzte, k.t_msg = msg, t
+            with mock.patch("time.time", lambda: uhr[0]):
+                fz = befehle.faces_jetzt(k)
+            self.assertEqual(len(fz), 1)
+            f = fz[0]
+            self.assertEqual(f["geste"], "nickt")
+            self.assertEqual(f["blick"], "zu mir")
+            self.assertEqual((f["ort"]["richtung"], f["ort"]["entfernung"]), ("rechts von mir", "nah"))
+            self.assertIsNone(f["seit_s"], "unrecognized face: no presence clock")
+            st = wa.stand(p.anzeige)
+            for key in ("rate_hz", "koerpersprache_lesbar", "anwesend", "abwesend", "ereignisse", "gesten_gezaehlt"):
+                self.assertIn(key, st)
+            self.assertGreaterEqual(st["rate_hz"], 7.5)
+            self.assertTrue(st["koerpersprache_lesbar"])
+            self.assertEqual(st["gesten_gezaehlt"], {"nickt": 1}, "one nod, counted once (pause between gestures)")
+            wa2, trk2 = WA.Wahrnehmung(p, uhr=lambda: uhr[0]), ID.Tracker(p, jetzt=lambda: uhr[0])
+            for i in range(8):                                    # the same nod at 2 images/s: invisible, and the head knows it
+                t = T0 + 100 + i / 2.0
+                uhr[0] = t
+                msg = {"ts": t, "w": 1280, "h": 720, "f": 900.0, "faces": [{"box": [600, 320, 80, 80], "abst": 60.0, "gier": 0.0, "nick": 4.0 * math.sin(2 * math.pi * 1.5 * i / 2.0), "qual": 0.9}]}
+                wa2.beobachte(trk2.update(msg), msg["faces"], t, t)
+            st2 = wa2.stand(p.anzeige)
+            self.assertFalse(st2["koerpersprache_lesbar"])
+            self.assertEqual(st2["gesten_gezaehlt"], {})
+            self.assertLessEqual(st2["rate_hz"], 2.1)
 
 
 if __name__ == "__main__":

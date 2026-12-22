@@ -29,9 +29,35 @@ def parse_koerper_und_stimme(text, t):
         return {"cmd": "bewegung", "wert": "nicken"}
     if re.fullmatch(r"(bitte |mal |kurz |jetzt )*(nein|schuttle?|schuttel|schutteln|kopfschutteln|verneine?)( den kopf| mit dem kopf)?( bitte| mal| kurz| jetzt)*", t) or re.fullmatch(r"(bitte |mal )*schuttle?\w* (mal |bitte )?(den |deinen )?kopf( bitte| mal)*", t):
         return {"cmd": "bewegung", "wert": "schuetteln"}
+    if re.match(r"(?:bitte |mal |kurz )*zeig", t) and parse_objekt(t) is not None:
+        return None                                        # "zeig mir die Tastatur" ist ein Objektblick, keine Geste (parse() nimmt ihn)
     m = re.fullmatch(r"(?:mach|zeig|zeige|fuhr\w* aus|spiel|spiele)\s+(?:mal |bitte |kurz )*(?:die |eine )?(?:bewegung |geste )?([a-z0-9_ ]{2,40}?)(?: aus| vor)?(?: bitte| mal)*", t)
     if m and m.group(1).strip() not in ("weiter", "das", "es", "nichts"):
         return {"cmd": "bewegung", "wert": m.group(1).strip()}
+    return None
+
+
+FUELL = r"(?:mal |bitte |kurz |doch |jetzt |noch )*"
+OBJEKT_RX = (
+    re.compile(r"^(?:bitte |mal |kurz )*(?:schau|guck|blick|sieh|seh|richte dich|dreh dich|wende dich)\w*\s+" + FUELL + r"(?:auf|zu|zur|zum|nach)\s+(.+?)\s*$"),
+    re.compile(r"^(?:bitte |mal |kurz )*(?:sieh|schau|guck|seh)\w*\s+dir\s+" + FUELL + r"(.+?)\s+(?:an|mal an|genauer an)\s*$"),
+    re.compile(r"^(?:bitte |mal |kurz )*zeig\w*\s+(?:mir\s+)?" + FUELL + r"(.+?)\s*$"),
+    re.compile(r"^(?:bitte |mal |kurz )*(?:wo ist|wo liegt|wo steht|find|finde|such|suche)\s+" + FUELL + r"(.+?)\s*$"),
+)
+
+
+def parse_objekt(t):
+    """Objekt-Absicht ("schau auf die Tasse", "sieh dir das Buch an", "zeig mir die Tastatur", "such die Flasche") -> {"cmd": "objekt", "name", "klasse"} oder None.
+    None, wenn das Genannte keine bekannte Objektklasse ist (Personen, Richtungen, Bildschirm laufen weiter ueber die bisherigen Absichten)."""
+    import objekte as OB
+    for rx in OBJEKT_RX:
+        m = rx.match(t)
+        if not m:
+            continue
+        name = re.sub(r"\b(bitte|mal|kurz|doch|jetzt|an|dort|da|hier)\b", " ", m.group(1)).strip(" ,")
+        k = OB.klasse(name)
+        if k is not None:
+            return {"cmd": "objekt", "name": OB.deutsch(k), "klasse": k}
     return None
 
 
@@ -48,6 +74,9 @@ def parse(text):
         return {"cmd": "sperre", "wert": "video"}
     if t in ("such", "suche", "such mal", "suche mal", "such dich um", "schau dich um"):
         return {"cmd": "suchen"}
+    r = parse_objekt(t)
+    if r is not None:
+        return r
     if re.search(r"\b(ruh|ruhe|entspann|schlaf|pause)", t):
         return {"cmd": "ruhe", "sekunden": 30}
     if re.search(r"(sprecher|wer spricht|wer redet|hor.*zu)", t) and not re.search(r"zu (andreas|person)", t):

@@ -21,6 +21,8 @@ import identitaet as ID  # noqa: E402
 import regler as RG  # noqa: E402
 import bewegung  # noqa: E402
 import gesten  # noqa: E402
+import objekte  # noqa: E402
+import wahrnehmung  # noqa: E402
 import uvc  # noqa: E402
 
 UID = os.getuid()
@@ -28,6 +30,8 @@ RUN = os.environ.get("PIXY_KOPF_RUN") or "/run/user/%d/pixy-kopf" % UID
 CONF = os.environ.get("PIXY_KOPF_CONF") or os.path.expanduser("~/.config/mgd/pixy-kopf")
 DATA = os.environ.get("PIXY_KOPF_DATA") or os.path.expanduser("~/.local/share/pixy-kopf")
 SICHT_SOCK = os.path.join(RUN, "sicht.sock")
+BILD_SOCK = os.path.join(RUN, "bild.sock")           # Bilder vom Sichtdienst fuer den Objektblick (nur solange RUN/bild.wunsch besteht)
+BILD_WUNSCH = os.path.join(RUN, "bild.wunsch")
 STEUER_SOCK = os.path.join(RUN, "steuer.sock")
 KAL_DATEI = os.path.join(CONF, "kal.json")
 REFERENZ = os.path.expanduser("~/.config/anwesenheit/referenz.npy")
@@ -106,6 +110,9 @@ class Kopfd:
             traceback.print_exc()
             self.lerner = None
         self.vergleich_stand = None
+        self.objekte = objekte.Objektblick(wunsch_datei=BILD_WUNSCH)   # "schau auf die Tasse": Wunsch, Treffer, Gesehenes; Bilder kommen ueber bild_loop
+        self.detektor = None                               # objekte.Detektor, erst beim ersten Objektwunsch geladen (~140 MB, 1 Thread)
+        self.detektor_lock = threading.Lock()
         self.gesten = gesten.Bibliothek()                 # feste + gelernte Bewegungen (nicken, schuetteln, ...), nach Absicht
         self.geste_zuletzt = 0.0
         self.gespraech = None                              # gespraech.Gespraech: hoeren -> Geist -> Geste -> Stimme (startet in lauf())
@@ -114,6 +121,7 @@ class Kopfd:
         import collections
         self.verlauf_det = collections.deque(maxlen=600)
         self.fehler = collections.deque(maxlen=2000)      # (zeit, ex, ey) des Ziel-Gesichts gegen die Bildmitte: Mass fuer Zentrierung
+        self.wahr = wahrnehmung.Wahrnehmung(self.personen)   # Koerpersprache, Aufmerksamkeit, Ort, Anwesenheit, Bildrate: Zahlen/Worte fuer Machine God
 
     # ------------------------------------------------------------ Eingang vom Helfer
     def on_msg(self, msg, jetzt=None):
@@ -133,6 +141,10 @@ class Kopfd:
             self.letzte = msg
             res = self.tracker.update(msg)
             faces = msg.get("faces") or []
+            try:
+                self.wahr.beobachte(res, faces, t_cap, jetzt)
+            except Exception:
+                traceback.print_exc()
             if self.lagen is not None and self.kopf is not None:
                 try:
                     pose = self.kopf.lies()
@@ -530,6 +542,93 @@ class Kopfd:
             self.ziel_person = None
             r.befehl_halten(RG.Regler.RUHE[0], RG.Regler.RUHE[1], jetzt, a["dwell"])
 
+    # ------------------------------------------------------------ Objektblick: Bilder vom Sichtdienst (nur bei Wunsch), Erkenner, Zielrichtung
+    def hole_detektor(self):
+        with self.detektor_lock:
+            if self.detektor is None:
+                self.detektor = objekte.Detektor()
+            return self.detektor
+
+    def _lies_genau(self, c, n):
+        teile, rest = [], n
+        while rest > 0:
+            d = c.recv(min(rest, 1 << 20))
+            if not d:
+                return None
+            teile.append(d)
+            rest -= len(d)
+        return b"".join(teile)
+
+    def bild_loop(self):
+        """Unix-STREAM-Socket RUN/bild.sock (0600): der Sichtdienst schickt je Verbindung ein verkleinertes BGR-Bild (<IIId h w 3 ts + Bytes), solange RUN/bild.wunsch
+        besteht. Erkenner laeuft nur, wenn der Objektwunsch aktiv ist und seit dem letzten Lauf >= 0.33 s vergingen; das Bild wird danach verworfen (nur RAM)."""
+        import struct
+        kopf = "<IIId"
+        hl = struct.calcsize(kopf)
+        if os.path.exists(BILD_SOCK):
+            os.unlink(BILD_SOCK)
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(BILD_SOCK)
+        os.chmod(BILD_SOCK, 0o600)
+        srv.listen(4)
+        srv.settimeout(1.0)
+        self.objekte._loesche_wunsch()                     # kein Wunsch ueberlebt einen Neustart
+        while not self.stop.is_set():
+            try:
+                try:
+                    c, _ = srv.accept()
+                except socket.timeout:
+                    with self.lock:
+                        self.objekte.aktiv()               # abgelaufenen Wunsch beenden (loescht die Wunschdatei)
+                    continue
+                c.settimeout(1.0)
+                try:
+                    h = self._lies_genau(c, hl)
+                    if h is None:
+                        continue
+                    bh, bw, bc, ts = struct.unpack(kopf, h)
+                    n = bh * bw * bc
+                    if bc != 3 or n <= 0 or n > 12_000_000:
+                        continue
+                    roh = self._lies_genau(c, n)
+                finally:
+                    c.close()
+                if roh is None:
+                    continue
+                jetzt = time.time()
+                with self.lock:
+                    laeuft = self.objekte.braucht_erkennung(jetzt)
+                if not laeuft:
+                    continue
+                det = self.hole_detektor()
+                frame = np.frombuffer(roh, np.uint8).reshape(bh, bw, bc)
+                try:
+                    dets = det.erkenne(frame)
+                finally:
+                    del frame, roh
+                with self.lock:
+                    tr = self.objekte.verarbeite(dets, ts, bw, bh, jetzt)
+                    if tr is not None:
+                        self.objekt_anvisieren(tr, jetzt)
+            except Exception:
+                traceback.print_exc()
+                time.sleep(0.5)
+        srv.close()
+
+    def objekt_anvisieren(self, tr, jetzt):
+        """Treffer (Bildpixel) -> Pan/Tilt mit der Gesichtskalibrierung; haelt die Richtung im Blicktempo bis zum Ende des Wunsches; neu nur bei > 2 Grad Abweichung"""
+        m = self.letzte or {}
+        pose = self.bew.pose_bei(tr["ts"]) if tr.get("ts") else self.bew.ist
+        pan, tilt = objekte.richtung(tr, pose, self.kal, m.get("f"), m.get("w"))
+        tr["pan"], tr["tilt"] = pan, tilt
+        alt = self.objekte.anvisiert
+        if alt is None or abs(alt[0] - pan) > 2.0 or abs(alt[1] - tilt) > 2.0:
+            self.ziel_person, self.ziel_sprecher, self.ziel_tid_zwang = None, False, None
+            self.regler.suche_erlaubt = False
+            self.regler.befehl_halten(pan, tilt, jetzt, max(1.0, self.objekte.rest_s(jetzt)))
+            self.objekte.anvisiert = (pan, tilt)
+            self.objekte.anvisiert_n += 1
+
     def blick_loop(self):
         import blickwille
         last_bew = 0.0
@@ -612,7 +711,7 @@ class Kopfd:
                 traceback.print_exc()
 
     def lauf(self):
-        ts = [threading.Thread(target=f, daemon=True, name=f.__name__) for f in (self.sicht_loop, self.steuer_loop, self.regler_loop, self.bewegung_loop)]
+        ts = [threading.Thread(target=f, daemon=True, name=f.__name__) for f in (self.sicht_loop, self.steuer_loop, self.regler_loop, self.bewegung_loop, self.bild_loop)]
         for t in ts:
             t.start()
         threading.Thread(target=self.lerner_loop, daemon=True, name="lerner").start()

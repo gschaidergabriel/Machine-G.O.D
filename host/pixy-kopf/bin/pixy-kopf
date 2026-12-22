@@ -4,6 +4,7 @@
   pixy-kopf modus <retina-fuehrt|firmware-folgt|privat> | rauschfilter <an|aus|live> | geste <an|aus> | linse <weit|tele|100..150> | firmware
   pixy-kopf personen | benennen <Person> <Name> [--profil-id N] | profil-suche <Name> | zusammenfuehren <behalte> <weg>
   pixy-kopf absicht <Text, z. B. "schau zu Andreas"> | suchen | babbeln [--n 60] | motorik <stand|aus|N> | vergleich <Version> [--n 12]
+  pixy-kopf objekt <Name, z. B. Tasse|Flasche|Handy|Buch|Tastatur> [--sekunden N]   (Objektblick: yolov8n nur solange der Wunsch gilt, 60 s; auch "absicht 'schau auf die Tasse'")
   pixy-kopf schirm [status|hier N|setze N PAN TILT|loeschen N|schau N]   (Bildschirme als Blickziele; N = Schirm 1..4 der Retina)
   pixy-kopf lage [status|sitzen|stehen]   (Tischlage; wird selbst erkannt, Befehl nur zum Korrigieren)
   pixy-kopf blick [status|an|aus]   (Blickwille: der Kopf waehlt selbst, wohin er schaut; Machine Gods Befehle haben 60 s Vorrang)
@@ -123,6 +124,11 @@ def main(a):
         req = {"cmd": "absicht", "text": " ".join(rest)}
     elif c == "suchen":
         req = {"cmd": "suchen"}
+    elif c == "objekt":
+        sek = opt(rest, "--sekunden", None)
+        req = {"cmd": "objekt", "name": " ".join(rest)}
+        if sek is not None:
+            req["sekunden"] = sek
     elif c == "babbeln":
         req = {"cmd": "babbeln", "n": int(opt(rest, "--n", 60, int))}
     elif c == "motorik":

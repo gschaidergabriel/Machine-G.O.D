@@ -217,6 +217,22 @@ class MindTest(unittest.TestCase):
         self.assertEqual(mm.events_of({"type": "result"}), [])
 
     # ---- the head: perception in, intent out ---------------------------------------------------------------------------------
+    def test_kopf_zeile_objekte_und_persona(self):
+        z = mm.kopf_zeile({"ok": True, "gesichter": [], "pan": 3.0, "tilt": 8.0, "regler": "halten",
+                           "objekte": {"aktiv": True, "ziel": "Tasse", "treffer": {"klasse": "cup"}, "gesehen": ["Tasse", "Tastatur", "Laptop", "Maus"]}}, blick={})
+        self.assertIn("Objekte im Bild: Tasse, Tastatur, Laptop", z)
+        self.assertNotIn("Maus", z, "at most 3 objects in the line")
+        self.assertIn("schaut auf: Tasse", z)
+        self.assertLessEqual(len(z), 300)
+        z = mm.kopf_zeile({"ok": True, "gesichter": [], "objekte": {"aktiv": True, "ziel": "Buch", "treffer": None, "gesehen": ["Tastatur"]}}, blick={})
+        self.assertIn("schaut auf: Buch (noch nicht im Bild)", z)
+        self.assertNotIn("Objekte", mm.kopf_zeile({"ok": True, "gesichter": [], "objekte": {"aktiv": False, "ziel": None, "gesehen": []}}, blick={}), "idle: no object line")
+        self.assertIn("[kopf: schau auf die Tasse]", mm.PERSONA)
+        self.assertIn("nicht im Bild", mm.PERSONA)
+        self.assertNotIn("sees faces only, not objects", mm.PERSONA)
+        self.assertIn("schau auf die Tasse", mm.INNER_PROMPT)
+        self.assertEqual(mm.KOPF_RX.search("Ja, ich schau nach.\n[kopf: schau auf die Tasse]").group(1).strip(), "schau auf die Tasse")
+
     def test_kopf_zeile_aus_dem_kopfdienst(self):
         z = mm.kopf_zeile()
         self.assertIn("Andreas (spricht) 95 cm", z)
@@ -308,8 +324,43 @@ class MindTest(unittest.TestCase):
         self.assertIn("Kopf-Digest", mm.INNER_PROMPT)
 
     # ---- never silent: the VM answers when claude cannot ----------------------------------------------------------------------
+    def test_kopf_zeile_wahrnehmung(self):
+        s = {"ok": True, "pan": 20.0, "tilt": 0.0, "regler": "zentriert",
+             "gesichter": [{"person": "Andreas", "person_id": 1, "score": 0.9, "abstand_cm": 80, "gier": 2, "nick": 1, "spricht": False,
+                            "blick": "zu mir", "geste": "nickt", "ort": {"azimut_grad": 30, "richtung": "rechts von mir", "entfernung": "normal"}, "seit_s": 740}],
+             "wahrnehmung": {"rate_hz": 2.0, "koerpersprache_lesbar": False, "gesten_gezaehlt": {"nickt": 1},
+                             "anwesend": [{"person_id": 1, "person": "Andreas", "seit_s": 740}],
+                             "abwesend": [{"person_id": 2, "person": "Gast", "vor_s": 190, "dauer_s": 1500}],
+                             "ereignisse": [{"vor_s": 190, "art": "geht", "person": "Gast"}, {"vor_s": 40, "art": "kommt", "person": "Lena"}]}}
+        z = mm.kopf_zeile(s, blick={})
+        for w in ("Andreas rechts von mir 80 cm", "schaut mich an", "nickt gerade", "seit 12 min da", "Lena kam gerade", "Gast ging vor 3 min (war 25 min da)", "sehe nur 2 Bilder/s"):
+            self.assertIn(w, z)
+        self.assertLessEqual(len(z), 420)
+        s["gesichter"][0].update({"blick": "weg seitlich", "geste": "schuettelt den Kopf", "seit_s": 30})
+        s["wahrnehmung"].update({"rate_hz": 6.2, "koerpersprache_lesbar": True, "abwesend": [{"person_id": 2, "person": "Gast", "vor_s": 20, "dauer_s": 100}]})
+        z = mm.kopf_zeile(s, blick={})
+        self.assertIn("schaut weg", z)
+        self.assertIn("schüttelt gerade den Kopf", z)
+        self.assertIn("Gast ging gerade (war 1 min da)", z)
+        self.assertNotIn("seit 0 min", z)
+        self.assertNotIn("Bilder/s", z)
+        for w in ("nod or shake", "look at you", "came or left"):
+            self.assertIn(w, mm.PERSONA)
+
+    def test_kopf_zeile_bleibt_kurz_bei_vielen_gesichtern(self):
+        g = [{"person": "Person %d" % i, "person_id": i, "score": 0.8, "abstand_cm": 90 + i, "gier": 0, "nick": 0, "spricht": i == 2,
+              "blick": "zu mir", "geste": "nickt", "ort": {"azimut_grad": 5 * i, "richtung": "vor mir", "entfernung": "normal"}, "seit_s": 3600 * i} for i in range(1, 6)]
+        w = {"rate_hz": 6.0, "koerpersprache_lesbar": True, "gesten_gezaehlt": {"nickt": 5}, "anwesend": [], "ereignisse": [{"vor_s": 10, "art": "kommt", "person": "Person %d" % i} for i in range(1, 6)],
+             "abwesend": [{"person_id": 9, "person": "Gast", "vor_s": 100, "dauer_s": 900}]}
+        z = mm.kopf_zeile({"ok": True, "pan": 0.0, "tilt": 0.0, "regler": "ruhe", "gesichter": g, "wahrnehmung": w, "gespraech": {"stimme_zeile": "Stimme: hoerbar", "partner_s": 3}}, blick={"zeile": "schaue zu Person 2"})
+        self.assertLessEqual(len(z), 423, "420 chars + the ... marker of _short")
+        self.assertTrue(z.endswith("..."))
+        self.assertTrue(z.startswith("Kopf (PIXY, deine Augen/Ohren) sieht gerade: Person 1 vor mir 91 cm"))
+        self.assertIn("Person 4", z, "four faces at most")
+        self.assertNotIn("Person 5", z)
+
     def test_stimme_persona_und_gehoert_nachricht(self):
-        for s in ("Gehört über deinen Kopf", "[kopf: nicke]", "[kopf: schüttle den Kopf]", "[kopf: mach <Bewegung>]", "[kopf: lerne Bewegung <Name>:", "[kopf: sag: <Text>]", "[kopf: prüf deine Stimme]", "NICHT hörbar", "faces only"):
+        for s in ("Gehört über deinen Kopf", "[kopf: nicke]", "[kopf: schüttle den Kopf]", "[kopf: mach <Bewegung>]", "[kopf: lerne Bewegung <Name>:", "[kopf: sag: <Text>]", "[kopf: prüf deine Stimme]", "NICHT hörbar", "[kopf: schau auf die Tasse]"):
             self.assertIn(s, mm.PERSONA, s)
         os.environ["FAKE_TEXT"] = "Ja, ich höre dich gut.\n[kopf: nicke]"
         r = self.mind.send("Gehört über deinen Kopf (Andreas sagt): hörst du mich?\n(Antworte gesprochen, kurz.)", "stimme")
