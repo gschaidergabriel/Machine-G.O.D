@@ -90,6 +90,7 @@ def status(d, req=None):
     cpu = time.process_time() - d.cpu_t0[0]
     wall = time.time() - d.cpu_t0[1]
     return {"ok": True, "pan": pos[0], "tilt": pos[1], "regler": d.regler.zustand, "regler_modus": d.regler.modus, "modus": d.firmware_modus,
+            "bewegung": d.bew.stand() if getattr(d, "bew", None) else None,
             "kalibriert": d.kal.bekannt, "kal": d.kal.als_dict(), "pan_plus_ist_rechts": pan_rechts_plus(d), "tilt_plus_ist_oben": tilt_oben_plus(d),
             "gesichter": faces_jetzt(d), "bilder": d.msgs, "bilder_alter_s": round(time.time() - d.t_msg, 1) if d.t_msg else None,
             "einlernen": None if not d.einlern else {"n": d.einlern["n"], "rest_s": max(0, round(d.einlern["bis"] - time.time()))},
@@ -314,6 +315,7 @@ def motorik_befehl(d, req):
     w = str(req.get("wert", "stand"))
     if w == "stand":
         return {"ok": True, "aktiv": None if d.regler.netz is None else "netz", "version": motorik.aktives_netz() and json.load(open(os.path.join(motorik.MDIR, "aktiv.json"))).get("version"),
+                "hinweis": "Bewegungsschicht aktiv (regler.glatt): das Netz entscheidet nicht, der Regler gibt die Zielpose und bewegung.py faehrt weich hin" if d.regler.glatt else None,
                 "babbeln": d.babbel_stand, "vergleich": d.vergleich_stand,
                 "lernen": None if not getattr(d, "lerner", None) else {"beispiele": d.lerner.st.get("beispiele_gesamt"), "seit_letztem_training": d.lerner.st.get("beispiele_gesamt", 0) - d.lerner.st.get("beim_letzten_training", 0),
                                                                           "schatten": None if not d.lerner.shadow else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in d.lerner.shadow.items() if k in ("version", "n", "r_act", "r_kand")},

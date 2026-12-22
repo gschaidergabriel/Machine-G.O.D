@@ -19,6 +19,7 @@ import numpy as np  # noqa: E402
 import firmware as FW  # noqa: E402
 import identitaet as ID  # noqa: E402
 import regler as RG  # noqa: E402
+import bewegung  # noqa: E402
 import uvc  # noqa: E402
 
 UID = os.getuid()
@@ -72,6 +73,8 @@ class Kopfd:
         except Exception:
             self.regler.netz = None
         self.kopf = uvc.Kopf() if hardware else None
+        self.bew = bewegung.Bewegung()          # Bewegungsschicht: weiche Fahrten in 1-Grad-Schritten statt Spruenge (bewegung_loop, 10 Hz)
+        self.regler.glatt = True
         self.stop = threading.Event()
         self.letzte = None             # letzte Nachricht des Helfers
         self.t_msg = 0.0
@@ -233,21 +236,45 @@ class Kopfd:
                     if self.regler.modus != "aus" and self.firmware_modus != "retina-fuehrt":
                         continue
                     pos = self.kopf.lies()
+                    self.bew.sync(pos)
                     self.status_text.pop("kopf", None)
                     if self.kal_lauf is None and not self.kal.bekannt:
                         self._pruefe_kalibrierstart(jetzt)
                     if self.kal_lauf is not None:
+                        self.bew.stopp()                              # die Kalibrierung bewegt selbst
                         self._kal_schritt(jetzt, pos)
                         continue
-                    neu = self.regler.schritt(jetzt, pos, self.ziel)
+                    # der Bildfehler gehoert zur Lage, die der Kopf hatte, als das Bild entstand (nicht zur jetzigen): sonst wird mitten in der Fahrt doppelt korrigiert
+                    pos_bild = self.bew.pose_bei(self.ziel["ts"]) if self.ziel else self.bew.ist
+                    neu = self.regler.schritt(jetzt, pos_bild, self.ziel)
                     if neu is not None:
-                        self.kopf.setze(neu[0], neu[1])
+                        self.bew.ziel(neu[0], neu[1], "blick" if self.regler.modus == "halten" else "ruhig")
                         try:
-                            self.lerner.beobachte(jetzt, pos, neu, self.regler, self.lerner._version(), (self.ziel or {}).get("track"))
+                            self.lerner.beobachte(jetzt, pos_bild, neu, self.regler, self.lerner._version(), (self.ziel or {}).get("track"))
                         except Exception:
                             traceback.print_exc()
             except uvc.KopfWeg as e:
                 self.status_text["kopf"] = "Kamera nicht da, suche weiter (%s)" % str(e)[:60]
+                time.sleep(2)
+            except Exception:
+                traceback.print_exc()
+                time.sleep(1)
+
+    # ------------------------------------------------------------ Bewegungs-Schleife (10 Hz): faehrt die Zielpose der Bewegungsschicht in 1-Grad-Schritten an
+    def bewegung_loop(self):
+        while not self.stop.is_set():
+            try:
+                time.sleep(0.1)
+                if self.kopf is None:
+                    continue
+                with self.lock:
+                    if self.regler.modus == "aus" or self.firmware_modus != "retina-fuehrt" or self.kal_lauf is not None:
+                        self.bew.stopp()
+                        continue
+                    p = self.bew.tick(time.time())
+                    if p is not None:
+                        self.kopf.setze(p[0], p[1])
+            except uvc.KopfWeg:
                 time.sleep(2)
             except Exception:
                 traceback.print_exc()
@@ -456,7 +483,7 @@ class Kopfd:
         out = []
         if not m or time.time() - self.t_msg > 3.0:
             return out
-        pan, tilt = self.kopf.lies() if self.kopf else (0.0, 0.0)
+        pan, tilt = self.bew.pose_bei(m["ts"]) if self.kopf else (0.0, 0.0)       # Lage zur Bildzeit, nicht die jetzige (der Kopf faehrt weiter)
         for f in m.get("faces", []):
             tr = next((t for t in self.tracker.tracks.values() if t.box == f["box"] and t.t == m["ts"]), None)
             if tr is None:
@@ -580,7 +607,7 @@ class Kopfd:
                 traceback.print_exc()
 
     def lauf(self):
-        ts = [threading.Thread(target=f, daemon=True, name=f.__name__) for f in (self.sicht_loop, self.steuer_loop, self.regler_loop)]
+        ts = [threading.Thread(target=f, daemon=True, name=f.__name__) for f in (self.sicht_loop, self.steuer_loop, self.regler_loop, self.bewegung_loop)]
         for t in ts:
             t.start()
         threading.Thread(target=self.lerner_loop, daemon=True, name="lerner").start()

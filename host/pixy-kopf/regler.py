@@ -46,11 +46,13 @@ class Regler:
     RUHE = (0.0, 8.0)                      # Ruhestellung (Pan, Tilt): geradeaus, leicht nach oben
     SUCHE_PUNKTE = [(0, 8), (-35, 8), (35, 8), (-70, 8), (70, 8), (0, 22), (-35, 22), (35, 22), (0, -8), (-35, -8), (35, -8)]
     SUCHE_DWELL_S = 3.0
+    GAIN_GLATT, SCHRITT_GLATT_MAX, WARTE_GLATT_S = 0.8, 30.0, 0.2   # glatt (bewegung.py faehrt weich zur Zielpose): volle Zielpose je frischem Bild, kaum Wartezeit (Bildzeit kompensiert der Aufrufer)
 
     def __init__(self, kal=None):
         self.kal = kal or Kal()
         self.suche_erlaubt = True          # Blickwille setzt False: dann sucht/ruht der Regler nicht von selbst (der Blickwille entscheidet)
         self.netz = None                   # Motorik-Netz (motorik.py); None = proportionaler Regler
+        self.glatt = False                 # True (kopfd): Bewegungsschicht faehrt die Zielpose in 1-Grad-Schritten an; dann kein Netz, groessere Schritte, kaum Wartezeit
         self.letzter_fehler = None
         self.modus = "folgen"              # folgen | halten (Befehl schau) | aus
         self.halte_bis = 0.0
@@ -64,11 +66,15 @@ class Regler:
 
     def folge_schritt(self, ex, ey, jetzt, pan, tilt):
         """Haken fuer die Motorik: aus dem Bildfehler (Grad) den Befehlsschritt (dPan, dTilt) in Grad. Hier: proportionaler Regler mit Totzone (Rueckfall/Standard bis das Netz besser ist)."""
-        if self.netz is not None:
+        if self.netz is not None and not self.glatt:
             return self.netz.entscheide(ex, ey, jetzt)
-        dx = 0.0 if abs(ex) <= self.TOTZONE_X else klemme(self.GAIN * ex * self.kal.pan_vz / max(self.kal.pan_skala, 0.2), -self.SCHRITT_MAX, self.SCHRITT_MAX)
-        dy = 0.0 if abs(ey) <= self.TOTZONE_Y else klemme(self.GAIN * ey * self.kal.tilt_vz / max(self.kal.tilt_skala, 0.2), -self.SCHRITT_MAX, self.SCHRITT_MAX)
+        gain, smax = (self.GAIN_GLATT, self.SCHRITT_GLATT_MAX) if self.glatt else (self.GAIN, self.SCHRITT_MAX)
+        dx = 0.0 if abs(ex) <= self.TOTZONE_X else klemme(gain * ex * self.kal.pan_vz / max(self.kal.pan_skala, 0.2), -smax, smax)
+        dy = 0.0 if abs(ey) <= self.TOTZONE_Y else klemme(gain * ey * self.kal.tilt_vz / max(self.kal.tilt_skala, 0.2), -smax, smax)
         return dx, dy
+
+    def warte(self):
+        return self.WARTE_GLATT_S if self.glatt else (self.netz.warte if self.netz is not None else self.WARTE_S)
 
     def befehl_halten(self, pan, tilt, jetzt, sekunden=30.0):
         self.modus, self.ziel_pos, self.halte_bis = "halten", (klemme(pan, PAN_MIN, PAN_MAX), klemme(tilt, TILT_MIN, TILT_MAX)), jetzt + sekunden
@@ -95,10 +101,10 @@ class Regler:
                     self.t_letzte_bewegung = jetzt
                     return (tp, tt)
                 return None
-        if ziel is not None and ziel["ts"] > self.t_letzte_bewegung + (self.netz.warte if self.netz is not None else self.WARTE_S) and jetzt - ziel["ts"] <= self.VERLOREN_S:
+        if ziel is not None and ziel["ts"] > self.t_letzte_bewegung + self.warte() and jetzt - ziel["ts"] <= self.VERLOREN_S:
             self.t_gesehen, self.t_suche_start = jetzt, None
             ex, ey = winkelfehler(ziel["cx"], ziel["cy"], ziel["w"], ziel["h"], ziel["f"])
-            if self.netz is None and abs(ex) <= self.TOTZONE_X and abs(ey) <= self.TOTZONE_Y:
+            if (self.netz is None or self.glatt) and abs(ex) <= self.TOTZONE_X and abs(ey) <= self.TOTZONE_Y:
                 self.zustand = "zentriert"
                 self.letzter_fehler = (ex, ey, jetzt)
                 return None

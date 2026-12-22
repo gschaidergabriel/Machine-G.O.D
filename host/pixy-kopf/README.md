@@ -22,7 +22,7 @@ Machine God steuert, der Host liefert nur die Hardware-Schnittstelle. Weg aus de
 Dauerhafter Eintrag im Gast-Selbstbild (`guest/opt/mgd/knowledge/worldview.md`) braucht `mgd sync`: Text in `SELBSTBILD_KOPF.md` (offener Punkt, wurde nicht eingespielt).
 
 ## Dateien
-kopfd.py (Dienst) | regler.py | uvc.py | identitaet.py | stimme.py | zubringer.py | befehle.py | firmware.py | meta_lesen.py | bin/pixy-kopf | test_pixykopf.py | abnahme.py | ROLLBACK_PIXYKOPF.sh
+kopfd.py (Dienst) | regler.py | bewegung.py (weiche Fahrten, 10 Hz) | uvc.py | identitaet.py | stimme.py | zubringer.py | befehle.py | firmware.py | meta_lesen.py | bin/pixy-kopf | test_pixykopf.py | abnahme.py | ROLLBACK_PIXYKOPF.sh
 Daten: `~/.local/share/pixy-kopf/kopf.db` (0600, Gesichtsvektoren), `~/.config/mgd/pixy-kopf/` (Tokens, Kalibrierung, 0600). Nie Bilder, nie Ton gespeichert.
 Tests: `HOME=$(mktemp -d) python3 test_pixykopf.py`
 

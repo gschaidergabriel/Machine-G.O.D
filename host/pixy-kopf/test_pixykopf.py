@@ -17,6 +17,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import identitaet as ID  # noqa: E402
 import regler as RG  # noqa: E402
+import bewegung as BW  # noqa: E402
 import stimme as ST  # noqa: E402
 
 
@@ -79,6 +80,29 @@ class ReglerTest(unittest.TestCase):
         self.assertIsNone(r.schritt(2.0, (30, 10), None))
         r.schritt(6.0, (30, 10), None)
         self.assertEqual(r.modus, "folgen")
+
+    def test_glatt_volle_zielpose_kaum_wartezeit(self):
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        r.glatt = True
+        n = r.schritt(100.0, (0, 0), self.ziel(99.9, 1100, 360))                  # Gesicht ~25 Grad rechts im Bild
+        ex, _ = RG.winkelfehler(1100, 360, 1280, 720, 992.0)
+        self.assertAlmostEqual(n[0], -r.GAIN_GLATT * ex, places=3)                  # volle Zielpose (Kamera nach rechts = Pan -), nicht auf SCHRITT_MAX gestutzt
+        self.assertGreater(abs(n[0]), r.SCHRITT_MAX)
+        self.assertIsNotNone(r.schritt(100.5, (-5, 0), self.ziel(100.4, 1100, 360)))   # 0,4 s nach der Bewegung zaehlt das Bild schon
+        self.assertIsNone(r.schritt(101.0, (-10, 0), self.ziel(100.9, 645, 362)))      # zentriert: Totzone
+        self.assertEqual(r.zustand, "zentriert")
+
+    def test_glatt_ignoriert_netz(self):
+        r = RG.Regler(RG.Kal(-1, -1, 1, 1, True))
+        r.glatt = True
+
+        class Netz:
+            warte = 0.8
+
+            def entscheide(self, ex, ey, jetzt):
+                raise AssertionError("das Netz darf im glatten Betrieb nicht entscheiden")
+        r.netz = Netz()
+        self.assertIsNotNone(r.schritt(100.0, (0, 0), self.ziel(99.9, 1100, 360)))
 
     def test_winkel(self):
         ex, ey = RG.winkelfehler(640 + 992, 360, 1280, 720, 992.0)
@@ -923,6 +947,70 @@ class UvcTest(unittest.TestCase):
         import uvc
         self.assertGreater(uvc.TILT_SICHER_MIN_G, -85)
         self.assertEqual(uvc.PRO_GRAD, 3600)
+
+
+class BewegungTest(unittest.TestCase):
+    def fahre(self, b, bis=20.0, dt=0.1):
+        t, sent = 0.0, []
+        while t < bis:
+            t = round(t + dt, 3)
+            p = b.tick(t)
+            if p is not None:
+                sent.append((t, p))
+        return sent
+
+    def test_fahrt_in_einzelschritten_ohne_sprung(self):
+        b = BW.Bewegung(0, 8)
+        b.ziel(30, 8, "blick")
+        sent = self.fahre(b, 6.0)
+        self.assertEqual(sent[-1][1], (30.0, 8.0))
+        self.assertLessEqual(b.max_sprung, 2.0)                                 # nie mehr als 2 Grad je Takt: kein Ruck
+        self.assertGreaterEqual(len(sent), 15)
+        self.assertFalse(b.unterwegs())
+        self.assertGreater(sent[-1][0], 30.0 / BW.TEMPO["blick"][0])            # weich: anfahren und bremsen kosten Zeit
+        self.assertLess(sent[-1][0], 4.5)
+        self.assertEqual(b.fahrten, 1)
+
+    def test_tempo_ruhig_langsamer_als_blick(self):
+        a, c = BW.Bewegung(), BW.Bewegung()
+        a.ziel(20, 0, "ruhig")
+        c.ziel(20, 0, "blick")
+        ta, tc = self.fahre(a, 10)[-1][0], self.fahre(c, 10)[-1][0]
+        self.assertGreater(ta, tc)
+        self.assertAlmostEqual(ta, 20 / BW.TEMPO["ruhig"][0], delta=1.0)
+
+    def test_zielwechsel_mitten_in_der_fahrt(self):
+        b = BW.Bewegung()
+        b.ziel(40, 0)
+        for i in range(1, 11):
+            b.tick(i * 0.1)
+        self.assertGreater(b.ist[0], 0)
+        b.ziel(0, 0)                                                            # umkehren: neu anfahren
+        self.assertEqual(b.v, 0.0)
+        for i in range(1, 80):
+            b.tick(1.0 + i * 0.1)
+        self.assertEqual(b.ist, (0.0, 0.0))
+        self.assertLessEqual(b.max_sprung, 2.0)
+
+    def test_pose_bei_und_sync(self):
+        b = BW.Bewegung()
+        b.ziel(10, 0, "blick")
+        self.fahre(b, 3.0)
+        self.assertEqual(b.ist, (10.0, 0.0))
+        p = b.pose_bei(0.4)                                                     # Bild von t=0,4 gehoert zur Lage von t=0,15 (Motorverzoegerung)
+        self.assertLess(p[0], 10.0)
+        self.assertGreaterEqual(p[0], 0.0)
+        self.assertEqual(b.pose_bei(99.0), (10.0, 0.0))
+        self.assertFalse(b.sync((10.4, 0.3)))
+        self.assertTrue(b.sync((25.0, 0.0)))                                    # jemand anders hat bewegt
+        self.assertEqual(b.ist, (25.0, 0.0))
+        b.ziel(25, 0)
+        self.assertFalse(b.unterwegs())
+
+    def test_kein_schritt_ohne_ziel(self):
+        b = BW.Bewegung(3, 3)
+        self.assertIsNone(b.tick(1.0))
+        self.assertEqual(b.stand()["schritte"], 0)
 
 
 if __name__ == "__main__":

@@ -38,6 +38,22 @@ if os.environ.get("FAKE_UTIL"):
 emit({"type": "result", "subtype": "success", "is_error": False, "result": text + "\n\nLäuft im Hintergrund: nichts", "session_id": sid, "total_cost_usd": 0.01, "num_turns": 1})
 '''
 
+FAKE_KOPF = r'''#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+with open(os.environ["FAKE_KOPF_LOG"], "a") as f:
+    f.write(json.dumps(a) + "\n")
+if a[:1] == ["status"]:
+    print(json.dumps({"ok": True, "pan": -12.0, "tilt": 8.0, "regler": "folgt", "bilder_alter_s": 0.4, "stimme": [1.0, "Andreas", 0.8, 1],
+                      "gesichter": [{"person": "Andreas", "spricht": True, "abstand_cm": 95}, {"person": "unerkannt", "spricht": False, "abstand_cm": None}]}))
+elif a[:1] == ["blick"]:
+    print(json.dumps({"ok": True, "zeile": "schaue zu einem Gesicht: Gespraechspartner"}))
+elif a[:1] == ["absicht"]:
+    print(json.dumps({"ok": True, "absicht": {"text": a[1]}}))
+else:
+    print(json.dumps({"ok": False}))
+'''
+
 
 class FakeVM(BaseHTTPRequestHandler):
     """the VM GUI as seen from the host: accepts chat jobs (answers 'vm says hi'), /api/auth, echoes everything else"""
@@ -100,6 +116,12 @@ class MindTest(unittest.TestCase):
         cls.argv_file = Path(cls.tmp.name) / "argv.jsonl"
         os.environ["FAKE_ARGV_FILE"] = str(cls.argv_file)
         mm.CLAUDE = str(cls.fake)
+        cls.kopf = Path(cls.tmp.name) / "pixy-kopf"
+        cls.kopf.write_text(FAKE_KOPF)
+        cls.kopf.chmod(cls.kopf.stat().st_mode | stat.S_IXUSR)
+        cls.kopf_log = Path(cls.tmp.name) / "kopf.jsonl"
+        os.environ["FAKE_KOPF_LOG"] = str(cls.kopf_log)
+        mm.PIXY_KOPF = str(cls.kopf)
         mm.HOME = Path(cls.tmp.name) / "mgd"
         (mm.HOME / "telegram").mkdir(parents=True)
 
@@ -113,8 +135,13 @@ class MindTest(unittest.TestCase):
             os.environ.pop(k, None)
         FakeVM.seen.clear()
         self.argv_file.write_text("")
+        self.kopf_log.write_text("")
+        mm._kopf_zuletzt.clear()
         self.dir = Path(tempfile.mkdtemp(dir=self.tmp.name))
         self.mind = mm.Mind(directory=self.dir, upstream=self.vm.server_address[1], timeout=20)
+
+    def kopf_calls(self):
+        return [json.loads(l) for l in self.kopf_log.read_text().splitlines()]
 
     def argvs(self):
         return [json.loads(l) for l in self.argv_file.read_text().splitlines()]
@@ -138,7 +165,8 @@ class MindTest(unittest.TestCase):
         for flag in ("-p", "--output-format", "--verbose", "--permission-mode", "--settings", "--append-system-prompt"):
             self.assertIn(flag, a)
         self.assertEqual(a[a.index("--permission-mode") + 1], "acceptEdits")
-        self.assertEqual(a[-2:], ["--", "ping"])
+        self.assertEqual(a[-2], "--")
+        self.assertTrue(a[-1].endswith("\n\nping"), "the turn text ends with what Andreas wrote; the head perception comes first")
         self.assertNotIn("--resume", a)
         s = json.loads(a[a.index("--settings") + 1])
         self.assertIn("Bash", s["permissions"]["allow"])
@@ -187,6 +215,69 @@ class MindTest(unittest.TestCase):
         self.assertEqual(mm.events_of({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/x"}}]}}),
                          [{"kind": "tool", "text": 'Read {"file_path": "/x"}'}])
         self.assertEqual(mm.events_of({"type": "result"}), [])
+
+    # ---- the head: perception in, intent out ---------------------------------------------------------------------------------
+    def test_kopf_zeile_aus_dem_kopfdienst(self):
+        z = mm.kopf_zeile()
+        self.assertIn("Andreas (spricht) 95 cm", z)
+        self.assertIn("unerkannt", z)
+        self.assertIn("Blick: schaue zu einem Gesicht", z)
+        self.assertIn("Stimme zuletzt: Andreas", z)
+        self.assertIn("Pan -12 Tilt 8", z)
+        self.assertLessEqual(len(z), 300)
+        self.assertEqual([c[0] for c in self.kopf_calls()], ["status", "blick"])
+        self.assertIn("niemanden", mm.kopf_zeile({"ok": True, "gesichter": [], "pan": 3.0, "tilt": 8.0, "regler": "ruhe", "bilder_alter_s": 9}, blick={}))
+        self.assertIn("kein frisches Bild seit 9 s", mm.kopf_zeile({"ok": True, "gesichter": [], "bilder_alter_s": 9}, blick={}))
+        old, mm.PIXY_KOPF = mm.PIXY_KOPF, str(Path(self.tmp.name) / "gibt-es-nicht")
+        try:
+            self.assertEqual(mm.kopf_zeile(), "", "no head installed: silent")
+            self.assertEqual(mm.mit_kopf("hallo"), "hallo")
+            self.assertFalse(mm.kopf_absicht("schau nach links"))
+        finally:
+            mm.PIXY_KOPF = old
+        self.assertTrue(mm.mit_kopf("hallo").startswith("(Kopf (PIXY"))
+        self.assertTrue(mm.mit_kopf("hallo").endswith("\n\nhallo"))
+
+    def test_kopf_direktive_wird_ausgefuehrt_und_entfernt(self):
+        t = mm.clean("Ich schaue zu dir.\n\n[kopf: schau zu Andreas]\n\nLäuft im Hintergrund: nichts")
+        self.assertEqual(t, "Ich schaue zu dir.")
+        self.assertEqual(self.kopf_calls(), [["absicht", "schau zu Andreas"]])
+        self.assertEqual(mm.clean("Ich schaue zu dir.\n[kopf: schau zu Andreas]"), "Ich schaue zu dir.", "same directive again within 20 s")
+        self.assertEqual(len(self.kopf_calls()), 1, "streamed block + final result carry the same directive: executed once")
+        self.assertEqual(mm.clean("Nur Text ohne Kopf."), "Nur Text ohne Kopf.")
+        self.assertEqual(mm.clean("[KOPF: ruh dich aus] Gute Nacht."), "Gute Nacht.")
+        self.assertEqual(self.kopf_calls()[-1], ["absicht", "ruh dich aus"])
+
+    def test_kopf_im_chat_wahrnehmung_rein_absicht_raus(self):
+        os.environ["FAKE_TEXT"] = "Ja, ich sehe dich.\n[kopf: hör zum Sprecher]"
+        r = self.mind.send("siehst du mich?", "c9")
+        p = wait_done(self.mind, r["job"])
+        self.assertEqual([e["text"] for e in p["events"] if e["kind"] == "text"], ["Ja, ich sehe dich."])
+        a = self.argvs()[0]
+        self.assertTrue(a[-1].startswith("(Kopf (PIXY, deine Augen/Ohren) sieht gerade: Andreas (spricht)"), a[-1])
+        self.assertTrue(a[-1].endswith("\n\nsiehst du mich?"))
+        self.assertIn("HEAD is the PIXY camera", a[a.index("--append-system-prompt") + 1])
+        self.assertEqual([c for c in self.kopf_calls() if c[0] == "absicht"], [["absicht", "hör zum Sprecher"]])
+        self.assertEqual(self.mind.history("c9")["jobs"][-1]["answer"], "Ja, ich sehe dich.")
+
+    def test_kopf_initiative_look(self):
+        os.environ["FAKE_DECISION"] = json.dumps({"say": None, "note": "schaue mal nach links", "look": "schau nach links"})
+        d = mm.initiative(dry=True, mind=self.mind, send=lambda t: True)
+        self.assertEqual(d["look"], "schau nach links")
+        self.assertNotIn("looked", d, "dry: the head is not moved")
+        self.assertIn("Kopf (PIXY, deine Augen/Ohren) sieht gerade", self.argvs()[0][-1], "the inner tick sees what the head sees")
+        self.assertIn('"look"', self.argvs()[0][-1])
+        self.assertEqual([c for c in self.kopf_calls() if c[0] == "absicht"], [])
+        old_quiet, mm.quiet_now = mm.quiet_now, lambda now=None: False
+        try:
+            d = mm.initiative(dry=False, mind=self.mind, send=lambda t: True)
+            self.assertTrue(d["looked"])
+            self.assertFalse(d["say"])
+            self.assertEqual([c for c in self.kopf_calls() if c[0] == "absicht"], [["absicht", "schau nach links"]])
+        finally:
+            mm.quiet_now = old_quiet
+        self.assertEqual(mm.parse_decision('{"say": null, "note": "x"}')["look"], None)
+        self.assertEqual(mm.parse_decision("kein json")["look"], None)
 
     # ---- never silent: the VM answers when claude cannot ----------------------------------------------------------------------
     def test_fallback_to_vm_when_claude_fails(self):
@@ -319,7 +410,7 @@ class MindTest(unittest.TestCase):
         self.assertEqual(mm.parse_decision('bla {"say": "null", "note": "x"} bla')["say"], None)
         self.assertEqual(mm.parse_decision("Ich würde nichts sagen.")["say"], None)
         self.assertEqual(mm.parse_decision("Ich würde nichts sagen.")["note"], "Ich würde nichts sagen.")
-        self.assertEqual(mm.parse_decision('{"say": "  ", "note": 1}'), {"say": None, "note": "1"})
+        self.assertEqual(mm.parse_decision('{"say": "  ", "note": 1}'), {"say": None, "note": "1", "look": None})
 
     def test_initiative_skips_when_claude_unavailable(self):
         (self.dir / "AUS").touch()
