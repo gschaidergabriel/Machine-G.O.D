@@ -1,0 +1,10 @@
+[Unit]
+Description=Machine God inner drive (every 30 min)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+AccuracySec=2min
+
+[Install]
+WantedBy=timers.target

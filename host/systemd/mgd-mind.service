@@ -1,0 +1,18 @@
+[Unit]
+Description=Machine God mind on the host: chat via the owner's claude CLI (127.0.0.1:8889), everything else proxied to the VM GUI
+After=network.target
+
+[Service]
+Type=simple
+Environment=MGD_HOME=%h/mgd
+Environment=MGD_MIND_PORT=8889
+Environment=MGD_MIND_UPSTREAM_PORT=8861
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/mgd/mind
+ExecStart=/usr/bin/python3 %h/entityos-mgd/host/mgd_mind.py serve
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=default.target

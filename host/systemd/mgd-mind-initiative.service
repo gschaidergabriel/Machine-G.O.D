@@ -1,0 +1,12 @@
+[Unit]
+Description=Machine God inner drive: one initiative tick (plan mode, may send ONE unprompted Telegram message to the owner, budgeted)
+
+[Service]
+Type=oneshot
+Environment=MGD_HOME=%h/mgd
+Environment=MGD_MIND_PORT=8889
+Environment=MGD_MIND_UPSTREAM_PORT=8861
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/mgd/mind
+ExecStart=/usr/bin/python3 %h/entityos-mgd/host/mgd_mind.py initiative
+Nice=10
