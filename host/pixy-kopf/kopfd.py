@@ -20,6 +20,7 @@ import firmware as FW  # noqa: E402
 import identitaet as ID  # noqa: E402
 import regler as RG  # noqa: E402
 import bewegung  # noqa: E402
+import gesten  # noqa: E402
 import uvc  # noqa: E402
 
 UID = os.getuid()
@@ -105,6 +106,9 @@ class Kopfd:
             traceback.print_exc()
             self.lerner = None
         self.vergleich_stand = None
+        self.gesten = gesten.Bibliothek()                 # feste + gelernte Bewegungen (nicken, schuetteln, ...), nach Absicht
+        self.geste_zuletzt = 0.0
+        self.gespraech = None                              # gespraech.Gespraech: hoeren -> Geist -> Geste -> Stimme (startet in lauf())
         self.befehlslog = collections.deque(maxlen=500) if False else None
         self.letzte_owner_weiter = 0.0
         import collections
@@ -236,7 +240,8 @@ class Kopfd:
                     if self.regler.modus != "aus" and self.firmware_modus != "retina-fuehrt":
                         continue
                     pos = self.kopf.lies()
-                    self.bew.sync(pos)
+                    if not self.bew.geste_laeuft():
+                        self.bew.sync(pos)                            # bei Gestentempo hinkt die Firmware-Rueckmeldung einen Takt nach: kein falsches Nachziehen
                     self.status_text.pop("kopf", None)
                     if self.kal_lauf is None and not self.kal.bekannt:
                         self._pruefe_kalibrierstart(jetzt)
@@ -633,6 +638,12 @@ class Kopfd:
             import stimme
             self.stm = stimme.Verknuepfer(self)
             threading.Thread(target=self.stm.lauf, daemon=True, name="stimme").start()
+        except Exception:
+            traceback.print_exc()
+        try:
+            import gespraech
+            self.gespraech = gespraech.Gespraech(self)
+            threading.Thread(target=self.gespraech.lauf, daemon=True, name="gespraech").start()
         except Exception:
             traceback.print_exc()
         print("pixy-kopf: bereit (pid %d)" % os.getpid(), flush=True)

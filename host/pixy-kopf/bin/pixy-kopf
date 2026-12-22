@@ -8,7 +8,10 @@
   pixy-kopf lage [status|sitzen|stehen]   (Tischlage; wird selbst erkannt, Befehl nur zum Korrigieren)
   pixy-kopf blick [status|an|aus]   (Blickwille: der Kopf waehlt selbst, wohin er schaut; Machine Gods Befehle haben 60 s Vorrang)
   pixy-kopf einlernen [andreas] [--sekunden N] | einlern-stand | kalibrieren | geraete [--freigeben]
-  pixy-kopf digest [--stunden 24] [--json|--stdout] [--out DIR]   (Lern-Digest der letzten 24 h aus kopf.db + Blickprotokoll, nur Text; ohne Dienst)"""
+  pixy-kopf digest [--stunden 24] [--json|--stdout] [--out DIR]   (Lern-Digest der letzten 24 h aus kopf.db + Blickprotokoll, nur Text; ohne Dienst)
+  pixy-kopf bewegung [nicken|schuetteln|<Name>|liste|stopp] | bewegung lerne <Name>: <links 10, rechts 10, dann nicken> | bewegung vergiss <Name>
+  pixy-kopf sprich <Text> | stimme [stand|pruefen|modus <hybrid|human_hq|monster>]   (Selbstpruefung: hoert und versteht man mich? sonst lauter/klarer)
+  pixy-kopf hoeren [status|modus <angesprochen|alles|aus>|an|aus|test <Text> [--stumm]]   (angesprochen = nur Saetze mit seinem Namen gehen an den Geist)"""
 import json
 import os
 import socket
@@ -55,9 +58,31 @@ def main(a):
         sys.path.insert(0, os.path.dirname(HIER))
         import kopf_digest
         return kopf_digest.main(rest)
-    req = None
+    req, frist = None, 75
     if c == "status":
         req = {"cmd": "status"}
+    elif c == "bewegung":
+        if not rest or rest[0] == "liste":
+            req = {"cmd": "bewegung", "wert": "liste"}
+        elif rest[0] == "lerne":
+            name, _, koerper = " ".join(rest[1:]).partition(":")
+            req = {"cmd": "bewegung", "wert": "lerne", "name": name.strip(), "koerper": koerper.strip()}
+        elif rest[0] == "vergiss":
+            req = {"cmd": "bewegung", "wert": "vergiss", "name": " ".join(rest[1:])}
+        else:
+            req = {"cmd": "bewegung", "wert": " ".join(rest)}
+    elif c == "sprich":
+        req, frist = {"cmd": "sprich", "text": " ".join(rest)}, 150
+    elif c == "stimme":
+        req, frist = {"cmd": "stimme", "wert": rest[0] if rest else "stand", "modus": rest[1] if len(rest) > 1 else ""}, 240
+    elif c == "hoeren":
+        w = rest[0] if rest else "status"
+        req, frist = {"cmd": "hoeren", "wert": w}, 200
+        if w == "modus":
+            req["modus"] = rest[1] if len(rest) > 1 else ""
+        if w == "test":
+            req["stumm"] = "--stumm" in rest
+            req["text"] = " ".join(x for x in rest[1:] if x != "--stumm")
     elif c == "schau":
         sek = opt(rest, "--sekunden", 40.0)
         if not rest:
@@ -133,7 +158,7 @@ def main(a):
     else:
         print(__doc__)
         return 2
-    r = frage(req)
+    r = frage(req, frist)
     print(json.dumps(r, ensure_ascii=False, indent=1, sort_keys=True))
     return 0 if r.get("ok") else 1
 

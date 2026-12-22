@@ -94,7 +94,113 @@ def status(d, req=None):
             "kalibriert": d.kal.bekannt, "kal": d.kal.als_dict(), "pan_plus_ist_rechts": pan_rechts_plus(d), "tilt_plus_ist_oben": tilt_oben_plus(d),
             "gesichter": faces_jetzt(d), "bilder": d.msgs, "bilder_alter_s": round(time.time() - d.t_msg, 1) if d.t_msg else None,
             "einlernen": None if not d.einlern else {"n": d.einlern["n"], "rest_s": max(0, round(d.einlern["bis"] - time.time()))},
+            "gespraech": (d.gespraech.stand() if getattr(d, "gespraech", None) else None), "geste": d.bew.geste if getattr(d, "bew", None) else None,
             "mgd_pushes": (getattr(d, "zub", None).gesendet if getattr(d, "zub", None) else None), "helfer_stat": (d.letzte or {}).get("stat"), "ms_yunet": (d.letzte or {}).get("ms_yn"), "stimme": d.stimme, "kal_phase": None if not d.kal_lauf else d.kal_lauf["phase"], "meldung": d.status_text, "erkennungsrate_60s": erkennungsrate(d), "zentrierung_60s": zentrierung(d), "cpu_prozent_kopfd": round(100.0 * cpu / max(wall, 1), 1), "laufzeit_s": round(wall)}
+
+
+def geste_starten(d, name):
+    """feste oder gelernte Geste ab der jetzigen Lage starten (d.lock muss gehalten sein); die Bewegungsschicht faehrt sie, der Regler pausiert solange"""
+    import gesten
+    lib = getattr(d, "gesten", None) or gesten.Bibliothek()
+    n = gesten.name_norm(name)
+    n = gesten.ALIAS.get(n, n)
+    schritte = lib.hole(n)
+    if schritte is None:
+        return {"ok": False, "fehler": "Bewegung '%s' unbekannt" % name, "bekannt": sorted(lib.bekannt())}
+    if d.kopf is None or getattr(d, "bew", None) is None:
+        return {"ok": False, "fehler": "Kopf nicht da"}
+    basis = d.bew.ist
+    plan = gesten.absolut(schritte, basis, pan_rechts_plus(d), tilt_oben_plus(d), lambda p, t: (RG.klemme(p, RG.PAN_MIN, RG.PAN_MAX), RG.klemme(t, RG.TILT_MIN, RG.TILT_MAX)))
+    d.bew.folge(plan, n)
+    d.geste_zuletzt = time.time()
+    return {"ok": True, "geste": n, "schritte": len(plan), "ab": basis}
+
+
+def bewegung_befehl(d, req):
+    """bewegung <Name> | lerne NAME: Schritte in Worten | vergiss NAME | liste | stopp  (alles nach Absicht, keine Winkel von aussen)"""
+    import gesten
+    lib = getattr(d, "gesten", None)
+    if lib is None:
+        lib = d.gesten = gesten.Bibliothek()
+    w = str(req.get("wert", "liste")).strip()
+    if w in ("", "liste"):
+        return {"ok": True, "laeuft": d.bew.geste if getattr(d, "bew", None) else None, **lib.liste()}
+    if w == "lerne":
+        try:
+            n, schritte = lib.lerne(req.get("name", ""), req.get("koerper", ""))
+        except ValueError as e:
+            return {"ok": False, "fehler": str(e), "grammatik": "links|rechts|hoch|runter [Grad], warte N, langsam|schnell, Nx, Name einer bekannten Bewegung; Schritte durch Komma oder 'dann' getrennt"}
+        return {"ok": True, "gelernt": n, "schritte": len(schritte), "plan": schritte}
+    if w == "vergiss":
+        return {"ok": lib.vergiss(req.get("name", "")), "vergessen": gesten.name_norm(req.get("name", ""))}
+    if w == "stopp":
+        d.bew.stopp()
+        return {"ok": True}
+    return geste_starten(d, w)
+
+
+def sprich(d, req):
+    """laut sprechen (Stimm-Server -> Rechner-Lautsprecher); laeuft OHNE d.lock, weil es Sekunden dauert"""
+    g = getattr(d, "gespraech", None)
+    if g is None:
+        return {"ok": False, "fehler": "Gespraech-Modul nicht gestartet"}
+    text = str(req.get("text", "")).strip()
+    if not text:
+        return {"ok": False, "fehler": "sprich <Text>"}
+    with d.lock:
+        if getattr(d, "blick", None) is not None:
+            d.blick.mg_bis = max(d.blick.mg_bis, time.time() + 10)      # beim Sprechen nicht wegschauen
+    return g.s.sprich(text, req.get("modus") or None)
+
+
+def stimme_befehl(d, req):
+    """stimme pruefen | stand | modus <hybrid|human_hq|monster|...>  (Selbstpruefung: hoert und versteht man mich? sonst nachkalibrieren); OHNE d.lock"""
+    g = getattr(d, "gespraech", None)
+    if g is None:
+        return {"ok": False, "fehler": "Gespraech-Modul nicht gestartet"}
+    w = str(req.get("wert", "stand"))
+    if w == "pruefen":
+        r = g.s.pruefe_und_kalibriere()
+        if not r.get("ok"):
+            return {"ok": False, "fehler": r.get("grund"), "verdict": "nicht pruefbar: %s" % r.get("grund"), "versuche": r.get("versuche"), "lautstaerke": r.get("lautstaerke")}
+        b = r["ergebnis"] or {}
+        verdict = ("hoerbar und verstaendlich" if b.get("verstanden") else "hoerbar, schlecht verstaendlich") if b.get("gehoert") else "nicht hoerbar"
+        return {"ok": True, "verdict": verdict, "gehoert": b.get("gehoert"), "verstanden": b.get("verstanden"), "wer": b.get("wer"), "pegel": b.get("pegel"), "grundpegel": b.get("grundpegel"),
+                "lautstaerke": b.get("lautstaerke"), "modus": b.get("modus"), "versuche": r["versuche"], "massnahmen": r["massnahmen"], "verlauf": r["verlauf"], "zeile": g.s.zeile()}
+    if w == "modus":
+        g.s.setze_modus(str(req.get("modus", "")).strip())
+        return {"ok": True, "modus": g.s.stand_.get("modus")}
+    return {"ok": True, "zeile": g.s.zeile(), **g.s.stand()}
+
+
+def hoeren_befehl(d, req):
+    """hoeren status | modus <angesprochen|alles|aus> | an | aus | test <Text> [--stumm]  (test: als haette jemand das gesagt -> Geist -> Geste -> Stimme); OHNE d.lock"""
+    g = getattr(d, "gespraech", None)
+    if g is None:
+        return {"ok": False, "fehler": "Gespraech-Modul nicht gestartet"}
+    w = str(req.get("wert", "status"))
+    if w == "modus":
+        try:
+            g.h.setze_modus(str(req.get("modus", "")).strip())
+        except ValueError as e:
+            return {"ok": False, "fehler": str(e)}
+        return {"ok": True, "hoeren": g.h.modus}
+    if w in ("an", "aus"):
+        g.aktiv = (w == "an")
+        p = os.path.join(os.path.dirname(d.gesten.pfad), "GESPRAECH_AUS")
+        if w == "aus":
+            open(p, "w").write("per Befehl")
+        elif os.path.exists(p):
+            os.remove(p)
+        return {"ok": True, "aktiv": g.aktiv}
+    if w == "test":
+        text = str(req.get("text", "")).strip()
+        if not text:
+            return {"ok": False, "fehler": "hoeren test <Text>"}
+        r = g.antworte(text, str(req.get("sprecher") or "test"), sprechen=not req.get("stumm"), mit_text=True)
+        r["ok"] = bool(r.get("antwort_zeichen"))
+        return r
+    return {"ok": True, **g.stand()}
 
 
 def schau(d, req):
@@ -456,7 +562,7 @@ def lage_befehl(d, req):
             "uebersprungenes_lernen": d.blick.uebersprungen if d.blick else None}
 
 
-TABELLE = {"lage": lage_befehl, "sperre": sperre_befehl, "ruhepunkt": ruhepunkt, "schirm": schirm_befehl, "blick": blick_befehl, "suchen": suchen, "absicht": absicht_befehl, "babbeln": babbeln, "motorik": motorik_befehl, "vergleich": vergleich_befehl, "stimmen": stimmen, "geraete": geraete, "firmware": firmware, "status": status, "schau": schau, "modus": modus, "rauschfilter": rauschfilter, "geste": geste, "linse": linse, "personen": personen, "benennen": benennen,
+TABELLE = {"bewegung": bewegung_befehl, "sprich": sprich, "stimme": stimme_befehl, "hoeren": hoeren_befehl, "lage": lage_befehl, "sperre": sperre_befehl, "ruhepunkt": ruhepunkt, "schirm": schirm_befehl, "blick": blick_befehl, "suchen": suchen, "absicht": absicht_befehl, "babbeln": babbeln, "motorik": motorik_befehl, "vergleich": vergleich_befehl, "stimmen": stimmen, "geraete": geraete, "firmware": firmware, "status": status, "schau": schau, "modus": modus, "rauschfilter": rauschfilter, "geste": geste, "linse": linse, "personen": personen, "benennen": benennen,
            "einlernen": einlernen, "einlernen_ende": einlernen_ende, "kal": kal, "zusammenfuehren": zusammenfuehren, "folgen": folgen, "stopp": stopp, "ruhe": ruhe}
 
 
@@ -470,5 +576,7 @@ def ausfuehren(d, req):
     f = TABELLE.get(cmd)
     if f is None:
         return {"ok": False, "fehler": "unbekannter Befehl", "befehle": sorted(TABELLE)}
+    if cmd in ("sprich", "stimme", "hoeren"):
+        return f(d, req)                                    # dauern Sekunden (Sprechen, Mithoeren, Geist): nehmen das Lock selbst nur kurz
     with d.lock:
         return f(d, req)

@@ -19,6 +19,8 @@ import identitaet as ID  # noqa: E402
 import regler as RG  # noqa: E402
 import bewegung as BW  # noqa: E402
 import stimme as ST  # noqa: E402
+import gesten as GE  # noqa: E402
+import gespraech as GP  # noqa: E402
 
 
 def zufallsvek(seed):
@@ -941,6 +943,20 @@ class AbsichtTest(unittest.TestCase):
         self.assertIsNone(A.parse("Wie wird das Wetter"))
         self.assertEqual(A.parse("schau auf den Bildschirm, da laeuft ein Video"), {"cmd": "sperre", "wert": "video"})
 
+    def test_gesten_und_stimme_absichten(self):
+        import absicht as A
+        self.assertEqual(A.parse("nicke"), {"cmd": "bewegung", "wert": "nicken"})
+        self.assertEqual(A.parse("Ja"), {"cmd": "bewegung", "wert": "nicken"})
+        self.assertEqual(A.parse("schüttle den Kopf"), {"cmd": "bewegung", "wert": "schuetteln"})
+        self.assertEqual(A.parse("nein"), {"cmd": "bewegung", "wert": "schuetteln"})
+        self.assertEqual(A.parse("mach Winken"), {"cmd": "bewegung", "wert": "winken"})
+        self.assertEqual(A.parse("lerne Bewegung Winken: links 10, rechts 10, dann nicken"), {"cmd": "bewegung", "wert": "lerne", "name": "winken", "koerper": "links 10, rechts 10, dann nicken"})
+        self.assertEqual(A.parse("vergiss die Bewegung Winken"), {"cmd": "bewegung", "wert": "vergiss", "name": "winken"})
+        self.assertEqual(A.parse("sag: Guten Abend, Andreas! Schau mal."), {"cmd": "sprich", "text": "Guten Abend, Andreas! Schau mal."})
+        self.assertEqual(A.parse("prüf deine Stimme"), {"cmd": "stimme", "wert": "pruefen"})
+        self.assertEqual(A.parse("schau zu Andreas")["cmd"], "schau")                   # Blick-Absichten unveraendert
+        self.assertIsNone(A.parse("Wie wird das Wetter"))
+
 
 class UvcTest(unittest.TestCase):
     def test_grenzen_der_kopf_klasse(self):
@@ -1011,6 +1027,362 @@ class BewegungTest(unittest.TestCase):
         b = BW.Bewegung(3, 3)
         self.assertIsNone(b.tick(1.0))
         self.assertEqual(b.stand()["schritte"], 0)
+
+    def geste(self, b, name, basis=(0.0, 0.0)):
+        plan = GE.absolut(GE.Bibliothek(os.path.join(tempfile.mkdtemp(), "g.json")).hole(name), basis)
+        self.assertTrue(b.folge(plan, name))
+        t, sent = 0.0, []
+        while t < 8.0 and (b.geste_laeuft() or b.unterwegs()):
+            t = round(t + 0.1, 3)
+            p = b.tick(t)
+            if p is not None:
+                sent.append((t, p))
+        return t, sent
+
+    def test_nicken_kehrt_zurueck_und_ruckelt_nicht(self):
+        b = BW.Bewegung(10, 4)
+        dauer, sent = self.geste(b, "nicken", (10.0, 4.0))
+        tilts = [p[1] for _, p in sent]
+        self.assertGreaterEqual(max(abs(x - 4.0) for x in tilts), 4.0)               # sichtbar: mindestens 4 Grad Ausschlag
+        self.assertEqual(sent[-1][1], (10.0, 4.0))                                      # zurueck in die Ausgangslage
+        self.assertLessEqual(b.max_sprung, 3.0)                                         # Geste darf 3 Grad je Takt, mehr nicht
+        self.assertLess(dauer, 3.0)
+        self.assertFalse(b.geste_laeuft())
+        self.assertEqual(b.stand()["gesten"], 1)
+        self.assertIsNone(b.stand()["geste"])
+
+    def test_schuetteln_beide_seiten(self):
+        b = BW.Bewegung(0, 0)
+        _, sent = self.geste(b, "schuetteln")
+        pans = [p[0] for _, p in sent]
+        self.assertLessEqual(min(pans), -6.0)
+        self.assertGreaterEqual(max(pans), 6.0)
+        self.assertEqual(sent[-1][1], (0.0, 0.0))
+
+    def test_regler_pausiert_waehrend_geste(self):
+        b = BW.Bewegung(0, 0)
+        b.folge(GE.absolut(GE.FEST["nicken"] + [(0, 0, "geste", 0.0)], (0.0, 0.0)), "nicken")
+        b.tick(0.1)
+        b.ziel(30, 0, "blick")                                                          # Regler will weg: ignoriert, solange die Geste laeuft
+        self.assertNotEqual(b.soll, (30.0, 0.0))
+        self.assertTrue(b.geste_laeuft())
+        b.stopp()
+        self.assertFalse(b.geste_laeuft())
+        self.assertFalse(b.unterwegs())
+        b.ziel(30, 0, "blick")
+        self.assertEqual(b.soll, (30.0, 0.0))
+
+
+class GestenTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.lib = GE.Bibliothek(os.path.join(self.d, "gesten.json"))
+
+    def test_wortgrammatik(self):
+        s = GE.parse_koerper("links 10, rechts 10, dann nicken", self.lib.bekannt())
+        self.assertEqual(s[0][:2], (-10, 0))
+        self.assertEqual(s[1][:2], (10, 0))
+        self.assertEqual(len(s), 2 + len(GE.FEST["nicken"]) + 1)
+        s = GE.parse_koerper("hoch 5 langsam, warte 1, 2x schuetteln", self.lib.bekannt())
+        self.assertEqual(s[0], (0, 5.0, "blick", 1.0))                                 # 'warte' haengt am vorigen Schritt
+        self.assertEqual(len(s), 1 + 2 * (len(GE.FEST["schuetteln"]) + 1))
+        self.assertEqual(GE.parse_koerper("rechts 90", {})[0][0], GE.MAX_GRAD)          # Grad gedeckelt
+        with self.assertRaises(ValueError):
+            GE.parse_koerper("tanze samba", self.lib.bekannt())
+        with self.assertRaises(ValueError):
+            GE.parse_koerper(", ".join(["links 5"] * 30), {})
+
+    def test_definition_und_vergessen_erkennen(self):
+        self.assertEqual(GE.definition_erkennen("Lerne Bewegung Winken: links 10, rechts 10"), ("winken", "links 10, rechts 10"))
+        self.assertEqual(GE.definition_erkennen("merk dir die Geste Hallo = nicken, dann hoch 5"), ("hallo", "nicken, dann hoch 5"))
+        self.assertIsNone(GE.definition_erkennen("lerne bitte schneller"))
+        self.assertEqual(GE.vergessen_erkennen("vergiss die Bewegung Winken"), "winken")
+        self.assertIsNone(GE.vergessen_erkennen("vergiss es"))
+
+    def test_bibliothek_lernt_und_vergisst(self):
+        n, s = self.lib.lerne("Winken", "links 10, rechts 10, dann nicken")
+        self.assertEqual(n, "winken")
+        self.assertEqual(oct(os.stat(self.lib.pfad).st_mode)[-3:], "600")
+        lib2 = GE.Bibliothek(self.lib.pfad)
+        h = lib2.hole("winken")
+        self.assertEqual(h[-1][:2], (0, 0))                                             # Rueckkehr angehaengt
+        self.assertEqual(len(h), len(s) + 1)
+        self.assertEqual(lib2.gelernt["winken"]["benutzt"], 1)
+        self.assertEqual(lib2.hole("ja")[0][:2], GE.FEST["nicken"][0][:2])              # Alias
+        self.assertIsNone(lib2.hole("samba"))
+        with self.assertRaises(ValueError):
+            self.lib.lerne("nicken", "links 5")                                         # feste Gesten sind geschuetzt
+        self.assertEqual(sorted(lib2.liste()["gelernt"]), ["winken"])
+        self.assertTrue(lib2.vergiss("Winken"))
+        self.assertFalse(lib2.vergiss("Winken"))
+        self.assertIsNone(GE.Bibliothek(self.lib.pfad).hole("winken"))
+
+    def test_gelernte_geste_als_baustein(self):
+        self.lib.lerne("wackeln", "links 5, rechts 5")
+        self.lib.lerne("gruss", "nicken, dann wackeln")
+        self.assertEqual(len(self.lib.hole("gruss")), len(GE.FEST["nicken"]) + 1 + 2 + 1 + 1)
+
+    def test_absolut_mit_vorzeichen_und_klemme(self):
+        s = [(8, 6, "geste", 0.1)]
+        self.assertEqual(GE.absolut(s, (10, 5), True, True)[0][:2], (18.0, 11.0))
+        self.assertEqual(GE.absolut(s, (10, 5), False, False)[0][:2], (2.0, -1.0))
+        self.assertEqual(GE.absolut(s, (10, 5), True, True, lambda p, t: (min(p, 12.0), t))[0][0], 12.0)
+
+    def test_polaritaet(self):
+        self.assertEqual(GE.polaritaet("Ja, das stimmt."), "nicken")
+        self.assertEqual(GE.polaritaet("Jawohl."), "nicken")
+        self.assertEqual(GE.polaritaet("Nein, leider nicht."), "schuetteln")
+        self.assertEqual(GE.polaritaet("Nicht wirklich, Andreas."), "schuetteln")
+        self.assertIsNone(GE.polaritaet("Vielleicht morgen."))
+        self.assertIsNone(GE.polaritaet(""))
+
+
+def _wav(sek=0.5, sr=16000, amp=0.3):
+    import io
+    import wave
+    n = int(sek * sr)
+    x = (amp * np.sin(2 * np.pi * 440 * np.arange(n) / sr) * 32767).astype(np.int16)
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(x.tobytes())
+    return b.getvalue()
+
+
+def _sprach_wav(sek=2.0, sr=16000, amp=0.3, seed=1):
+    """sprachaehnlich: Rauschen mit Silbenrhythmus (4 Hz) und Pausen, als WAV"""
+    import io
+    import wave
+    rnd = np.random.RandomState(seed)
+    n = int(sek * sr)
+    t = np.arange(n) / sr
+    huelle = (0.5 + 0.5 * np.sin(2 * np.pi * 4 * t)) ** 2 * (np.sin(2 * np.pi * 0.7 * t) > -0.6)
+    x = (amp * huelle * rnd.randn(n) * 32767 / 3).clip(-32767, 32767).astype(np.int16)
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(x.tobytes())
+    return b.getvalue()
+
+
+def _aufnahme_mit(wav, dauer, lag, gain, rauschen=0.002, seed=2):
+    """Mikro-Aufnahme (s16le 16 kHz): Rauschen, darin das WAV ab `lag` s mit Faktor `gain` (0 = Lautsprecher aus)"""
+    rnd = np.random.RandomState(seed)
+    n = int(dauer * GP.SR)
+    x = rnd.randn(n) * rauschen
+    y, sr = GP.wav_signal(wav)
+    a = int(lag * GP.SR)
+    m = min(len(y), n - a)
+    if gain and m > 0:
+        x[a:a + m] += y[:m] * gain
+    return (x * 32767).clip(-32767, 32767).astype(np.int16).tobytes()
+
+
+def _pcm(sek, amp):
+    n = int(sek * GP.SR)
+    return (amp * np.sin(2 * np.pi * 300 * np.arange(n) / GP.SR) * 32767).astype(np.int16).tobytes()
+
+
+class FakeKopfd:
+    """genug Kopfd fuer Gespraech: Lock, Bewegung, Regler-Attribute, Personen, Kalibrierung"""
+    def __init__(self, d):
+        import threading
+        import types
+        self.lock = threading.RLock()
+        self.stop = threading.Event()
+        self.bew = BW.Bewegung(0, 0)
+        self.kopf = types.SimpleNamespace(lies=lambda: self.bew.ist)
+        self.kal = types.SimpleNamespace(pan_vz=1, tilt_vz=-1)
+        self.regler = types.SimpleNamespace(suche_erlaubt=True, t_gesehen=0.0, SUCHE_NACH_S=14.0, befehl_folgen=lambda: setattr(self, "folgt", True))
+        self.personen = ID.Personen(os.path.join(d, "kopf.db"))
+        self.owner = self.personen.anlegen("owner", "Andreas") if hasattr(self.personen, "anlegen") else 1
+        self.blick = types.SimpleNamespace(mg_bis=0.0, mg_befehl=lambda: setattr(self.blick, "mg_bis", time.time() + 60))
+        self.gesten = GE.Bibliothek(os.path.join(d, "gesten.json"))
+        self.geste_zuletzt = 0.0
+        self.ziel_person, self.ziel_sprecher, self.ziel_tid_zwang, self.folgt = None, False, None, False
+
+
+class GespraechTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.h = GP.Hoeren(db=os.path.join(self.d, "self.db"), modus_datei=os.path.join(self.d, "hoeren.json"))
+        self.h.zweitname = lambda: "Lumen"
+        self.s = GP.Stimme(datei=os.path.join(self.d, "stimme.json"), run=self.d)
+        self.s.schlaf = lambda s: None
+        self.s.tts = lambda text, modus=None, timeout=0: _wav(0.5)
+        self.s.spiele = lambda wav: 0.5
+        self.s.stt = lambda pcm, timeout=0: GP.PROBE
+        self.s.lautstaerke = lambda: (0.46, False)
+        self.gesetzt = []
+        self.s.setze_lautstaerke = lambda v, sink=None: self.gesetzt.append(v if sink is None else (v, sink)) or True
+        self.s.sinks = lambda: []
+
+    def test_angesprochen(self):
+        h = self.h
+        self.assertTrue(h.angesprochen("Machine God, hörst du mich?"))
+        self.assertTrue(h.angesprochen("hey MG was geht"))
+        self.assertTrue(h.angesprochen("Lumen, komm her"))
+        self.assertFalse(h.angesprochen("omg das ist ja irre"))
+        self.assertFalse(h.angesprochen("wie spät ist es"))
+        self.assertTrue(h.angesprochen("wie spät ist es", partner_bis=time.time() + 10))   # Folgefrage im Fenster
+        h.setze_modus("alles")
+        self.assertTrue(h.angesprochen("wie spät ist es"))
+        h.setze_modus("aus")
+        self.assertFalse(h.angesprochen("Machine God!"))
+        self.assertEqual(GP.Hoeren(db="x", modus_datei=h.modus_datei).modus, "aus")        # gespeichert
+        with self.assertRaises(ValueError):
+            h.setze_modus("laut")
+
+    def test_neue_aeusserungen_nur_ab_jetzt(self):
+        import sqlite3
+        c = sqlite3.connect(self.h.db)
+        c.execute("CREATE TABLE utterance(id INTEGER PRIMARY KEY, ts REAL, source TEXT, text TEXT, lang TEXT, speaker TEXT, score REAL, dur_ms INT, flags TEXT)")
+        c.execute("INSERT INTO utterance(ts,source,text,speaker,dur_ms,flags) VALUES(?,?,?,?,?,?)", (time.time() - 100, "mic", "alt", "andreas", 900, ""))
+        c.commit()
+        self.assertEqual(self.h.neue(), [])                                             # Start: Altes wird nicht nachgeholt
+        c.execute("INSERT INTO utterance(ts,source,text,speaker,dur_ms,flags) VALUES(?,?,?,?,?,?)", (time.time(), "mic", "Machine God, hallo", "andreas", 1200, ""))
+        c.execute("INSERT INTO utterance(ts,source,text,speaker,dur_ms,flags) VALUES(?,?,?,?,?,?)", (time.time(), "monitor", "Musik", "unknown", 1200, ""))
+        c.execute("INSERT INTO utterance(ts,source,text,speaker,dur_ms,flags) VALUES(?,?,?,?,?,?)", (time.time(), "mic", None, "andreas", 800, ""))
+        c.commit()
+        n = self.h.neue()
+        self.assertEqual([u["text"] for u in n], ["Machine God, hallo"])                   # Zeile ohne Text (Whisper laeuft noch) haelt die Reihe an
+        self.assertEqual(n[0]["speaker"], "andreas")
+        self.assertEqual(self.h.neue(), [])
+        c.execute("UPDATE utterance SET text='und noch was' WHERE text IS NULL")
+        c.commit()
+        self.assertEqual([u["text"] for u in self.h.neue()], ["und noch was"])
+
+    def test_wer_und_sprechbar(self):
+        self.assertEqual(GP.wer("eins zwei drei", "eins zwei drei"), 0.0)
+        self.assertEqual(GP.wer("eins zwei drei", ""), 1.0)
+        self.assertAlmostEqual(GP.wer("eins zwei drei vier", "eins zwei vier"), 0.25)
+        self.assertEqual(GP.sprechbar("**Ja**, gern. [kopf: nicke] Siehe `x` https://a.b/c"), "Ja, gern. Siehe x Link")
+
+    def test_pruefen_hoert_und_versteht(self):
+        self.s.aufnahme = lambda dauer: _pcm(0.8, 0.001) + _pcm(dauer - 0.8, 0.2)
+        r = self.s.pruefe()
+        self.assertTrue(r["ok"] and r["gehoert"] and r["verstanden"], r)
+        self.assertEqual(r["wer"], 0.0)
+        self.assertGreater(r["pegel"], 10 * r["grundpegel"])
+
+    def test_pruefen_findet_verzoegerte_wiedergabe(self):
+        """Aufnahme laeuft 1,2 s spaeter an als gedacht und der Lautsprecher kommt leise an: trotzdem gefunden, zugeschnitten, verstanden"""
+        wav = _sprach_wav(2.0)
+        self.s.tts = lambda text, modus=None, timeout=0: wav
+        self.s.aufnahme = lambda dauer: _aufnahme_mit(wav, dauer, GP.VOR_S + 1.2, 0.03)
+        laengen = []
+        self.s.stt = lambda pcm, timeout=0: laengen.append(len(pcm) / 2 / GP.SR) or GP.PROBE
+        r = self.s.pruefe()
+        self.assertTrue(r["ok"] and r["gehoert"] and r["verstanden"], r)
+        self.assertGreaterEqual(r["korrelation"], GP.KORR_MIN)
+        self.assertAlmostEqual(r["verzoegerung_s"], 1.2, delta=0.15)
+        self.assertTrue(2.6 <= laengen[0] <= 3.05, laengen)                                 # 0,4 s vor bis 0,6 s nach dem Gespielten (Ende der Aufnahme schneidet ab)
+        self.assertLess(r["grundpegel"], r["pegel"])
+
+    def test_pruefen_haelt_rauschen_nicht_fuer_die_eigene_stimme(self):
+        """Lautsprecher aus, im Raum ein lauter Knall: nicht gehoert, Whisper gar nicht erst gefragt"""
+        wav = _sprach_wav(2.0)
+        self.s.tts = lambda text, modus=None, timeout=0: wav
+
+        def still(dauer):
+            pcm = bytearray(_aufnahme_mit(wav, dauer, GP.VOR_S, 0.0, rauschen=0.004))
+            knall = (np.random.RandomState(3).randn(int(0.3 * GP.SR)) * 0.2 * 32767).astype(np.int16).tobytes()
+            a = int((GP.VOR_S + 0.7) * GP.SR) * 2
+            pcm[a:a + len(knall)] = knall
+            return bytes(pcm)
+        self.s.aufnahme = still
+        gefragt = []
+        self.s.stt = lambda pcm, timeout=0: gefragt.append(1) or GP.PROBE
+        r = self.s.pruefe()
+        self.assertTrue(r["ok"], r)
+        self.assertFalse(r["gehoert"], r)
+        self.assertLess(r["korrelation"], GP.KORR_MIN)
+        self.assertEqual(gefragt, [])
+        self.assertEqual(r["wer"], 1.0)
+
+    def test_kalibrierung_leiter_wenn_stumm(self):
+        self.s.aufnahme = lambda dauer: _pcm(dauer, 0.001)                               # nichts kommt an
+        r = self.s.pruefe_und_kalibriere()
+        self.assertTrue(r["ok"])
+        self.assertGreaterEqual(r["versuche"], 2)
+        self.assertEqual(self.gesetzt, [0.6, 0.75, GP.LAUT_MAX])
+        self.assertFalse(r["ergebnis"]["gehoert"])
+        self.assertIn("NICHT hoerbar", self.s.zeile())
+        self.assertTrue(os.path.exists(self.s.datei))
+        self.assertEqual(json.load(open(self.s.datei))["pruefungen"], 1)
+
+    def test_kalibrierung_probiert_anderen_ausgang(self):
+        self.s.sinks = lambda: [(89, "Ryzen Analog", 0.75, True), (105, "Radeon HDMI", 0.4, False)]
+        self.s.aufnahme = lambda dauer: (_pcm(1.5, 0.001) + _pcm(dauer - 1.5, 0.2)) if self.s._sink_override == 105 else _pcm(dauer, 0.001)
+        r = self.s.pruefe_und_kalibriere()
+        self.assertTrue(r["ergebnis"]["gehoert"] and r["ergebnis"]["verstanden"], r)
+        self.assertEqual(r["ergebnis"]["ausgang"], 105)
+        self.assertIn("ausgang 105 (Radeon HDMI)", r["massnahmen"])
+        self.assertEqual(self.gesetzt[-1], (0.7, 105))
+        self.assertEqual(self.s.stand_["sink"], 105)                                    # bleibt fuer alles weitere Sprechen
+        self.assertIsNone(self.s._sink_override)
+        self.assertIn("Ausgang 105", self.s.zeile())
+        self.assertEqual(json.load(open(self.s.datei))["sink"], 105)
+
+    def test_kalibrierung_wechselt_stimme_wenn_unverstanden(self):
+        self.s.aufnahme = lambda dauer: _pcm(0.8, 0.001) + _pcm(dauer - 0.8, 0.2)
+        gesehen = []
+
+        def stt(pcm, timeout=0):
+            gesehen.append(1)
+            return GP.PROBE if len(gesehen) >= 2 else "brumm brumm"
+        self.s.stt = stt
+        r = self.s.pruefe_und_kalibriere()
+        self.assertEqual(r["massnahmen"], ["stimme human_hq"])
+        self.assertTrue(r["ergebnis"]["verstanden"])
+        self.assertEqual(self.s.stand_["modus"], "human_hq")                             # bestes Ergebnis bleibt
+        self.assertIn("verstaendlich", self.s.zeile())
+
+    def test_wortwechsel_nickt_schaut_und_spricht(self):
+        k = FakeKopfd(self.d)
+        g = GP.Gespraech(k, hoeren=self.h, stimme=self.s)
+        polls = []
+
+        def http(method, path, body=None, timeout=10):
+            if path.endswith("/send"):
+                self.assertIn("Gehört", body["text"])
+                self.assertEqual(body["conv"], "stimme")
+                return {"job": "j1", "conv": "stimme"}
+            polls.append(path)
+            return {"done": True, "events": [{"kind": "result", "text": "Ja, ich höre dich gut. [kopf: nicke]"}], "engine": "claude", "next": 1}
+        g._http = http
+        r = g.antworte("Machine God, hörst du mich?", "unknown", mit_text=True)
+        self.assertEqual(r["engine"], "claude")
+        self.assertEqual(r["geste"], "nicken")
+        self.assertEqual(k.bew.geste, "nicken")
+        self.assertTrue(r["gesprochen"])
+        self.assertEqual(r["blick"], "sprecher")                                        # unbekannte Stimme: das sprechende Gesicht ansehen
+        self.assertTrue(k.ziel_sprecher and k.folgt)
+        self.assertTrue(g.partner and g.partner[2] > time.time())
+        self.assertGreater(k.blick.mg_bis, time.time())
+        self.assertLessEqual(k.blick.mg_bis, time.time() + 15.5)                        # danach darf der eigene Blick wieder
+        self.assertIn("Ja", r["antwort"])
+        self.assertEqual(g.n["beantwortet"], 1)
+
+    def test_takt_filtert_echo_eigene_stimme_und_fremdes(self):
+        k = FakeKopfd(self.d)
+        g = GP.Gespraech(k, hoeren=self.h, stimme=self.s)
+        beantwortet = []
+        g.antworte = lambda text, speaker="unknown", **kw: beantwortet.append(text)
+        now = time.time()
+        self.s.spricht_von, self.s.spricht_bis = now - 6.0, now - 1.0                    # eigene Stimme lief von -6 bis -1 s
+        g.h.neue = lambda: [{"id": 1, "ts": now - 2, "text": "Machine God, Echo", "speaker": "unknown", "dur": 1, "flags": "echo_of_system"},
+                            {"id": 2, "ts": now - 3, "text": "Machine God, ich selbst", "speaker": "unknown", "dur": 1, "flags": ""},
+                            {"id": 3, "ts": now - 60, "text": "Hallo Welt", "speaker": "andreas", "dur": 1, "flags": ""},
+                            {"id": 4, "ts": now - 60, "text": "Machine God, bist du da?", "speaker": "andreas", "dur": 1, "flags": ""}]
+        g.takt()
+        self.assertEqual(beantwortet, ["Machine God, bist du da?"])
+        self.assertEqual(g.n["gehoert"], 4)
+        self.assertEqual(g.n["angesprochen"], 1)
 
 
 if __name__ == "__main__":

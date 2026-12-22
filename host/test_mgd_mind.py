@@ -228,6 +228,10 @@ class MindTest(unittest.TestCase):
         self.assertEqual([c[0] for c in self.kopf_calls()], ["status", "blick"])
         self.assertIn("niemanden", mm.kopf_zeile({"ok": True, "gesichter": [], "pan": 3.0, "tilt": 8.0, "regler": "ruhe", "bilder_alter_s": 9}, blick={}))
         self.assertIn("kein frisches Bild seit 9 s", mm.kopf_zeile({"ok": True, "gesichter": [], "bilder_alter_s": 9}, blick={}))
+        z = mm.kopf_zeile({"ok": True, "gesichter": [], "gespraech": {"stimme_zeile": "Stimme: hoerbar, verstaendlich (Wortfehler 8 %)", "partner_s": 12}}, blick={})
+        self.assertIn("Stimme: hoerbar, verstaendlich (Wortfehler 8 %)", z)
+        self.assertIn("im gesprochenen Gespräch", z)
+        self.assertNotIn("Stimme:", mm.kopf_zeile({"ok": True, "gesichter": [], "gespraech": {"stimme_zeile": "Stimme: ungeprueft", "partner_s": 0}}, blick={}))
         old, mm.PIXY_KOPF = mm.PIXY_KOPF, str(Path(self.tmp.name) / "gibt-es-nicht")
         try:
             self.assertEqual(mm.kopf_zeile(), "", "no head installed: silent")
@@ -304,6 +308,15 @@ class MindTest(unittest.TestCase):
         self.assertIn("Kopf-Digest", mm.INNER_PROMPT)
 
     # ---- never silent: the VM answers when claude cannot ----------------------------------------------------------------------
+    def test_stimme_persona_und_gehoert_nachricht(self):
+        for s in ("Gehört über deinen Kopf", "[kopf: nicke]", "[kopf: schüttle den Kopf]", "[kopf: mach <Bewegung>]", "[kopf: lerne Bewegung <Name>:", "[kopf: sag: <Text>]", "[kopf: prüf deine Stimme]", "NICHT hörbar", "faces only"):
+            self.assertIn(s, mm.PERSONA, s)
+        os.environ["FAKE_TEXT"] = "Ja, ich höre dich gut.\n[kopf: nicke]"
+        r = self.mind.send("Gehört über deinen Kopf (Andreas sagt): hörst du mich?\n(Antworte gesprochen, kurz.)", "stimme")
+        p = wait_done(self.mind, r["job"])
+        self.assertEqual([e["text"] for e in p["events"] if e["kind"] == "text"], ["Ja, ich höre dich gut."])
+        self.assertEqual([c for c in self.kopf_calls() if c[0] == "absicht"], [["absicht", "nicke"]])
+
     def test_fallback_to_vm_when_claude_fails(self):
         os.environ["FAKE_MODE"] = "fail"
         r = self.mind.send("hallo", "c")
