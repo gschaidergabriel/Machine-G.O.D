@@ -451,9 +451,14 @@ def _run_tesseract(png_bytes):
 
 
 GUI_PORT = int(os.environ.get("MGD_GUI_PORT", "8861"))
+DESK_PORT = int(os.environ.get("MGD_DESK_PORT", "8874"))
 
 
 class H(BaseHTTPRequestHandler):
+    def desk(self):
+        """The Desk page (MGD_DESK_PORT): may only read /voice/state, never see or drive the Chrome view."""
+        return self.headers.get("Origin") in ("http://127.0.0.1:%d" % DESK_PORT, "http://localhost:%d" % DESK_PORT)
+
     def gui(self):
         """The GUI page (the only web origin allowed to see/drive the Chrome view)."""
         return self.headers.get("Origin") in ("http://127.0.0.1:%d" % GUI_PORT, "http://localhost:%d" % GUI_PORT)
@@ -507,7 +512,7 @@ class H(BaseHTTPRequestHandler):
         path0 = urlparse(self.path).path
         if path0 in ("/view/tabs", "/view/stream") and self.gui():
             return self.view_get(path0, parse_qs(urlparse(self.path).query))
-        if path0 == "/voice/state" and self.gui():
+        if path0 == "/voice/state" and (self.gui() or self.desk()):    # read-only state: the Desk polls it too
             return self._voice(path0)
         if self.headers.get("Origin"):   # a web page in the host browser must never drive this
             return self._send(403, {"error": "forbidden"})
