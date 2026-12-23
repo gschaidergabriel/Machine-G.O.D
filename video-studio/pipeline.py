@@ -142,7 +142,10 @@ def make_long_plan(job, prompt, style, seconds, voice, feedback=None, old=None, 
               + (f"Viewer feedback on the whole film: {feedback}" if feedback else ""))
         job.emit("plan_log", msg=f"chapter {i+1}/{len(chs)}")
         for attempt in range(3):  # a flaky pool must not throw away finished chapters
-            try: cp = make_plan(job, prompt, style, ln, voice, extra=ex); break
+            try:
+                cp = make_plan(job, prompt, style, ln, voice, extra=ex)
+                if est_seconds(cp) < 0.6 * ln: raise PlanError(f"chapter {i+1} too short: {est_seconds(cp):.0f} s planned for {ln} s")
+                break
             except PlanError:
                 if attempt == 2: raise
                 job.emit("plan_log", msg=f"chapter {i+1} failed, retrying ({attempt+2}/3)"); time.sleep(20)
@@ -155,8 +158,11 @@ def make_long_plan(job, prompt, style, seconds, voice, feedback=None, old=None, 
 FF_TIMEOUT = int(os.environ.get("STUDIO_FF_TIMEOUT", "900"))  # an ffmpeg that runs 15 min is hung (one sat 26 min at 95% cpu and blocked the build queue)
 
 def ff(*a):
-    try: subprocess.run(["ffmpeg", "-y", "-v", "error", *a], check=True, timeout=FF_TIMEOUT)
-    except subprocess.TimeoutExpired: raise RuntimeError("ffmpeg hung (>%d s): %s" % (FF_TIMEOUT, " ".join(map(str, a))[:200]))
+    # -nostdin + DEVNULL: a service-run ffmpeg must never wait on an inherited stdin; one retry after a hang (a mix hung 26 min once, not reproducible standalone)
+    for attempt in (1, 2):
+        try: subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", *a], check=True, timeout=FF_TIMEOUT if attempt == 1 else FF_TIMEOUT // 3, stdin=subprocess.DEVNULL); return
+        except subprocess.TimeoutExpired:
+            if attempt == 2: raise RuntimeError("ffmpeg hung twice (>%d s): %s" % (FF_TIMEOUT, " ".join(map(str, a))[:200]))
 def dur(p): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip() or 0)
 
 def ensure_clone_venv(E):
