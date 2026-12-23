@@ -331,12 +331,14 @@ class MindTest(unittest.TestCase):
         zeile = ("Lage zuhause 15:19, 6 Kameras (6 frisch), Schirm gesperrt: Einfahrt: Tor ruhig; Zufahrt 1 Fahrzeug. Hof: Garten 3 Tiere "
                  "| letzte Stunde (1): 15:02 Person erscheint Werkstatt | Cortex: nicht freigegeben")
         (self.dir / "lage.json").write_text(json.dumps({"schema": "MGD_LAGE/v1", "ts": time.time(), "zeile": zeile}))
+        self.assertNotIn("Lage zuhause", mm.mit_kopf("x"), "without a directory mit_kopf adds no Lage: a test never reads the real ~/mgd/mind")
         os.environ["FAKE_TEXT"] = "Zuhause ist es ruhig."
         r = self.mind.send("was ist zuhause los?", "c12")
         wait_done(self.mind, r["job"])
         a = self.argvs()[0][-1]
         self.assertTrue(a.startswith("(Kopf (PIXY, deine Augen/Ohren) sieht gerade:"), a)
-        self.assertIn("\n(" + zeile + ")\n\nwas ist zuhause los?", a, "the overview follows the head, before Andreas's words")
+        self.assertIn("\n(" + zeile + ")\n", a, "the overview follows the head as its own paragraph")
+        self.assertLess(a.index("(Lage zuhause"), a.index("was ist zuhause los?"), "the overview comes before Andreas's words")
         self.assertTrue(a.endswith("\n\nwas ist zuhause los?"), a)
         self.assertIn(zeile, mm.gather_signals(self.mind), "the inner tick sees the place")
         os.environ["FAKE_DECISION"] = json.dumps({"say": None, "note": "x"})

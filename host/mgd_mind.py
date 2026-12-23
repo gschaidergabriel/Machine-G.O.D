@@ -253,7 +253,7 @@ def lage_alter(directory=None, now=None):
 
 def mit_kopf(text, directory=None):
     """a chat turn starts with the head's perception and the overview of the place (data for the model, not Andreas's words)"""
-    pre = "".join("(%s)\n" % z for z in (kopf_zeile(), lage_zeile(directory)) if z)
+    pre = "".join("(%s)\n" % z for z in (kopf_zeile(), (lage_zeile(directory) if directory is not None else None)) if z)
     return pre + "\n" + text if pre else text
 
 
