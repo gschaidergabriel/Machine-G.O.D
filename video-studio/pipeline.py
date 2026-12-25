@@ -129,11 +129,12 @@ def make_plan(job, prompt, style, seconds, voice, feedback=None, old=None, extra
     return plan
 
 LONG_AT = 240  # seconds; above this the film is planned chapter by chapter
+CHAPTER_S = 75  # one planner call reliably yields ~75 s of beats (150 s chapters came back at 66 s)
 
 def make_long_plan(job, prompt, style, seconds, voice, feedback=None, old=None, extra=""):
     """documentary mode: one planner call per chapter (each sees the earlier chapter titles), beats merged into one plan"""
     import longform
-    chs = longform.split_chapters(seconds, LONG_AT); beats, titles, srcs = [], [], []
+    chs = longform.split_chapters(seconds, CHAPTER_S); beats, titles, srcs = [], [], []
     job.emit("plan_log", msg=f"long-form: {len(chs)} chapters of {chs[0]} s")
     for i, ln in enumerate(chs):
         ex = (f"{extra}\nThis is chapter {i+1} of {len(chs)} of one long film about the user prompt. "
