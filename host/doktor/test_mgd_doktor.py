@@ -325,7 +325,7 @@ def test_daily_cap_with_one_summary_line():
 
 def test_guest_outbox_is_forwarded_once_per_id_and_old_backlog_is_not_replayed():
     dk, h = mk("ob1")
-    h.immun["j"]["meldungen"] = [{"id": 1, "ts": h.t - 99999, "key": "a", "text": "alt"}, {"id": 2, "ts": h.t - 60, "key": "okulus", "text": "Immun: okulus WARN: Organ im Fehler"}]
+    h.immun["j"]["meldungen"] = [{"id": 1, "ts": h.t - 99999, "key": "a", "text": "alt"}, {"id": 2, "ts": h.t - 60, "key": "okulus", "text": "Immun: okulus ROT: Organ im Fehler"}]
     run_cycles(dk, h, 3, 30)
     assert [s for s in h.sent if "okulus" in s] and not [s for s in h.sent if s.endswith("alt")], h.sent
     n = len(h.sent)

@@ -624,6 +624,8 @@ class Doktor:
                 top = max(top, i)                                  # first contact: old backlog is not replayed
                 continue
             top = max(top, i)
+            if msg.get("key") == "uhren" or " WARN" in str(msg.get("text", "")):
+                continue                                           # Andreas 29.12.: nur Dringendes aufs Handy (Uhren/Warnungen bleiben im Immunsystem sichtbar)
             self.melden("gast:%s:%d" % (msg.get("key"), i), "MGD: " + str(msg.get("text", "")), cooldown=60)
         if top != last:
             self.put("outbox_id", top)
