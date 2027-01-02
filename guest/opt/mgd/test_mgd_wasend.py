@@ -99,7 +99,7 @@ def test_leftover_draft_is_cleared_and_not_sent_together_with_the_new_text():
 
 
 class NamedPage(Page):
-    def __init__(self, names=("Lena", "Andreas", "Gabriel (You)"), opens=True, **kwargs):
+    def __init__(self, names=("Lara", "Andreas", "Gabriel (You)"), opens=True, **kwargs):
         super().__init__(**kwargs)
         self.names, self.opens = names, opens
         self.header = "Gabriel (You)"
@@ -133,9 +133,9 @@ def test_open_chat_matches_exact_name():
 
 
 def test_open_chat_rejects_ambiguous_and_missing_names():
-    p = NamedPage(names=("Andreas", "Andreas", "Lena"))
+    p = NamedPage(names=("Andreas", "Andreas", "Lara"))
     assert ws.open_chat(p, "Andreas", *clock()) == {"ok": False, "error": "ambiguous"}
-    assert ws.open_chat(p, "lena", *clock()) == {"ok": False, "error": "not found"}
+    assert ws.open_chat(p, "lara", *clock()) == {"ok": False, "error": "not found"}
     assert p.clicked == []
 
 
@@ -150,7 +150,7 @@ def test_named_chat_sends_once_verifies_and_returns_to_self():
 
 def test_named_chat_never_types_if_header_is_another_chat():
     p = NamedPage(opens=False)
-    p.header = "Lena"
+    p.header = "Lara"
     assert ws.send_chat(p, "Andreas", "Hello", *clock()) == {"ok": False, "error": "chat not open"}
     assert p.calls == []
     assert p.header == "Gabriel (You)"
@@ -173,7 +173,7 @@ def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_miss
     now, sleep = (lambda: t[0]), (lambda s: t.__setitem__(0, t[0] + s))
 
     class P:
-        def __init__(self, in_self, row_found, wid="436764378932"):
+        def __init__(self, in_self, row_found, wid="436601234567"):
             self.in_self, self.row_found, self.wid, self.nav = in_self, row_found, wid, []
 
         def ev(self, expr):
@@ -190,7 +190,7 @@ def test_open_self_is_a_noop_in_the_self_chat_and_navigates_when_the_row_is_miss
             return {}
     assert ws.open_self(P(True, False), now, sleep) == {"ok": True}
     p = P(False, False)
-    assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=436764378932"]
+    assert ws.open_self(p, now, sleep) == {"ok": True} and p.nav == ["https://web.whatsapp.com/send?phone=436601234567"]
     p = P(False, False, wid="")
     assert ws.open_self(p, now, sleep) == {"ok": False, "error": "own number unknown"} and not p.nav
 
@@ -202,9 +202,9 @@ def test_header_js_skips_the_avatar_initial():
     def name(header):
         stub = "global.document={querySelector:()=>({innerText:%s})};console.log(%s)" % (__import__("json").dumps(header), ws.HEADER_JS)
         return subprocess.run(["node", "-e", stub], capture_output=True, text=True, timeout=20).stdout.strip()
-    assert name("L\nLena\nBusiness Account") == "Lena"
+    assert name("L\nLara\nBusiness Account") == "Lara"
     assert name("Andreas\nBusiness Account") == "Andreas"
-    assert name("+43 676 4378932\n(You)\nMessage yourself") == "+43 676 4378932"
+    assert name("+43 660 1234567\n(You)\nMessage yourself") == "+43 660 1234567"
 
 
 def test_send_lock_excludes_independent_file_holder(tmp_path, monkeypatch):

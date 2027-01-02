@@ -20,7 +20,7 @@ def tmp():
     return d
 
 
-HOOK = {"zustand": "ok", "grund": "", "zeilen": ["Schirm 1: Web, hell; Themen: hofer, feldkirchen", "Schirm 2: Terminal, dunkel; Fehler sichtbar | pipe"], "live": ["Schirm 2 tippt gerade"],
+HOOK = {"zustand": "ok", "grund": "", "zeilen": ["Schirm 1: Web, hell; Themen: hofer, wetter", "Schirm 2: Terminal, dunkel; Fehler sichtbar | pipe"], "live": ["Schirm 2 tippt gerade"],
         "bild": ["Schirm 1 zeigt ein Foto, password=hunter2"], "kameras": ["Kamera Tor: Person nah 4 s (0.8)", "Kamera 112: keine frischen Daten (aus)"], "alter_s": 1.0, "gedaechtnis": [], "verlauf": []}
 
 

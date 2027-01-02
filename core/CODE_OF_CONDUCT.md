@@ -47,7 +47,7 @@ We agree to restrict the following behaviors in our community. Instances, threat
 
 Tensions can occur between community members even when they are trying their best to collaborate. Not every conflict represents a code of conduct violation, and this Code of Conduct reinforces encouraged behaviors and norms that can help avoid conflicts and minimize harm.
 
-When an incident does occur, it is important to report it promptly. To report a possible violation, **contact the project maintainer, Simon Rothgang, at simonrothgang@icloud.com with the subject `Code of Conduct Report`. Please do not use public GitHub issues, GitHub Discussions, or GitHub Security Advisories for code of conduct reports.**
+When an incident does occur, it is important to report it promptly. To report a possible violation, **contact the maintainer of this fork, [@gschaidergabriel](https://github.com/gschaidergabriel), privately through the contact details on that GitHub profile, with the subject `Code of Conduct Report`. Please do not use public GitHub issues, GitHub Discussions, or GitHub Security Advisories for code of conduct reports.**
 
 Community Moderators take reports of violations seriously and will make every effort to respond in a timely manner. They will investigate all reports of code of conduct violations, reviewing messages, logs, and recordings, or interviewing witnesses and other participants. Community Moderators will keep investigation and enforcement actions as transparent as possible while prioritizing safety and confidentiality. In order to honor these values, enforcement actions are carried out in private with the involved parties, but communicating to the whole community may be part of a mutually agreed upon resolution.
 

@@ -49,7 +49,7 @@ State dir `$MGD_HOME` (default `~/mgd`). Ports: GUI `$MGD_GUI_PORT` (default 885
 - Desktop window: `bin/mgd open` starts the VM if needed and opens `google-chrome --app=http://127.0.0.1:$MGD_GUI_PORT --class=MGD
   --user-data-dir=$MGD_HOME/chrome`; `mgd.desktop` installed to `~/.local/share/applications/` and `~/Desktop/` (Name "Machine God (EntityOS)").
 - Config port (`bin/mgd sync`): builds the snapshot in `$MGD_HOME/stage/home-mg/` from the host config list above, rewrites absolute host paths
-  (`/home/immortal369` -> `/home/mg`), writes `settings.json` for the guest with hook commands that still make sense inside the guest, sets
+  (the host home -> `/home/mg`), writes `settings.json` for the guest with hook commands that still make sense inside the guest, sets
   `ANTHROPIC_BASE_URL`/model env through the harness env, never copies vault dirs (`~/.config/frank_vault`, `~/.last-resort`, `~/.ssh`, `*.key`, `keys.env`, cookie files).
   Hooks/scripts that need a local model are EXCLUDED from the guest settings and listed with the reason in `$MGD_HOME/stage/LOCAL_MODEL_EXCLUDED.md`.
   Detection: script text or its imports/ports contain llama, gguf, ollama, llama-server, whisper, vosk, sentence-transformers/embedding server calls,

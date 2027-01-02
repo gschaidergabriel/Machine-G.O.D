@@ -15,7 +15,7 @@ _ALLERWELT = frozenset(("dass", "diese", "dieser", "dieses", "einem", "einen", "
 GENERIC = {"delivered", "finished", "complete", "completed", "running", "returned", "response", "content", "message", "assistant", "session", "because", "changed", "between", "without",
            "through", "results", "function", "anything", "everything", "aktiviert", "deaktiviert", "eingefroren", "gestartet", "gestoppt", "erledigt", "bestanden", "gesendet", "geprueft",
            "enabled", "disabled", "frozen", "started", "stopped", "passed", "failed", "merged", "pushed", "active", "inactive"}
-HOSTS = {"immortal369", "ai-core-node", "andreas-maco", "um790", "localhost", "laptop", "minipc"}
+HOSTS = {"localhost", "laptop", "minipc"} | {h.strip().lower() for h in os.environ.get("MGD_HOSTNAMES", "").split(",") if h.strip()}   # your own machine names: MGD_HOSTNAMES=a,b
 
 
 def _noise(w):

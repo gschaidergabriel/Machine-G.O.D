@@ -140,7 +140,7 @@ Moving your browser logins to its browser needs a native *Yes* dialog on your de
 | `desk/`, `rust/` | the Desk UI and its Rust server |
 | `rustui/` | the Rust UI (server + WebAssembly client) |
 | `gridv2/`, `amythal/`, `fasgwt/`, `loop/`, `route/` | GRID v2 and the global-workspace experiments |
-| `core/` | the Machine God core (Rust core, Agent SDK bridge) |
+| `core/` | the Machine God core (Rust core, Agent SDK bridge), a fork of [claude-code-rust](https://github.com/srothgan/claude-code-rust) |
 | `poolbrain/` | the pool brain ([API-OMNI-BRAIN](https://github.com/gschaidergabriel/API-OMNI-BRAIN)) |
 | `vm/` | the VM image in checksummed parts |
 | `image/`, `tools/`, `tests/`, `docker/`, `packaging/` | image builder, tools, tests, Docker, `.deb` and setup-file builder |
@@ -165,4 +165,4 @@ An agent that can run code can also break things. So:
 
 ## License
 
-[Apache License 2.0](LICENSE). The Claude Agent SDK, which the installer downloads from npm, is not part of this repository and stays under Anthropic's own terms.
+[Apache License 2.0](LICENSE). The terminal core in `core/` is a fork of [claude-code-rust](https://github.com/srothgan/claude-code-rust) by srothgan (Apache-2.0); credits are in [core/NOTICE.md](core/NOTICE.md). The Claude Agent SDK, which the installer downloads from npm, is not part of this repository and stays under Anthropic's own terms.

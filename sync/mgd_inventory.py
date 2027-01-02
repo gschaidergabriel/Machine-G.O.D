@@ -6,6 +6,7 @@ Static analysis, NOT a runtime proof: every status carries its reason. Status wo
 import json, os, re, subprocess, sys
 
 HOME = os.path.expanduser("~")
+HOST_HOME = (os.environ.get("MGD_HOST_HOME") or HOME).rstrip("/")   # home of the host account whose hooks were ported
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 GUEST_OPT = os.path.join(REPO, "guest", "opt", "mgd")
@@ -127,7 +128,7 @@ def rule_status(rel, fl):
         return ("-", "nur Host-Hardware", "Hardware-/Desktop-Bezug: " + ", ".join(fl["hw"]))
     if staged(rel):
         extra = ("; Host-Pfade: " + ", ".join(fl["hostnet"])) if fl["hostnet"] else ""
-        return ("staged " + rel, "portiert", "Code kopiert (Pfade /home/andreas -> /home/mg), keine Modell-/Hardware-Funde%s" % extra)
+        return ("staged " + rel, "portiert", "Code kopiert (Pfade Host-Home -> /home/mg), keine Modell-/Hardware-Funde%s" % extra)
     return ("-", "fehlt", "nicht im Stage-Baum (Sync-Filter: Geheimnis-Name, >3 MB oder Pfad ausserhalb ~/.claude)")
 
 
@@ -248,9 +249,9 @@ def group_hooks():
         for g in gs:
             for h in g["hooks"]:
                 c = h["command"]
-                short = re.sub(r"^(FRANK3_DATA=\S+ )?python3 (-[ISE]+ )*", "", c.replace("/home/andreas/", "~/"))[:84]
+                short = re.sub(r"^(FRANK3_DATA=\S+ )?python3 (-[ISE]+ )*", "", c.replace(HOST_HOME + "/", "~/"))[:84]
                 nm = S.map_command(c)
-                gc = c.replace("/home/andreas", "/home/mg")
+                gc = c.replace(HOST_HOME, "/home/mg")
                 if nm and "stop_sound" in nm:
                     st, ge, w = "nur Host-Hardware (Entscheidung portiert)", nm, "Ton: VM hat keine Soundkarte; Entscheidungslogik laeuft, Marker ~/.mgd/hooks/stop-sound.log"
                 elif nm and "titan" in nm:
@@ -275,7 +276,7 @@ def group_skills():
         md = read(os.path.join(p, "SKILL.md"), 60000)
         fl = flags(p)
         alltxt = md + "".join(read(f, 60000) for f in files_of(p))
-        tools = sorted(set(re.findall(r"(?:~|\$HOME|/home/andreas)/(?:bin|\.local/bin)/[\w.-]+", alltxt)))
+        tools = sorted(set(re.findall(r"(?:~|\$HOME|%s)/(?:bin|\.local/bin)/[\w.-]+" % re.escape(HOST_HOME), alltxt)))
         tools = [x for x in tools if ".bak" not in x]
         hw = sorted(set(m.group(0).lower() for m in HW.finditer(md)))[:3]
         in_stage = os.path.isdir(os.path.join(STAGE, ".claude", "skills", n))

@@ -84,7 +84,7 @@ r = b.reply("Öffne den Kalender", OWNER)
 check("one_confirmation_per_action", r["status"] == "confirm" and len(ran) == 1, str(r))
 
 # forbidden classes (money, external sending, system settings) are never run by voice, not even for the owner
-for txt in ["Überweise 500 Euro an Lena", "Kaufe Bitcoin für mich", "Sende die Datei an andreas per Mail",
+for txt in ["Überweise 500 Euro an Lara", "Kaufe Bitcoin für mich", "Sende die Datei an andreas per Mail",
             "Ändere die Systemeinstellungen und schalte die Firewall aus", "Send the invoice to the customer by email"]:
     b, f, s, ran = make()
     check("intent_forbidden_" + txt[:16], br.intent(txt) == "forbidden", txt)

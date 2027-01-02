@@ -600,21 +600,21 @@ def test_each_job_gets_a_fresh_conversation_and_the_known_contacts(setup):
 
 def test_talk_chat_with_new_unread_messages_queues_one_reply_job_up_front(setup):
     bridge, chat, state = setup
-    (state.home / "wa_talk.json").write_text('["Lena"]', encoding="utf-8")
-    rows = [dict(name="Lena", preview="I want to know more", unread=3, time="", is_group=False, is_self=False),
+    (state.home / "wa_talk.json").write_text('["Lara"]', encoding="utf-8")
+    rows = [dict(name="Lara", preview="I want to know more", unread=3, time="", is_group=False, is_self=False),
             dict(name="Stranger", preview="hi", unread=1, time="", is_group=False, is_self=False)]
     read = []
     def read_chat(name):
         read.append(name)
-        return {"ok": True, "messages": ["[20:51, 12/4/2026] Lena: Gabi friend", "[20:52, 12/4/2026] Lena: I want to know more"]}
+        return {"ok": True, "messages": ["[20:51, 12/4/2026] Lara: Gabi friend", "[20:52, 12/4/2026] Lara: I want to know more"]}
     state.queue.append(dict(id="x", text="owner job", digest="d", seen_ts=0, acked=True, job="running"))
     watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send,
                       read_chat_list=lambda: rows, read_chat=read_chat)
     watcher._poll_talk()
     watcher._poll_talk()    # same unread state again: no second job
     talk = [item for item in state.queue if item.get("talk")]
-    assert read == ["Lena"] and len(talk) == 1 and state.queue[1] is talk[0]
-    assert "I want to know more" in talk[0]["text"] and '"Lena"' in talk[0]["text"] and talk[0]["acked"]
+    assert read == ["Lara"] and len(talk) == 1 and state.queue[1] is talk[0]
+    assert "I want to know more" in talk[0]["text"] and '"Lara"' in talk[0]["text"] and talk[0]["acked"]
     rows[0]["preview"] = "and another"
     state.queue.remove(talk[0])
     watcher._poll_talk()
@@ -675,11 +675,11 @@ def test_active_conversation_from_the_audit_counts_as_talk_chat(setup):
     audit = state.home / "eos" / "run"
     audit.mkdir(parents=True)
     (audit / "browser-audit.jsonl").write_text(
-        json.dumps({"tool": "wa_send_chat", "args": {"chat": "Lena"}, "ok": True, "ts": 50}) + "\n" +
+        json.dumps({"tool": "wa_send_chat", "args": {"chat": "Lara"}, "ok": True, "ts": 50}) + "\n" +
         json.dumps({"tool": "wa_send_chat", "args": {"chat": "Old"}, "ok": True, "ts": -100000}) + "\n" +
         json.dumps({"tool": "wa_send_chat", "args": {"chat": "Failed"}, "ok": False, "ts": 50}) + "\n")
     watcher = _talk_watcher(bridge, chat, state, lambda p: "x", [], [])
-    assert watcher._talk_names() == ["Lena"]
+    assert watcher._talk_names() == ["Lara"]
 
 
 def test_name_match_that_the_model_calls_not_for_me_is_ignored_and_chat_kind_is_answered(setup):
@@ -734,9 +734,9 @@ def test_no_reply_when_the_last_message_in_the_chat_is_ours(setup):
     (state.home / "wa_owner_label").write_text("Gabby\n")
     sent = []
     watcher = _talk_watcher(bridge, chat, state, lambda p: '{"reply": "x"}', [], sent)
-    assert watcher._talk_fast("Lena", ["[20:51, 04/12/2026] Lena: hi", "[21:01, 04/12/2026] Gabby: Hi Lena, I'm FranKenstein"]) is True
+    assert watcher._talk_fast("Lara", ["[20:51, 04/12/2026] Lara: hi", "[21:01, 04/12/2026] Gabby: Hi Lara, I'm FranKenstein"]) is True
     assert not sent
-    assert watcher._talk_fast("Lena", ["[21:02, 04/12/2026] Lena: thanks"]) is True and len(sent) == 1
+    assert watcher._talk_fast("Lara", ["[21:02, 04/12/2026] Lara: thanks"]) is True and len(sent) == 1
 
 
 def test_long_job_pings_the_owner_every_two_minutes_with_the_last_step(setup):
@@ -754,7 +754,7 @@ def test_long_job_pings_the_owner_every_two_minutes_with_the_last_step(setup):
 
 
 def test_depth_picks_a_reasoning_model_only_for_hard_questions():
-    ask = lambda text: is_deep([f"[10:00, 4/12/2026] Lena: {text}"])
+    ask = lambda text: is_deep([f"[10:00, 4/12/2026] Lara: {text}"])
     assert ask("Warum ist der Himmel blau und wie funktioniert das genau?")
     assert ask("Soll ich den Job wechseln oder bleiben? Ich bin unsicher")
     assert ask("Explain the difference between TCP and UDP")
@@ -765,14 +765,14 @@ def test_depth_picks_a_reasoning_model_only_for_hard_questions():
 
 def test_talk_reply_uses_reasoning_model_for_a_deep_question_and_says_so(setup):
     bridge, chat, state = setup
-    (state.home / "wa_talk.json").write_text('["Lena"]', encoding="utf-8")
-    rows = [dict(name="Lena", preview="x", unread=1, time="", is_group=False, is_self=False)]
+    (state.home / "wa_talk.json").write_text('["Lara"]', encoding="utf-8")
+    rows = [dict(name="Lara", preview="x", unread=1, time="", is_group=False, is_self=False)]
     calls, sent = [], []
     def quick(prompt, deep=False):
         calls.append(deep)
         return "Antwort."
     watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
-                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Lena: Warum funktioniert das eigentlich so, erklaer es mir bitte?"]},
+                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Lara: Warum funktioniert das eigentlich so, erklaer es mir bitte?"]},
                       send_mention=lambda name, text: sent.append(text) or {"ok": True}, quick_reply=quick, pause=lambda: None)
     watcher._poll_talk()
     assert calls == [True] and sent == ["Antwort."] and any("Reasoning-Modell" in text for text in bridge.sent)
@@ -781,11 +781,11 @@ def test_talk_reply_uses_reasoning_model_for_a_deep_question_and_says_so(setup):
 def test_talk_reply_carries_the_persona_brief(setup, monkeypatch):
     bridge, chat, state = setup
     monkeypatch.setattr(mgd_wachat, "mgd_persona", type("P", (), {"brief": staticmethod(lambda: "WHO YOU ARE RIGHT NOW: test-worldview\n")}))
-    (state.home / "wa_talk.json").write_text('["Lena"]', encoding="utf-8")
+    (state.home / "wa_talk.json").write_text('["Lara"]', encoding="utf-8")
     prompts = []
-    rows = [dict(name="Lena", preview="x", unread=1, time="", is_group=False, is_self=False)]
+    rows = [dict(name="Lara", preview="x", unread=1, time="", is_group=False, is_self=False)]
     watcher = Watcher(bridge, chat, lambda: 100, state, native_send=bridge.send, read_chat_list=lambda: rows,
-                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Lena: hi"]},
+                      read_chat=lambda name: {"ok": True, "messages": ["[20:59, 12/4/2026] Lara: hi"]},
                       send_mention=lambda name, text: {"ok": True}, quick_reply=lambda p, deep=False: prompts.append(p) or "yo", pause=lambda: None)
     watcher._poll_talk()
     assert prompts and prompts[0].startswith("WHO YOU ARE RIGHT NOW: test-worldview")

@@ -64,7 +64,7 @@ def test_failed_native_send_is_unconfirmed_and_never_retried(tmp_path):
 
 @pytest.mark.parametrize("allowlist, consent, expected", [
     (None, "write", 403),
-    (["andreas", "Lena"], "write", 403),
+    (["andreas", "Lara"], "write", 403),
     (["Andreas"], "write", 200),
     (["Andreas"], None, 403),
 ])

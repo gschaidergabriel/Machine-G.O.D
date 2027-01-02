@@ -1,6 +1,6 @@
 # Machine God: sleep, day-dreams and night-dreams
 
-Order (Immortal, 2026-12-16): Andreas goes to bed between 1 and 2 at night; Machine God sleeps then too.
+Order (Immortal, 2026-12-16): the owner goes to bed between 1 and 2 at night; Machine God sleeps then too.
 The bedtime is asked once at first setup and stays changeable in Settings. While awake it day-dreams
 (a few seconds, on topics that occupy it); while asleep it has long night-dreams. Loop gets a sub-menu
 "Dreams" with day- and night-dreams in separate colours; every reflection can be answered and opened

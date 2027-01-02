@@ -847,7 +847,7 @@ class SeriennummerTest(unittest.TestCase):
         return wurzel
 
     def test_id_haengt_an_der_seriennummer_nicht_am_port(self):
-        sys.path.insert(0, "/home/andreas/vision")
+        sys.path.insert(0, os.path.expanduser("~/vision"))
         import freigabe as F
         F._KC["v"] = None
         a = F.kameras(self.baue("A260801001002688", "5-1.4"))[0][0]["id"]

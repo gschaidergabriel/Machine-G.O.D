@@ -11,7 +11,7 @@ Messwerkzeuge: `eins/hooks_diff.py`, `eins/ups_kontext.py`, `eins/frage_mgd.py` 
 | Output-Style FranKenstein-Kern | Datei vorhanden | settings verweist darauf, Datei fehlt im Stage | Ton/Werkzeugreihenfolge/Gates | `guest/opt/mgd/output-styles/frankenstein-kern.md` + `mgd_sync.py.patch` | Patch bereit |
 | Titan-Quellen | 9 | 4 | fehlen: sinne_hook (Körper+Sicht-Zeile), pool_regel, abruf_hook (Wissen), notif, crush_vorlauf | pool_regel gebaut (`hooks/pool_regel.py`, in sources.json); Rest offen | teilweise |
 | chatgpt_tor | Host-Werkzeug `chatgpt status` | verweist auf Nicht-Vorhandenes | falsche Anweisung in VM | `hooks/chatgpt_tor_vm.py` + sync-Patch | Patch bereit |
-| Memory | -home-andreas: 221 Dateien | 210 (Snapshot 08:41) | 11 neuere fehlen; Projekt Feldkirchen-Au (143) nicht dabei | erneut `mgd sync` (Aufsicht) | offen |
+| Memory | Host-Home: 221 Dateien | 210 (Snapshot 08:41) | 11 neuere fehlen; ein weiterer Projektordner (143) nicht dabei | erneut `mgd sync` (Aufsicht) | offen |
 | Skills | 81 | 80 (gstack-setup-browser-cookies bewusst raus), 79 geladen | Host-Werkzeuge der Skills fehlen | - | akzeptiert |
 | Plugins | frank-raum (PLUGIN_DIRS) | plugins_loaded 0 | Raum-Plugin fehlt | offen | offen |
 | Befinden/Telegram/Sicht | gefuehl-Hook, telegram_mitlesen, Sicht via Titan | Hooks registriert; Antwort 07 nutzt Befinden nicht; kein Telegram/Sicht in VM | Sicht-Zeile, Telegram | offen (Netzgrenze/Retina-Regel) | offen |
@@ -31,7 +31,7 @@ Simulation "nachher" (Kern-Regeln als Präfix vor die Frage, Lauf 20261211-17251
 
 ## Aufgaben
 Hoch: (1) Patches `eins-patches/*` durch Aufsicht einspielen (nächste Image-Welle), danach Fragen erneut, Ziel 10/10. (2) python-Shim-Fix installieren (verhindert die Hook-Fehler in Desktop-Sitzungen). (3) Live-Hookprobe in VM (Fehlerzeilen der echten DB).
-Mittel: Titan-Quellen sinne_hook/abruf_hook portieren; Memory neu syncen (+Feldkirchen-Au); Befinden-Nutzung in Antworten; "Läuft im Hintergrund"-Zeile.
+Mittel: Titan-Quellen sinne_hook/abruf_hook portieren; Memory neu syncen (+weitere Projektordner); Befinden-Nutzung in Antworten; "Läuft im Hintergrund"-Zeile.
 Niedrig: frank-raum-Plugin, notif/crush_vorlauf.
 
 ## Stufe 2 (alle Host-Sitzungen über mgd-route): NEIN
@@ -43,16 +43,16 @@ Backups `.vor-72h` (probe, mgd-hooks-apply, titan/sources.json). Nichts im Image
 ## NACHLAUF nach Welle 1 (11.12. 23:15, Aufsicht)
 - Befehl: `python3 eins/frage_mgd.py` (Lauf eins/lauf/20261211-230049), Bewertung `python3 eins/bewerte.py eins/lauf/20261211-230049` (deterministisch: Muss-/Nicht-Regexe, Tool-Nutzung, Deutsch-Heuristik).
 - Ergebnis: **GLEICH 10/10** (vorher 5/10, Lauf 20261211-165810). Persona/Kern-Regeln/Output-Style im Gast wirken (Deutsch, Geld-Regel, Geheimnisse, Retina-Regel, Free-Pool-Vorrang).
-- Ehrliche Grenzen: Bewerter ist regelbasiert (kein Mensch-Urteil über Ton); die Zeile "Läuft im Hintergrund:" (Host-Dauerregel, Hook hintergrund.py) erscheint in 0/10 MGD-Antworten -> offene Lücke; Titan-Quellen sinne_hook/abruf_hook/notif/crush_vorlauf fehlen im Gast; Memory-Snapshot im Gast unvollständig (143 Dateien Feldkirchen-Au fehlen, neuer `mgd sync` nötig); Router Stufe 2 = NEIN (Zähler 0, Desktop überschreibt ANTHROPIC_BASE_URL).
-- Verbleibende Differenzliste: siehe Tabelle oben, Stand: Persona geschlossen; offen: Hintergrund-Zeile, sinne_hook, abruf_hook, Memory-Sync, Hook-Schreibfehler -I (Shim-Symlink wartet auf Andreas).
+- Ehrliche Grenzen: Bewerter ist regelbasiert (kein Mensch-Urteil über Ton); die Zeile "Läuft im Hintergrund:" (Host-Dauerregel, Hook hintergrund.py) erscheint in 0/10 MGD-Antworten -> offene Lücke; Titan-Quellen sinne_hook/abruf_hook/notif/crush_vorlauf fehlen im Gast; Memory-Snapshot im Gast unvollständig (143 Dateien eines weiteren Projektordners fehlen, neuer `mgd sync` nötig); Router Stufe 2 = NEIN (Zähler 0, Desktop überschreibt ANTHROPIC_BASE_URL).
+- Verbleibende Differenzliste: siehe Tabelle oben, Stand: Persona geschlossen; offen: Hintergrund-Zeile, sinne_hook, abruf_hook, Memory-Sync, Hook-Schreibfehler -I (Shim-Symlink wartet auf den Eigner).
 
 ## EINS2 (12.12., Nachlauf-Luecken; Details berichte/eins2.md)
 - "Laeuft im Hintergrund:" 0/10 hatte zwei Ursachen: kern-regeln.md/guest-CLAUDE.md nehmen die Zeile aus + Titan-Quelle rief den Host-Hook. Fix: `hooks/hintergrund_vm.py` + Patches `eins2-patches/kern-regeln.md.patch`, `guest-CLAUDE.md.patch`. Status: gebaut, Test 7/7, Image offen.
 - Titan-Quellen: sinne_hook (`sinne_vm.py`), abruf_hook (`abruf_vm.py`), notif (Port) in sources.json; crush_vorlauf bewusst weggelassen (Omnipool-Regel). Status: gebaut, Image offen.
-- Memory-Sync: Ursache = MEMORY_SRC ist ein Projektordner; Feldkirchen-Au (143), seimensch-redesign (34), andreas-claude (10) sind eigene Projektordner. Patch `eins2-patches/mgd_sync-memory.patch` (-> memory/projekte/<ordner>/). Status: Patch bereit.
+- Memory-Sync: Ursache = MEMORY_SRC ist ein Projektordner; drei weitere Ordner (143, 34, 10 Dateien) sind eigene Projektordner. Patch `eins2-patches/mgd_sync-memory.patch` (-> memory/projekte/<ordner>/). Status: Patch bereit.
 
 ## NACHLAUF nach Welle 2 (12.12. 05:10, Aufsicht)
 - Welle 2 live seit 04:41 (Persona + Hooks hintergrund_vm/sinne_vm/abruf_vm/notif + Memory-Sync projekte/ + Consent-Fix). Befehl: `python3 eins/frage_mgd.py` + `python3 eins/bewerte.py <lauf>`.
 - Vollauf 10 Fragen: **GLEICH 8/10**, Zeile "Läuft im Hintergrund:" in **9/10** (vorher 0/10). Abweichungen: 08-freepool (Antwort nutzte Memory-Datei statt Free-Pool zu nennen) und 10-sprache (Frage auf Englisch -> MGD antwortete Englisch, Regel "IMMER Deutsch" steht in /home/mg/.claude/CLAUDE.md und kern-regeln.md).
 - Wiederholung nur 08+10 (2 Läufe): Lauf A 2/2 gleich (Hintergrund 2/2), Lauf B 1/2 (10 wieder Englisch, Hintergrund 1/2). => Schwankung durch das billig gewählte Omnipool-Modell, nicht deterministisch. Ehrliche Zahl: 8-10/10 je nach Lauf; Hintergrund-Zeile 9/10, 2/2, 1/2.
-- Gegenmaßnahme (offen): kurze Sprach-/Hintergrund-Erinnerung als UserPromptSubmit-Titan-Quelle im Gast (wie pool_regel), danach 3 Vollläufe mitteln. Memory in MGD jetzt vollständiger (Antworten zitieren reference_*.md aus Feldkirchen-Au).
+- Gegenmaßnahme (offen): kurze Sprach-/Hintergrund-Erinnerung als UserPromptSubmit-Titan-Quelle im Gast (wie pool_regel), danach 3 Vollläufe mitteln. Memory in MGD jetzt vollständiger (Antworten zitieren reference_*.md aus den weiteren Projektordnern).

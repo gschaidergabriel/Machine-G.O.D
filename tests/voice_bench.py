@@ -6,7 +6,7 @@ R={}
 def cpu(f):
     c0=time.process_time(); w0=time.perf_counter(); r=f(); return r, round(time.process_time()-c0,3), round(time.perf_counter()-w0,3)
 from piper import PiperVoice
-v=PiperVoice.load("/home/immortal369/entityos-stage/voice/models/piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx")
+v=PiperVoice.load(os.path.expanduser("~/entityos-stage/voice/models/piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx"))
 list(v.synthesize("Hallo."))
 s="Wenn du mich unterbrichst, höre ich sofort auf zu sprechen und warte, bis du fertig bist. Danach antworte ich dir in kurzen Sätzen."
 ch,c,w=cpu(lambda: list(v.synthesize(s)))

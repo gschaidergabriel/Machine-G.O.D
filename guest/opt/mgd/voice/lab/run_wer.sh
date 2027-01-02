@@ -2,7 +2,7 @@
 # per language: dump every test sentence (model + baseline), make reference wavs from the PCM, then WER/CER for the three conditions with Whisper small
 set -e
 PY=$HOME/omega-voice/venv/bin/python
-WER=/home/immortal369/repos/github_all/entityos-mgd/guest/opt/mgd/voice/lab/wer_eval.py
+WER=$(cd "$(dirname "$0")" && pwd)/wer_eval.py
 for L in ext:de en:en; do
   d=${L%%:*}; lang=${L##*:}; cd $HOME/voice-research/cognitive-vocoder/$d
   rm -rf dump && mkdir dump

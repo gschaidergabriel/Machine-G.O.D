@@ -1,5 +1,5 @@
 {
- "native": "loaded /home/andreas/entityos-mgd/guest/opt/mgd/lib/libamythal.so",
+ "native": "loaded guest/opt/mgd/lib/libamythal.so",
  "n": 3000,
  "appraise_text_short_msg": {
   "python": {

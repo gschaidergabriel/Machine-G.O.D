@@ -44,10 +44,9 @@ from pathlib import Path
 HOME = Path.home()
 VENV = Path(os.environ.get("MGD_DOKUMENT_VENV") or HOME / "mgd" / "venv-dokument")
 BASIS = Path(os.environ.get("MGD_DOKUMENT_HOME") or HOME / "mgd" / "dokument")
-SIGNATUR = Path(os.environ.get("MGD_DOKUMENT_SIGNATUR") or
-                HOME / "ANDREAS_PC" / "PRIVAT" / "Sonstige Schreiben" / "Unterschrift20260429SW_144736.jpg")
+SIGNATUR = Path(os.environ.get("MGD_DOKUMENT_SIGNATUR") or BASIS / "unterschrift.jpg")
 MAILSKRIPT = Path(os.environ.get("MGD_DOKUMENT_MAILSKRIPT") or HOME / "bin" / "mail-genuinos.py")
-STANDARD_ORT = os.environ.get("MGD_DOKUMENT_ORT", "Feldkirchen bei Graz")
+STANDARD_ORT = os.environ.get("MGD_DOKUMENT_ORT", "")
 FREIGABE_MINUTEN = int(os.environ.get("MGD_DOKUMENT_FREIGABE_MIN", "60"))
 BRUECKEN_PORT = int(os.environ.get("MGD_DOKUMENT_PORT", "8876"))
 MAX_ANHANG = 40 * 1024 * 1024

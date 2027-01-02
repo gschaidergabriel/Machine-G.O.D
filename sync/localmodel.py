@@ -10,7 +10,7 @@ PATTERN = re.compile(
     r"Titan[\w-]*.{0,60}(?:gguf|load_model|from_pretrained|llama))")
 # Explicit exceptions ordered by Immortal: the speech layer (2026-11-29) and the RL2 e5 sentence encoder (2026-11-30 "yes").
 ALLOW_PATHS = ("/home/mg/.claude/star/modules/rl2/",)
-HOME_PREFIXES = ("/home/immortal369", "/home/mg")
+HOME_PREFIXES = ((os.environ.get("MGD_HOST_HOME") or os.path.expanduser("~")).rstrip("/"), "/home/mg")
 TOKEN = re.compile(r"(?:~|\$HOME|/home/[A-Za-z0-9_.-]+)[^\s\"';|&)<>]*")
 IMPORT = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)", re.M)
 

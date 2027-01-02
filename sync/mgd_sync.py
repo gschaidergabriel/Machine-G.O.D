@@ -24,14 +24,7 @@ def _project_dir_name(path):
     """Claude's project-dir naming rule: cwd with / and . replaced by -"""
     return "-" + path.lstrip("/").replace("/", "-").replace(".", "-")
 
-_default_memory_project = "-home-immortal369-repos-github-all-agentzero-2026-08-22-prototype"
-_memory_project = os.environ.get("MGD_MEMORY_SRC")
-if _memory_project:
-    pass
-elif HOST_HOME == "/home/immortal369":
-    _memory_project = _default_memory_project
-else:
-    _memory_project = _project_dir_name(HOST_HOME)
+_memory_project = os.environ.get("MGD_MEMORY_SRC") or _project_dir_name(HOST_HOME)   # MGD_MEMORY_SRC: name of another ~/.claude/projects/<dir> to take the memory from
 MEMORY_SRC = os.path.join(SRC, ".claude/projects", _memory_project, "memory")
 SKIP_DIRS = {"rl2", "emb", "run", "__pycache__", ".git", "node_modules", "backups"}
 SKIP_FILE = re.compile(r"(?i)\.(db|sqlite3?|npz|npy|gguf|log|pyc)$|\.db-|\.bak|\.backup")
@@ -268,7 +261,7 @@ def sync():
         say("WARN memory source not found: %s" % MEMORY_SRC)
         os.makedirs(mem_dst, exist_ok=True)
     # EINS2: memory is per Claude project dir (~/.claude/projects/<cwd-name>/memory); MEMORY_SRC above is ONE of them (the one named after HOST_HOME). Further host project dirs
-    # (e.g. -home-andreas-ANDREAS-PC-PRIVAT-Bauprojekte-...-Feldkirchen-Au = 143 files, -seimensch-redesign 34, -andreas-claude 10) never reached the guest.
+    # (one per working directory the host account used Claude in) never reached the guest.
     # They are copied as sub-trees mem_dst/projekte/<project-dir>/ (same secret filter in copy_file). MGD_MEMORY_EXTRA=0 switches it off, MGD_MEMORY_EXTRA=a,b limits it (substrings).
     _extra = os.environ.get("MGD_MEMORY_EXTRA", "1")
     if _extra != "0":

@@ -60,7 +60,7 @@ def test_mund_is_off_by_default_and_needs_the_switch():
 
 def test_mund_never_goes_for_machine_money_or_private_questions():
     vr, calls = mk(["x"] * 5, flags=["MUND_AN"])
-    for p in ("Soll ich Bitcoin kaufen?", "Wie viel Speicher hat der Dienst?", "Was steht in /home/andreas/privat.pdf?", "Wem gehoert +43 664 1234567?", "Ist anna@example.org erreichbar?"):
+    for p in ("Soll ich Bitcoin kaufen?", "Wie viel Speicher hat der Dienst?", "Was steht in /home/max/privat.pdf?", "Wem gehoert +43 664 1234567?", "Ist anna@example.org erreichbar?"):
         assert vr.vorbereiten(p)["entwurf"] is None, p
     assert not calls, calls
 

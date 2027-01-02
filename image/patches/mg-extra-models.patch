@@ -1,5 +1,5 @@
---- /home/immortal369/mgd-stage/from-vps/machine-god/0.1.3/agent-sdk/dist/bridge/model_metadata.js.orig-20261203	2026-12-03 10:12:09.209440552 +0700
-+++ /home/immortal369/mgd-stage/from-vps/machine-god/0.1.3/agent-sdk/dist/bridge/model_metadata.js	2026-12-03 10:18:50.964153901 +0700
+--- a/agent-sdk/dist/bridge/model_metadata.js
++++ b/agent-sdk/dist/bridge/model_metadata.js
 @@ -183,7 +183,7 @@
          !hasVariantSiblingConflict(availableModels, entry.id, resolvedId));
      return compatible.length === 1 ? compatible[0] : undefined;

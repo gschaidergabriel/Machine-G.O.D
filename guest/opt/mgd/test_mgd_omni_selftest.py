@@ -15,7 +15,7 @@ from pathlib import Path
 import sys
 
 # Add the module to path
-sys.path.insert(0, "/home/immortal369/mgd-brainvm-wt/guest/opt/mgd")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mgd_omni_selftest as selftest
 REAL_TLS_HANDSHAKE = selftest.tls_handshake
 

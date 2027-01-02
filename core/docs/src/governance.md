@@ -5,20 +5,17 @@ It describes who stewards the project, how conduct concerns are reported, how th
 
 ## Project Stewardship
 
-The project is maintained by Simon Rothgang, who is currently the only maintainer and the only Community Moderator.
+Machine God is a fork of [claude-code-rust](https://github.com/srothgan/claude-code-rust) by srothgan. This fork is maintained by [@gschaidergabriel](https://github.com/gschaidergabriel), who is currently its only maintainer and its only Community Moderator. The upstream author is not responsible for this fork and is not a contact for it.
 
 Repository rules, workflow permissions, release publication, and code of conduct enforcement are all owned by that single role. The project does not have an independent escalation contact today. If a concern involves the maintainer directly, there is no separate internal channel to route it to, and this page does not pretend otherwise.
 
 ## Community Conduct and Reporting
 
-The [Code of Conduct](https://github.com/gschaidergabriel/machine-god-v1/blob/main/CODE_OF_CONDUCT.md) is the policy and the source of truth for what is expected, what is restricted, and how violations are addressed. This section only describes how to reach the maintainer privately.
+The [Code of Conduct](https://github.com/gschaidergabriel/Machine-G.O.D/blob/main/core/CODE_OF_CONDUCT.md) is the policy and the source of truth for what is expected, what is restricted, and how violations are addressed. This section only describes how to reach the maintainer privately.
 
 Conduct concerns must **not** be reported through public GitHub issues, GitHub Discussions, or GitHub Security Advisories. Those channels are public or reserved for security vulnerabilities, and none of them are an appropriate place for a report involving a person.
 
-Report a concern by email to the Community Moderator, Simon Rothgang:
-
-- [Send a Code of Conduct Report](mailto:simonrothgang@icloud.com?subject=Code%20of%20Conduct%20Report)
-- If no email client is configured, write to `simonrothgang@icloud.com` with the subject `Code of Conduct Report`.
+Report a concern privately to the Community Moderator, [@gschaidergabriel](https://github.com/gschaidergabriel), through the contact details on that GitHub profile, with the subject `Code of Conduct Report`.
 
 Include whatever you can of the following. Only what is needed to understand and respond to the report is expected:
 
@@ -67,30 +64,9 @@ checked-in npm token or a long-lived `NPM_TOKEN`.
 
 ## Funding
 
-Sponsorship runs through [GitHub Sponsors](https://github.com/sponsors/srothgan). `.github/FUNDING.yml` lists that account, and GitHub reads the file to render the Sponsor button on the repository.
+This fork has no sponsorship channel and accepts no sponsorship.
 
-No other funding platform is configured, and the project does not accept sponsorship through any channel that is not listed in that file. Adding or changing a funding target is a maintainer-owned change.
-
-### Tiers
-
-Tiers are configured on the GitHub Sponsors account rather than per repository, so they are not specific to this project and may apply to any project the maintainer publishes. Each tier is standalone: a higher tier does not include the benefits of the ones below it.
-
-| Amount | Benefit | Monthly | One-time |
-| --- | --- | --- | --- |
-| $5 | Named in the release notes | While the sponsorship is active | 30 days |
-| $25 | Logo on the maintainer's GitHub profile | While the sponsorship is active | 30 days |
-| $50 | Logo at the top of the project README | While the sponsorship is active | 30 days |
-| $100 | Logo on the project website | While the sponsorship is active | 30 days |
-
-Monthly and one-time tiers cost the same at every level. One-time placements run for 30 days from the day the placement goes live rather than from the payment date.
-
-Sponsors send their logo and link after sponsoring, by email to the address given in the tier welcome message. Logo placements are added within five working days of receiving usable files, and are removed when a monthly sponsorship is cancelled or a one-time placement reaches the end of its 30 days.
-
-### Placement Policy
-
-Placement is at maintainer discretion. Logos unrelated to software development, or that imply endorsement by or affiliation with Anthropic, are declined and the sponsorship refunded. The [About](about.md) page states the project's relationship to Anthropic, and sponsor placement must not contradict it.
-
-Sponsorship does not buy review priority, merge priority, or influence over the roadmap or governance rules on this page.
+The terminal core comes from [claude-code-rust](https://github.com/srothgan/claude-code-rust). To support that work, sponsor its author through [GitHub Sponsors](https://github.com/sponsors/srothgan); that sponsorship goes to the upstream project and buys nothing in this fork.
 
 ## Governance Changes
 

@@ -241,7 +241,7 @@ class Watcher:
         return names
 
     def _talk_names(self):
-        """Chats the owner told Machine God to talk with ($MGD_HOME/wa_talk.json: ["Lena", ...]): every new message gets a reply job."""
+        """Chats the owner told Machine God to talk with ($MGD_HOME/wa_talk.json: ["Lara", ...]): every new message gets a reply job."""
         if self.read_chat_list is None or self.read_chat is None or self._off():
             return []
         try:

@@ -1,7 +1,7 @@
 """Initiative: he starts contact himself, within hard manners (injected clock, fake senders, no network).
 
 Initiative(allow, clock, send_text, send_voice, start_live, log, flags)
-  allow = {"gabriel": jid, "lena": jid, "immortal": jid, "andreas": jid}
+  allow = {"gabriel": jid, "lara": jid, "tom": jid, "max": jid}
   clock() -> naive local datetime
   send_text(jid, text); send_voice(jid, text); start_live(text)
   log(dict)

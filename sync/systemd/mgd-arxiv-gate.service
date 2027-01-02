@@ -4,8 +4,8 @@ ConditionPathExists=!%h/.local/share/mgd-arxiv-gate/OFF
 
 [Service]
 Type=simple
-WorkingDirectory=/home/immortal369/repos/github_all/entityos-mgd/sync
-ExecStart=/usr/bin/python3 /home/immortal369/repos/github_all/entityos-mgd/sync/mgd_arxiv_gate.py
+WorkingDirectory=%h/entityos-mgd/sync
+ExecStart=/usr/bin/python3 %h/entityos-mgd/sync/mgd_arxiv_gate.py
 Nice=19
 Restart=on-failure
 RestartSec=10
